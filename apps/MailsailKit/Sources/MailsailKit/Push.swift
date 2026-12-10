@@ -68,3 +68,27 @@ public struct RelayClient: Sendable {
         return (a.handle, a.platform)
     }
 }
+
+/// What a new-mail notification shows, from an APNs payload's userInfo.
+/// The Notification Service Extension uses this; nil means show the
+/// stand-in text the push arrived with.
+public struct PushNotificationContent: Equatable, Sendable {
+    public var title: String
+    public var subtitle: String
+    public var body: String
+    public var threadIdentifier: String
+    public var userInfo: [String: String]
+
+    public init?(userInfo: [AnyHashable: Any], secrets: any SecretStore) {
+        guard let sealed = userInfo["m"] as? String,
+              let raw = secrets.data(Keys.pushKey),
+              let key = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: raw),
+              let p = try? PushCrypto.open(sealed, key: key)
+        else { return nil }
+        title = p.sender
+        subtitle = p.subject
+        body = p.preview
+        threadIdentifier = p.threadId
+        self.userInfo = ["emailId": p.emailId, "accountId": p.accountId]
+    }
+}

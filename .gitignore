@@ -35,3 +35,4 @@ DerivedData/
 .gradle/
 /apps/android/**/build/
 local.properties
+/apps/ios/Mailsail.xcodeproj/

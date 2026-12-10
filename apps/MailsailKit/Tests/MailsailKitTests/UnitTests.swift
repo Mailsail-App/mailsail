@@ -56,6 +56,21 @@ import Testing
         #expect(throws: (any Error).self) { try PushCrypto.open(tampered.base64EncodedString(), key: Self.key) }
     }
 
+    /// What the Notification Service Extension does with an APNs push
+    /// shaped like the relay's (pushrelay/apns.go).
+    @Test func notificationContent() throws {
+        let secrets = MemorySecrets()
+        let apns: [AnyHashable: Any] = ["aps": ["alert": ["title": "Mailsail", "body": "New mail"], "mutable-content": 1], "m": Self.fromGo]
+        #expect(PushNotificationContent(userInfo: apns, secrets: secrets) == nil) // no key yet: stand-in
+        try secrets.set(Self.key.rawRepresentation, for: Keys.pushKey)
+        let shown = try #require(PushNotificationContent(userInfo: apns, secrets: secrets))
+        #expect(shown.title == "Pat")
+        #expect(shown.subtitle == "Vector 你好")
+        #expect(shown.body == "From Go")
+        #expect(shown.userInfo["emailId"]?.isEmpty == false)
+        #expect(PushNotificationContent(userInfo: ["m": "garbage"], secrets: secrets) == nil)
+    }
+
     @Test func roundTrip() throws {
         let p = PushPreview(v: 1, accountId: "a", emailId: "e", threadId: "t", fromName: "", fromEmail: "x@example.org",
                             subject: "S", preview: "P", receivedAt: Date(timeIntervalSince1970: 1_800_000_000))

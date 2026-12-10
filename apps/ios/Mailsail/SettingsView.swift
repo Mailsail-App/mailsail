@@ -1,0 +1,110 @@
+import LocalAuthentication
+import MailsailKit
+import SwiftUI
+
+struct SettingsView: View {
+    let account: Account
+    @Environment(AccountModel.self) var model
+    @Environment(AppLock.self) var lock
+    @Environment(\.dismiss) var dismiss
+    @State var confirmSignOut = false
+    @State var deleting = false
+
+    var body: some View {
+        @Bindable var lock = lock
+        NavigationStack {
+            Form {
+                Section("Account") {
+                    LabeledContent("Email", value: account.user.email)
+                    LabeledContent("Server", value: account.server.host() ?? account.server.absoluteString)
+                }
+                Section {
+                    Toggle(isOn: $lock.enabled) {
+                        Label(Self.biometryName, systemImage: "faceid")
+                    }
+                    .accessibilityIdentifier("lockToggle")
+                } footer: {
+                    Text("Ask for \(Self.biometryName) or your passcode when Mailsail opens.")
+                }
+                Section {
+                    LabeledContent("Waiting to send", value: model.outboxCount, format: .number)
+                } footer: {
+                    Text("Mail from the last 30 days is kept on this device, encrypted, so you can read it offline.")
+                }
+                Section {
+                    Button("Sign out of this device") { confirmSignOut = true }
+                        .accessibilityIdentifier("signOut")
+                    NavigationLink("Delete account") { DeleteAccountView() }
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("deleteAccount")
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+                    .accessibilityIdentifier("confirmSignOut")
+            } message: {
+                Text("Mail stored on this device will be erased. Your account and mail stay on the server.")
+            }
+        }
+    }
+
+    static var biometryName: String {
+        let ctx = LAContext()
+        _ = ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        return switch ctx.biometryType {
+        case .touchID: String(localized: "Touch ID lock")
+        case .opticID: String(localized: "Optic ID lock")
+        default: String(localized: "Face ID lock")
+        }
+    }
+}
+
+/// Deletes the user's account, as App Store review requires apps that
+/// create or sign in to accounts to offer.
+struct DeleteAccountView: View {
+    @Environment(AccountModel.self) var model
+    @State var password = ""
+    @State var confirm = false
+    @State var error: String?
+    @State var busy = false
+
+    var body: some View {
+        Form {
+            Section {
+                Text("This deletes your Mailsail account and your personal mailboxes with all their mail. Shared mailboxes stay for the people who share them. It cannot be undone.")
+            }
+            Section {
+                SecureField("Password", text: $password)
+                    .textContentType(.password)
+                    .accessibilityIdentifier("deletePassword")
+            } footer: {
+                Text("If you are the workspace's only owner, make someone else an owner first, or delete the workspace on the web.")
+            }
+            if let error {
+                Section { Text(error).foregroundStyle(.red).accessibilityIdentifier("deleteError") }
+            }
+            Section {
+                Button("Delete account", role: .destructive) { confirm = true }
+                    .disabled(password.isEmpty || busy)
+                    .accessibilityIdentifier("deleteButton")
+            }
+        }
+        .navigationTitle("Delete account")
+        .confirmationDialog("Delete your account?", isPresented: $confirm, titleVisibility: .visible) {
+            Button("Delete account and mail", role: .destructive) { Task { await delete() } }
+        }
+    }
+
+    func delete() async {
+        busy = true
+        defer { busy = false }
+        do {
+            try await model.deleteAccount(password: password)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}

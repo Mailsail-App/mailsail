@@ -1,7 +1,7 @@
 import Foundation
-import GRDB
+@_exported import GRDB
 
-public struct Mailbox: Codable, Sendable, Equatable, Identifiable, FetchableRecord, PersistableRecord {
+public struct Mailbox: Codable, Sendable, Hashable, Identifiable, FetchableRecord, PersistableRecord {
     public static let databaseTableName = "mailbox"
     public var id: String
     public var accountId: String
@@ -25,7 +25,7 @@ public struct Address: Codable, Sendable, Equatable, Hashable {
     public var display: String { (name?.isEmpty == false ? name : nil) ?? email }
 }
 
-public struct Email: Codable, Sendable, Equatable, Identifiable, FetchableRecord, PersistableRecord {
+public struct Email: Codable, Sendable, Hashable, Identifiable, FetchableRecord, PersistableRecord {
     public static let databaseTableName = "email"
     public var id: String
     public var accountId: String

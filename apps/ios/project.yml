@@ -1,0 +1,111 @@
+# Generate Mailsail.xcodeproj with: xcodegen (see README.md)
+name: Mailsail
+options:
+  bundleIdPrefix: app.mailsail
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) SQLITE_HAS_CODEC"
+packages:
+  MailsailKit:
+    path: ../MailsailKit
+targets:
+  Mailsail:
+    type: application
+    platform: iOS
+    sources:
+      - path: Mailsail
+        excludes: [strings.json]
+    dependencies:
+      - package: MailsailKit
+      - target: NotificationService
+        embed: true
+    entitlements:
+      path: Mailsail/Mailsail.entitlements
+      properties:
+        aps-environment: development
+        keychain-access-groups:
+          - "$(AppIdentifierPrefix)app.mailsail.shared"
+    info:
+      path: Mailsail/Info.plist
+      properties:
+        CFBundleDisplayName: Mailsail
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleLocalizations: [en, zh-Hans]
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        "UISupportedInterfaceOrientations~ipad": [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSFaceIDUsageDescription: Mailsail can ask for Face ID before showing your mail.
+        NSCameraUsageDescription: Mailsail uses the camera to scan the sign-in code from the web app.
+        UIBackgroundModes: [remote-notification]
+        ITSAppUsesNonExemptEncryption: false
+        MailsailKeychainGroup: "$(AppIdentifierPrefix)app.mailsail.shared"
+        CFBundleURLTypes:
+          - CFBundleURLName: app.mailsail.pair
+            CFBundleURLSchemes: [mailsail]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.mailsail.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  NotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: NotificationService
+    dependencies:
+      - package: MailsailKit
+    entitlements:
+      path: NotificationService/NotificationService.entitlements
+      properties:
+        keychain-access-groups:
+          - "$(AppIdentifierPrefix)app.mailsail.shared"
+    info:
+      path: NotificationService/Info.plist
+      properties:
+        CFBundleDisplayName: Mailsail Notifications
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        MailsailKeychainGroup: "$(AppIdentifierPrefix)app.mailsail.shared"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).NotificationService"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.mailsail.ios.NotificationService
+  MailsailUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: MailsailUITests
+    dependencies:
+      - target: Mailsail
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.mailsail.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Mailsail
+schemes:
+  Mailsail:
+    build:
+      targets:
+        Mailsail: all
+        MailsailUITests: [test]
+    test:
+      targets:
+        - MailsailUITests
+      environmentVariables:
+        MAILSAIL_TEST_SERVER: "$(MAILSAIL_TEST_SERVER)"
