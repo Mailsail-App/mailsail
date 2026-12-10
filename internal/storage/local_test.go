@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mailsail/mailsail/internal/config"
-	"github.com/mailsail/mailsail/internal/storage"
-	"github.com/mailsail/mailsail/internal/storage/storagetest"
+	"github.com/mailsail-app/mailsail/internal/config"
+	"github.com/mailsail-app/mailsail/internal/storage"
+	"github.com/mailsail-app/mailsail/internal/storage/storagetest"
 )
 
 func TestLocalContract(t *testing.T) {

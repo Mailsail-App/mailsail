@@ -6,10 +6,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/mailsail/mailsail/internal/config"
-	"github.com/mailsail/mailsail/internal/storage"
-	"github.com/mailsail/mailsail/internal/storage/storagetest"
-	"github.com/mailsail/mailsail/internal/testutil"
+	"github.com/mailsail-app/mailsail/internal/config"
+	"github.com/mailsail-app/mailsail/internal/storage"
+	"github.com/mailsail-app/mailsail/internal/storage/storagetest"
+	"github.com/mailsail-app/mailsail/internal/testutil"
 )
 
 // M0 acceptance: the S3 (MinIO) backend passes the same contract suite as

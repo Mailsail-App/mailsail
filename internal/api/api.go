@@ -15,7 +15,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"github.com/mailsail/mailsail/internal/obs"
+	"github.com/mailsail-app/mailsail/internal/obs"
 )
 
 // Check is one readiness dependency.

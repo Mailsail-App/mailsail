@@ -1,4 +1,4 @@
-module github.com/mailsail/mailsail
+module github.com/mailsail-app/mailsail
 
 go 1.26.1
 

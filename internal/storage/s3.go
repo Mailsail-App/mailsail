@@ -9,7 +9,7 @@ import (
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 
-	"github.com/mailsail/mailsail/internal/config"
+	"github.com/mailsail-app/mailsail/internal/config"
 )
 
 // S3 stores objects in an S3-compatible bucket (AWS S3, MinIO, R2).

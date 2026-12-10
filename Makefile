@@ -4,7 +4,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 build: web ## Build the binary with the web frontend embedded
 	CGO_ENABLED=0 go build -trimpath -tags embedweb \
-		-ldflags "-s -w -X github.com/mailsail/mailsail/internal/version.Version=$(VERSION)" \
+		-ldflags "-s -w -X github.com/mailsail-app/mailsail/internal/version.Version=$(VERSION)" \
 		-o bin/mailsail ./cmd/mailsail
 
 web: ## Build the frontend into internal/webui/dist

@@ -10,7 +10,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/mailsail/mailsail/internal/config"
+	"github.com/mailsail-app/mailsail/internal/config"
 )
 
 // ErrNotFound is returned by Get and Stat when the key does not exist.

@@ -15,7 +15,7 @@ store).
 ## Start
 
 ```bash
-git clone https://github.com/mailsail/mailsail.git
+git clone https://github.com/Mailsail-App/mailsail.git
 ```
 
 ```bash

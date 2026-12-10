@@ -21,7 +21,7 @@ ARG VERSION=dev
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -tags embedweb \
-      -ldflags "-s -w -X github.com/mailsail/mailsail/internal/version.Version=$VERSION" \
+      -ldflags "-s -w -X github.com/mailsail-app/mailsail/internal/version.Version=$VERSION" \
       -o /out/mailsail ./cmd/mailsail
 # Volume mount points; ownership is fixed up in the final stage.
 RUN mkdir -p /out/data /out/secrets

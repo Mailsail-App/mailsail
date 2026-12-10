@@ -10,7 +10,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivermigrate"
 
-	"github.com/mailsail/mailsail/migrations"
+	"github.com/mailsail-app/mailsail/migrations"
 )
 
 // migrationLockID is the advisory lock that serialises migrations when

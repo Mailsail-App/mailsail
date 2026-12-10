@@ -10,8 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/mailsail/mailsail/internal/db"
-	"github.com/mailsail/mailsail/internal/testutil"
+	"github.com/mailsail-app/mailsail/internal/db"
+	"github.com/mailsail-app/mailsail/internal/testutil"
 )
 
 // M0 acceptance: `mailsail migrate up` is repeatable and succeeds on both an

@@ -17,10 +17,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/riverqueue/river"
 
-	"github.com/mailsail/mailsail/internal/db"
-	"github.com/mailsail/mailsail/internal/obs"
-	"github.com/mailsail/mailsail/internal/queue"
-	itest "github.com/mailsail/mailsail/internal/testutil"
+	"github.com/mailsail-app/mailsail/internal/db"
+	"github.com/mailsail-app/mailsail/internal/obs"
+	"github.com/mailsail-app/mailsail/internal/queue"
+	itest "github.com/mailsail-app/mailsail/internal/testutil"
 )
 
 type flakyArgs struct {

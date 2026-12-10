@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mailsail/mailsail/internal/storage"
+	"github.com/mailsail-app/mailsail/internal/storage"
 )
 
 // Run exercises the Store contract against s.

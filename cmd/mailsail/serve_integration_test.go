@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mailsail/mailsail/internal/testutil"
+	"github.com/mailsail-app/mailsail/internal/testutil"
 )
 
 func testEnv(t *testing.T, dbURL string) map[string]string {

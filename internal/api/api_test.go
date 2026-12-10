@@ -13,7 +13,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/mailsail/mailsail/internal/obs"
+	"github.com/mailsail-app/mailsail/internal/obs"
 )
 
 func newTestRouter(t *testing.T, d Deps) (http.Handler, *bytes.Buffer) {

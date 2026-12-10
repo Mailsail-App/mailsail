@@ -19,14 +19,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mailsail/mailsail/internal/api"
-	"github.com/mailsail/mailsail/internal/config"
-	"github.com/mailsail/mailsail/internal/db"
-	"github.com/mailsail/mailsail/internal/obs"
-	"github.com/mailsail/mailsail/internal/queue"
-	"github.com/mailsail/mailsail/internal/storage"
-	"github.com/mailsail/mailsail/internal/version"
-	"github.com/mailsail/mailsail/internal/webui"
+	"github.com/mailsail-app/mailsail/internal/api"
+	"github.com/mailsail-app/mailsail/internal/config"
+	"github.com/mailsail-app/mailsail/internal/db"
+	"github.com/mailsail-app/mailsail/internal/obs"
+	"github.com/mailsail-app/mailsail/internal/queue"
+	"github.com/mailsail-app/mailsail/internal/storage"
+	"github.com/mailsail-app/mailsail/internal/version"
+	"github.com/mailsail-app/mailsail/internal/webui"
 )
 
 const usage = `Usage: mailsail <command> [flags]

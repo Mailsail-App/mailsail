@@ -14,7 +14,7 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/mailsail/mailsail/internal/obs"
+	"github.com/mailsail-app/mailsail/internal/obs"
 )
 
 // observe starts a trace span per request (continuing an incoming W3C

@@ -14,7 +14,7 @@ import (
 	tcminio "github.com/testcontainers/testcontainers-go/modules/minio"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
-	"github.com/mailsail/mailsail/internal/config"
+	"github.com/mailsail-app/mailsail/internal/config"
 )
 
 // Images under test. PostgreSQL 16 is the oldest version Mailsail supports.
