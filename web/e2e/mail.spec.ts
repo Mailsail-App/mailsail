@@ -39,12 +39,20 @@ test("a conversation from compose to search", async ({ browser }) => {
   await expect(row(harriet, subject)).toHaveCount(0);
 
   // Search finds it in the archive, by sender and English or Chinese words.
+  // Each search waits for its own address. The page puts the previous
+  // query back in the box when it renders that query's address, which can
+  // land just after the next one is typed, so the search is retried.
+  const searchFor = async (q: string) => {
+    await expect(async () => {
+      await harriet.getByLabel("Search mail").fill(q);
+      await harriet.getByLabel("Search mail").press("Enter");
+      await harriet.waitForURL((u) => u.searchParams.get("q") === q, { timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+  };
   for (const q of [`from:ana subject:quarterly`, "计划", "looks good is:read"]) {
-    await harriet.getByLabel("Search mail").fill(q);
-    await harriet.getByLabel("Search mail").press("Enter");
+    await searchFor(q);
     await expect(row(harriet, `Re: ${subject}`)).toBeVisible();
   }
-  await harriet.getByLabel("Search mail").fill("from:nobody@example.org");
-  await harriet.getByLabel("Search mail").press("Enter");
+  await searchFor("from:nobody@example.org");
   await expect(harriet.getByText("No messages match your search.")).toBeVisible();
 });
