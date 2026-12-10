@@ -46,6 +46,12 @@ type Config struct {
 	Register []func(*river.Workers)
 	// Periodic lists recurring jobs.
 	Periodic []*river.PeriodicJob
+	// RescueStuckJobsAfter is how long a job may stay running before it is
+	// assumed lost (its process died) and retried. Default 5 minutes.
+	RescueStuckJobsAfter time.Duration
+	// JobTimeout is the default job deadline; it must be shorter than
+	// RescueStuckJobsAfter. Default 1 minute.
+	JobTimeout time.Duration
 }
 
 // New builds the queue client and registers its metrics on reg. Call Start
@@ -70,12 +76,20 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, reg prometheus.Registerer, cfg
 		),
 	}, cfg.Periodic...)
 
+	if cfg.JobTimeout <= 0 {
+		cfg.JobTimeout = time.Minute
+	}
+	if cfg.RescueStuckJobsAfter <= 0 {
+		cfg.RescueStuckJobsAfter = 5 * time.Minute
+	}
 	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Logger:       logger,
-		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 20}},
-		Workers:      workers,
-		Middleware:   []rivertype.Middleware{&traceMiddleware{logger: logger}},
-		PeriodicJobs: periodic,
+		JobTimeout:           cfg.JobTimeout,
+		RescueStuckJobsAfter: cfg.RescueStuckJobsAfter,
+		Logger:               logger,
+		Queues:               map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 20}},
+		Workers:              workers,
+		Middleware:           []rivertype.Middleware{&traceMiddleware{logger: logger}},
+		PeriodicJobs:         periodic,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create queue client: %w", err)

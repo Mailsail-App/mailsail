@@ -4,9 +4,11 @@ Open-source workspace for your own domain: mail, calendar, contacts, files and
 native mobile apps. One codebase runs as a one-command self-hosted install and
 as the hosted service.
 
-> **Status: early development.** Milestone M0 (engineering skeleton) is in
-> place: configuration, database migrations, object storage, the job queue,
-> health checks, the Docker image and CI. There is no mail functionality yet.
+> **Status: early development.** Milestones M0–M2 are in place: the
+> engineering skeleton, workspaces, accounts, sign-in (passwords, two-step,
+> passkeys), domains with DNS checks, mailboxes, and receiving mail over SMTP
+> or through Amazon SES / Resend, with SPF/DKIM/DMARC checks, junk filtering,
+> threading and search. Sending and the mail client come next.
 
 ## Quick start
 

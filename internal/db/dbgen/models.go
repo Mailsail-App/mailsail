@@ -5,6 +5,7 @@
 package dbgen
 
 import (
+	"net/netip"
 	"time"
 
 	"github.com/google/uuid"
@@ -20,6 +21,19 @@ type Alias struct {
 	CreatedAt  time.Time
 }
 
+type Attachment struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	MessageID   uuid.UUID
+	PartID      string
+	Filename    string
+	ContentType string
+	ContentID   string
+	Size        int64
+	BlobID      uuid.UUID
+	IsInline    bool
+}
+
 type AuditLog struct {
 	ID        uuid.UUID
 	TenantID  uuid.UUID
@@ -29,6 +43,16 @@ type AuditLog struct {
 	Detail    []byte
 	Ip        string
 	CreatedAt time.Time
+}
+
+type Blob struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	StorageKey string
+	Size       int64
+	Sha256     []byte
+	RefCount   int32
+	CreatedAt  time.Time
 }
 
 type Credential struct {
@@ -70,6 +94,34 @@ type DomainDnsCheck struct {
 	CheckedAt  time.Time
 }
 
+type Folder struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	MailboxID uuid.UUID
+	ParentID  *uuid.UUID
+	Name      string
+	Role      *string
+	SortOrder int32
+	CreatedAt time.Time
+}
+
+type InboundDelivery struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	RawBlobID     uuid.UUID
+	Source        string
+	ProviderID    *uuid.UUID
+	MailFrom      string
+	Helo          string
+	RemoteIp      *netip.Addr
+	Recipients    []byte
+	RelayVerdicts []byte
+	ExternalID    *string
+	TraceID       string
+	ReceivedAt    time.Time
+	ProcessedAt   *time.Time
+}
+
 type Mailbox struct {
 	ID          uuid.UUID
 	TenantID    uuid.UUID
@@ -86,6 +138,51 @@ type MailboxMember struct {
 	UserID     uuid.UUID
 	TenantID   uuid.UUID
 	Permission string
+}
+
+type Message struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	MailboxID     uuid.UUID
+	FolderID      uuid.UUID
+	ThreadID      uuid.UUID
+	DeliveryID    *uuid.UUID
+	MessageIDHdr  string
+	InReplyTo     []string
+	ReferencesHdr []string
+	FromAddr      string
+	FromName      string
+	ToAddrs       []byte
+	CcAddrs       []byte
+	ReplyTo       []byte
+	Subject       string
+	Preview       string
+	Size          int64
+	HasAttachment bool
+	Keywords      []string
+	SentAt        *time.Time
+	ReceivedAt    time.Time
+	RawBlobID     uuid.UUID
+	Spf           string
+	Dkim          string
+	Dmarc         string
+	DmarcPolicy   string
+	SpamScore     float32
+	AuthDetails   []byte
+	SearchTsv     interface{}
+	CreatedAt     time.Time
+}
+
+type SenderProvider struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Kind      string
+	Name      string
+	ConfigEnc []byte
+	Inbound   bool
+	IsDefault bool
+	Status    string
+	CreatedAt time.Time
 }
 
 type Session struct {
@@ -108,6 +205,14 @@ type Tenant struct {
 	QuotaUsers        *int32
 	QuotaStorageBytes *int64
 	CreatedAt         time.Time
+}
+
+type Thread struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	MailboxID     uuid.UUID
+	SubjectNorm   string
+	LastMessageAt time.Time
 }
 
 type User struct {

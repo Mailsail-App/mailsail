@@ -11,6 +11,8 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/mail/reader"
+	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 )
 
@@ -478,6 +480,54 @@ func (a *app) routes() []Route {
 				}
 				limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 				return tn.ListAuditLogs(r.Context(), id, before, limit)
+			}},
+
+		// Admin: relays (third-party services that receive mail for us).
+		{Method: "GET", Path: "/admin/relays", Summary: "List relays and their webhook URLs", Access: Admin, Response: []relay.View{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return a.d.Relays.List(r.Context(), id)
+			}},
+		{Method: "POST", Path: "/admin/relays", Summary: "Add a relay (Amazon SES or Resend) for receiving", Access: Admin, Request: relay.CreateInput{}, Response: relay.View{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in relay.CreateInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Relays.Create(r.Context(), id, in, a.meta(r))
+			}},
+		{Method: "DELETE", Path: "/admin/relays/{id}", Summary: "Delete a relay", Access: Admin,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				relayID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return nil, a.d.Relays.Delete(r.Context(), id, relayID, a.meta(r))
+			}},
+
+		// Mail (read-only until JMAP).
+		{Method: "GET", Path: "/mail/mailboxes", Summary: "Mailboxes you can read, with folders and counts", Access: Authenticated, Response: []reader.MailboxView{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return a.d.Reader.Mailboxes(r.Context(), id)
+			}},
+		{Method: "GET", Path: "/mail/mailboxes/{id}/messages", Summary: "List a folder's messages newest first, or search the mailbox (query: folder, q, limit, cursor)", Access: Authenticated, Response: reader.Page{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mailboxID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				qs := r.URL.Query()
+				limit, _ := strconv.Atoi(qs.Get("limit"))
+				return a.d.Reader.List(r.Context(), id, mailboxID, reader.ListInput{
+					Folder: qs.Get("folder"), Query: qs.Get("q"), Limit: limit, Cursor: qs.Get("cursor"),
+				})
+			}},
+		{Method: "GET", Path: "/mail/messages/{id}", Summary: "Read a message (plain-text body, attachments list)", Access: Authenticated, Response: reader.Message{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				messageID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Reader.Get(r.Context(), id, messageID)
 			}},
 	}
 }

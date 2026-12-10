@@ -22,6 +22,7 @@ func testEnv(t *testing.T, dbURL string) map[string]string {
 		"MAILSAIL_MASTER_KEY":         base64.StdEncoding.EncodeToString(make([]byte, 32)),
 		"MAILSAIL_STORAGE_LOCAL_PATH": t.TempDir(),
 		"MAILSAIL_HTTP_ADDR":          "127.0.0.1:0",
+		"MAILSAIL_SMTP_ADDR":          "127.0.0.1:0",
 	}
 }
 

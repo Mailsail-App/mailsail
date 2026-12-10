@@ -1,0 +1,267 @@
+{
+ "ar-cp1256-b64.eml": {
+  "body": "مرحبا، سيعقد الاجتماع يوم الثلاثاء.",
+  "body_kind": "plain",
+  "subject": "اجتماع يوم الثلاثاء"
+ },
+ "ar-cp1256-qp.eml": {
+  "body": "مرحبا، سيعقد الاجتماع يوم الثلاثاء.",
+  "body_kind": "plain",
+  "subject": "اجتماع يوم الثلاثاء"
+ },
+ "de-latin1-b64.eml": {
+  "body": "Schöne Grüße aus München - bis bald!",
+  "body_kind": "plain",
+  "subject": "Grüße aus München"
+ },
+ "de-latin1-qp.eml": {
+  "body": "Schöne Grüße aus München - bis bald!",
+  "body_kind": "plain",
+  "subject": "Grüße aus München"
+ },
+ "deep-nesting.eml": {
+  "body": null,
+  "body_kind": "plain",
+  "subject": "Deep nesting"
+ },
+ "el-iso88597-b64.eml": {
+  "body": "Καλημέρα, η συνάντηση θα γίνει την Τρίτη.",
+  "body_kind": "plain",
+  "subject": "Συνάντηση την Τρίτη"
+ },
+ "el-iso88597-qp.eml": {
+  "body": "Καλημέρα, η συνάντηση θα γίνει την Τρίτη.",
+  "body_kind": "plain",
+  "subject": "Συνάντηση την Τρίτη"
+ },
+ "emoji-utf8-b64.eml": {
+  "body": "We shipped it! 🚢 Thanks everyone 🙏",
+  "body_kind": "plain",
+  "subject": "Launch day 🚀🎉"
+ },
+ "emoji-utf8-qp.eml": {
+  "body": "We shipped it! 🚢 Thanks everyone 🙏",
+  "body_kind": "plain",
+  "subject": "Launch day 🚀🎉"
+ },
+ "fr-cp1252-b64.eml": {
+  "body": "Bonjour, la réunion aura lieu à 14 h « sans faute ».",
+  "body_kind": "plain",
+  "subject": "Réunion de l’équipe"
+ },
+ "fr-cp1252-qp.eml": {
+  "body": "Bonjour, la réunion aura lieu à 14 h « sans faute ».",
+  "body_kind": "plain",
+  "subject": "Réunion de l’équipe"
+ },
+ "he-cp1255-b64.eml": {
+  "body": "שלום, הפגישה תתקיים ביום שלישי.",
+  "body_kind": "plain",
+  "subject": "פגישה ביום שלישי"
+ },
+ "he-cp1255-qp.eml": {
+  "body": "שלום, הפגישה תתקיים ביום שלישי.",
+  "body_kind": "plain",
+  "subject": "פגישה ביום שלישי"
+ },
+ "hi-utf8-b64.eml": {
+  "body": "नमस्ते, बैठक बुधवार को होगी।",
+  "body_kind": "plain",
+  "subject": "बुधवार को बैठक"
+ },
+ "hi-utf8-qp.eml": {
+  "body": "नमस्ते, बैठक बुधवार को होगी।",
+  "body_kind": "plain",
+  "subject": "बुधवार को बैठक"
+ },
+ "ja-eucjp-b64.eml": {
+  "body": "これは EUC-JP でエンコードされたメールです。",
+  "body_kind": "plain",
+  "subject": "日本語のテストメール"
+ },
+ "ja-eucjp-qp.eml": {
+  "body": "これは EUC-JP でエンコードされたメールです。",
+  "body_kind": "plain",
+  "subject": "日本語のテストメール"
+ },
+ "ja-forwarded-rfc822.eml": {
+  "body": "以下のメールを転送します。",
+  "body_kind": "plain",
+  "subject": "転送: 元のメール"
+ },
+ "ja-iso2022jp-7bit.eml": {
+  "body": "明日の打ち合わせは15時からでお願いします。",
+  "body_kind": "plain",
+  "subject": "打ち合わせの件"
+ },
+ "ja-sjis-b64.eml": {
+  "body": "お世話になっております。\nお見積りをお願いいたします。",
+  "body_kind": "plain",
+  "subject": "お見積りのご依頼"
+ },
+ "ja-sjis-qp.eml": {
+  "body": "お世話になっております。\nお見積りをお願いいたします。",
+  "body_kind": "plain",
+  "subject": "お見積りのご依頼"
+ },
+ "ko-euckr-b64.eml": {
+  "body": "다음 주 월요일 오전 10시에 회의가 있습니다.",
+  "body_kind": "plain",
+  "subject": "회의 일정 안내"
+ },
+ "ko-euckr-qp.eml": {
+  "body": "다음 주 월요일 오전 10시에 회의가 있습니다.",
+  "body_kind": "plain",
+  "subject": "회의 일정 안내"
+ },
+ "ko-ks_c_5601-outlook.eml": {
+  "body": "요청하신 견적서를 첨부합니다.",
+  "body_kind": "plain",
+  "subject": "견적서 송부"
+ },
+ "pl-iso88592-b64.eml": {
+  "body": "Dzień dobry, spotkanie odbędzie się w środę.",
+  "body_kind": "plain",
+  "subject": "Zażółć gęślą jaźń"
+ },
+ "pl-iso88592-qp.eml": {
+  "body": "Dzień dobry, spotkanie odbędzie się w środę.",
+  "body_kind": "plain",
+  "subject": "Zażółć gęślą jaźń"
+ },
+ "ru-cp1251-b64.eml": {
+  "body": "Приглашаем вас на встречу в пятницу.",
+  "body_kind": "plain",
+  "subject": "Приглашение на встречу"
+ },
+ "ru-cp1251-html-only.eml": {
+  "body": "<html><head><style>p{color:red}</style></head><body><p>Добрый день!</p><p>Счёт во вложении.</p></body></html>",
+  "body_kind": "html",
+  "subject": "Счёт на оплату"
+ },
+ "ru-cp1251-qp.eml": {
+  "body": "Приглашаем вас на встречу в пятницу.",
+  "body_kind": "plain",
+  "subject": "Приглашение на встречу"
+ },
+ "ru-koi8r-b64.eml": {
+  "body": "Добрый день!\nВо вложении отчёт за третий квартал.",
+  "body_kind": "plain",
+  "subject": "Отчёт за квартал"
+ },
+ "ru-koi8r-qp.eml": {
+  "body": "Добрый день!\nВо вложении отчёт за третий квартал.",
+  "body_kind": "plain",
+  "subject": "Отчёт за квартал"
+ },
+ "ru-koi8r-raw8bit-subject.eml": {
+  "body": "Обновление системы запланировано на ночь.",
+  "body_kind": "plain",
+  "subject": "Срочно: обновление системы"
+ },
+ "th-tis620-b64.eml": {
+  "body": "สวัสดีครับ การประชุมจะจัดขึ้นในวันพุธ",
+  "body_kind": "plain",
+  "subject": "การประชุมวันพุธ"
+ },
+ "th-tis620-qp.eml": {
+  "body": "สวัสดีครับ การประชุมจะจัดขึ้นในวันพุธ",
+  "body_kind": "plain",
+  "subject": "การประชุมวันพุธ"
+ },
+ "tr-iso88599-b64.eml": {
+  "body": "Merhaba, toplantı Çarşamba günü saat 10:00'da.",
+  "body_kind": "plain",
+  "subject": "Toplantı Çarşamba günü"
+ },
+ "tr-iso88599-qp.eml": {
+  "body": "Merhaba, toplantı Çarşamba günü saat 10:00'da.",
+  "body_kind": "plain",
+  "subject": "Toplantı Çarşamba günü"
+ },
+ "uk-utf8-b64.eml": {
+  "body": "Це тестовий лист українською мовою: ґ, є, і, ї.",
+  "body_kind": "plain",
+  "subject": "Привіт із Києва"
+ },
+ "uk-utf8-qp.eml": {
+  "body": "Це тестовий лист українською мовою: ґ, є, і, ї.",
+  "body_kind": "plain",
+  "subject": "Привіт із Києва"
+ },
+ "utf8-labelled-ascii.eml": {
+  "body": "Grüße – naïve café ✓",
+  "body_kind": "plain",
+  "subject": "Ünïcödé body, wrong label"
+ },
+ "vi-utf8-b64.eml": {
+  "body": "Xin chào, cuộc họp sẽ diễn ra vào thứ Tư.",
+  "body_kind": "plain",
+  "subject": "Cuộc họp vào thứ Tư"
+ },
+ "vi-utf8-qp.eml": {
+  "body": "Xin chào, cuộc họp sẽ diễn ra vào thứ Tư.",
+  "body_kind": "plain",
+  "subject": "Cuộc họp vào thứ Tư"
+ },
+ "zh-big5-b64.eml": {
+  "body": "您好，這是一封以 Big5 編碼的郵件。",
+  "body_kind": "plain",
+  "subject": "繁體中文郵件測試"
+ },
+ "zh-big5-qp.eml": {
+  "body": "您好，這是一封以 Big5 編碼的郵件。",
+  "body_kind": "plain",
+  "subject": "繁體中文郵件測試"
+ },
+ "zh-gb18030-b64.eml": {
+  "body": "包含扩展区汉字：𠀀𠀁，以及常用字：你好。",
+  "body_kind": "plain",
+  "subject": "测试 GB18030 字符：𠀀𠀁"
+ },
+ "zh-gb18030-qp.eml": {
+  "body": "包含扩展区汉字：𠀀𠀁，以及常用字：你好。",
+  "body_kind": "plain",
+  "subject": "测试 GB18030 字符：𠀀𠀁"
+ },
+ "zh-gb2312-b64.eml": {
+  "body": "本次会议讨论了产品路线图和招聘计划。",
+  "body_kind": "plain",
+  "subject": "会议纪要（十二月）"
+ },
+ "zh-gb2312-qp.eml": {
+  "body": "本次会议讨论了产品路线图和招聘计划。",
+  "body_kind": "plain",
+  "subject": "会议纪要（十二月）"
+ },
+ "zh-gbk-alternative.eml": {
+  "body": "诚邀您参加我们的新品发布会。\n时间：12月20日",
+  "body_kind": "plain",
+  "subject": "新品发布会邀请"
+ },
+ "zh-gbk-b64.eml": {
+  "body": "各位同事：\n附件是第三季度的财务报告，请在周五前确认预算。\n谢谢！",
+  "body_kind": "plain",
+  "subject": "季度报告：请在周五前确认预算"
+ },
+ "zh-gbk-qp.eml": {
+  "body": "各位同事：\n附件是第三季度的财务报告，请在周五前确认预算。\n谢谢！",
+  "body_kind": "plain",
+  "subject": "季度报告：请在周五前确认预算"
+ },
+ "zh-gbk-raw8bit-subject.eml": {
+  "body": "本周末全场商品五折优惠，欢迎选购。",
+  "body_kind": "plain",
+  "subject": "促销活动通知：全场五折"
+ },
+ "zh-tw-related-attachment.eml": {
+  "body": "附上第二版設計稿，請查收。",
+  "body_kind": "plain",
+  "subject": "設計稿第二版"
+ },
+ "zh-utf8-split-encoded-word.eml": {
+  "body": "正文。",
+  "body_kind": "plain",
+  "subject": "长主题测试：这是一个非常长的中文主题用于测试折行"
+ }
+}

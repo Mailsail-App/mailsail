@@ -22,6 +22,8 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/mail/reader"
+	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/version"
@@ -49,6 +51,8 @@ type Deps struct {
 	Tenants        *tenant.Service
 	Domains        *domain.Service
 	Directory      *directory.Service
+	Reader         *reader.Service
+	Relays         *relay.Service
 }
 
 const readyTimeout = 3 * time.Second
@@ -75,6 +79,12 @@ func NewRouter(d Deps) http.Handler {
 				api.Method(rt.Method, rt.Path, a.handler(rt))
 			}
 			api.Get("/openapi.json", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, spec) })
+		})
+	}
+	if d.Relays != nil {
+		// Relay webhooks authenticate by signature, not session or origin.
+		r.Post("/hooks/provider/{kind}/{id}", func(w http.ResponseWriter, req *http.Request) {
+			d.Relays.HandleWebhook(w, req, chi.URLParam(req, "kind"), chi.URLParam(req, "id"), clientIP(req, d.TrustedProxies))
 		})
 	}
 	r.HandleFunc("/api/*", func(w http.ResponseWriter, req *http.Request) {

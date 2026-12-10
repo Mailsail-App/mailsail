@@ -14,6 +14,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 )
 
@@ -26,17 +27,26 @@ type world struct {
 	mailbox  directory.MailboxView
 	alias    directory.AliasView
 	appPW    appPasswordCreated
+	relay    relay.View
+	message  uuid.UUID
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
 	e.t.Helper()
 	w := world{owner: owner, tenantID: tenantID}
 	_, w.member = e.member(owner, "staff@"+domainName, "member")
-	w.domain = e.addDomain(owner, domainName)
+	w.domain = e.verifyDomain(owner, domainName)
 	owner.post("/admin/mailboxes", map[string]any{"address": "team@" + domainName, "type": "shared"}).want(200).decode(&w.mailbox)
 	owner.post("/admin/aliases", map[string]any{"mailbox_id": w.mailbox.ID, "address": "hello@" + domainName}).want(200).decode(&w.alias)
 	owner.do("PUT", "/admin/mailboxes/"+w.mailbox.ID.String()+"/members/"+w.member.ID.String(), map[string]string{"permission": "read"}).want(204)
 	owner.post("/account/app-passwords", map[string]string{"name": "phone"}).want(200).decode(&w.appPW)
+	owner.post("/admin/relays", map[string]string{"kind": "ses", "name": "SES", "topic_arn": "arn:aws:sns:us-east-1:123456789012:" + strings.ReplaceAll(domainName, ".", "-")}).want(200).decode(&w.relay)
+	e.deliver("From: x@sender.example\r\nSubject: secret plans of "+domainName+"\r\nMessage-ID: <m@"+domainName+">\r\n"+
+		"Content-Type: multipart/mixed; boundary=B\r\n\r\n--B\r\nContent-Type: text/plain\r\n\r\nconfidential\r\n"+
+		"--B\r\nContent-Type: application/pdf; name=plans.pdf\r\n\r\n%PDF-"+domainName+"\r\n--B--\r\n", "team@"+domainName)
+	if err := e.store.Pool().QueryRow(context.Background(), `SELECT m.id FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id WHERE b.address = $1`, "team@"+domainName).Scan(&w.message); err != nil {
+		e.t.Fatal(err)
+	}
 	return w
 }
 
@@ -69,6 +79,12 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"id": b.appPW.ID.String()}
 		case strings.HasPrefix(path, "/account/passkeys"):
 			return map[string]string{"id": b.appPW.ID.String()}
+		case strings.HasPrefix(path, "/admin/relays"):
+			return map[string]string{"id": b.relay.ID.String()}
+		case strings.HasPrefix(path, "/mail/mailboxes"):
+			return map[string]string{"id": b.mailbox.ID.String()}
+		case strings.HasPrefix(path, "/mail/messages"):
+			return map[string]string{"id": b.message.String()}
 		}
 		return nil
 	}
@@ -104,9 +120,9 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	a.owner.post("/admin/aliases", map[string]any{"mailbox_id": a.mailbox.ID, "address": "spy@rival.example"}).wantError(400, "unknown_domain")
 
 	// Lists contain nothing of B's.
-	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/passkeys", "/session"} {
+	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/passkeys", "/session", "/admin/relays", "/mail/mailboxes"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String()} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String()} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}

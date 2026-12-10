@@ -114,6 +114,20 @@ export interface Mailbox {
   aliases: Alias[];
 }
 
+export type RelayKind = "ses" | "resend";
+
+export interface Relay {
+  id: string;
+  kind: RelayKind;
+  name: string;
+  inbound: boolean;
+  status: "active" | "disabled";
+  created_at: string;
+  webhook_url: string;
+  topic_arn?: string;
+  api_key_hint?: string;
+}
+
 export interface AuditEntry {
   id: string;
   action: string;

@@ -1,0 +1,37 @@
+{
+ "mikel-mail/rfc2822_example13.eml": {
+  "reason": "RFC 5322 obsolete syntax (spaces before colons, broken fold). Python stops the header at the first obs-syntax line; the intended subject and body are as given.",
+  "subject": "Saying Hello",
+  "body": "This is a message just to say hello. So, \"Hello\".",
+  "body_kind": "plain"
+ },
+ "mime4j/obsolete.msg": {
+  "reason": "Obsolete syntax: space before the colon and an empty line in the fold. Python drops the field; mime4j's own expected output has this subject.",
+  "subject": "The obsolete syntax allow spaces before the colon and also empty lines in folding."
+ },
+ "mimekit/feedback-report.txt": {
+  "reason": "The file starts with a UTF-8 byte-order mark; Python then treats the whole header as body. The subject is clearly the one given.",
+  "subject": "FW: Earn money"
+ },
+ "mime4j/mimetools_double-semicolon.msg": {
+  "reason": "multipart/alternative with two text/plain parts. RFC 2046 §5.1.4: the last part is the preferred one. Python's get_body picks the first.",
+  "body": "The worse part"
+ },
+ "mime4j/mimetools_double-semicolon2.msg": {
+  "reason": "As mimetools_double-semicolon.msg.",
+  "body": "The worse part"
+ },
+ "mime4j/mimetools_multi-badnames.msg": {
+  "reason": "Three inline text/plain parts, the first empty. Python returns only the first (empty); Mailsail shows every inline text part, as mail clients do.",
+  "body": "This is explicitly typed plain ASCII text. It DOES end with a linebreak. This is explicitly typed plain ASCII text. It DOES end with a linebreak."
+ },
+ "mime4j/multipartemptypart.msg": {
+  "reason": "The only part is empty. Python returns the epilogue, which RFC 2046 says must be ignored.",
+  "body": ""
+ },
+ "mime4j/mimetools_double-bound.msg": {
+  "reason": "Doubled boundaries create empty parts; the real content is the text/html parts (as the file's own comments say). Python returns the first, empty, part.",
+  "body": "<p>This message contains double boundaries all over the place. We want to make sure that bad things don't happen.",
+  "body_kind": "html"
+ }
+}

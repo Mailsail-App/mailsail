@@ -35,7 +35,7 @@ COPY --from=build --chown=65532:65532 /out/secrets /secrets
 ENV MAILSAIL_HTTP_ADDR=:8080 \
     MAILSAIL_STORAGE_KIND=local \
     MAILSAIL_STORAGE_LOCAL_PATH=/data/blobs
-EXPOSE 8080
+EXPOSE 8080 2525
 USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/mailsail"]
 CMD ["serve"]

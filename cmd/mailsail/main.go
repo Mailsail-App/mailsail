@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/base64"
 	"errors"
 	"flag"
@@ -20,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/emersion/go-smtp"
 	"github.com/riverqueue/river"
 
 	"github.com/mailsail-app/mailsail/internal/api"
@@ -28,6 +30,10 @@ import (
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/mail/inbound"
+	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
+	"github.com/mailsail-app/mailsail/internal/mail/reader"
+	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/queue"
 	"github.com/mailsail-app/mailsail/internal/secretbox"
@@ -163,17 +169,45 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	mailboxes := directory.New(dbStore)
 
 	reg := obs.NewRegistry()
+	inboundMetrics := inbound.NewMetrics(reg)
+	receiver := inbound.New(dbStore, store, msgauth.New(net.DefaultResolver), inboundMetrics, logger)
+	relays := relay.New(dbStore, box, receiver, inboundMetrics, cfg.PublicURL, logger)
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){
 			func(w *river.Workers) { river.AddWorker(w, &domain.Worker{Service: domains}) },
+			receiver.Register,
 		},
 		Periodic: []*river.PeriodicJob{domain.Periodic()},
 	})
 	if err != nil {
 		return err
 	}
+	receiver.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
 		return fmt.Errorf("start queue: %w", err)
+	}
+
+	var smtpSrv *smtp.Server
+	if cfg.SMTP.Addr != "" {
+		smtpCfg := inbound.SMTPConfig{Addr: cfg.SMTP.Addr, Hostname: cfg.SMTP.Hostname}
+		if cfg.SMTP.TLSCertFile != "" {
+			cert, err := tls.LoadX509KeyPair(cfg.SMTP.TLSCertFile, cfg.SMTP.TLSKeyFile)
+			if err != nil {
+				return fmt.Errorf("load SMTP TLS certificate: %w", err)
+			}
+			smtpCfg.TLS = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
+		}
+		smtpSrv = receiver.NewSMTPServer(smtpCfg)
+		smtpLn, err := net.Listen("tcp", cfg.SMTP.Addr)
+		if err != nil {
+			return fmt.Errorf("listen on %s: %w", cfg.SMTP.Addr, err)
+		}
+		go func() {
+			if err := smtpSrv.Serve(smtpLn); err != nil && !errors.Is(err, smtp.ErrServerClosed) {
+				logger.Error("smtp server", "error", err)
+			}
+		}()
+		logger.InfoContext(ctx, "smtp receiving", "addr", smtpLn.Addr().String(), "hostname", cfg.SMTP.Hostname, "starttls", smtpCfg.TLS != nil)
 	}
 	go purgeSessions(ctx, authSvc, logger)
 
@@ -190,6 +224,8 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Tenants:        tenants,
 		Domains:        domains,
 		Directory:      mailboxes,
+		Reader:         reader.New(dbStore, store),
+		Relays:         relays,
 	}
 	if web, ok := webui.FS(); ok {
 		deps.Web = web
@@ -225,6 +261,11 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	defer cancel()
 	if serr := srv.Shutdown(shutdownCtx); serr != nil {
 		logger.Warn("http shutdown", "error", serr)
+	}
+	if smtpSrv != nil {
+		if serr := smtpSrv.Shutdown(shutdownCtx); serr != nil {
+			logger.Warn("smtp shutdown", "error", serr)
+		}
 	}
 	// Let running jobs finish; anything interrupted is retried on next start.
 	if serr := q.Stop(shutdownCtx); serr != nil {

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/netip"
 	"net/url"
 	"os"
@@ -50,6 +51,18 @@ type Config struct {
 	LogLevel    slog.Level
 	LogFormat   string // "json" or "text"
 	Storage     Storage
+	SMTP        SMTP
+}
+
+// SMTP configures the receiving SMTP server.
+type SMTP struct {
+	// Addr is the listen address; empty when receiving over SMTP is off.
+	Addr string
+	// Hostname is announced in the greeting and Received headers.
+	Hostname string
+	// TLSCertFile and TLSKeyFile enable STARTTLS when both are set.
+	TLSCertFile string
+	TLSKeyFile  string
 }
 
 // Storage selects and configures the object storage backend.
@@ -81,6 +94,12 @@ type file struct {
 	Mail struct {
 		Host string `yaml:"host"`
 	} `yaml:"mail"`
+	SMTP struct {
+		Addr        string `yaml:"addr"`
+		Hostname    string `yaml:"hostname"`
+		TLSCertFile string `yaml:"tls_cert_file"`
+		TLSKeyFile  string `yaml:"tls_key_file"`
+	} `yaml:"smtp"`
 	Database struct {
 		URL string `yaml:"url"`
 	} `yaml:"database"`
@@ -178,6 +197,22 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 			prefix = netip.PrefixFrom(addr, addr.BitLen())
 		}
 		cfg.TrustedProxies = append(cfg.TrustedProxies, prefix)
+	}
+
+	cfg.SMTP.Addr = l.str("MAILSAIL_SMTP_ADDR", "smtp.addr", f.SMTP.Addr, ":2525")
+	switch strings.ToLower(cfg.SMTP.Addr) {
+	case "off", "none", "disabled", "false":
+		cfg.SMTP.Addr = ""
+	default:
+		if _, _, err := net.SplitHostPort(cfg.SMTP.Addr); err != nil {
+			l.fail("MAILSAIL_SMTP_ADDR", "smtp.addr", "must be host:port, :port or off")
+		}
+	}
+	cfg.SMTP.Hostname = strings.ToLower(l.str("MAILSAIL_SMTP_HOSTNAME", "smtp.hostname", f.SMTP.Hostname, cfg.MailHost))
+	cfg.SMTP.TLSCertFile = l.str("MAILSAIL_SMTP_TLS_CERT_FILE", "smtp.tls_cert_file", f.SMTP.TLSCertFile, "")
+	cfg.SMTP.TLSKeyFile = l.str("MAILSAIL_SMTP_TLS_KEY_FILE", "smtp.tls_key_file", f.SMTP.TLSKeyFile, "")
+	if (cfg.SMTP.TLSCertFile == "") != (cfg.SMTP.TLSKeyFile == "") {
+		l.fail("MAILSAIL_SMTP_TLS_CERT_FILE", "smtp.tls_cert_file", "set both the certificate and the key file, or neither")
 	}
 
 	cfg.Storage.Kind = l.oneOf("MAILSAIL_STORAGE_KIND", "storage.kind", f.Storage.Kind, StorageLocal, StorageLocal, StorageS3)

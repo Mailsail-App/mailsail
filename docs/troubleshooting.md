@@ -83,3 +83,43 @@ cannot be activated a second time.
 
 There is no password-reset email yet. Ask another owner or admin to remove
 and re-add the account, or restore from a backup.
+
+## "bind: address already in use" for port 25
+
+Another mail server (often Postfix or Exim) is already listening on port 25.
+Stop it, or set `MAILSAIL_SMTP_PORT` in `.env` to a free port for testing.
+Other servers deliver only to port 25, so for real mail one of the two has
+to give it up.
+
+## Mail sent to my domain never arrives
+
+1. Check the domain under **Admin → Domains**: the MX record must pass.
+2. From another network, check that port 25 is reachable:
+   `nc -vz mx.example.com 25` should print "succeeded" and the greeting
+   should start with `220`. If it times out, your provider or firewall
+   blocks port 25; ask them to open it or receive through a relay.
+3. Check the log for `inbound message accepted` and `inbound message filed`
+   with the sender's address domain. A `550 5.1.1` in the sender's bounce
+   means the address does not exist: create the mailbox or an alias.
+4. Look in the **Junk** folder.
+
+## A message landed in Junk
+
+Its stored authentication results say why: open the message and look at the
+SPF, DKIM and DMARC results. A sender whose domain publishes DMARC `p=reject`
+and whose mail fails DMARC always lands in Junk; usually that means the mail
+was forwarded or the sender's own DNS is wrong.
+
+## Relay webhooks return 401
+
+The signature did not verify. For Resend, re-enter the signing secret of
+the webhook that points at this relay's URL (each webhook has its own). For
+SES, the SNS topic ARN in Mailsail must be exactly the topic the receipt
+rule publishes to. Also check the server clock: signatures older than five
+minutes are refused.
+
+## SES deliveries are missing for large messages
+
+SNS can only carry messages up to 150 KB. Larger ones arrive without
+content; Mailsail logs `relay webhook: SES message dropped` and counts them in `mailsail_inbound_messages_total{source="ses",result="rejected"}`.
+Receiving them through S3 is planned.

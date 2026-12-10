@@ -110,6 +110,8 @@ func TestLoadInvalidValues(t *testing.T) {
 		{"public URL scheme", "MAILSAIL_PUBLIC_URL", "mail.example.com", "must be an http:// or https:// URL"},
 		{"public URL path", "MAILSAIL_PUBLIC_URL", "https://example.com/mail", "without a path"},
 		{"trusted proxies", "MAILSAIL_TRUSTED_PROXIES", "10.0.0.0/8, not-an-ip", "comma-separated list of IP addresses"},
+		{"smtp addr", "MAILSAIL_SMTP_ADDR", "2525", "must be host:port"},
+		{"smtp tls half", "MAILSAIL_SMTP_TLS_CERT_FILE", "/tls/cert.pem", "set both the certificate and the key file"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -264,5 +266,27 @@ func TestLoadPublicURLAndProxies(t *testing.T) {
 	env["MAILSAIL_MAIL_HOST"] = "MX.Example.com"
 	if cfg, err = Load(envOf(env), ""); err != nil || cfg.MailHost != "mx.example.com" {
 		t.Errorf("mail host = %q, %v", cfg.MailHost, err)
+	}
+}
+
+func TestLoadSMTP(t *testing.T) {
+	env := minimalEnv()
+	env["MAILSAIL_PUBLIC_URL"] = "https://Mail.Example.com"
+	cfg, err := Load(envOf(env), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SMTP.Addr != ":2525" || cfg.SMTP.Hostname != "mail.example.com" || cfg.SMTP.TLSCertFile != "" {
+		t.Errorf("defaults: %+v", cfg.SMTP)
+	}
+	env["MAILSAIL_SMTP_ADDR"] = "off"
+	env["MAILSAIL_SMTP_HOSTNAME"] = "MX1.Example.com"
+	env["MAILSAIL_SMTP_TLS_CERT_FILE"] = "/tls/cert.pem"
+	env["MAILSAIL_SMTP_TLS_KEY_FILE"] = "/tls/key.pem"
+	if cfg, err = Load(envOf(env), ""); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SMTP.Addr != "" || cfg.SMTP.Hostname != "mx1.example.com" || cfg.SMTP.TLSKeyFile != "/tls/key.pem" {
+		t.Errorf("overrides: %+v", cfg.SMTP)
 	}
 }

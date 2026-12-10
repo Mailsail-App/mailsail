@@ -1,0 +1,1602 @@
+{
+ "cpython/msg_01.txt": {
+  "body": "\nHi,\n\nDo you like this message?\n\n-Me\n",
+  "body_kind": "plain",
+  "subject": "This is a test message"
+ },
+ "cpython/msg_02.txt": {
+  "body": "Send Ppp mailing list submissions to\n\tppp@zzz.org\n\nTo subscribe or unsubscribe via the World Wide Web, visit\n\thttp://www.zzz.org/mailman/listinfo/ppp\nor, via email, send a message with subject or body 'help' to\n\tppp-request@zzz.org\n\nYou can reach the person managing the list at\n\tppp-admin@zzz.org\n\nWhen replying, please edit your Subject line so it is more specific\nthan \"Re: Contents of Ppp digest...\"\n\n",
+  "body_kind": "plain",
+  "subject": "Ppp digest, Vol 1 #2 - 5 msgs"
+ },
+ "cpython/msg_03.txt": {
+  "body": "\nHi,\n\nDo you like this message?\n\n-Me\n",
+  "body_kind": "plain",
+  "subject": "This is a test message"
+ },
+ "cpython/msg_04.txt": {
+  "body": "a simple kind of mirror\nto reflect upon our own\n",
+  "body_kind": "plain",
+  "subject": "a simple multipart"
+ },
+ "cpython/msg_05.txt": {
+  "body": "Yadda yadda yadda\n",
+  "body_kind": "plain",
+  "subject": "bar"
+ },
+ "cpython/msg_06.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": "forwarded message from Barry A. Warsaw"
+ },
+ "cpython/msg_07.txt": {
+  "body": "Hi there,\n\nThis is the dingus fish.\n",
+  "body_kind": "plain",
+  "subject": "Here is your dingus fish"
+ },
+ "cpython/msg_08.txt": {
+  "body": "",
+  "body_kind": "plain",
+  "subject": "Lyrics"
+ },
+ "cpython/msg_09.txt": {
+  "body": "",
+  "body_kind": "plain",
+  "subject": "Lyrics"
+ },
+ "cpython/msg_10.txt": {
+  "body": "This is a 7bit encoded message.\n",
+  "body_kind": "plain",
+  "subject": "Lyrics"
+ },
+ "cpython/msg_11.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": "The enclosing message"
+ },
+ "cpython/msg_12.txt": {
+  "body": "",
+  "body_kind": "plain",
+  "subject": "Lyrics"
+ },
+ "cpython/msg_12a.txt": {
+  "body": "",
+  "body_kind": "plain",
+  "subject": "Lyrics"
+ },
+ "cpython/msg_13.txt": {
+  "body": "A text/plain part\n",
+  "body_kind": "plain",
+  "subject": "Here is your dingus fish"
+ },
+ "cpython/msg_14.txt": {
+  "body": "\nHi,\n\nI'm sorry but I'm using a drainbread ISP, which although big and\nwealthy can't seem to generate standard compliant email. :(\n\nThis message has a Content-Type: header with no subtype.  I hope you\ncan still read it.\n\n-Me\n",
+  "body_kind": "plain",
+  "subject": "This is a test message"
+ },
+ "cpython/msg_15.txt": {
+  "body": "Some removed test. \n",
+  "body_kind": "plain",
+  "subject": "XX"
+ },
+ "cpython/msg_16.txt": {
+  "body": "This report relates to a message you sent with the following header fields:\n\n  Message-id: <002001c144a6$8752e060$56104586@oxy.edu>\n  Date: Sun, 23 Sep 2001 20:10:55 -0700\n  From: \"Ian T. Henry\" <henryi@oxy.edu>\n  To: SoCal Raves <scr@socal-raves.org>\n  Subject: [scr] yeah for Ians!!\n\nYour message cannot be delivered to the following recipients:\n\n  Recipient address: jangel1@cougar.noc.ucla.edu\n  Reason: recipient reached disk quota\n\n",
+  "body_kind": "plain",
+  "subject": "Delivery Notification: Delivery has failed"
+ },
+ "cpython/msg_17.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": "Here is your dingus fish"
+ },
+ "cpython/msg_18.txt": {
+  "body": "",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "cpython/msg_19.txt": {
+  "body": "Send Ppp mailing list submissions to\n\tppp@zzz.org\n\nTo subscribe or unsubscribe via the World Wide Web, visit\n\thttp://www.zzz.org/mailman/listinfo/ppp\nor, via email, send a message with subject or body 'help' to\n\tppp-request@zzz.org\n\nYou can reach the person managing the list at\n\tppp-admin@zzz.org\n\nWhen replying, please edit your Subject line so it is more specific\nthan \"Re: Contents of Ppp digest...\"\n\nToday's Topics:\n\n   1. testing #1 (Barry A. Warsaw)\n   2. testing #2 (Barry A. Warsaw)\n   3. testing #3 (Barry A. Warsaw)\n   4. testing #4 (Barry A. Warsaw)\n   5. testing #5 (Barry A. Warsaw)\n\nhello\n\n\nhello\n\n\nhello\n\n\nhello\n\n\nhello\n\n\n\n_______________________________________________\nPpp mailing list\nPpp@zzz.org\nhttp://www.zzz.org/mailman/listinfo/ppp\n\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "cpython/msg_20.txt": {
+  "body": "\nHi,\n\nDo you like this message?\n\n-Me\n",
+  "body_kind": "plain",
+  "subject": "This is a test message"
+ },
+ "cpython/msg_21.txt": {
+  "body": "One",
+  "body_kind": "plain",
+  "subject": "Test"
+ },
+ "cpython/msg_22.txt": {
+  "body": "Text text text.",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "cpython/msg_23.txt": {
+  "body": "A message part",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "cpython/msg_24.txt": {
+  "body": "",
+  "body_kind": "plain",
+  "subject": "A subject"
+ },
+ "cpython/msg_25.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": "Returned mail: Too many hops 19 (17 max): from <linuxuser-admin@www.linux.org.uk> via [199.164.235.226], to <scoffman@wellpartner.com>"
+ },
+ "cpython/msg_26.txt": {
+  "body": "Simple email with attachment.\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "IMAP file test"
+ },
+ "cpython/msg_27.txt": {
+  "body": "test\n",
+  "body_kind": "plain",
+  "subject": "bug demonstration\t12345678911234567892123456789312345678941234567895123456789612345678971234567898112345678911234567892123456789112345678911234567892123456789\tmore text"
+ },
+ "cpython/msg_28.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": ""
+ },
+ "cpython/msg_29.txt": {
+  "body": "\nHi,\n\nDo you like this message?\n\n-Me\n",
+  "body_kind": "plain",
+  "subject": "This is a test message"
+ },
+ "cpython/msg_30.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": ""
+ },
+ "cpython/msg_31.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": ""
+ },
+ "cpython/msg_32.txt": {
+  "body": "Some message.\n",
+  "body_kind": "plain",
+  "subject": "Re: Limiting Perl CPU Utilization..."
+ },
+ "cpython/msg_33.txt": {
+  "body": "part 1\n",
+  "body_kind": "plain",
+  "subject": "Re: Limiting Perl CPU Utilization..."
+ },
+ "cpython/msg_34.txt": {
+  "body": "\nThis is a text plain part that is counter to recommended practice in\nRFC 2046, $5.1.5, but is not illegal\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "cpython/msg_35.txt": {
+  "body": "counter to RFC 5322, there's no separating newline here\n",
+  "body_kind": "plain",
+  "subject": "here's something interesting"
+ },
+ "cpython/msg_36.txt": {
+  "body": "Blah blah blah\n",
+  "body_kind": "plain",
+  "subject": "I-D ACTION:draft-ietf-mboned-mix-00.txt"
+ },
+ "cpython/msg_37.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": ""
+ },
+ "cpython/msg_38.txt": {
+  "body": "\nUnlike the test test_nested-multiples-with-internal-boundary, this\npiece of text not only contains the outer boundary tags ",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "cpython/msg_39.txt": {
+  "body": "--\nIt's never too late to have a happy childhood.\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "cpython/msg_40.txt": {
+  "body": "----961284236552522269\nContent-Type: text/html;\nContent-Transfer-Encoding: 7Bit\n\n<html></html>\n\n----961284236552522269--\n",
+  "body_kind": "html",
+  "subject": ""
+ },
+ "cpython/msg_41.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": "64423"
+ },
+ "cpython/msg_42.txt": {
+  "body": "Stuff\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "cpython/msg_43.txt": {
+  "body": "BANNED FILENAME ALERT\n\nYour message to: xxxxxxx@dot.ca.gov, xxxxxxxxxxxxx@dot.ca.gov, xxxxxxxxxx@dot.ca.gov, xxxxxxxx@dot.ca.gov, xxxxxxxxxx@dot.ca.gov, xxxxxx@dot.ca.gov, xxxxxxxxxx@dot.ca.gov, xxxxxx@dot.ca.gov, xxxxxx@dot.ca.gov, xxxxxxxxxxxxxxxx@dot.ca.gov, xxxxxxxxxxx@dot.ca.gov, xxxxxxxxxx@dot.ca.gov, xxxxxxxxxx@dot.ca.gov, xxxxxxxxxxxx@dot.ca.gov, xxxxxxxxxxxx@dot.ca.gov, xxxxxxx@dot.ca.gov, xxxxxxxxx@dot.ca.gov, xxxxxxxxxx@dot.ca.gov, xxxxxx@dot.ca.gov, xxx@dot.ca.gov, xxxxxxx@dot.ca.gov, xxxxxxx@dot.ca.gov, xxxxxxxxxxxxxxx@dot.ca.gov, xxxxxxxxxx@dot.ca.gov, xxxxxxx@dot.ca.gov, xxx@dot.ca.gov, xxxxxxxx@dot.ca.gov, xxxxxxxxxxxxx@dot.ca.gov, xxxxxxxxxxxxx@dot.ca.gov, xxxxxxxxxxx@dot.ca.gov, xxxxxxxxx@dot.ca.gov, xxxxxxxxxx@dot.ca.gov, xxxxxxxxxxxx@dot.ca.gov, xxxxxxx@dot.ca.gov, xxxxxxxxxxxxxxx@dot.ca.gov, xxxxxxxxxxxxx@dot.ca.gov, xxxx@dot.ca.gov, xxxxxxxx@dot.ca.gov, xxxxxxxxxx@dot.ca.gov, xxxxxxxxxxxxxxxxxx@dot.ca.gov\nwas blocked by our Spam Firewall. The email you sent with the following subject has NOT BEEN DELIVERED:\n\nSubject: Delivery_failure_notice\n\nAn attachment in that mail was of a file type that the Spam Firewall is set to block.\n\n\n",
+  "body_kind": "plain",
+  "subject": "Banned file: auto__mail.python.bat in mail from you"
+ },
+ "cpython/msg_44.txt": {
+  "body": "a simple kind of mirror\nto reflect upon our own\n",
+  "body_kind": "plain",
+  "subject": "a simple multipart"
+ },
+ "cpython/msg_45.txt": {
+  "body": "This is the signed contents.\n",
+  "body_kind": "plain",
+  "subject": "test"
+ },
+ "cpython/msg_46.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": "GroupwiseForwardingTest"
+ },
+ "cpython/msg_47.txt": {
+  "body": "bar\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mikel-mail/attachment_emails_attachment_content_disposition.eml": {
+  "body": "This is the first part.\r\n",
+  "body_kind": "plain",
+  "subject": "testing"
+ },
+ "mikel-mail/attachment_emails_attachment_content_location.eml": {
+  "body": "This is the first part.\r\n",
+  "body_kind": "plain",
+  "subject": "testing"
+ },
+ "mikel-mail/attachment_emails_attachment_message_rfc822.eml": {
+  "body": "This is the first part.\r\n",
+  "body_kind": "plain",
+  "subject": "testing"
+ },
+ "mikel-mail/attachment_emails_attachment_message_rfc822_inline_image.eml": {
+  "body": "<html><body><img src=\"cid:emedfeb92f-a786-4718-a446-98db8afb53fb@kronos\" /></body></html> \r\n",
+  "body_kind": "html",
+  "subject": "test"
+ },
+ "mikel-mail/attachment_emails_attachment_nonascii_filename.eml": {
+  "body": "This is the first part.\r\n",
+  "body_kind": "plain",
+  "subject": "testing"
+ },
+ "mikel-mail/attachment_emails_attachment_only_email.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": "this message JUST contains an attachment"
+ },
+ "mikel-mail/attachment_emails_attachment_pdf.eml": {
+  "body": "Just attaching another PDF, here, to see what the message looks like,\r\nand to see if I can figure out what is going wrong here.\r\n",
+  "body_kind": "plain",
+  "subject": "Another PDF with 🎉 Unicode chars in it 🍿"
+ },
+ "mikel-mail/attachment_emails_attachment_pdf_lf.eml": {
+  "body": "Just attaching another PDF, here, to see what the message looks like,\nand to see if I can figure out what is going wrong here.\n",
+  "body_kind": "plain",
+  "subject": "Another PDF with 🎉 Unicode chars in it 🍿"
+ },
+ "mikel-mail/attachment_emails_attachment_pdf_non_ascii.eml": {
+  "body": "Just attaching another PDF, here, to see what the message looks like,\r\nand to see if I can figure out what is going wrong here.    Ã\r\n",
+  "body_kind": "plain",
+  "subject": "Another PDF with 🎉 Unicode chars in it 🍿"
+ },
+ "mikel-mail/attachment_emails_attachment_pdf_non_ascii_lf.eml": {
+  "body": "Just attaching another PDF, here, to see what the message looks like,\nand to see if I can figure out what is going wrong here.    Ã\n",
+  "body_kind": "plain",
+  "subject": "Another PDF with 🎉 Unicode chars in it 🍿"
+ },
+ "mikel-mail/attachment_emails_attachment_with_base64_encoded_name.eml": {
+  "body": "We should not include these files or vcards as attachments.\n\n---------- Forwarded message ----------\nFrom: xxxxx xxxxxx <xxxxxxxx@xxx.com>\nDate: May 8, 2005 1:17 PM\nSubject: Signed email causes file attachments\nTo: xxxxxxx@xxxxxxxxxx.com\n\n\nHi,\n\nTest attachments with Base64 encoded filename.\n\n",
+  "body_kind": "plain",
+  "subject": "Fwd: Signed email causes file attachments"
+ },
+ "mikel-mail/attachment_emails_attachment_with_encoded_name.eml": {
+  "body": "We should not include these files or vcards as attachments.\r\n\r\n---------- Forwarded message ----------\r\nFrom: xxxxx xxxxxx <xxxxxxxx@xxx.com>\r\nDate: May 8, 2005 1:17 PM\r\nSubject: Signed email causes file attachments\r\nTo: xxxxxxx@xxxxxxxxxx.com\r\n\r\n\r\nHi,\r\n\r\nTest attachments oddly encoded with japanese charset.\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "Fwd: Signed email causes file attachments"
+ },
+ "mikel-mail/attachment_emails_attachment_with_quoted_filename.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": "Eelanalüüsi päring"
+ },
+ "mikel-mail/attachment_emails_attachment_with_unquoted_name.eml": {
+  "body": "This is the first part.\r\n",
+  "body_kind": "plain",
+  "subject": "testing"
+ },
+ "mikel-mail/error_emails_bad_date_header.eml": {
+  "body": "",
+  "body_kind": "html",
+  "subject": "You may_be Eligible for Legitimate_Cash from_GovAgencies! "
+ },
+ "mikel-mail/error_emails_bad_date_header2.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": "40% OFF holiday patterns and fabric!"
+ },
+ "mikel-mail/error_emails_bad_encoded_subject.eml": {
+  "body": "TEST\r\n",
+  "body_kind": "plain",
+  "subject": "TEST"
+ },
+ "mikel-mail/error_emails_bad_subject.eml": {
+  "body": "You have a survey waiting!\r\n\r\n\r\nTo take the survey:\r\n\r\n\r\n==================================================================\r\nPlease do not reply to this email, as we do not process emails sent to this address. To view FAQ's or to contact us, please go to our http://www.mysurvey.com/index.cfm?action=Main.lobbyGeneral&MyContent=contact page. \r\n==================================================================   \r\nYou received this email because you (or someone in your household) registered to be a MySurvey.com member. Being a MySurvey.com member means receiving periodic email invitations to give your opinions via e-surveys as well as being eligible for special projects and product tests. If you wish to be removed from the MySurvey.com panel, please click here to http://www.mysurvey.com/index.cfm?action=Main.lobbyGeneral&myContent=unsubscribes.\r\n==================================================================\r\n",
+  "body_kind": "plain",
+  "subject": "MySurvey.com:  You have a survey waiting!  91123105 "
+ },
+ "mikel-mail/error_emails_cant_parse_from.eml": {
+  "body": "From one solid piece of aluminum comes a MacBook Pro that's thin and light, beautifully streamlined, and durable.\r\n",
+  "body_kind": "plain",
+  "subject": "Meet the new MacBook Pro family. Now includes 13-inch."
+ },
+ "mikel-mail/error_emails_content_transfer_encoding_7-bit.eml": {
+  "body": "DISCOVERÃ CARD <http://discover.qrs1.net/s/r?l=5893&m=101BN3c3ce68600277550d>\t  News Online <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/newsonline_head.gif> January 2002 <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/jan2002_head.gif>\t DISCOVER <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/card-clasplat1_head.gif>\t\r\nlog in to the Account Center <http://discover.qrs1.net/s/r?l=5896&m=101BN3c3ce68600277550d>Internet ShopCenter(SM) <http://discover.qrs1.net/s/r?l=5900&m=101BN3c3ce68600277550d>\t \r\n In This Edition: <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/thised_head.gif>\t    <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/bullet_gold_ds.gif>Be Charitable\t     <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/bullet_gold_ds.gif>Get Organized\t     <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/bullet_gold_ds.gif>Manage Your Finances Better\t \r\n    <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/bullet_gold_ds.gif>Protect Yourself\t     <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/bullet_gold_ds.gif>Save More Money \t \r\n\t\r\n  <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/blankdot.gif>\t\r\n DISCOVERÃ <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/card-clasplat2_head.gif>\t\r\n\r\n  <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/0102-sc-offright.gif>\r\n\r\nIt's a new year and time for new beginnings. Let us help you out with some possible resolutions. Be sure to read on!\r\n\t\r\n  <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/orange-hr_body.gif>\r\n Be Charitable <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/0102-be-charitable.gif>\r\n$1 Million Donated to the Families of Freedom Scholarship FundÃ´\r\n\r\nWe're happy to announce that the second $1 million for the Discover Card Relief Efforts program, has been donated to the Families of Freedom Scholarship Fund*.\r\n\r\nFamilies of Freedom Scholarship Fund(TM) <http://discover.qrs1.net/s/r?l=5894&m=101BN3c3ce68600277550d>The Fund will benefit children and spouses of airplane crew and passengers, World Trade Center and Pentagon employees and visitors, as well as firefighters, emergency medical and law enforcement personnel affected by the attacks of September 11th.\r\n\r\nThanks to you, we're making quick progress toward our goal of $5 million to help America's relief efforts by doing what you do everyday -- using your Discover Card.\r\n\r\nLearn more <http://discover.qrs1.net/s/r?l=5902&m=101BN3c3ce68600277550d> about the Discover Card Donation Program.\r\n\r\nTo make a personal donation to the Families of Freedom Scholarship Fund, visit www.familiesoffreedom.org <http://discover.qrs1.net/s/r?l=5894&m=101BN3c3ce68600277550d>.\r\n\r\n\r\nReturn to TOP\r\n  <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/orange-hr_body.gif>\r\n Get Organized <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/0102-get-organized.gif>\r\nFour More Ways to Manage your Account... \r\n\t\r\nDiscover Interactive <http://discover.qrs1.net/s/r?l=5898&m=101BN3c3ce68600277550d> With the Discover Inter@ctive e-mail reminders, it's easier than ever to manage your DiscoverÃ Card Account. In addition to the Discover Inter@ctive e-mail reminders already offered -- there are now four new convenient options that will notify you when: \r\n\r\nA Balance Transfer has Posted\r\nA Merchant Refund or Credit has Posted\r\nA Purchase Exceeds a Specified Amount (set by you)\r\nThe Account Balance Exceeds a Specified Amount (set by you)\r\n\r\nTo view a sample e-mail or to sign up for these new Discover Inter@ctive e-mails, click here <http://discover.qrs1.net/s/r?l=5898&m=101BN3c3ce68600277550d> today, and start enjoying the benefits right away. \r\n\r\n\r\nReturn to TOP\r\n  <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/orange-hr_body.gif>\r\n <http://discover.qrs1.net/s/r?l=5903&m=101BN3c3ce68600277550d> Manage Your Finances Better <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/0102-manage-finances.gif>\r\nTRANSFER A BALANCE ONLINE <http://discover.qrs1.net/s/r?l=5903&m=101BN3c3ce68600277550d> Consolidate Your Holiday Balances and Save! \r\n\r\nAre all those holiday credit balances too much to keep up with? We can make it easier and help you save money! Just transfer those high-rate holiday balances to your Discover Card and get a special balance transfer rate! We can even send you an e-mail when your Balance Transfer has posted to your Discover Card account.\r\n\r\nTransfer a Balance or Learn more <http://discover.qrs1.net/s/r?l=5903&m=101BN3c3ce68600277550d>. \r\n\r\nReturn to TOP\r\n  <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/orange-hr_body.gif>\r\n Protect Yourself <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/0102-protect-yourself.gif>\r\nKNOW FRAUD(TM) <http://discover.qrs1.net/s/r?l=5901&m=101BN3c3ce68600277550d> Know Fraud and Keep Your Identity Safe \r\n\r\nDiscover Card is a proud participant in the Know FraudÃ´ campaign, a national initiative led by the Federal Government to prevent identity theft. Learn easy ways to protect your identity, how identity thieves work and more.\r\n\r\nGet informed! <http://discover.qrs1.net/s/r?l=5892&m=101BN3c3ce68600277550d>\r\n\r\nReturn to TOP\r\n  <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/orange-hr_body.gif>\r\n Save More Money <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/0102-save-money.gif>\r\nStrunk and White <http://discover.qrs1.net/s/r?l=5899&m=101BN3c3ce68600277550d> Get a special Cashback Bonus award \r\n\r\nBarnes & Noble.com <http://discover.qrs1.net/s/r?l=5899&m=101BN3c3ce68600277550d> Get a 7% Cashback BonusÃ award** when you use your Discover Card to buy anything from Barnes & Noble.com. Plus, get FREE SHIPPING when you purchase two or more items in a single order.\r\n\r\nHurry and stock up on all books, textbooks, movies, posters, music and more, only at Barnes & Noble.com <http://discover.qrs1.net/s/r?l=5899&m=101BN3c3ce68600277550d>. \r\n\r\nReturn to TOP\r\n  <http://a948.g.akamai.net/7/948/166/01/discover.qrs1.net/images/orange-hr_body.gif>\r\nIMPORTANT INFORMATION\r\n\r\nPLEASE DO NOT REPLY TO THIS E-MAIL\r\n\r\nThis e-mail was sent to: emclaug@enron.com\r\n\r\nYou are receiving this e-mail because you are a registered Discover Card Account Center user and have subscribed to receive e-mail newsletters from Discover Card.\r\n\r\nTo unsubscribe click here <http://discover.qrs1.net/s/r?l=5891&m=101BN3c3ce68600277550d>, log in to the Account Center, and change your settings.\r\n\r\nTo update your e-mail address, or change your Account Center preferences, click here <http://discover.qrs1.net/s/r?l=5891&m=101BN3c3ce68600277550d> and log in.\r\n\r\nIf you have questions about your Account, please e-mail us through Secure Messages <http://discover.qrs1.net/s/r?l=5897&m=101BN3c3ce68600277550d> and we will be happy to assist you.\r\n\r\nDiscover Card takes your online security seriously. Enjoy 100% Fraud Protection <http://discover.qrs1.net/s/r?l=5904&m=101BN3c3ce68600277550d> against unauthorized transactions whenever you use your Discover Card, online or off. So, you can rest easy when you use your Discover Card.\r\n\r\nWe respect your privacy. To view our privacy policy online, visit Discovercard.com <http://discover.qrs1.net/s/r?l=5895&m=101BN3c3ce68600277550d>\r\n\r\n* Discover Financial Services is not associated with CSFA. Citizens' Scholarship Foundation of America, Families of Freedom Scholarship Fund and all associated logos are trademarks of Citizens' Scholarship Foundation of America.\r\n\r\n** Special Cashback Bonus award Terms and Conditions:\r\nFor Cardmembers who participate in the Cashback Bonus program. This special Cashback Bonus award is separate from your annual Cashback Bonus award you may receive from Discover Card, and is not part of the Discover Card Cashback Bonus award calculation method. If, as of the date we determine whether you meet the terms of this offer, your Account is closed or delinquent, you will not receive this special Cashback Bonus award. Please allow 6 to 8 weeks for your special Cashback Bonus award to be credited to your Discover Card Account. Offer not transferable.\r\n\r\nÂ©2002 Discover Bank. Member FDIC.\r\n\t\r\n  <http://discover.qrs1.net/images/dot.gif?msgid=101BN3c3ce68600277550d>\r\n",
+  "body_kind": "plain",
+  "subject": "Discover(R) Card News Online - January 2002"
+ },
+ "mikel-mail/error_emails_content_transfer_encoding_empty.eml": {
+  "body": null,
+  "body_kind": "html",
+  "subject": "4d8119¡@(¤j¸ÉªwÄÑ±M½æ) ¤j®a»¡­^»y ¨C¤éÅ¥MP3 (2004¦~6¤ë¥÷) ÁcÅé¤¤¤å¥úºÐª© (­^»y±Ð¾Ç)¡@8afb90"
+ },
+ "mikel-mail/error_emails_content_transfer_encoding_plain.eml": {
+  "body": null,
+  "body_kind": "plain",
+  "subject": "bookkeeping Get in on IGTS asap."
+ },
+ "mikel-mail/error_emails_content_transfer_encoding_qp_with_space.eml": {
+  "body": "If you're in need of a good RX site for online purchases, we are your answer.\r\n\r\nWith Tens of Thousands of happy customers who saved huge, you can't go wrong.\r\n\r\nhttp://magyar8stator.com/26 Lots More Info Here\r\n\r\nAbove URL is for more info & if you are interested.",
+  "body_kind": "plain",
+  "subject": "Low or High Blood Pressure? We can help."
+ },
+ "mikel-mail/error_emails_content_transfer_encoding_spam.eml": {
+  "body": "middagh  oldusercompare\r\nothermachine  one-twist  natascha mz05 ntsoft  netvladi.Pimenovr\r\n\r\n\r\nWe supply high quality medications vladi.Pimenovy mail order at very competitive prices\r\nand provide a professional, convenient and affordavladi.Pimenovle means of purchasing\r\nyour presc_ription medicines online\r\nDepresion-an\"xiety, Antivladi.Pimenoviotic, Wt Loss, Women's Health, Mus-cle Relaxants,\r\nSleeping Aids, Allergies and Paain Relief. Your tastes will vladi.Pimenove met here with\r\n600 medications \r\nHscearpomh http://fi.com.adherentgood.com/?2NX1q/vladi.Pimenoviayimh\r\n\r\n\r\nmore people are using it for quicker rx refill\r\n\r\n\r\nWhen you're not with me?Well darling Im telling you now\r\nIm no good without you anyhowAnd have I told you lately that I love you\r\n\r\nOr you and I, If I only had wings of a little angel\r\n\r\n\r\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mikel-mail/error_emails_content_transfer_encoding_text-html.eml": {
+  "body": "Hello,<p>\r\n\r\nYou have qualified for the lowest rate in years.<br>\r\nYou could get over $400,000 for as little as $500 a month.<br>\r\nLow rates are fixed no matter what.<p>\r\n\r\nPlease visit the link below to verify your information:<br>\r\n<a href=\"http://www.lenxzc.com/index2.php?refid=malx\">Approval Form</a><p>\r\n\r\nBest Regards,<br>\r\nchianfong cuthbert, Account Manager<br>\r\nReynolds Associates, LLC<p>\r\n<p>\r\n--------------------<br>\r\nif you received this in error: <a href=\"http://www.lenxzc.com/r.php\">re-m0-ve</a>\r\n",
+  "body_kind": "html",
+  "subject": "Re: We will help you refinance your home."
+ },
+ "mikel-mail/error_emails_content_transfer_encoding_with_8bits.eml": {
+  "body": "<html>\r\n<head>\r\n<meta name=\"description\" content=\"The Computer Products Superstore. Supplying the world since 1984 with guaranteed lowest prices, huge inventory, easy ordering, and super fast service.\">\r\n<title>PROVANTAGE.COM : The Original Advantage</title>\r\n<style><!--\r\nA:visited{color:#000066};A:link{color:#0000CC};\r\n//--></style>\r\n</head>\r\n<body marginheight=\"0\" marginwidth=\"0\" topmargin=\"0\" leftmargin=\"0\" rightmargin=\"0\" bgcolor=\"#FFFFFF\" text=\"#000000\" link=\"#0000CC\" vlink=\"#000066\" alink=\"#FF0000\">\r\n<div align=\"center\">\r\n  <center>\r\n<table width=600><tr><td align=right width=100%>\r\n      <p align=\"center\"><map name=\"FPMap0\">\r\n      <area href=\"http://www.provantage.com\" shape=\"rect\" coords=\"437, 3, 589, 43\"></map><img border=\"0\" src=\"http://www.provantage.com/groupwork.jpg\" width=\"600\" height=\"149\" usemap=\"#FPMap0\"></p>\r\n    </td></tr></table>\r\n  </center>\r\n</div>\r\n<div align=\"center\">\r\n<table width=600 border=0 cellspacing=0 cellpadding=0>\r\n<tr><td cellpadding=0 cellspacing=0 align=left>\r\n<table border=\"0\" width=\"100%\">\r\n  <tr>\r\n    <td width=\"100%\">\r\n      <table border=\"0\" width=\"100%\">\r\n        <tr>\r\n          <td width=\"100%\" colspan=\"2\">\r\n            <hr color=\"#000000\" size=\"1\">\r\n          </td>\r\n        </tr>\r\n        <tr>\r\n          <td width=\"67%\"><b><font face=\"verdana,arial,helvetica\" size=\"1\">\r\n          <!--webbot\r\n            bot=\"Timestamp\" S-Type=\"EDITED\" S-Format=\"%B %d, %Y\" startspan -->December 04, 2001<!--webbot\r\n            bot=\"Timestamp\" endspan i-checksum=\"39475\" -->\r\n            </font></b></td>\r\n          <td width=\"33%\">\r\n            <p align=\"right\"><font face=\"verdana,arial,helvetica\" size=\"1\">Can't\r\n            read this email? <a href=\"http://www.provantage.com/scripts/go.dll/e13011_RD/e13011\">Click\r\n            here</a></font></td>\r\n        </tr>\r\n        <tr>\r\n          <td width=\"67%\"><font size=\"1\" face=\"verdana,arial,helvetica\"><b>Issue#:\r\n            </b>e13011</font></td>\r\n          <td width=\"33%\" rowspan=\"2\">\r\n            <p align=\"right\"><font face=\"verdana,arial,helvetica\" size=\"1\">To\r\n            unsubscribe from the&nbsp;<br>\r\n            Original Advantage <a href=\"http://www.provantage.com/unsubscribe.htm\" target=\"_top\">Click\r\n      here<i><br>\r\n            </i></a><i>(Do Not Reply to this email)</i></font></p>\r\n          </td>\r\n        </tr>\r\n        <tr>\r\n          <td width=\"67%\"><font size=\"1\" face=\"verdana,arial,helvetica\"><b><font color=\"#FF0000\">PRO</font>VANTAGE\r\n            Customer:</b> jeff_dasovich@enron.com</font></td>\r\n        </tr>\r\n        <tr>\r\n          <td width=\"100%\" colspan=\"2\">\r\n            <hr color=\"#000000\" size=\"1\">\r\n          </td>\r\n        </tr>\r\n      </table>\r\n    </td>\r\n  </tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</div>\r\n<center>\r\n<table width=600 border=0 cellpadding=8 cellspacing=0>\r\n<tr>\r\n<!VR>\r\n<!EVR>\r\n<td valign=top align=center width=70%>\r\n<center>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr bgcolor=\"#000099\"><td cellpadding=0 cellspacing=0 bgcolor=\"#024003\">\r\n  <div align=\"center\">\r\n    <center>\r\n    <table cellpadding=4 style=\"border-collapse: collapse\" bordercolor=\"#111111\" cellspacing=\"0\"><tr><td>\r\n<b><font face=\"verdana,arial,helvetica\" size=\"4\" color=\"#FFFFFF\">Holiday Gift \r\nIdeas for the Computer Professional!</font></b><font size=\"4\"> </font>\r\n</td></table></center>\r\n  </div>\r\n  </td></tr>\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_1/FP_64790.HTM\"><img src=http://www.provantage.com/HW_64790.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_1/FP_64790.HTM\">11Mbps Wireless Cable/DSL Router</a> <br>By Belkin\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nThe Belkin Wireless Cable/DSL Gateway Router lets you share files and a broadband Internet connection among all your computers-without using cables. It's <nobr><i><small>...<a href=\"http://www.provantage.com/FP_64790.HTM?BELW007\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$201.42    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/BELW007\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_2/FP_63903.HTM\"><img src=http://www.provantage.com/BELV003.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_2/FP_63903.HTM\">Nostromo n45 Dual Analog USB Gamepad</a> <br>By Belkin\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nThe Nostromo n45 USB game pad's advanced ergonomic design, dual analog and USB-compatibility make the n45 innovative PC game pad to hit the market in years. <nobr><i><small>...<a href=\"http://www.provantage.com/FP_63903.HTM?BELV003\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$12.31    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/BELV003\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_3/FP_62272.HTM\"><img src=http://www.provantage.com/MCSW00M.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<i><b><font color=\"#FF0000\">New!</font></b></i><br><br>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_3/FP_62272.HTM\">Plus! for Windows XP</a> <br>By Microsoft\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nPersonalize your computer experience like never before.\r\n<br>Built exclusively to take advantage of the power of Windows XP, MS Plus! delivers exciting <nobr><i><small>...<a href=\"http://www.provantage.com/FP_62272.HTM?MCSW00M\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$33.47    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/MCSW00M\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_4/FP_61943.HTM\"><img src=http://www.provantage.com/HW_61943.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_4/FP_61943.HTM\">iPAQ H3670 Color Pocket PC</a> <br>By Compaq\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nYou want to do more with life? The iPAQ Pocket PC H3670 is designed to ride along on the voyage of life-in your pocket or mounted to your mountain bike. <nobr><i><small>...<a href=\"http://www.provantage.com/FP_61943.HTM?CMPH02J\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$465.50    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/CMPH02J\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_5/FP_56731.HTM\"><img src=http://www.provantage.com/HW_56731.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_5/FP_56731.HTM\">FireWire Hub 6-Port</a> <br>By IOGEAR\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nIOGEAR's FireWire hubs provide 1394a compliant ports that support data transfer rates of 100, 200 and 400 Mbps (megabits per second), and automatically <nobr><i><small>...<a href=\"http://www.provantage.com/FP_56731.HTM?IOGR00T\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$60.09    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/IOGR00T\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_6/FP_43835.HTM\"><img src=http://www.provantage.com/HW_43835.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_6/FP_43835.HTM\">HomeConnect 10/100 Mbps Dual Speed Ethernet 5-Port</a> <br>By 3Com\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nShare an Internet connection among several computers (Your Internet service provider may charge additional fees.). Surf Web sites, send e-mail, download <nobr><i><small>...<a href=\"http://www.provantage.com/FP_43835.HTM?3COO03L\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$41.76    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/3COO03L\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_7/FP_62263.HTM\"><img src=http://www.provantage.com/SW_62263.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<i><b><font color=\"#FF0000\">New!</font></b></i><br><br>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_7/FP_62263.HTM\">Links 2001 Expansion Pack Volume 1</a> <br>By Microsoft\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nJoin PGA Tour pros Mike Weir & Keith Clearwater on 4 new courses designed for Links 2001:<li>The Canyons Course at Bighorn, Thanksgiving Point <nobr><i><small>...<a href=\"http://www.provantage.com/FP_62263.HTM?MSXG008\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$20.93    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/MSXG008\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_8/FP_55249.HTM\"><img src=http://www.provantage.com/HW_55249.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_8/FP_55249.HTM\">Mavica CD1000 Digital Cam 12Bit 2.1 Pixel 3\" CD-R</a> <br>By Sony\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nStart with a high capacity, 156 MB 3\" CD-R plus a high resolution, 2.1 megapixel image sensor. Attach it to a high-powered 52mm 10x optical zoom lens and <nobr><i><small>...<a href=\"http://www.provantage.com/FP_55249.HTM?SNYI01C\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$908.56    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/SNYI01C\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_9/FP_61615.HTM\"><img src=http://www.provantage.com/HW_61615.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_9/FP_61615.HTM\">Wireless Bluetooth PC Card</a> <br>By 3Com\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nPersonal Connections - Instantly \r\n<br>For spontaneous connections between your notebook PC and other Bluetooth devices, as well as \"light\" network <nobr><i><small>...<a href=\"http://www.provantage.com/FP_61615.HTM?3COM36W\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$109.31    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/3COM36W\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_10/FP_20090.HTM\"><img src=http://www.provantage.com/HW_20090.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_10/FP_20090.HTM\">MultiSync LCD1830 18in LCD Flat Panel Display</a> <br>By NEC/Mitsubishi\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nFor users who need superior image quality in a small space, the MultiSync LCD Series monitors deliver bright, sharp screen performance in a slim, lightweight <nobr><i><small>...<a href=\"http://www.provantage.com/FP_20090.HTM?NECL00Y\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$833.05    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/NECL00Y\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_11/FP_60941.HTM\"><img src=http://www.provantage.com/SW_60941.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<i><b><font color=\"#FF0000\">New!</font></b></i><br><br>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_11/FP_60941.HTM\">MechCommander 2</a> <br>By Microsoft\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nTake control of an entire company of the most fearsome military machines in history - BattleMechs!\r\n<br>As a MechCommander, you command a unit of <nobr><i><small>...<a href=\"http://www.provantage.com/FP_60941.HTM?MSXG009\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$24.02    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/MSXG009\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_12/FP_57209.HTM\"><img src=http://www.provantage.com/HW_57209.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_12/FP_57209.HTM\">DSP-500 Digitally-Enhanced USB Gaming/Multimedia</a> <br>By Plantronics\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nPlantronics' DSP-500 digitally-enhanced gaming/multimedia headset with full-range stereo sound. Perfect for multimedia applications such as games, CDs <nobr><i><small>...<a href=\"http://www.provantage.com/FP_57209.HTM?PLAH008\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$78.99    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/PLAH008\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_13/FP_64167.HTM\"><img src=http://www.provantage.com/HW_64167.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_13/FP_64167.HTM\">RipGo! Handheld 4X6 Mini USB CD Burner/MP3 Player</a> <br>By Imation\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nWhether you're a music enthusiast or a mobile business professional, the Imation RipGO! device will satisfy the creative urges of your imagination. Designed <nobr><i><small>...<a href=\"http://www.provantage.com/FP_64167.HTM?3MDS229\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$369.96    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/3MDS229\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_14/FP_61638.HTM\"><img src=http://www.provantage.com/HW_61638.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_14/FP_61638.HTM\">CD-RW Drive 16X/10X/40X USB 2.0 Drive w/USB 2.0</a> <br>By IOGEAR\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nDrive. Unlock the power of the new Hi-Speed USB 2.0. IOGEAR's IMPULSE Drive. Burns at a blazing 16x speed, allowing you to create CDs faster than ever <nobr><i><small>...<a href=\"http://www.provantage.com/FP_61638.HTM?IOGR015\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$188.54    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/IOGR015\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_15/FP_61994.HTM\"><img src=http://www.provantage.com/HW_61994.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_15/FP_61994.HTM\">Spressa CRX175A-A1 Drive 24x/10x/40x Int EIDE</a> <br>By Sony\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nReceive a $30 rebate direct from Sony on SNYC97M purchases between 10/01/01 and 12/31/01. <nobr><i><small>\r\n<a href=\"http://www.provantage.com/FP_61994.HTM?SNYC97M\">... More</a></small></i></nobr><a href=\"http://www.provantage.com/FP_61994.HTM?SNYC97M\">\r\n</a>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$145.46    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/SNYC97M\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n<tr><td width=100%>\r\n<table bgcolor=\"#FFFFFF\" width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td width=100% cellpadding=0 cellspacing=0>\r\n<table width=100% border=0 cellpadding=0 cellspacing=0>\r\n<tr>\r\n<td bgcolor=#FFFFFF cellpadding=0 cellspacing=0>\r\n<table width=100%><tr><td>\r\n<table width=100% border=0 cellpadding=10 cellspacing=0>\r\n<tr>\r\n<td align=center valign=top>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_16/FP_58749.HTM\"><img src=http://www.provantage.com/SNYI02K.GIF  width=80 border=0></a>\r\n</td><td width=100% align=left valign=middle><font size=-1 face=\"verdana,arial,helvetica\"><b>\r\n<a href=\"http://www.provantage.com/scripts/go.dll/e13011_16/FP_58749.HTM\">Digital Voice Recorder w/No Software</a> <br>By Sony\r\n</b></font>\r\n<table width=100% cellpadding=4>\r\n<tr>\r\n<td><font size=-1 face=\"verdana,arial,helvetica\">\r\nFeatures Include<li>World's first memory stick Digital voice recorder <li>Uses removable MS (memory stick) <li>Recording time: 63 min (SP)/131 min <nobr><i><small>...<a href=\"http://www.provantage.com/FP_58749.HTM?SNYI02K\">More</a></small></i></nobr>\r\n</font></td>\r\n</tr>\r\n</table>\r\n</td></tr>\r\n</table>\r\n</td></tr></table>\r\n<table width=100% border=0 cellpadding=2 cellspacing=0><tr>\r\n<td width=100% valign=bottom align=right><font size=-1 face=\"verdana,arial,helvetica\">&nbsp;&nbsp;<font color=\"#FF0000\" size=3><b>$195.68    </b></font></font></td>\r\n<td align=right width=48><a href=\"http://www.provantage.com/scripts/cart.dll/f/e13011/add/SNYI02K\"><img src=\"http://www.provantage.com/b9buy.gif\" align=center border=0 width=40 height=17></a></td>\r\n</tr></table>\r\n</td>\r\n</tr>\r\n</table></td>\r\n</tr>\r\n</table>\r\n<hr color=\"#000000\" size=\"1\">\r\n</center>\r\n</td></tr></table>\r\n</center>\r\n</td></tr></table>\r\n&nbsp;<br>\r\n<div align=\"center\">\r\n  <center>\r\n<table bgcolor=\"#024003\" width=100% bordercolor=\"#024003\" style=\"border-collapse: collapse\" cellpadding=\"0\" cellspacing=\"0\"><tr>\r\n  <td align=right width=100% bgcolor=\"#024003\">\r\n      &nbsp;</td></tr></table>\r\n  </center>\r\n</div>\r\n      <p align=\"center\"><b><font face=\"verdana,arial,helvetica\" size=\"2\">Web\r\n      Address: </font></b><font color=\"#FFFFFF\" face=\"verdana,arial,helvetica\" size=\"2\"><a href=\"http://www.PROVANTAGE.com\">www.PROVANTAGE.com</a>&nbsp;</font><font face=\"verdana,arial,helvetica\" size=\"2\"><br>\r\n      &nbsp;<b>Toll Free:</b> 800-336-1166&nbsp;&nbsp;&nbsp;&nbsp; <b>Fax:</b>\r\n330-494-5260&nbsp;&nbsp;&nbsp;&nbsp; <b>email:</b> <a href=\"mailto:sales@provantage.com\">sales@provantage.com</a></font>\r\n</center>\r\n<div align=\"center\">\r\n  <center>\r\n  <table border=\"0\" width=\"600\">\r\n    <tr>\r\n      <td width=\"100%\" align=\"center\"><font face=\"verdana,arial,helvetica\" size=\"2\"><a href=\"http://www.provantage.com/fpolicy.htm\"><br>\r\n        Privacy\r\n        Policy</a> | <a href=\"http://www.provantage.com/fterms.htm\">Terms &amp;\r\n        Conditions</a> | <a href=\"http://www.provantage.com/scripts/add2list.dll/f/0\">FREE\r\n        Catalog</a></font>\r\n      </td>\r\n    </tr>\r\n  </center>\r\n    <tr>\r\n      <td width=\"100%\">\r\n        <table border=\"0\" width=\"100%\">\r\n          <tr>\r\n            <td width=\"100%\">\r\n        <p><font face=\"verdana,arial,helvetica\" size=\"1\"><b>&copy;2001\r\n        PROVANTAGE Corporation, 7249 Whipple Ave. NW, North Canton, OH 44720</b></font></td>\r\n          </tr>\r\n  <center>\r\n  <tr>\r\n    <td width=\"100%\"><font size=\"1\" face=\"arial,helvetica\">Products,\r\n        prices, terms, conditions, or offers may change at any time. Company\r\n        and/or product names are generally trademarks, or registered trademarks\r\n        of their respective companies. Some promotional text may be copyrighted\r\n        by the product's manufacturer.&nbsp;</font></td>\r\n  </tr>\r\n          </table>\r\n        </center>\r\n        </td>\r\n    </tr>\r\n    <tr>\r\n      <td width=\"100%\" height=\"2\">\r\n        </td>\r\n    </tr>\r\n    <tr>\r\n      <td width=\"100%\">\r\n        <font face=\"arial,helvetica\" size=\"1\" color=\"#000066\">\r\n        The\r\n        Original Advantage promotional email is delivered only to customers of\r\n        PROVANTAGE Corporation. PROVANTAGE customers have purchased products in\r\n        the past and submitted their email address as part of the checkout\r\n        process. Or, customers have entered their name in the &quot;Add to Email\r\n        List&quot; box on the PROVANTAGE.com home page. Any customer may unsubscribe from the list at any time by going\r\n        to <a href=\"http://www.provantage.com/unsubscribe.htm\">http://www.provantage.com/unsubscribe.htm</a>.\r\n        The email address is permanently removed from additional promotional\r\n        electronic mailings, and will not be reactivated unless requested by the\r\n        customer.&nbsp;&nbsp;\r\n        </font>\r\n        </td>\r\n    </tr>\r\n    <tr>\r\n      <td width=\"100%\">\r\n        <table border=\"0\" width=\"100%\">\r\n          <tr>\r\n            <td width=\"50%\">\r\n              <p align=\"left\">\r\n              <a target=\"_blank\" href=\"http://www.gomez.com/certification/verify.asp?topcat_id=25&firm_id=2828\">\r\n              <img src=\"http://a1796.g.akamaitech.net/7/1796/915/0e2a9207bd489a/images.gomez.com/images/certified/certified_logo.gif\" border=0 width=\"111\" height=\"50\"></a> </td>\r\n            <td width=\"50%\">\r\n              <p align=\"right\"> \r\n<a href=\"http://www.bizrate.com/merchant/reports/index.xpml?mid=21449\" target=\"bizrate.com\"><img src=\"http://medals.bizrate.com/medals/medal_litebg_124x55.gif\" alt=\"BizRate Customer Certified (GOLD) Site\" width=\"124\" height=\"55\" ALIGN=\"top\" border=\"0\" target=\"_blank\"></a> \r\n            </td>\r\n          </tr>\r\n        </table>\r\n        </td>\r\n    </tr>\r\n  </table>\r\n</div>\r\n</body>\r\n</html>\r\n\r\n",
+  "body_kind": "html",
+  "subject": "The Original Advantage #e13011"
+ },
+ "mikel-mail/error_emails_content_transfer_encoding_with_semi_colon.eml": {
+  "body": "Dear Homeowner,\r\n\r\n \r\n\r\nYou have been pre-approved for a $402,000 Home Loan at a 3.45% Fixed Rate.\r\n\r\nThis offer is being extended to you unconditionally and your credit is in no\r\nway a factor.\r\n\r\n \r\n\r\nTo take Advantage of this Limited Time opportunity all\r\n\r\nwe ask is that you visit our Website and complete\r\n\r\nthe 1 minute post Approval Form.\r\n\r\n \r\n\r\nEnter Here <http://www.lending-blocksx.com/index.php?refid=spr>  \r\n\r\n \r\n\r\nSincerely,\r\n\r\n \r\n\r\nEsteban Tanner\r\n\r\nRegional CEO\r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\n \r\n\r\nTuuuuurn oooooff notiiificatiiiiions heeeeeeere.\r\n<http://www.great-mort-gages.com/rem.php> \r\n\r\n",
+  "body_kind": "plain",
+  "subject": "Attention"
+ },
+ "mikel-mail/error_emails_content_transfer_encoding_x_uuencode.eml": {
+  "body": "Attached are the comments of the Public Generating Pool.\r\n--\r\n_________________________________\r\nLon L. Peters\r\nNorthwest Economic Research, Inc.\r\n6765 S.W. Preslynn Drive\r\nPortland, Oregon 97225-2668\r\n503-203-1539 (voice)\r\n503-203-1569 (fax)\r\n503-709-5942 (mobile)\r\nlpeters@pacifier.com\r\n\r\nNOTICE:  This communication and its attachments, if any, may contain\r\nsensitive, privileged, or other confidential information.  If you are\r\nnot the intended recipient or believe that you have received this\r\ncommunication in error, please notify the sender of this\r\ncommunication and delete the copy you received from all storage\r\ndevices.  In addition, please do not print, copy, retransmit,\r\nforward, disseminate, or otherwise use this communication or its\r\nattachments, if any.  Thank you.\r\n",
+  "body_kind": "plain",
+  "subject": "PGP Comments on RTO West Release of Dec. 14"
+ },
+ "mikel-mail/error_emails_empty_group_lists.eml": {
+  "body": "Attention Beneficiary:\r\n \r\nThis is to officially informed you that we have concluded arrangements to effect your payment of $1,500,000.00 United States Dollars through WESTERN UNION Swift Money transfer services today, but the maximum amount you will be receiving every day starting from tomorrow is $5,000.00 as reflected in our transfer system daily until the funds is completely transferred.\r\n \r\nThis special arrangement is being used to avoid all scrupulous demands by both the states and federal authorities that have previously delayed your payment till date; we shall need your maximum co-operation to ensure that strictness and confidence is maintained to avoid any further delays.You are to discard any request asking you to send money to any agency such as courier company,Bank and Security Agency as there are no such and any money committed their will be regret, so be wise. \r\n \r\nPlease contact the Accredited WESTERN UNION Agent for the details of your first payment of $5,000 United States Dollars and reconfirm your correct details that you will like the first transfer to be program with such as Receivers Name, destination where you will like the transfer to be send to and your cell phone number for urgent communication if the need arise.\r\nFill your details below for reference purposes:\r\n*NAME OF CUSTOMER: .........\r\n*ADDRESS: ..........\r\n*COUNTRY: .................\r\n*TEL: .....................\r\n*OCCUPATION: ..............\r\n \r\nRemember your obligation to secure an International Remittance Form as stated in United Nation act of (FRT209) that will help build and renew your transfer file for record keeping as a way of checkmating the present Economics crisis situations.\r\nContact the below Electronic Transfer unit of WESTERN UNION for immediate programing of your first transfer:\r\n \r\nName: Rev.John Ntepe\r\nMobile:+229 97292685\r\nEmail: (western.union1891@live.fr) or (westerrnunion_2@sify.com)\r\n\r\n \r\nRegards.\r\nThanks and God Bless.\r\nMrs.Cecil Edward\r\n\r\n\r\n-- \r\nFilter4: This message has been scanned for viruses and\r\ndangerous content by MailScanner, and is\r\nbelieved to be clean.\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "Western Union Swift Money Transfer"
+ },
+ "mikel-mail/error_emails_empty_in_reply_to.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": "illegal copy of our patient education software "
+ },
+ "mikel-mail/error_emails_encoding_madness.eml": {
+  "body": "Body Text",
+  "body_kind": "plain",
+  "subject": "eBay Bid - 2008 Ford Super Duty F-350 DRW King Ranch Crew Cab 4x4 (156) - Stock# XXXX"
+ },
+ "mikel-mail/error_emails_header_fields_with_empty_values.eml": {
+  "body": "\r\n\r\n--\r\nJørn Støylen -- http://www.prikkprikkprikk.no\r\n924 38 051 -- jorn@prikkprikkprikk.no\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "Testmail"
+ },
+ "mikel-mail/error_emails_invalid_subject_characters.eml": {
+  "body": "TEST\r\n",
+  "body_kind": "plain",
+  "subject": null
+ },
+ "mikel-mail/error_emails_missing_body.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": "REDACTED"
+ },
+ "mikel-mail/error_emails_missing_content_disposition.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": "Redacted"
+ },
+ "mikel-mail/error_emails_multiple_content_types.eml": {
+  "body": "foo\r\n",
+  "body_kind": "plain",
+  "subject": "Redacted"
+ },
+ "mikel-mail/error_emails_multiple_invalid_content_dispositions.eml": {
+  "body": "<p>foo</p>\n",
+  "body_kind": "html",
+  "subject": "Redacted"
+ },
+ "mikel-mail/error_emails_multiple_references_with_one_invalid.eml": {
+  "body": "foo\n",
+  "body_kind": "plain",
+  "subject": "Redacted"
+ },
+ "mikel-mail/error_emails_must_supply_encoding.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": null
+ },
+ "mikel-mail/error_emails_new_line_in_to_header.eml": {
+  "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<?ADF version=\"1.0\"?><adf>\r\n  <prospect>\r\n    <requestdate>2010-10-13T07:53:04-09:00</requestdate>\r\n    ... (not important) ...",
+  "body_kind": "plain",
+  "subject": "[Online Lead] Online Lead #1111111"
+ },
+ "mikel-mail/error_emails_trademark_character_in_subject.eml": {
+  "body": "Body Text - not important",
+  "body_kind": "plain",
+  "subject": "GA.comô has a lead for you"
+ },
+ "mikel-mail/error_emails_weird_to_header.eml": {
+  "body": "\r\nCONTACT:\r\n\r\n\r\n\r\n\r\nCOMMENT:\r\n\r\n\r\nPAGE THEY WERE ON:\r\n\r\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mikel-mail/mime_emails_email_with_similar_boundaries.eml": {
+  "body": "Test\r\n",
+  "body_kind": "plain",
+  "subject": "Xxxxxx"
+ },
+ "mikel-mail/mime_emails_raw_email11.eml": {
+  "body": "\r\nXXXXX Xxxxx\r\n",
+  "body_kind": "plain",
+  "subject": "worse when you use them."
+ },
+ "mikel-mail/mime_emails_raw_email12.eml": {
+  "body": "This is the first part.\r\n",
+  "body_kind": "plain",
+  "subject": "testing"
+ },
+ "mikel-mail/mime_emails_raw_email2.eml": {
+  "body": "We should not include these files or vcards as attachments.\r\n\r\n---------- Forwarded message ----------\r\nFrom: xxxxx xxxxxx <xxxxxxxx@xxx.com>\r\nDate: May 8, 2005 1:17 PM\r\nSubject: Signed email causes file attachments\r\nTo: xxxxxxx@xxxxxxxxxx.com\r\n\r\n\r\nHi,\r\n\r\nJust started to use my xxxxxxxx account (to set-up a GTD system,\r\nnatch) and noticed that when I send content via email the signature/\r\ncertificate from my email account gets added as a file (e.g.\r\n\"smime.p7s\").\r\n\r\nObviously I can uncheck the signature option in the Mail compose\r\nwindow but how often will I remember to do that?\r\n\r\nIs there any way these kind of files could be ignored, e.g. via some\r\nsort of exclusions list?\r\n",
+  "body_kind": "plain",
+  "subject": "Fwd: Signed email causes file attachments"
+ },
+ "mikel-mail/mime_emails_raw_email4.eml": {
+  "body": "Some text\r\n",
+  "body_kind": "plain",
+  "subject": "Filth"
+ },
+ "mikel-mail/mime_emails_raw_email7.eml": {
+  "body": "This is the first part.\r\n",
+  "body_kind": "plain",
+  "subject": "testing"
+ },
+ "mikel-mail/mime_emails_raw_email_encoded_stack_level_too_deep.eml": {
+  "body": "Nicolas Fouché has accepted your invitation to Gmail and has chosen the \r\nbrand new address x.y@gmail.com. Be one of the first to email Nicolas \r\nat this new Gmail address--just hit reply and send Nicolas a message. \r\nx.y@gmail.com has also been automatically added to your contact list \r\nso you can stay in touch with Gmail. \r\n\r\n\r\nThanks, \r\n\r\nThe Gmail Team\r\n",
+  "body_kind": "plain",
+  "subject": "Nicolas Fouché has accepted your invitation to Gmail"
+ },
+ "mikel-mail/mime_emails_raw_email_with_binary_encoded.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": "Testing outlook"
+ },
+ "mikel-mail/mime_emails_raw_email_with_illegal_boundary.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": "Testing outlook"
+ },
+ "mikel-mail/mime_emails_raw_email_with_mimepart_without_content_type.eml": {
+  "body": "    **********************************************\r\n    **      THIS IS A WARNING MESSAGE ONLY      **\r\n    **  YOU DO NOT NEED TO RESEND YOUR MESSAGE  **\r\n    **********************************************\r\n\r\nThe original message was received at Thu, 19 Oct 2006 01:23:47 -0400 (EDT)\r\nfrom py-out-1112.google.com [64.233.166.178]\r\n\r\n   ----- Transcript of session follows -----\r\n<larose.julie@courrier.uqam.ca>... Deferred\r\nWarning: message still undelivered after 1 day\r\nWill keep trying until message is 5 days old\r\n",
+  "body_kind": "plain",
+  "subject": "Warning: could not send message for past 1 day"
+ },
+ "mikel-mail/mime_emails_raw_email_with_multipart_mixed_quoted_boundary.eml": {
+  "body": "Just attaching another PDF, here, to see what the message looks like,\r\nand to see if I can figure out what is going wrong here.\r\n",
+  "body_kind": "plain",
+  "subject": "Testing outlook"
+ },
+ "mikel-mail/mime_emails_raw_email_with_nested_attachment.eml": {
+  "body": "Here is a test of an attachment via email.\r\n\r\n- Jamis\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "Testing attachments"
+ },
+ "mikel-mail/mime_emails_raw_email_with_quoted_illegal_boundary.eml": {
+  "body": "Hello\r\nThis is an outlook test\r\n\r\nSo there.\r\n\r\nMe.\r\n",
+  "body_kind": "plain",
+  "subject": "Testing outlook"
+ },
+ "mikel-mail/mime_emails_sig_only_email.eml": {
+  "body": "This is random text, not what has been signed below, ie, this sig\r\nemail is not signed correctly.\r\n",
+  "body_kind": "plain",
+  "subject": "Re: Testing multipart/signed"
+ },
+ "mikel-mail/mime_emails_two_from_in_message.eml": {
+  "body": "When sending email:\r\n* From Hotmail you get the ads as well.\r\n* From GMail you also get the person's signature.\r\n\r\nI'm curious, and I might do some digging tomorrow as well, to see if its\r\npossible to strip the last little bit (signature/ads) from email messages.\r\n",
+  "body_kind": "plain",
+  "subject": "Sending messages include last little bit"
+ },
+ "mikel-mail/multi_charset_japanese.eml": {
+  "body": "かきくえこ\n\n-- \nhttp://lindsaar.net/\nRails, RSpec and Life blog....\n",
+  "body_kind": "plain",
+  "subject": "まみむめも"
+ },
+ "mikel-mail/multi_charset_japanese_attachment.eml": {
+  "body": "testing\r\n\r\n-- \r\nhttp://lindsaar.net/\r\nRails, RSpec and Life blog....\r\n",
+  "body_kind": "plain",
+  "subject": "testing"
+ },
+ "mikel-mail/multi_charset_japanese_attachment_long_name.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": "まみむめもまみむめもまみむめもまみむめもまみむめもまみむめもまみむめもまみむめもまみむめもまみむめも"
+ },
+ "mikel-mail/multi_charset_japanese_iso_2022.eml": {
+  "body": "すみません。\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "まみむめも"
+ },
+ "mikel-mail/multi_charset_japanese_shift_jis.eml": {
+  "body": "あいうえお\r\n\r\nこのメールはテスト用のメールです。\r\n\r\n今後ともよろしくお願い申し上げます！\r\n",
+  "body_kind": "plain",
+  "subject": "test"
+ },
+ "mikel-mail/multi_charset_ks_c_5601-1987.eml": {
+  "body": "스티해\r\n",
+  "body_kind": "plain",
+  "subject": "test"
+ },
+ "mikel-mail/multipart_report_emails_multi_address_bounce1.eml": {
+  "body": "This is the mail system at host lvmail01.LL.com.\r\n\r\nI'm sorry to have to inform you that your message could not\r\nbe delivered to one or more recipients. It's attached below.\r\n\r\nFor further assistance, please send mail to postmaster.\r\n\r\nIf you do so, please include this problem report. You can\r\ndelete your own text from the attached returned message.\r\n\r\n                   The mail system\r\n\r\n<bbbbvhvbbvkjbhfbvbvjhb@gmail.com>: host\r\n    gmail-smtp-in.l.google.com[209.85.223.33] said: 550-5.1.1 The email account\r\n    that you tried to reach does not exist. Please try 550-5.1.1\r\n    double-checking the recipient's email address for typos or 550-5.1.1\r\n    unnecessary spaces. Learn more at                              550 5.1.1\r\n    http://mail.google.com/support/bin/answer.py?answer=6596 41si5422799iwn.27\r\n    (in reply to RCPT TO command)\r\n\r\n<bscdbcjhasbcjhbdscbhbsdhcbj@gmail.com>: host\r\n    gmail-smtp-in.l.google.com[209.85.223.33] said: 550-5.1.1 The email account\r\n    that you tried to reach does not exist. Please try 550-5.1.1\r\n    double-checking the recipient's email address for typos or 550-5.1.1\r\n    unnecessary spaces. Learn more at                              550 5.1.1\r\n    http://mail.google.com/support/bin/answer.py?answer=6596 41si5422799iwn.27\r\n    (in reply to RCPT TO command)\r\n\r\n<egyfefsdvsfvvhjsd@gmail.com>: host gmail-smtp-in.l.google.com[209.85.223.33]\r\n    said: 550-5.1.1 The email account that you tried to reach does not exist.\r\n    Please try 550-5.1.1 double-checking the recipient's email address for\r\n    typos or 550-5.1.1 unnecessary spaces. Learn more at\r\n    550 5.1.1 http://mail.google.com/support/bin/answer.py?answer=6596\r\n    41si5422799iwn.27 (in reply to RCPT TO command)\r\n\r\n<kfhejkfbsjkjsbhds@gmail.com>: host gmail-smtp-in.l.google.com[209.85.223.33]\r\n    said: 550-5.1.1 The email account that you tried to reach does not exist.\r\n    Please try 550-5.1.1 double-checking the recipient's email address for\r\n    typos or 550-5.1.1 unnecessary spaces. Learn more at\r\n    550 5.1.1 http://mail.google.com/support/bin/answer.py?answer=6596\r\n    41si5422799iwn.27 (in reply to RCPT TO command)\r\n\r\n<qfvhgsvhgsduiohncdhcvhsdfvsfygusd@gmail.com>: host\r\n    gmail-smtp-in.l.google.com[209.85.223.33] said: 550-5.1.1 The email account\r\n    that you tried to reach does not exist. Please try 550-5.1.1\r\n    double-checking the recipient's email address for typos or 550-5.1.1\r\n    unnecessary spaces. Learn more at                              550 5.1.1\r\n    http://mail.google.com/support/bin/answer.py?answer=6596 41si5422799iwn.27\r\n    (in reply to RCPT TO command)\r\n",
+  "body_kind": "plain",
+  "subject": "Undelivered Mail Returned to Sender"
+ },
+ "mikel-mail/multipart_report_emails_multi_address_bounce2.eml": {
+  "body": "This is the mail system at host lvmail01.LL.com.\r\n\r\nI'm sorry to have to inform you that your message could not\r\nbe delivered to one or more recipients. It's attached below.\r\n\r\nFor further assistance, please send mail to postmaster.\r\n\r\nIf you do so, please include this problem report. You can\r\ndelete your own text from the attached returned message.\r\n\r\n                   The mail system\r\n\r\n<bbbbvhvbbvkjbhfbvbvjhb@gmail.com>: host\r\n    gmail-smtp-in.l.google.com[209.85.223.33] said: 550-5.1.1 The email account\r\n    that you tried to reach does not exist. Please try 550-5.1.1\r\n    double-checking the recipient's email address for typos or 550-5.1.1\r\n    unnecessary spaces. Learn more at                              550 5.1.1\r\n    http://mail.google.com/support/bin/answer.py?answer=6596 41si5422799iwn.27\r\n    (in reply to RCPT TO command)\r\n\r\n<bscdbcjhasbcjhbdscbhbsdhcbj@gmail.com>: host\r\n    gmail-smtp-in.l.google.com[209.85.223.33] said: 550-5.1.1 The email account\r\n    that you tried to reach does not exist. Please try 550-5.1.1\r\n    double-checking the recipient's email address for typos or 550-5.1.1\r\n    unnecessary spaces. Learn more at                              550 5.1.1\r\n    http://mail.google.com/support/bin/answer.py?answer=6596 41si5422799iwn.27\r\n    (in reply to RCPT TO command)\r\n\r\n<egyfefsdvsfvvhjsd@gmail.com>: host gmail-smtp-in.l.google.com[209.85.223.33]\r\n    said: 550-5.1.1 The email account that you tried to reach does not exist.\r\n    Please try 550-5.1.1 double-checking the recipient's email address for\r\n    typos or 550-5.1.1 unnecessary spaces. Learn more at\r\n    550 5.1.1 http://mail.google.com/support/bin/answer.py?answer=6596\r\n    41si5422799iwn.27 (in reply to RCPT TO command)\r\n\r\n<kfhejkfbsjkjsbhds@gmail.com>: host gmail-smtp-in.l.google.com[209.85.223.33]\r\n    said: 550-5.1.1 The email account that you tried to reach does not exist.\r\n    Please try 550-5.1.1 double-checking the recipient's email address for\r\n    typos or 550-5.1.1 unnecessary spaces. Learn more at\r\n    550 5.1.1 http://mail.google.com/support/bin/answer.py?answer=6596\r\n    41si5422799iwn.27 (in reply to RCPT TO command)\r\n\r\n<qfvhgsvhgsduiohncdhcvhsdfvsfygusd@gmail.com>: host\r\n    gmail-smtp-in.l.google.com[209.85.223.33] said: 550-5.1.1 The email account\r\n    that you tried to reach does not exist. Please try 550-5.1.1\r\n    double-checking the recipient's email address for typos or 550-5.1.1\r\n    unnecessary spaces. Learn more at                              550 5.1.1\r\n    http://mail.google.com/support/bin/answer.py?answer=6596 41si5422799iwn.27\r\n    (in reply to RCPT TO command)\r\n",
+  "body_kind": "plain",
+  "subject": "Undelivered Mail Returned to Sender"
+ },
+ "mikel-mail/multipart_report_emails_multipart_report_multiple_status.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": "Mail System Error - Returned Mail"
+ },
+ "mikel-mail/multipart_report_emails_report_422.eml": {
+  "body": "    **********************************************\r\n    **      THIS IS A WARNING MESSAGE ONLY      **\r\n    **  YOU DO NOT NEED TO RESEND YOUR MESSAGE  **\r\n    **********************************************\r\n\r\nThe original message was received at Wed, 16 Jan 2008 19:38:07 +1100\r\nfrom 60-0-0-61.static.tppppp.com.au [60.0.0.61]\r\n\r\nThis message was generated by mail11.tppppp.com.au\r\n\r\n   ----- Transcript of session follows -----\r\n.... while talking to mail.oooooooo.com.au.:\r\n>>> DATA\r\n<<< 452 4.2.2 <fraser@oooooooo.com.au>... Mailbox full\r\n<fraser@oooooooo.com.au>... Deferred: 452 4.2.2 <fraser@oooooooo.com.au>... Mailbox full\r\n<<< 503 5.0.0 Need RCPT (recipient)\r\nWarning: message still undelivered after 8 hours\r\nWill keep trying until message is 5 days old\r\n\r\n-- \r\nThis message has been scanned for viruses and\r\ndangerous content by MailScanner, and is\r\nbelieved to be clean.\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "Warning: could not send message for past 8 hours"
+ },
+ "mikel-mail/multipart_report_emails_report_530.eml": {
+  "body": "The original message was received at Mon, 24 Dec 2007 10:03:47 +1100\r\nfrom 60-0-0-146.static.tttttt.com.au [60.0.0.146]\r\n\r\nThis message was generated by mail12.tttttt.com.au\r\n\r\n   ----- The following addresses had permanent fatal errors -----\r\n<edwin@zzzzzzz.com>\r\n    (reason: 553 5.3.0 <edwin@zzzzzzz.com>... Unknown E-Mail Address)\r\n\r\n   ----- Transcript of session follows -----\r\n... while talking to mail.zzzzzz.com.:\r\n>>> DATA\r\n<<< 553 5.3.0 <edwin@zzzzzzz.com>... Unknown E-Mail Address\r\n550 5.1.1 <edwin@zzzzzzz.com>... User unknown\r\n<<< 503 5.0.0 Need RCPT (recipient)\r\n\r\n-- \r\nThis message has been scanned for viruses and\r\ndangerous content by MailScanner, and is\r\nbelieved to be clean.\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "Returned mail: see transcript for details"
+ },
+ "mikel-mail/plain_emails_basic_email.eml": {
+  "body": "Plain email.\r\n\r\nHope it works well!\r\n\r\nMikel\r\n",
+  "body_kind": "plain",
+  "subject": "Testing 123"
+ },
+ "mikel-mail/plain_emails_basic_email_lf.eml": {
+  "body": "Plain email.\n\nHope it works well!\n\nMikel\n",
+  "body_kind": "plain",
+  "subject": "Testing 123"
+ },
+ "mikel-mail/plain_emails_mix_caps_content_type.eml": {
+  "body": "foo bar\r\n",
+  "body_kind": "plain",
+  "subject": "undef method parameter bug"
+ },
+ "mikel-mail/plain_emails_raw_email.eml": {
+  "body": "대부분의 마찬가지로, 우리는 하나님을 믿습니다.\r\n\r\n제 이름은 Jamis입니다.",
+  "body_kind": "plain",
+  "subject": "NOTE: 한국말로 하는 것"
+ },
+ "mikel-mail/plain_emails_raw_email10.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": ""
+ },
+ "mikel-mail/plain_emails_raw_email5.eml": {
+  "body": null,
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mikel-mail/plain_emails_raw_email6.eml": {
+  "body": null,
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mikel-mail/plain_emails_raw_email8.eml": {
+  "body": "We should not include these files or vcards as attachments.\r\n\r\n---------- Forwarded message ----------\r\nFrom: xxxxx xxxxxx <xxxxxxxx@xxx.com>\r\nDate: May 8, 2005 1:17 PM\r\nSubject: Signed email causes file attachments\r\nTo: xxxxxxx@xxxxxxxxxx.com\r\n\r\n\r\nHi,\r\n\r\nTest attachments oddly encoded with japanese charset.\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "Fwd: Signed email causes file attachments"
+ },
+ "mikel-mail/plain_emails_raw_email_bad_time.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": "[0]: XXXXXXX XXXXX XXXXX !"
+ },
+ "mikel-mail/plain_emails_raw_email_double_at_in_header.eml": {
+  "body": "대부분의 마찬가지로, 우리는 하나님을 믿습니다.\r\n\r\n제 이름은 Jamis입니다.",
+  "body_kind": "plain",
+  "subject": "NOTE: 한국말로 하는 것"
+ },
+ "mikel-mail/plain_emails_raw_email_incorrect_header.eml": {
+  "body": "quite Delivered-To: xxx@xxx.xxx\r\nReceived: by xxx.xxx.xxx (Wostfix, from userid xxx)\r\n\t  id 0F87F333; Wed, 23 Feb 2005 16:16:17 -0600\r\nDate: Wed, 23 Feb 2005 18:20:17 -0400\r\nFrom: \"xxx xxx\" <xxx@xxx.xxx>\r\nMessage-ID: <4D6AA7EB.6490534@xxx.xxx>\r\nTo: xxx@xxx.com\r\nSubject: Stop adware/spyware once and for all. \r\nX-Scanned-By: MIMEDefang 2.11 (www dot roaringpenguin dot com slash mimedefang)\r\n\r\nYou are infected with: \r\nAd Ware and Spy Ware\r\n\r\nGet your free scan and removal download now, \r\nbefore it gets any worse. \r\n\r\nhttp://xxx.xxx.info?aid=3D13&?stat=3D4327kdzt\r\n\r\n\r\n\r\n\r\nno more? (you will still be infected) \r\nhttp://xxx.xxx.info/discon/?xxx@xxx.com\r\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mikel-mail/plain_emails_raw_email_multiple_from.eml": {
+  "body": "<p><b>recordkick</b> 2007-10-22 23:45:23 +0000 (Mon, 22 Oct 2007)</p><p>test\r\nsubversion<br>\r\n</p><hr noshade><pre><font color=\\\"gray\\\">Modified:\r\ntrunk/README\r\n===================================================================\r\n--- trunk/README\\t2007-10-22\r\n23:41:34 UTC (rev 213)\r\n+++ trunk/README\\t2007-10-22 23:45:23 UTC (rev 214)\r\n@@ -1,5 +1,5 @@\r\n == Welcome\r\nto Rails\r\n-Test\r\n+Tedst\r\n Rails is a web-application and persistence framework that includes everything\r\n needed\r\nto create database-backed web-applications according to the\r\n Model-View-Control pattern of separation. This pattern\r\nsplits the view (also\r\n\r\n</font>\r\n</pre>\r\n",
+  "body_kind": "plain",
+  "subject": "/home/svn/public/minebox revision 214"
+ },
+ "mikel-mail/plain_emails_raw_email_quoted_with_0d0a.eml": {
+  "body": "A fax has arrived from remote ID ''.\r\n------------------------------------------------------------\r\nTime: 3/9/2006 3:50:52 PM\r\nReceived from remote ID: \r\nInbound user ID XXXXXXXXXX, routing code XXXXXXXXX\r\nResult: (0/352;0/0) Successful Send\r\nPage record: 1 - 1\r\nElapsed time: 00:58 on channel 11\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "testing"
+ },
+ "mikel-mail/plain_emails_raw_email_reply.eml": {
+  "body": "Message body\r\n",
+  "body_kind": "plain",
+  "subject": "Re: Test reply email"
+ },
+ "mikel-mail/plain_emails_raw_email_simple.eml": {
+  "body": "Hello Mikel\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "Testing outlook"
+ },
+ "mikel-mail/plain_emails_raw_email_string_in_date_field.eml": {
+  "body": "대부분의 마찬가지로, 우리는 하나님을 믿습니다.\r\n\r\n제 이름은 Jamis입니다.",
+  "body_kind": "plain",
+  "subject": "NOTE: 한국말로 하는 것"
+ },
+ "mikel-mail/plain_emails_raw_email_trailing_dot.eml": {
+  "body": "Testing, testing, 123.",
+  "body_kind": "plain",
+  "subject": "[skynet-help][60666] How are intermediate files handled in SkyNet?"
+ },
+ "mikel-mail/plain_emails_raw_email_with_at_display_name.eml": {
+  "body": "Plain email.\r\n\r\nHope it works well!\r\n\r\nMikel\r\n",
+  "body_kind": "plain",
+  "subject": "Testing 123"
+ },
+ "mikel-mail/plain_emails_raw_email_with_bad_date.eml": {
+  "body": "hotnewsoft . com\r\n\r\n\r\n\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "Microsoft Vlsta & Office2007, Just released for 79$ Save 1599.95$ 0ff Retai|"
+ },
+ "mikel-mail/plain_emails_raw_email_with_partially_quoted_subject.eml": {
+  "body": "대부분의 마찬가지로, 우리는 하나님을 믿습니다.\r\n\r\n제 이름은 Jamis입니다.",
+  "body_kind": "plain",
+  "subject": "Re: Test: \"漢字\" mid \"漢字\" tail"
+ },
+ "mikel-mail/rfc2822_example01.eml": {
+  "body": "This is a message just to say hello.\r\nSo, \"Hello\".\r\n",
+  "body_kind": "plain",
+  "subject": "Saying Hello"
+ },
+ "mikel-mail/rfc2822_example02.eml": {
+  "body": "This is a message just to say hello.\r\nSo, \"Hello\".\r\n",
+  "body_kind": "plain",
+  "subject": "Saying Hello"
+ },
+ "mikel-mail/rfc2822_example03.eml": {
+  "body": "Hi everyone.\r\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mikel-mail/rfc2822_example04.eml": {
+  "body": "Testing.\r\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mikel-mail/rfc2822_example05.eml": {
+  "body": "This is a message just to say hello.\r\nSo, \"Hello\".\r\n",
+  "body_kind": "plain",
+  "subject": "Saying Hello"
+ },
+ "mikel-mail/rfc2822_example06.eml": {
+  "body": "This is a reply to your hello.\r\n",
+  "body_kind": "plain",
+  "subject": "Re: Saying Hello"
+ },
+ "mikel-mail/rfc2822_example07.eml": {
+  "body": "This is a reply to your reply.\r\n",
+  "body_kind": "plain",
+  "subject": "Re: Saying Hello"
+ },
+ "mikel-mail/rfc2822_example08.eml": {
+  "body": "This is a message just to say hello.\r\nSo, \"Hello\".\r\n",
+  "body_kind": "plain",
+  "subject": "Saying Hello"
+ },
+ "mikel-mail/rfc2822_example09.eml": {
+  "body": "This is a message just to say hello.\r\nSo, \"Hello\".\r\n",
+  "body_kind": "plain",
+  "subject": "Saying Hello"
+ },
+ "mikel-mail/rfc2822_example10.eml": {
+  "body": "Testing.\r\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mikel-mail/rfc2822_example11.eml": {
+  "body": "Hi everyone.\r\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mikel-mail/rfc2822_example12.eml": {
+  "body": "This is a message just to say hello.\r\nSo, \"Hello\".\r\n",
+  "body_kind": "plain",
+  "subject": "Saying Hello"
+ },
+ "mikel-mail/rfc2822_example13.eml": {
+  "body": "This is a message just to say hello. So, \"Hello\".",
+  "body_kind": "plain",
+  "subject": "Saying Hello"
+ },
+ "mikel-mail/rfc2822_example14.eml": {
+  "body": "Hello\r\n",
+  "body_kind": "plain",
+  "subject": "Re: TEST \tテストテスト"
+ },
+ "mikel-mail/rfc6532_utf8_headers.eml": {
+  "body": "body\r\n",
+  "body_kind": "plain",
+  "subject": "Säying Hello"
+ },
+ "mime4j/bad-newlines-multiple-parts-base64.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": "a multipart message/rfc822 which has been base64-encoded"
+ },
+ "mime4j/bad-newlines-multiple-parts.msg": {
+  "body": "Text body\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/base64-encoded-text.msg": {
+  "body": "Content-Type: multipart/mixed; boundary=\"------------299A70B339B65A93542D2AE\"\n\nThis is a multi-part message in MIME format.\n\n--------------299A70B339B65A93542D2AE\nContent-Type: text/plain; charset=us-ascii\nContent-Transfer-Encoding: 7bit\n\nText body\n\n--------------299A70B339B65A93542D2AE--\nThat was a multi-part message in MIME format.\n",
+  "body_kind": "plain",
+  "subject": "a multipart message/rfc822 which has been base64-encoded as plain text"
+ },
+ "mime4j/base64encoded-rfc822message-nested.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": "the body is a base64 encode rfc822 message including another base64 encoded rfc822 message"
+ },
+ "mime4j/base64encoded-rfc822message.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": "a simple rfc822 message encoded in a base64 body."
+ },
+ "mime4j/basic-plain-very-long-lines.msg": {
+  "body": "This is a very simple message with a simple body and no weird things at \r\nall.\r\n\r\nthis is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line this is a very very long line \r\n\r\nDone.",
+  "body_kind": "plain",
+  "subject": "Simple Subject"
+ },
+ "mime4j/basic-plain-with-bad-header-separator.msg": {
+  "body": "This is a very simple message with a simple body but the separator\r\nbetween header and body contains an additional space: \r\nCRLF<space>CRLF.\r\n\r\nThis results in a bogus header.\r\n",
+  "body_kind": "plain",
+  "subject": "Simple Subject"
+ },
+ "mime4j/basic-plain.msg": {
+  "body": "This is a very simple message with a simple body and no weird things at \r\nall.\r\n",
+  "body_kind": "plain",
+  "subject": "Simple Subject"
+ },
+ "mime4j/boundary-name-clash.msg": {
+  "body": "Please see attachment for report Daily_Stats-2022-05-12-0700",
+  "body_kind": "plain",
+  "subject": "test"
+ },
+ "mime4j/ending-boundaries.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": ""
+ },
+ "mime4j/example.msg": {
+  "body": "Licensed to the Apache Software Foundation (ASF) under one\r\nor more contributor license agreements.  See the NOTICE file\r\ndistributed with this work for additional information\r\nregarding copyright ownership.  The ASF licenses this file\r\nto you under the Apache License, Version 2.0 (the\r\n\"License\"); you may not use this file except in compliance\r\nwith the License.  You may obtain a copy of the License at\r\n\r\n    http://www.apache.org/licenses/LICENSE-2.0\r\n \r\nUnless required by applicable law or agreed to in writing,\r\nsoftware distributed under the License is distributed on an\r\n\"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY\r\nKIND, either express or implied.  See the License for the\r\nspecific language governing permissions and limitations\r\nunder the License.",
+  "body_kind": "plain",
+  "subject": "This is an example of a multipart mixed email with image content"
+ },
+ "mime4j/intermediate-boundaries.msg": {
+  "body": "first part\r\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/malformedHeader-nocrlfcrlf.msg": {
+  "body": "This is an invalid header\r\nAnotherHeader: is this an header or the first part of the body?\r\n\r\nBody text\r\n",
+  "body_kind": "plain",
+  "subject": "this is a subject"
+ },
+ "mime4j/malformedHeader-noheader.msg": {
+  "body": "This is a simple message not having headers.\r\nThe whole text should be recognized as body.\r\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/malformedHeaderStartsBody-nocrlfcrlf.msg": {
+  "body": "This is an invalid header\r\nAnotherHeader: is this an header or the first part of the body?\r\n\r\nBody text\r\n",
+  "body_kind": "plain",
+  "subject": "this is a subject"
+ },
+ "mime4j/malformedHeaderStartsBody-noheader.msg": {
+  "body": "This is a simple message not having headers.\r\nThe whole text should be recognized as body.\r\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/mimetools_2002_06_12_doublebound.msg": {
+  "body": "\r\n-- \r\nThe plot was designed in a light vein that somehow became varicose.\r\n                -- David Lardner\r\n",
+  "body_kind": "plain",
+  "subject": "MIME handling bug demo"
+ },
+ "mime4j/mimetools_ak-0696.msg": {
+  "body": "-- \r\nJuergen Specht - KULTURBOX\r\n",
+  "body_kind": "plain",
+  "subject": "[Fwd: Re: 34Mbit/s Netz]"
+ },
+ "mime4j/mimetools_attachment-filename-encoding-Latin1.msg": {
+  "body": "Attachment Test\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/mimetools_attachment-filename-encoding-UTF8.msg": {
+  "body": "Attachment Test\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/mimetools_badbound.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": "Mail System Error - Returned Mail"
+ },
+ "mime4j/mimetools_badfile.msg": {
+  "body": "This had better not end up in /tmp!\n",
+  "body_kind": "plain",
+  "subject": "note the bogus filename"
+ },
+ "mime4j/mimetools_bluedot-postcard.msg": {
+  "body": "Having a wonderful time... \r\nwish you were looking at HTML \r\ninstead of this boring text!\r\n",
+  "body_kind": "plain",
+  "subject": "A postcard for you"
+ },
+ "mime4j/mimetools_bluedot-simple.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": ""
+ },
+ "mime4j/mimetools_double-bound.msg": {
+  "body": "<p>This message contains double boundaries all over the place. We want to make sure that bad things don't happen.",
+  "body_kind": "html",
+  "subject": "test of double-boundary behavior"
+ },
+ "mime4j/mimetools_double-semicolon.msg": {
+  "body": "The worse part",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/mimetools_double-semicolon2.msg": {
+  "body": "The worse part",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/mimetools_dup-names.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": "Two images for you..."
+ },
+ "mime4j/mimetools_empty-preamble.msg": {
+  "body": "Das ist ein Test.\n-- \nsub i($){print$_[0]}*j=*ENV;sub w($){sleep$_[0]}sub _($){i\"$p:$c> \",w+01\n,$_=$_[0],tr;i-za-h,;a-hi-z ;,i$_,w+01,i\"\\n\"}$|=1;$f='HO';($c=$j{PWD})=~\ns+$j{$f.\"ME\"}+~+;$p.=\"$j{USER}\\@\".`hostname`;chop$p;_\"kl\",$c='~',_\"zu,\".\n\"-zn,*\",_\"#,epg,lw,gwc,mfmkcbm,cvsvwev,uiqt,kwvbmvb?\",i\"$p:$c> \";w+1<<07\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/mimetools_frag.msg": {
+  "body": "\r\n",
+  "body_kind": "plain",
+  "subject": "[Fwd: [Fwd: [Fwd: FW: Another Priceless  Moment]]]"
+ },
+ "mime4j/mimetools_german-qp.msg": {
+  "body": "\nHallo,\n\ndas ist eine Testnachricht mit 8 Bit Sönderzäichen, und obendrein noch \nquoted-printable kodiert.\n\nGrüße,\n\nJörn\n\n-- \n .''`.  Jörn Reder <joern@zyn.de>\n: :' :  http://www.exit1.org/ http://www.zyn.de/\n`. `'\n  `-    Debian GNU/Linux -- The power of freedom\n",
+  "body_kind": "plain",
+  "subject": "Testnachricht"
+ },
+ "mime4j/mimetools_german.msg": {
+  "body": "Hallo Herr Specht,\r\nentschuldigen Sie vorab, dass ich Ihnen nicht telefonisch zur Verfuegung\r\nstehe, ich Praesentationen gehalten/ noch zu halten und viele\r\nKundennachfragen zu projektieren. Nach Informationen des Produkt-Managers\r\nTemme steht der POP schon zur Verfügung! Standort: voraussichtlich:\r\nWinterfeldstr. 21, 10781 Berlin.\r\nDer POP hat zur Zeit direkte 34M-Anbindungen zu folgenden Orten: Rostock,\r\nHamburg, Hannover & Leipzig. 4 weitere werden in kuerze in Betrieb gehen.\r\nDamit haben Sie einen Besonderen Sicherheitsstandard verfuegbar!\r\nKontakt muessen Sie ueber Ihre oerltliche Vertriebseinheit aufnehmen:\r\nentweder den Geschaefts-Kunden-Vertrieb oder das GrossKundenManagement.\r\nDiese Vertriebseinheiten greifen auf den oertlichen Technischen\r\nVertriebs-Support zu. Die Informationen werden ueber TVS zur Vertriebseiheit\r\ngegeben und dann zu Ihnen.\r\n Sie benoetigen eine Standleitung von Ihrer Lokation zum Internet-POP\r\nUebergabepunkt zu Ihrem Info-Server ist ein CISCO 1000-Router. Dann zahlen\r\nSie neben den monatlichen Kosten fuer die Standleitung die Kosten fuer den\r\nInternet-Zugang: zB bei 64k: 1500DM bei 2GByte Freivolumen. 128K: 3000 DM\r\nbei 5 GB Freivolumen & 2M: 30.000 DM bei 50GB Freivolumen.\r\nFreundliche Gruesse \r\nGuenter Deuschle\r\n\r\n\r\n>Sehr geehrter Herr Deuschle,\r\n>Sie sind mir von Herrn Meyendriesch empfohlen worden.\r\n>Ich versuche Informationen ueber das T-eigene 34Mbit/s Netz und den \r\n>lokalen Pop-Berlin rauszufinden, bzw. was ein Anschluss kostet und \r\n>wo man ihn herbekommt. Laut Herrn Schnick in Berlin gibt es den \r\n>T-Pop nicht, laut Traceroute von Herrn Meyendriesch sehrwohl. Auch \r\n>ist dies Netz in der IX vom Mai 96 erwaehnt.\r\n>Koennen Sie mir helfen?\r\n>\r\n>MfG\r\n>-- \r\n>Juergen Specht - KULTURBOX\r\n>\r\n>\r\n\r\n===================================================\r\nDipl.-Ing.  Guenter     D E U S C H L E\r\nDeutsche Telekom AG     Niederlassung 3 Hannover\r\nGrossKundenManagement - Techn. Vertriebs-Support:\r\nTeam-Leiter             Internet Online-Dienste\r\n---------------------------------------------------\r\nGrKM-TVS-IOD           Tel: +49-511-333-2772\r\nVahrenwalder-Str. 245  FAX: +49-511-333-2751\r\n30179 Hannover       eMail: deuschle@mnh.telekom.de \r\n===================================================\r\n",
+  "body_kind": "plain",
+  "subject": "Re: 34Mbit/s Netz"
+ },
+ "mime4j/mimetools_hdr-fakeout.msg": {
+  "body": "The header is not properly terminated; the \"blank line\" \r\nactually has a space in it.\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "test message 1"
+ },
+ "mime4j/mimetools_infinite.msg": {
+  "body": null,
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/mimetools_intl.msg": {
+  "body": "How's this?\n\n\n",
+  "body_kind": "plain",
+  "subject": "If you can read this you understand the example... so, cool!"
+ },
+ "mime4j/mimetools_jt-0498.msg": {
+  "body": "Hello to all, \n\nI purchased a tall windshield about two weeks ago from Waynesville Cycle\nCenter in NC.  The entire length and width of the windshield has optical waves\nor ripples which distort the view through it.  It was very uncomfortable to\nride with and I would be afraid to ride at night with it.\n\nI contacted the manager at WCC.  He in turn contacted Honda Customer Service\n(310-532-9811).  They replied to him that there were no bulletins concerning\nthis problem and that they inspected several windshields.  They claim that all\nthe windshields had distortions.  They have offered to give me a full refund.\n\nWhat bothers me is two things.  First, the stock windshield has no optical\ndistortion.  Second, it appears that Honda knows that it is selling a less\nthan perfect product and is apparently unconcerned about it (seems like a\nstrange way to do business).  \n\nPerhaps my windshield is the worst one ever made, but they made no offer to\ninspect mine and compare to others that they have in stock.\n\nI am going to call Honda on Monday and raise the issues of safety and quality.\nI will ask them if they have a problem with me forwarding their position to\npublications such as Cycle World, Rider, etc.\n\nDennis Gaffney\nMarlboro, NY\ngaffneydp@aol.com\n1994 PC800\nBought used in 1997 (2000 miles)\nModifications:  tall windshield?\n",
+  "body_kind": "plain",
+  "subject": "Fwd: PC800: Tall Hondaline Windshield Distortion"
+ },
+ "mime4j/mimetools_lennie.msg": {
+  "body": "This is the message body.  A picture should also be displayed.\n",
+  "body_kind": "plain",
+  "subject": "Test Mail Again"
+ },
+ "mime4j/mimetools_mp-msg-rfc822.msg": {
+  "body": "-- \nJuergen Specht - KULTURBOX\n",
+  "body_kind": "plain",
+  "subject": "[Fwd: Re: 34Mbit/s Netz]"
+ },
+ "mime4j/mimetools_multi-2evil.msg": {
+  "body": "When unpacked, this message should produce two GIF files:\r\n\r\n\t* The 1st should be called \"3d-compress.gif\"\r\n\t* The 2nd should be called \"3d-eye.gif\"\r\n\r\nDifferent ways of specifying the filenames have been used.\r\n\r\n-- \r\n   ____           __\r\n  / __/__________/_/  Eryq (eryq@rhine.gsfc.nasa.gov)\r\n / __/ _/ / / , /     Hughes STX Corporation, NASA/Goddard\r\n/___/_/ \\  /\\  /___ \r\n        /_/ /_____/   http://selsvr.stx.com/~eryq/\r\n",
+  "body_kind": "plain",
+  "subject": "Two images for you..."
+ },
+ "mime4j/mimetools_multi-2gifs-base64.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": "a multipart message/rfc822 which has been base64-encoded"
+ },
+ "mime4j/mimetools_multi-2gifs.msg": {
+  "body": "When unpacked, this message should produce two GIF files:\r\n\r\n\t* The 1st should be called \"3d-compress.gif\"\r\n\t* The 2nd should be called \"3d-eye.gif\"\r\n\r\nDifferent ways of specifying the filenames have been used.\r\n\r\n-- \r\n   ____           __\r\n  / __/__________/_/  Eryq (eryq@rhine.gsfc.nasa.gov)\r\n / __/ _/ / / , /     Hughes STX Corporation, NASA/Goddard\r\n/___/_/ \\  /\\  /___ \r\n        /_/ /_____/   http://selsvr.stx.com/~eryq/\r\n",
+  "body_kind": "plain",
+  "subject": "Two images for you..."
+ },
+ "mime4j/mimetools_multi-bad.msg": {
+  "body": "[[ERROR]] Error 600: Internal logic.\n\nDying gasp:\nBad mode: SEARCH/ (600).\n\nRecommended action to correct the situation:\nYIKES! IMS/www failed one of its internal consistency checks! Please SAVE THIS\nFILE, and contact IMS/www's developers immediately so they can fix the problem!\nIf the parentheses at the end of this sentence are not blank, you can contact\nthem here (imswww@rhine.gsfc.nasa.gov).\n\n    ------------------------------------------------------------------------\n\n\nLocation of error\n\nDying gasp:\nPackage \"main\", file \"/usr/app/people/imswww/v.b/lib/perl/imssearch.pl\", line\n753.\n\nTraceback:\n\n  1.  Iw::Die: from \"main\", \"/usr/app/people/imswww/v.b/lib/perl/imssearch.pl\n     line 753\n  2.  main::Main: from \"main\", \"/usr/app/people/imswww/public_cgi/v.b/imssearch\n     line 85\n\n    ------------------------------------------------------------------------\n\n\nBasic state information\n\nInclude path\n\n/usr/app/people/imswww/v.b/lib/perl\n/usr/app/people/imswww/v.b/lib/perl/Eg\n/usr/local/lib/perl5/sun4-sunos\n/usr/local/lib/perl5\n\n\n",
+  "body_kind": "plain",
+  "subject": "http://rhine.gsfc.nasa.gov:8080/ims-bin/v.b/imssearch"
+ },
+ "mime4j/mimetools_multi-badnames.msg": {
+  "body": "This is explicitly typed plain ASCII text. It DOES end with a linebreak. This is explicitly typed plain ASCII text. It DOES end with a linebreak.",
+  "body_kind": "plain",
+  "subject": "Sample message"
+ },
+ "mime4j/mimetools_multi-clen.msg": {
+  "body": "This is implicitly typed plain ASCII text.\r\nIt does NOT end with a linebreak.",
+  "body_kind": "plain",
+  "subject": "Sample message"
+ },
+ "mime4j/mimetools_multi-digest.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": "Sample digest message"
+ },
+ "mime4j/mimetools_multi-frag.msg": {
+  "body": "Part 1 of the outer message.\r\n[Note that the preceding blank line means\r\nno header fields were given and this is text,\r\nwith charset US ASCII.  It could have been\r\ndone with explicit typing as in the next part.]\r\n",
+  "body_kind": "plain",
+  "subject": "A complex nested multipart example"
+ },
+ "mime4j/mimetools_multi-igor.msg": {
+  "body": "Dear Sir,\r\n\r\nI have a problem with Your MIME-Parser-1.9\r\nand multipart-nested messages. \r\nNot all parts are parsed.\r\n\r\nHere my Makefile, Your own multipart-nested.msg\r\nand its out after \"make test\".\r\nSome my messages not completely parsed too. \r\n\r\nIs this a bug?\r\n\r\nThank You for help.\r\n\r\n\r\nIgor Starovoytov.",
+  "body_kind": "plain",
+  "subject": "Need help"
+ },
+ "mime4j/mimetools_multi-igor2.msg": {
+  "body": "Dear Sir,\r\n\r\nI have a problem with Your MIME-Parser-1.9\r\nand multipart-nested messages. \r\nNot all parts are parsed.\r\n\r\nHere my Makefile, Your own multipart-nested.msg\r\nand its out after \"make test\".\r\nSome my messages not completely parsed too. \r\n\r\nIs this a bug?\r\n\r\nThank You for help.\r\n\r\n\r\nIgor Starovoytov.",
+  "body_kind": "plain",
+  "subject": "Need help"
+ },
+ "mime4j/mimetools_multi-nested.msg": {
+  "body": "Part 1 of the outer message.\r\n[Note that the preceding blank line means\r\nno header fields were given and this is text,\r\nwith charset US ASCII.  It could have been\r\ndone with explicit typing as in the next part.]\r\n",
+  "body_kind": "plain",
+  "subject": "A complex nested multipart example"
+ },
+ "mime4j/mimetools_multi-nested2.msg": {
+  "body": "Part 1 of the outer message.\r\n[Note that the preceding blank line means\r\nno header fields were given and this is text,\r\nwith charset US ASCII.  It could have been\r\ndone with explicit typing as in the next part.]\r\n",
+  "body_kind": "plain",
+  "subject": "A complex nested multipart example"
+ },
+ "mime4j/mimetools_multi-nested3.msg": {
+  "body": "Part 1 of the outer message.\r\n[Note that the preceding blank line means\r\nno header fields were given and this is text,\r\nwith charset US ASCII.  It could have been\r\ndone with explicit typing as in the next part.]\r\n",
+  "body_kind": "plain",
+  "subject": "A complex nested multipart example"
+ },
+ "mime4j/mimetools_multi-simple.msg": {
+  "body": "This is implicitly typed plain ASCII text.\r\nIt does NOT end with a linebreak.",
+  "body_kind": "plain",
+  "subject": "Sample message"
+ },
+ "mime4j/mimetools_multi-weirdspace.msg": {
+  "body": "When unpacked, this message should produce two GIF files:\r\n\r\n\t* The 1st should be called \"3d-compress.gif\"\r\n\t* The 2nd should be called \"3d-eye.gif\"\r\n\r\nThere is an empty preamble, and linear space after the bounds.\r\n\r\n-- \r\n   ____           __\r\n  / __/__________/_/  Eryq (eryq@rhine.gsfc.nasa.gov)\r\n / __/ _/ / / , /     Hughes STX Corporation, NASA/Goddard\r\n/___/_/ \\  /\\  /___ \r\n        /_/ /_____/   http://selsvr.stx.com/~eryq/\r\n",
+  "body_kind": "plain",
+  "subject": "Two images for you..."
+ },
+ "mime4j/mimetools_not-mime.msg": {
+  "body": "try reading the LaTeX Companion for more details\n\nignore the checksum error in lucida.dtx. i'll fix it\n\nsebastian\nSebastian Rahtz                              s.rahtz@elsevier.co.uk\nProduction Methods Group                     +44 1865 843662\nElsevier Science Ltd\nKidlington\nOxford, UK\n\n",
+  "body_kind": "plain",
+  "subject": "Re: HELP! Problems installing PSNFSS, and other querys"
+ },
+ "mime4j/mimetools_re-fwd.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": "Re: Fwd: hello world"
+ },
+ "mime4j/mimetools_russian.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": "Greetings"
+ },
+ "mime4j/mimetools_sig-uu.msg": {
+  "body": "Well, I don't know much about how these things are output, \nso here goes... first off, my .sig file:\n\nbegin 644 .signature\nM(\"!?7U\\@(%\\@7R!?(\"`@7R`@7U]?(%\\@(\"!%<GEQ(\"AE<GEQ0'IE96=E92YC\nM;VTI\"B`O(%\\@7'P@)U]\\('P@?\"!\\+R!?(\"<@+R`@:'1T<#HO+W=W=RYE;G1E\nM<F%C=\"YC;VTO?F5R>7$*?\"`@7U\\O?\"!\\('P@?%]\\('P@?%]\\('P@(\"`*(%Q?\nM7U]\\?%]\\(\"!<7U\\L('Q<7U\\L('Q?7U\\O7\"`@5FES:70@4U1214545TE312P@\nM0VAI8V%G;R=S(&YE=W-P87!E<B!B>2\\*(\"`@(\"`@(\"`@(\"!\\7U]?+R`@(\"!\\\nM7U]?7U]?+R!O9B!T:&4@:&]M96QE<W,Z(&AT='`Z+R]W=W<N<W1R965T=VES\n&92YO<F<*\nend\n\nAnd now, a little .gif icon:\n\nbegin 644 \nM1TE&.#EA%``6`,(``/___\\S__YF9F3,S,P```````````````\"'^3E1H:7,@\nM87)T(&ES(&EN('1H92!P=6)L:6,@9&]M86EN+B!+979I;B!(=6=H97,L(&ME\nM=FEN:$!E:70N8V]M+\"!397!T96UB97(@,3DY-0`A^00!```!`\"P`````%``6\nM```#7SBZO/$P#$\"KG2.^*8C_!#\")V@2\"8I5!9FA1(\\P\"YT</!(YO0%?3-=YK\nM*\"AV>+Z3Q4C@U3S$I@0XC#J?UFD2]3I.JU5O#+R4CLD4,;IK7I>%[EX[+M\\,\n+C/A\\<0=Y^J4)`#L`\nend\n\n\nDone!\n",
+  "body_kind": "plain",
+  "subject": "Here's my UU'ed sig!"
+ },
+ "mime4j/mimetools_simple.msg": {
+  "body": "I will be taking vacation from Friday, 12/22/95, through 12/26/95.  \r\nI will be back on Wednesday, 12/27/95.\r\n\r\nAdvance notice: I may take a second stretch of vacation after that, \r\naround New Year's.\r\n\r\nThanks,\r\n ____           __\r\n|  _/__________/_/   Eryq (eryq@rhine.gsfc.nasa.gov)\r\n|  _| _/ | | . |     Hughes STX Corporation, NASA/Goddard Space Flight Cntr.\r\n|___|_|\\_  |_  |___     \r\n         | | |____/  http://selsvr.stx.com/~eryq/\r\n         `-'\r\n",
+  "body_kind": "plain",
+  "subject": "Request for Leave"
+ },
+ "mime4j/mimetools_ticket-60931.msg": {
+  "body": "HELLO\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/mimetools_twopart.msg": {
+  "body": "JOY LEE;Batiment Le Rabelais 22 Ave. des Nations ZI PARIS NORD II; VILLEPINTE 93240;Greece#This is test message.\nTérminos y Condiciones\n¿Contraseña? Álbum\nêtes le propriétaire\nfür geschäftliche\n\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/mimetools_uu-junk-target.msg": {
+  "body": "Eryq -\r\n\r\nI occasionally receive an email (see below) like this one, which\r\nMIME::Parser does not parse.  Any ideas?  Is this a valid way to send\r\nan attachment, or is the problem on the \"sender's\" side?  Thanks for\r\nyour time!\r\n\r\n   Mike\r\n\r\n-->> Promote YOUR web site!  FREE Perl CGI scripts add WEB ACCESS to your\r\n-->> E-Mail accounts! Download today!! http://webmail.uwohali.com\r\n",
+  "body_kind": "plain",
+  "subject": "mime::parser"
+ },
+ "mime4j/mimetools_uu-junk.msg": {
+  "body": "Eryq -\r\n\r\nI occasionally receive an email (see below) like this one, which\r\nMIME::Parser does not parse.  Any ideas?  Is this a valid way to send\r\nan attachment, or is the problem on the \"sender's\" side?  Thanks for\r\nyour time!\r\n\r\n   Mike\r\n\r\n-->> Promote YOUR web site!  FREE Perl CGI scripts add WEB ACCESS to your\r\n-->> E-Mail accounts! Download today!! http://webmail.uwohali.com\r\n",
+  "body_kind": "plain",
+  "subject": "mime::parser"
+ },
+ "mime4j/mimetools_uu-zeegee.msg": {
+  "body": "I've uuencoded the ZeeGee logo and another GIF file below.\r\n\r\nbegin 644 up.gif\r\nM1TE&.#=A$P`3`*$``/___P```(\"`@,#`P\"P`````$P`3```\"1X2/F<'MSTQ0\r\nM%(@)YMB\\;W%)@$<.(*:5W2F2@<=F8]>LH4P[7)P.T&NZI7Z,(&JF^@B121Y3\r\n4Y4SNEJ\"J]8JZ:JTH(K$\"/A0``#L`\r\n`\r\nend\r\n\r\nbegin 644 zeegee.gif\r\nM1TE&.#=A6P!P`/<```````@(\"!`0$#D`(3D`*4(`*1@8&$H`*4H`,5(`,5(`\r\nM.5H`,2$A(5H`.5((,6,`.6,`0EH(.6L`0F,(.6,(0BDI*5H0.6L(0FL(2F,0\r\nM.6,00G,(2C$Q,4(I,6L02GL(4G,04G,02FL80H0(4H0(6E(I.7,80HP(6CDY\r\nM.6LA0D(Y.90(6I0(8XP06G,A2H084H086I008U(Y0GLA4D)\"0G,I2H0A2G,I\r\nM4H0A4H0A6H0I4I0A8TI*2FLY4GLQ6G,Y4I0I8U)24F-*4EI22I0Q8Y0Q:YPQ\r\nM:Y0Y6I0Y8X1\"6I0Y:UI:6HQ\"6H1*8Z4Y<YQ\"8XQ*:ZTY:Y1*8YQ\">V-C8WM:\r\nM8Z5\"<Y12:Z5*:WMC8ZU*:VMK:ZU*<ZU*>X1C:Y1:<WMK:Z52>ZU2<Z5::[52\r\nM<W-S<XQK:ZU:<ZU:A+5:A*UC<XQS<ZUC>WM[>Y1S<ZUCA)QS<ZUK>[UC>XQ[\r\nM>YQS>[5K>[UCE)Q[>X2$A+UKA)Q[E*5[>[UKC*5[A*5[E)R$>[USC*5[G-YC\r\nMC(R,C*U[G*6$A,YKE+U[C*V$A+5[G,YSC*V$C+5[I=YKE)24E*V,C+6$I;V$\r\nMI;6,C+6,E-9[G+V,C*V4C+V,E-Y[E-Y[G)R<G-Z$E+V4E,:4E,:4G-:,G*6E\r\nMI>>$I;V<G,Z4G-:4G.^$K<:<G-:4I=Z,M=Z,O<Z<G,Z<I=Z4I;VEI>^,I:VM\r\nMK<:EI<ZEI>>4O>^4M=:EI=:EK>><K;6UM=ZEK=ZEI=ZEM?><I>>EK?><K=:M\r\nMK>>EM=ZMK>>EO=ZMM>^EK?^<M?^<O;V]O>^EO?^<QN>MK>>MM>^ESO>EO?^E\r\nMO>^MO?^EQN>UM?^ESO>MQL;&QN^UM=Z]M>^UO?^MO?>UO>>]O>^]O?^USO^U\r\nMQO>]O<[.SN?&O?>]QO^]QO^]SO?&QO^]WO?&SM;6UO_&QO_&SO_&WO_&Y__.\r\nMSN_6SO_.UM[>WO_.WO_6UO_6WO_6Y^?GY__>WO_>Y__GWO_GY__G[__G]^_O\r\nM[__O[_?W]__W]__W_____RP`````6P!P``<(_P#_\"1Q(L*#!@P@3*ES(L*'#\r\nMAQ`C2IQ(L:+%BQ@S:I08J:-'2\"!#BAP9DI')1(12JES)LF6@ES!C^IE)L^9,\r\nM/3ASZE2XH:?/GAB\"8KA`M\"B%HT@A*(7PH('3IU`;*)BJ(('5JPBR:M5ZH&N!\r\nMKV#!$AA+8(#9LSQ__A0ZM\"A1I$F7-HT:E6K5JUBW<O4:-BS9LF<'I%7KDVU;\r\nMHW\"/RIU+]RE5O'GU9N7;5RQ9M`D_$%;+UNW;Q$N9-H9J%W(\"R7L/5+8\\UJS\"\r\nM#YHW%Q;J^4)B\"J$9CRYM&C6\"KJI7%_@K.#-LV;-IN[V-6ZGNW5--G_9->379\r\nMU[\"/(]_0V3-SN:,=/_^&[/MW];YCL6>/C;S[<M#@PTL=3QXU<.'#U:_?SMW]\r\nM9_BBR3??7?79%]QJ^JW'GFS^_1>7<P+R5J!>]U66H(+\\-6C;;?&%)R%>U)U7\r\nM@$(C*(CA=H9YQR&$$4;76XA]D5BBB?NAJ-Q[<.76HHL@9I5`!M.9=Z\",,]*H\r\nM77LW(I9CA]#Q:)4-9#22R2:*\".+\"9'P1.4*1-&;8X'?./4?78PM$T8@K=4A1\r\nM@P4U,*$($WN-F!`)6]9I9'9>!E7;BBQZJ(`5I6RBA@B1I7\"(!7LI1`*==7+9\r\nMI8UZJKADGXV]4`HQ9U@@759()+'5`8HNVJBC)N89J9*3BMG``W8\\H\\@,]('_\r\nMB$,3>H6Z**-VWKG@9AJ\"&:!3+\\CBRA/B.6F5!F_4FM`)MXK:J*Z[$M8K@`%:\r\nM$4TC)M05JU6'*(O0\"<PV.RJI-2*9Y(8`2F!(-'),T\"1>$>01)`(*@1NNN,_J\r\nM:NJ>H+VP##'$RL=;!F/D5:^]]SJ;ZYW[2GH4$>2$<L.O35;E`A,@'HQPL[@N\r\nM_*BYI_XW!3F8>,!DDTBD`)G&&W,\\*K0-NV4'.89XH-C)8RKP!*%XL8QPPAV3\r\nM6RZ#21HB#AO4JDJ:&!D0F(#//[O\\,L.0ZHG*-EB@FZK2#5R`!7T*L?!SU%)[\r\nM_#'1&,BRC1(X/DAQ`Q'H@(48+@Q85=ABC]WRK5-3_[U=*MP4P>^DO]90BSWW\r\nMW*.+!G;CS<(*>MM;]I8P(W=U$>?ZVI0&M'S#3C_WL+/*`DY-Y3@+>4?.<=\"5\r\nMJW6U$?V%[.\"#7[3B2S7L?).-+S<X=CKJD4N.K]GKP0`$%UQT@3PJZ<`.U+E:\r\nMWPS!&G]8(@HLL+1BR0]0_8XZY,%/3CEL.Z3!BC7KM*.^^NJD$XPSGZ\"10^RR\r\nM?^=%%F\"L,<?^8)30?4*H\"Z``@P>TCL$@#;Q81_K@P<`&RB,=QV!@.Q3X\"S2`\r\nM8%IP:8(02C`$(0AA\"\"5(P/\\0(L`2IDYUXH*!';\"A0/4UL('O4$<$7SC!=8`#\r\nM$!>47?0\\4`49J.\"'*G!`5/_J94(!@@^%BWJ#-<[1PG:\\,![Q>$<^@@'%>-!0\r\nM@>C`QAF^!!</_$`&'>B`$(>XK!.LH(@!)\"`)@'\"*;IP#'2U\\(3SBD0YYS***\r\nM5KSB.LX!CD_D`'IPT4(*(L`DC9T1C2?\\612@X48FQI&&\\CC&._`HQQJB@X_4\r\nM4`(@*:\"#)$CO5SY#9\"+!E09&@N.-\"EQ@`]NA#F2L@Y*53.4YSM$-:H3A2V(0\r\nMP=8:`+5#HA%A>8\"&-;HQ#E0^$A[M(`<SRB''9M9P'9<$1S>@P0;_X$`*?&(*\r\nMU,PH2E(F`QK:(*8QT^=$>&Q#&N!H9B6?&<UN6`,:M[P1&4(0O>8H99O@$F47\r\nM@*'_#&J$LYCC5!\\WEH$-==*0G;.4IC:@`0Q-L@4'1T!57/`)+E\\*T`FX``8T\r\nM_-F-4XYS'=R0QC#*6<55KB^5T$QH-Q::C%/H('9DT(##D*(H`EJ4!3$812TT\r\nMRE%P`!2.ZPB'-&SAQ'C0XQ[XN$<]Z(%,E&)QEN-0*#24`8Q+A(`[.V#\"821*\r\nM@5`1\\`0\"Y`,M=KI1:X33HV\\4QS-F<0XGU@,?_A#(/N[!5*=>4J7:>\"=5:3&&\r\nMGIS!`YF#BZV^BKH=T&*L_!1F.#LZRW,TPQ8L;`<]\\%&0?-0#'JE$QUWYV(V5\r\nMZA48M/`$\"(QPA!1)RE:+LBD@8G'8Q%+#K)T]93.:P0LX_\\*C'OTP\"#[B`<W-\r\nM<M:SU&`H:%41!SDD9ZN?(1''@K<#5:QB%;0`AFMAVXUK/(,5LT2'9'-;D'M@\r\nMMK'GB&IG\\QI<JN*\"%JK@Q$N/B]RN)J1.S8K<&U3A7,1JM*S:P,8S/@$.C[[R\r\nM'G$=2#Z8>LEQB'>\\U@BN<`^KBDY<05KGTM)R$=:\"3IC\"%*I@K72_6=9BA((:\r\nML06'=N-QCWV8>!]UY:,TQTM>:$`C&<`X;RQ,P0E$\\\"I)6AK!A,'E!$YXXL+0\r\nMC2XP.$R,69Q\"&TB.+1/+*<$]KGBE>4VPBV$,6O326!(^N+%R7C.J'<>!$YRP\r\nM<'V%#(Q>%.,0U'BM61?KT_!\"=?_%2(ZR@I5!Y<.N0A6>X,0CFH`V/6%G7,L]\r\nM!)C#C&'61G<8R`\"$,EQ<5FNL.<Z0CK*4&4U5Z1XV%JJ@,2<6`8>JZ:?+MX*!\r\nM)\"9Q\"3#_.,.TR$4Q*)$+?BZ:T1M-<W!E+6M83U6ZEJ8%IDV19TD@`@Y7-=>%\r\nM0%T$21A;$J8N]\"YF<0E<2U<9K[:UM%T,;6?7XM*9SC,G)%$(.,PO0\\/NLA*.\r\nM;>QDLZ(8=3CL3IT-#&%`&]KN?K<RA,%N8%S;SMD&LR06L0<X^.!(LKD0;$9U\r\nMA4<\\8A&+*#<G1E&,/*!:W>NNM\\2M?5A=WYG7^O;U'<SP;X`31N`#KU/!%X&(\r\nMDI>[%YG_J`1]5V%HB-?\"%\\#PA<QACNM:V+SB%J<OQK?MZSW0P0P]&)I:0)Z=\r\nM+8V\\$'TH1,))40PS^!C#SF4YSJ=.]8K'(A9WSK0I.I%Q1!3B#F[P0M!/-/2$\r\nM]$17(X#\"P??`]D)(HAEUF`28._%CJ#_WZGB?.MZQGO4+[_P2QO9ZO\\V0A;&3\r\nMW2>#T97:%W&'QN\\!Y7M0>++]3M^5/_?RE=?YA3W!]8P_0O!T<`,8JN`\"(Y7=\r\nM(OQ(O>I7S_K6N_[UL(?]1A32>GW$_O:XSST_9D][U=M>]ZLO\"/!?S_O>\\^/W\r\nMPU_(\\%5?_(',0Q\\$\\?WR$<(/=\\SC^0))OD4&P8#N>]_[CG!'__2/O_S=%\\08\r\nM/!```-8?`!08XQ_`OT@;UD__^FO\"_`,A__3S3X7Z&Z#^2X!\\L8<1Y@`*!FB`\r\nMFA```,``YF`0YB=[^<=\\V<<#Z\\<!H.`._#`/T]!_`+`$Q)=]^+<1>+!^CE`0\r\nMW@`*FG\"!U]=Z_U\"`FJ`)&)AZ`U$&ZX<'$9AZMZ\"`K]!ZT_\"\"H`!]PG=]/9B\"\r\nM0.@0\\Z\"`/#`/`^$.*%!_`!`$WA\"#J><.%%A_/.`-0.@.\"K@%XZ=Z\\V!]7F@,\r\nM'%!_`4`%^*</YF`,30B`1;@02P```G`+`^$-Z@<`!L`#_V>'MQ\"#YI\"'=^B'\r\nMM[![(R@`^'=[\\_`*\"FB'>+A^%0!]_/]P@G7(`#S``.O'`&V($-.P?EOP@)3(\r\nM`=XP$--0`0#``<9@>Z*(`MZ@>MXPAA6`@11(!=D'?_`7@O\"G#].@?CQ@#JIW\r\nMBT_8@L:`B^(G$(Z`BPPABA7PB0*A\"788C,ZG?GC@#LIHB06A#_\\W\"/PPAGC@\r\nMA>ZPC=RXC>;PA?V'`LRW>[>P?FG8?QP0@OPP@@#0@`GA\"\"1($$$``#SP@O;X\r\nM@C0``#3@#?,8!/=HC_G(`_S0A&6@>J_@A/77!N9`B5OPCYK@\")0X\"+=`B53@\r\nM\"/\\(D0`P\"`FA#[BHA`,QA@A9?Q5@#B`9DA7(#V](`[]7CB;Y\"MY@DO6W!0<)\r\nMD^M7!@G1?W'_6!!-6`$HL`14\\)-`N01M,)`+&`1+<)1(>91#J8P!D(K'UXWN\r\nMD(;J]X7KQP-'\"914<)6O,)-!@)59J968J(FTN`7T.`W,*'QDF8NL%WT<28\\\"\r\nMZ'OSZ('\\0(GW1Q#Z,`_F-PW_IPG19PZ7:!!CR`%G*1`L\"0K?.!#ZD)6ZF(D`\r\nM``K/9WZ)N00QJ(Q/B)>KIP]O*`\"ZN(X+Z)'_<)>OX),\"\\8;2^)E1J0FB>1\"@\r\nM```!L(=0.0W3,(\\!H)\"I9PRG.!\"RV08Q.)$`((ZJ-W]P6`:O8`Z:4`9Y&(BI\r\nM1XT+N(/\\8`YXH(`V^)G_QP\"EJ`_>T`;0B1#`&9*TF8^L:0\"1Z)GZ_[\"&`0\">\r\nME6B9JN<(B>B$##`-P=>'ZR<`!I\"(2T`0=!B?\\[E^L(@0$/E]WF<`=?D/@Y\"'\r\nM<+@%E\\@/;5\"'!?J6J3</;8`\"!A\"A0?\"#P2<0\\[`$ZUD!?%D0\\Q`$&;JA$J&.\r\nM&HB7\"=&<QN`.#*I[!W&7T^\"9*^H.+1H1OX=]$G%]-ZBBS;<0&-E^QN\"7$-$&\r\nM_Z>$H-\">LSB`.<H09(D\"FH\"=`G\"B#T&#/%\"\"_Z\",TW\"D&#$/\"UBE_V`,`$`%\r\nM[^<0`E`!!*&,7SI[M)A_$7&09<\",%<`!;<@/K_\"\"U;E[U?>$VQB%([B'7QB\"\r\nM:!A]*)I_M_\"\"@3@/AQF%U@<*GYB!MNB#[O^H$.7H\"%@H$-9'$*\"@H`!0`;>@\r\nMA.Q(?V19?PP0`\"[*`Z\"ZA`!@D_P`\"@2ZG!#Z#WJ)`I28C1JXAO07!']IEP'@\r\nMB<^G#VU(@T'0HO-P\"Z+H\"'YYA*TX#R?8?V4`\"N6HD0*A#PH(\"@,!CZDX\"*.8\r\nMJ8?XJ=VWI?^WCW>9@P!Z?>XP@J6)$(@8`$N@@AY9CEP8?:)Z\"]`G`.DX$,HH\r\nMA_]0`31@?DP9!-E'`PRPI?K(IZ+8K[\\8`-\"G#^[0?2[Z#R.XGPGAH)0H`&5@\r\nM#@U(`TUI$,[*`^('K_AWD/3ZG,'(`Q6P!83X#UC:!OK@H7]YD&+ZBS0@J=1*\r\nMKP3A#A40`&=Z$*__0(F]J@^C.)@\"$00&\\'X&4`$;\"P\"O(*D92;(!@`=<^G[*\r\nM:`[N(`#Z:A#F$*;_<`L\"4)];ZJ%.\"Y7A\"@!ENJ)`.`]CZ`B9&`0\\^P_S5Z5!\r\nM6X0'6;0\"P0$\"\"8_B%P\";\"+(D\"P!M<!#SP`!B:K58RYLT\":T'X0V:X*0\"L9I!\r\nM@*5+T*@$L04T^P]!.[1N*Z`!8`X\\P`&CV8I)*Q!EN*(,@+F(N)][RP#75[K7\r\nM%X4D>A#*.)SF5XXVR0$,F+#_((D\"80`,(+G.A[<!P*P'.7_!2`,&X(\"9B+F@\r\nMT+D\"T7\\)^X7;F!#NT*5.NWMD*7YJ\"H8#\\;*U.ZYM2Q`H,)79%P#P.A\"KQ\\FL\r\nMLZ@/8X@\"_U\"\\ZXJT6`M_7^@-!A\"U\"/&&6Q\"%\\Y>WQ^N\\CCA_#-M]^%>.D_L/\r\nM\\&B^`T&!4BH0%%@&OS<-3=A^4PH`Z7N^'2A^U:<)#&``LAM]\\\\BI!3%_Y9F?\r\nMFS@0;4H0Y0BS=UO`#>RB*/F=_R<`J&J^+VF3!(&(=FB>*'#!!G&\"FL\"X2]@&\r\nM61FQ!?$*7SL//_C#;:@/_SN'6_\"3@P!]M_\"EB.J`@_\"36T#\"5EK%5GS%6)S%\r\n36KS%7-S%7OS%8!S&8IP1`<$`.P``\r\n`\r\nend\r\n\r\n",
+  "body_kind": "plain",
+  "subject": "uudecoding"
+ },
+ "mime4j/mimetools_x-gzip64.msg": {
+  "body": "H4sIAJ+A5jIAA0VPTWvDMAy9+1e8nbpCsS877bRS1vayXdJDDwURbJEEEqez\nVdKC6W+fnQ0iwdN7ktAHQEQAzV7irAv9DI8fvHLGD/bCobai7TisFUyuXxJW\nlDB70aucxfHWtBxRnc4bfG+rrTmMztXBobrWlrHvu6YV7LwErVLZZP4n0IJA\nK3J9N2aaJj3YqD2LeZYzFC75tlTaCtsg/SGRwmJZklnI1wOxa3wtt8Dgu2V2\nEdIyAudnBvaOHd7Qd57ji/oFWju6Pg4BAAA=\n",
+  "body_kind": "plain",
+  "subject": "Testing!"
+ },
+ "mime4j/misplaced-boundary.msg": {
+  "body": "This should be a text including the --boundary\r\nstring and should not be parsed as multiple bodies\r\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/missing-boundary.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": ""
+ },
+ "mime4j/missing-inner-boundary.msg": {
+  "body": "Foo\r\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/missing-inner-start-boundary.msg": {
+  "body": "Foo\r\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/multipartdigestnestedemptyparts.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": ""
+ },
+ "mime4j/multipartemptypart.msg": {
+  "body": "",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/multipartnestedemptyparts.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": ""
+ },
+ "mime4j/multipartnestedemptypartsnorfc822.msg": {
+  "body": "",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/multipartnopart.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": ""
+ },
+ "mime4j/obsolete.msg": {
+  "body": null,
+  "body_kind": "plain",
+  "subject": "The obsolete syntax allow spaces before the colon and also empty lines in folding."
+ },
+ "mime4j/qp-body.msg": {
+  "body": "7bit content with euro € symbol \r\n",
+  "body_kind": "plain",
+  "subject": "subject"
+ },
+ "mime4j/russian-headers.msg": {
+  "body": null,
+  "body_kind": null,
+  "subject": "A simple subject"
+ },
+ "mime4j/simple-attachment.msg": {
+  "body": "Body.\r\n",
+  "body_kind": "plain",
+  "subject": "Here is the attachment I was waiting for."
+ },
+ "mime4j/very-long-boundary.msg": {
+  "body": "Text body",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/very-very-long-boundary.msg": {
+  "body": "Text body",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mime4j/weird-boundary.msg": {
+  "body": "Text body",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mimekit/body.1.txt": {
+  "body": "This is the text body.",
+  "body_kind": "plain",
+  "subject": "MimeMessage.TextBody and HtmlBody tests"
+ },
+ "mimekit/body.2.txt": {
+  "body": "<html>This is an <b>html</b> body.</html>",
+  "body_kind": "html",
+  "subject": "MimeMessage.TextBody and HtmlBody tests"
+ },
+ "mimekit/body.3.txt": {
+  "body": "This is the text body.",
+  "body_kind": "plain",
+  "subject": "MimeMessage.TextBody and HtmlBody tests"
+ },
+ "mimekit/body.4.txt": {
+  "body": "<html>This is an <b>html</b> body.</html>",
+  "body_kind": "html",
+  "subject": "MimeMessage.TextBody and HtmlBody tests"
+ },
+ "mimekit/body.5.txt": {
+  "body": "This is the text body.",
+  "body_kind": "plain",
+  "subject": "MimeMessage.TextBody and HtmlBody tests"
+ },
+ "mimekit/body.6.txt": {
+  "body": "This is the text body.",
+  "body_kind": "plain",
+  "subject": "MimeMessage.TextBody and HtmlBody tests"
+ },
+ "mimekit/body.7.txt": {
+  "body": "This is the text body.",
+  "body_kind": "plain",
+  "subject": "MimeMessage.TextBody and HtmlBody tests"
+ },
+ "mimekit/body.8.txt": {
+  "body": "This is the text body.",
+  "body_kind": "plain",
+  "subject": "MimeMessage.TextBody and HtmlBody tests"
+ },
+ "mimekit/body.9.txt": {
+  "body": "This is some plain text but is not the body.",
+  "body_kind": "plain",
+  "subject": "MimeMessage.TextBody and HtmlBody tests"
+ },
+ "mimekit/bounce.txt": {
+  "body": "This is the mail system at host https://urldefense.proofpoint.com/v2/url?u=http-3A__hmail.jitbit.com&d=DwICAg&c=euGZstcaTDllvimEN8b7jXrwqOf-v5A_CdpgnVfiiMM&r=xGEu8UUVNHyj_BIRW7SVPK81Hnp-FSanq3-_T1am-Kg&m=RMniPmjTykiwdgbzUU7Cewy0BeD_osytuQLS6cflj30&s=BWUJa3S0nRNQkgW6_gT4tJ_rPLV3HZgKLO-ul-nFCF8&e=.\n\nI'm sorry to have to inform you that your message could not\nbe delivered to one or more recipients. It's attached below.\n\nFor further assistance, please send mail to postmaster.\n\nIf you do so, please include this problem report. You can\ndelete your own text from the attached returned message.\n\n                   The mail system\n\n<netec.test@netecgc.com>: host mx1-eu1.ppe-hosted.com[https://urldefense.proofpoint.com/v2/url?u=http-3A__185.132.181.16&d=DwICAg&c=euGZstcaTDllvimEN8b7jXrwqOf-v5A_CdpgnVfiiMM&r=xGEu8UUVNHyj_BIRW7SVPK81Hnp-FSanq3-_T1am-Kg&m=RMniPmjTykiwdgbzUU7Cewy0BeD_osytuQLS6cflj30&s=2MgqCPMrPwnCveI_62o7TktznTHcqThBvhZtmIy-ZwA&e=] said: 550\n    5.1.1 <netec.test@netecgc.com>: Recipient address rejected: User unknown\n    (in reply to RCPT TO command)\n\n\n----------\n\nThis email has been scanned for spam and viruses by Proofpoint Essentials. Visit the following link to report this email as spam:\nhttps://eu1.proofpointessentials.com/index01.php?mod_id=11&mod_option=logitem&mail_id=1643188010-LPP9jslJdvcS&r_address=helpdesk%40netecgc.com&report=1\n",
+  "body_kind": "plain",
+  "subject": "Undelivered Mail Returned to Sender"
+ },
+ "mimekit/delivery-status-multiple-blank-lines.txt": {
+  "body": "This is human readable text about the bounce information\n",
+  "body_kind": "plain",
+  "subject": ""
+ },
+ "mimekit/delivery-status-no-blank-line.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": "email delivery error"
+ },
+ "mimekit/delivery-status.anonymized.eml": {
+  "body": null,
+  "body_kind": null,
+  "subject": "xxxxx xxxxxxxx xxxxx"
+ },
+ "mimekit/delivery-status.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": "email delivery error"
+ },
+ "mimekit/delivery-status2.txt": {
+  "body": "This message was created automatically by mail delivery software.\n\nA message that you sent could not be delivered to one or more of its\nrecipients. This is a permanent error. The following address(es) failed:\n\n  source@domain.com\n    Unknown user\n",
+  "body_kind": "plain",
+  "subject": "Mail delivery failed: returning message to sender"
+ },
+ "mimekit/disposition-notification.anonymized.eml": {
+  "body": "xxx xxxxxxx xxxx xx xxxx xxx xx xx xxxxxxxx xxxxx xxxxx xx xxx\nxxxxxxxxx xxxxxxxxxxxxxxxxxxxxxxxxxxx xxxx xxxxxxx xxxxxx xxxxx xx\nxxxxxxx xxx xxxx xxxxxxxxxx  xxxx xx xx xxxxxxxxx xxxx xxx xxxxxxx\nxxx xxxx xxxx xx xxxxxxxxxxx\n",
+  "body_kind": "plain",
+  "subject": "xxxxxxxxxxx xxxxxxxxxxxx"
+ },
+ "mimekit/disposition-notification.txt": {
+  "body": "The message sent on 1995 Sep 19 at 13:30:00 (EDT) -0400 to Joe\nRecipient <Joe_Recipient@example.com> with subject \"First draft of\nreport\" has been displayed.  This is no guarantee that the message\nhas been read or understood.\n",
+  "body_kind": "plain",
+  "subject": "Disposition notification"
+ },
+ "mimekit/dkim_gmail.msg": {
+  "body": "This is the message body.\n\nJeff\n",
+  "body_kind": "plain",
+  "subject": "Testing verification of Google DKIM-Signature headers"
+ },
+ "mimekit/dkim_multipart-no-end-boundary.msg": {
+  "body": "Multipart message without closing boundary\n",
+  "body_kind": "plain",
+  "subject": "Multipart message without closing boundary"
+ },
+ "mimekit/dkim_related.msg": {
+  "body": " This is the message body.\n\n[image: Inline image 1]\n",
+  "body_kind": "plain",
+  "subject": "Google DKIM-Signature test for issue #181"
+ },
+ "mimekit/dkim_rfc8463-example.msg": {
+  "body": "Hi.\n\nWe lost the game.  Are you hungry yet?\n\nJoe.\n",
+  "body_kind": "plain",
+  "subject": "Is dinner ready?"
+ },
+ "mimekit/empty-multipart.txt": {
+  "body": "This part should be on the same level as the multipart/alternative and not a child.\n",
+  "body_kind": "plain",
+  "subject": "test of empty multipart/alternative"
+ },
+ "mimekit/epilogue.txt": {
+  "body": "> NeXTSTEP, NeXTSTEP, NeXTSTEP...\n\nDon't you mean: \"NeXTstep, NeXTSTEP, NEXTSTEP...\"?\n",
+  "body_kind": "plain",
+  "subject": "Re: The Once and Future OS"
+ },
+ "mimekit/feedback-report.txt": {
+  "body": null,
+  "body_kind": "plain",
+  "subject": "FW: Earn money"
+ },
+ "mimekit/issue1130.txt": {
+  "body": "We should have access, and apparently did a few months ago, but now there is \na \"You do not currently have access to this content.\" at the bottom of the \nrecord\n\nThe URL in question URL:\nhttps://example.com/ ",
+  "body_kind": "plain",
+  "subject": "Test of text body with format=flowed; delsp=yes"
+ },
+ "mimekit/issue358.txt": {
+  "body": "P8FxVksOO2tmFWl+LxT0Acgv7RaCFBKFmzA31fwJabrvuEaFINDvMVgEV9Cc41bylhc13tqhso5spmuc9CbMZeue0AiPQ9RuNpeVei9YN5e8YUIIdP/S8WATGsVvQE7G5VE4WMrcgXje4icdG+gZn6dPAlKpXuhqGH0\nx-ms-exchange-antispam-srfa-diagnostics: SSOS;\nx-ms-office365-filtering-correlation-id: b6800147-d5b4-494e-46ff-08d52c336e1f\nx-microsoft-antispam: UriScan:;BCL:0;PCL:0;RULEID:(22001)(4534020)(4602075)(4603075)(4627115)(201702281549075)(2017052603258)(49563074);SRVR:AM4PR01MB1442;\nx-ms-traffictypediagnostic: AM4PR01MB1442:\nx-microsoft-antispam-prvs: <AM4PR01MB1442C8A12445186690B81C88F7290@AM4PR01MB1442.eurprd01.prod.exchangelabs.com>\nx-exchange-antispam-report-test: UriScan:(227612066756510)(21748063052155);\nx-exchange-antispam-report-cfa-test: BCL:0;PCL:0;RULEID:(100000700101)(100105000095)(100000701101)(100105300095)(100000702101)(100105100095)(102415395)(6040450)(2401047)(5005006)(8121501046)(3231022)(93006095)(93001095)(10201501046)(3002001)(100000703101)(100105400095)(6041248)(2016111802025)(20161123564025)(20161123558100)(20161123555025)(20161123560025)(20161123562025)(201703131423075)(201702281528075)(201703061421075)(201703061406153)(6043046)(6072148)(201708071742011)(100000704101)(100105200095)(100000705101)(100105500095);SRVR:AM4PR01MB1442;BCL:0;PCL:0;RULEID:(100000800101)(100110000095)(100000801101)(100110300095)(100000802101)(100110100095)(100000803101)(100110400095)(100000804101)(100110200095)(100000805101)(100110500095);SRVR:AM4PR01MB1442;\nx-forefront-prvs: 0492FD61DD\nx-forefront-antispam-report: SFV:NSPM;SFS:(10019020)(346002)(376002)(189002)(13464003)(199003)(733005)(606006)(86362001)(6436002)(478600001)(6506006)(8676002)(2501003)(8936002)(55016002)(5640700003)(3660700001)(53546010)(53386004)(5250100002)(3280700002)(99286004)(2950100002)(5660300001)(6916009)(71446004)(7696004)(53936002)(25786009)(101416001)(74316002)(316002)(50986999)(99936001)(1730700003)(66066001)(81166006)(54356999)(76176999)(81156014)(68736007)(14454004)(5630700001)(54896002)(6116002)(7736002)(102836003)(54556002)(9686003)(33656002)(105586002)(106356001)(74482002)(790700001)(6306002)(2900100001)(2906002)(3846002)(236005)(97736004)(2351001)(189998001)(19627235001);DIR:OUT;SFP:1102;SCL:1;SRVR:AM4PR01MB1442;H:AM4PR01MB1444.eurprd01.prod.exchangelabs.com;FPR:;SPF:None;PTR:InfoNoRecor\nds;MX:1;A:1;LANG:it;\nreceived-spf: None (protection.outlook.com: cmmlaser.it does not designate\n permitted sender hosts)\nspamdiagnosticoutput: 1:99\nspamdiagnosticmetadata: NSPM\nMIME-Version: 1.0\nContent-Type: multipart/alternative;\n\tboundary=\"----=_NextPart_000_0031_01D36222.8A648550\"\nX-Priority: 3\nX-MSMail-Priority: Normal\nX-Mailer: Microsoft Outlook Express 6.00.2900.5931\nX-MimeOLE: Produced By Microsoft MimeOLE V6.00.2900.6157\nX-Antivirus: Avast (VPS 171120-2, 20/11/2017), Outbound message\nX-Antivirus-Status: Clean\nX-UIDL: \"Q9\"!_8W!!^di!!)A3\"!\nX-Antivirus: Avast (VPS 171120-2, 20/11/2017), Inbound message\nX-Antivirus-Status: Clean\n\nThis is a multi-part message in MIME format.\n\n------=_NextPart_000_0031_01D36222.8A648550\nContent-Type: text/plain;\n\tcharset=\"iso-8859-1\"\nContent-Transfer-Encoding: quoted-printable\n\nTest headers\n\n\n------=_NextPart_000_0031_01D36222.8A648550\nContent-Type: text/html;\n\tcharset=\"iso-8859-1\"\nContent-Transfer-Encoding: quoted-printable\n\n<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">\n<HTML><HEAD>\n<META content=3D\"text/html; charset=3Diso-8859-1\" http-equiv=3DContent-Type=\n>\n<META name=3DGENERATOR content=3D\"MSHTML 8.00.6001.23588\">\n<STYLE></STYLE>\n</HEAD>\n<BODY bgColor=3D#ffffff>\n<DIV><FONT size=3D2 face=3DArial>Test headers</FONT></DIV><div id=3D\"DAB4FA=\nD8-2DD7-40BB-A1B8-4E2AA1F9FDF2\"><br />\n<a href=3D\"#DAB4FAD8-2DD7-40BB-A1B8-4E2AA1F9FDF2\" width=3D\"1\" height=3D\"1\">=\n </a></div></BODY></HTML>\n\n------=_NextPart_000_0031_01D36222.8A648550--\n\n",
+  "body_kind": "plain",
+  "subject": "R: R: R: I: FR-selca LA selcaE"
+ },
+ "mimekit/japanese.txt": {
+  "body": "Let's see if both subject and body works fine...\n\n日本語が\n正常に\n送れているか\nテスト.\n",
+  "body_kind": "plain",
+  "subject": "日本語メールテスト (testing Japanese emails)"
+ },
+ "mimekit/missing-subtype.txt": {
+  "body": "blah blah blah\n",
+  "body_kind": "plain",
+  "subject": "Test of an invalid mime-type"
+ },
+ "mimekit/multipart-digest.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": ""
+ },
+ "mimekit/multipart-related-mhtml.txt": {
+  "body": null,
+  "body_kind": null,
+  "subject": ""
+ },
+ "mimekit/rfc2060.txt": {
+  "body": "This part specifier should be: 1\n",
+  "body_kind": "plain",
+  "subject": "Sample message structure for IMAP part specifiers"
+ },
+ "mimekit/simple-embedded-message.anonymized.eml": {
+  "body": "xxxx xx xxx xxxxxxx xxxxx\n",
+  "body_kind": "plain",
+  "subject": "xxxx xx xxxxxx xxxxxxxx xxxxxxxxxxxxxx xxxx"
+ },
+ "mimekit/simple-embedded-message.eml": {
+  "body": "This is the message body.\n",
+  "body_kind": "plain",
+  "subject": "test of simple embedded message/rfc822 part"
+ },
+ "mimekit/simple-multipart.anonymized.eml": {
+  "body": "xxxx xx xxx xxxxxxx xxxxx\n",
+  "body_kind": "plain",
+  "subject": "xxxx xx x xxxxxx xxxxxxxxx xxxxxxx"
+ },
+ "mimekit/simple-multipart.eml": {
+  "body": "This is the message body.\n",
+  "body_kind": "plain",
+  "subject": "this is a simple multipart message"
+ },
+ "mimekit/stack-overflow.txt": {
+  "body": "\nMessage Body\n",
+  "body_kind": "plain",
+  "subject": "Message Subject"
+ },
+ "synthetic/ar-cp1256-b64.eml": {
+  "body": "مرحبا، سيعقد الاجتماع يوم الثلاثاء.",
+  "body_kind": "plain",
+  "subject": "اجتماع يوم الثلاثاء"
+ },
+ "synthetic/ar-cp1256-qp.eml": {
+  "body": "مرحبا، سيعقد الاجتماع يوم الثلاثاء.",
+  "body_kind": "plain",
+  "subject": "اجتماع يوم الثلاثاء"
+ },
+ "synthetic/de-latin1-b64.eml": {
+  "body": "Schöne Grüße aus München - bis bald!",
+  "body_kind": "plain",
+  "subject": "Grüße aus München"
+ },
+ "synthetic/de-latin1-qp.eml": {
+  "body": "Schöne Grüße aus München - bis bald!",
+  "body_kind": "plain",
+  "subject": "Grüße aus München"
+ },
+ "synthetic/deep-nesting.eml": {
+  "body": null,
+  "body_kind": "plain",
+  "subject": "Deep nesting"
+ },
+ "synthetic/el-iso88597-b64.eml": {
+  "body": "Καλημέρα, η συνάντηση θα γίνει την Τρίτη.",
+  "body_kind": "plain",
+  "subject": "Συνάντηση την Τρίτη"
+ },
+ "synthetic/el-iso88597-qp.eml": {
+  "body": "Καλημέρα, η συνάντηση θα γίνει την Τρίτη.",
+  "body_kind": "plain",
+  "subject": "Συνάντηση την Τρίτη"
+ },
+ "synthetic/emoji-utf8-b64.eml": {
+  "body": "We shipped it! 🚢 Thanks everyone 🙏",
+  "body_kind": "plain",
+  "subject": "Launch day 🚀🎉"
+ },
+ "synthetic/emoji-utf8-qp.eml": {
+  "body": "We shipped it! 🚢 Thanks everyone 🙏",
+  "body_kind": "plain",
+  "subject": "Launch day 🚀🎉"
+ },
+ "synthetic/fr-cp1252-b64.eml": {
+  "body": "Bonjour, la réunion aura lieu à 14 h « sans faute ».",
+  "body_kind": "plain",
+  "subject": "Réunion de l’équipe"
+ },
+ "synthetic/fr-cp1252-qp.eml": {
+  "body": "Bonjour, la réunion aura lieu à 14 h « sans faute ».",
+  "body_kind": "plain",
+  "subject": "Réunion de l’équipe"
+ },
+ "synthetic/he-cp1255-b64.eml": {
+  "body": "שלום, הפגישה תתקיים ביום שלישי.",
+  "body_kind": "plain",
+  "subject": "פגישה ביום שלישי"
+ },
+ "synthetic/he-cp1255-qp.eml": {
+  "body": "שלום, הפגישה תתקיים ביום שלישי.",
+  "body_kind": "plain",
+  "subject": "פגישה ביום שלישי"
+ },
+ "synthetic/hi-utf8-b64.eml": {
+  "body": "नमस्ते, बैठक बुधवार को होगी।",
+  "body_kind": "plain",
+  "subject": "बुधवार को बैठक"
+ },
+ "synthetic/hi-utf8-qp.eml": {
+  "body": "नमस्ते, बैठक बुधवार को होगी।",
+  "body_kind": "plain",
+  "subject": "बुधवार को बैठक"
+ },
+ "synthetic/ja-eucjp-b64.eml": {
+  "body": "これは EUC-JP でエンコードされたメールです。",
+  "body_kind": "plain",
+  "subject": "日本語のテストメール"
+ },
+ "synthetic/ja-eucjp-qp.eml": {
+  "body": "これは EUC-JP でエンコードされたメールです。",
+  "body_kind": "plain",
+  "subject": "日本語のテストメール"
+ },
+ "synthetic/ja-forwarded-rfc822.eml": {
+  "body": "以下のメールを転送します。",
+  "body_kind": "plain",
+  "subject": "転送: 元のメール"
+ },
+ "synthetic/ja-iso2022jp-7bit.eml": {
+  "body": "明日の打ち合わせは15時からでお願いします。",
+  "body_kind": "plain",
+  "subject": "打ち合わせの件"
+ },
+ "synthetic/ja-sjis-b64.eml": {
+  "body": "お世話になっております。\nお見積りをお願いいたします。",
+  "body_kind": "plain",
+  "subject": "お見積りのご依頼"
+ },
+ "synthetic/ja-sjis-qp.eml": {
+  "body": "お世話になっております。\nお見積りをお願いいたします。",
+  "body_kind": "plain",
+  "subject": "お見積りのご依頼"
+ },
+ "synthetic/ko-euckr-b64.eml": {
+  "body": "다음 주 월요일 오전 10시에 회의가 있습니다.",
+  "body_kind": "plain",
+  "subject": "회의 일정 안내"
+ },
+ "synthetic/ko-euckr-qp.eml": {
+  "body": "다음 주 월요일 오전 10시에 회의가 있습니다.",
+  "body_kind": "plain",
+  "subject": "회의 일정 안내"
+ },
+ "synthetic/ko-ks_c_5601-outlook.eml": {
+  "body": "요청하신 견적서를 첨부합니다.",
+  "body_kind": "plain",
+  "subject": "견적서 송부"
+ },
+ "synthetic/pl-iso88592-b64.eml": {
+  "body": "Dzień dobry, spotkanie odbędzie się w środę.",
+  "body_kind": "plain",
+  "subject": "Zażółć gęślą jaźń"
+ },
+ "synthetic/pl-iso88592-qp.eml": {
+  "body": "Dzień dobry, spotkanie odbędzie się w środę.",
+  "body_kind": "plain",
+  "subject": "Zażółć gęślą jaźń"
+ },
+ "synthetic/ru-cp1251-b64.eml": {
+  "body": "Приглашаем вас на встречу в пятницу.",
+  "body_kind": "plain",
+  "subject": "Приглашение на встречу"
+ },
+ "synthetic/ru-cp1251-html-only.eml": {
+  "body": "<html><head><style>p{color:red}</style></head><body><p>Добрый день!</p><p>Счёт во вложении.</p></body></html>",
+  "body_kind": "html",
+  "subject": "Счёт на оплату"
+ },
+ "synthetic/ru-cp1251-qp.eml": {
+  "body": "Приглашаем вас на встречу в пятницу.",
+  "body_kind": "plain",
+  "subject": "Приглашение на встречу"
+ },
+ "synthetic/ru-koi8r-b64.eml": {
+  "body": "Добрый день!\nВо вложении отчёт за третий квартал.",
+  "body_kind": "plain",
+  "subject": "Отчёт за квартал"
+ },
+ "synthetic/ru-koi8r-qp.eml": {
+  "body": "Добрый день!\nВо вложении отчёт за третий квартал.",
+  "body_kind": "plain",
+  "subject": "Отчёт за квартал"
+ },
+ "synthetic/ru-koi8r-raw8bit-subject.eml": {
+  "body": "Обновление системы запланировано на ночь.",
+  "body_kind": "plain",
+  "subject": "Срочно: обновление системы"
+ },
+ "synthetic/th-tis620-b64.eml": {
+  "body": "สวัสดีครับ การประชุมจะจัดขึ้นในวันพุธ",
+  "body_kind": "plain",
+  "subject": "การประชุมวันพุธ"
+ },
+ "synthetic/th-tis620-qp.eml": {
+  "body": "สวัสดีครับ การประชุมจะจัดขึ้นในวันพุธ",
+  "body_kind": "plain",
+  "subject": "การประชุมวันพุธ"
+ },
+ "synthetic/tr-iso88599-b64.eml": {
+  "body": "Merhaba, toplantı Çarşamba günü saat 10:00'da.",
+  "body_kind": "plain",
+  "subject": "Toplantı Çarşamba günü"
+ },
+ "synthetic/tr-iso88599-qp.eml": {
+  "body": "Merhaba, toplantı Çarşamba günü saat 10:00'da.",
+  "body_kind": "plain",
+  "subject": "Toplantı Çarşamba günü"
+ },
+ "synthetic/uk-utf8-b64.eml": {
+  "body": "Це тестовий лист українською мовою: ґ, є, і, ї.",
+  "body_kind": "plain",
+  "subject": "Привіт із Києва"
+ },
+ "synthetic/uk-utf8-qp.eml": {
+  "body": "Це тестовий лист українською мовою: ґ, є, і, ї.",
+  "body_kind": "plain",
+  "subject": "Привіт із Києва"
+ },
+ "synthetic/utf8-labelled-ascii.eml": {
+  "body": "Grüße – naïve café ✓",
+  "body_kind": "plain",
+  "subject": "Ünïcödé body, wrong label"
+ },
+ "synthetic/vi-utf8-b64.eml": {
+  "body": "Xin chào, cuộc họp sẽ diễn ra vào thứ Tư.",
+  "body_kind": "plain",
+  "subject": "Cuộc họp vào thứ Tư"
+ },
+ "synthetic/vi-utf8-qp.eml": {
+  "body": "Xin chào, cuộc họp sẽ diễn ra vào thứ Tư.",
+  "body_kind": "plain",
+  "subject": "Cuộc họp vào thứ Tư"
+ },
+ "synthetic/zh-big5-b64.eml": {
+  "body": "您好，這是一封以 Big5 編碼的郵件。",
+  "body_kind": "plain",
+  "subject": "繁體中文郵件測試"
+ },
+ "synthetic/zh-big5-qp.eml": {
+  "body": "您好，這是一封以 Big5 編碼的郵件。",
+  "body_kind": "plain",
+  "subject": "繁體中文郵件測試"
+ },
+ "synthetic/zh-gb18030-b64.eml": {
+  "body": "包含扩展区汉字：𠀀𠀁，以及常用字：你好。",
+  "body_kind": "plain",
+  "subject": "测试 GB18030 字符：𠀀𠀁"
+ },
+ "synthetic/zh-gb18030-qp.eml": {
+  "body": "包含扩展区汉字：𠀀𠀁，以及常用字：你好。",
+  "body_kind": "plain",
+  "subject": "测试 GB18030 字符：𠀀𠀁"
+ },
+ "synthetic/zh-gb2312-b64.eml": {
+  "body": "本次会议讨论了产品路线图和招聘计划。",
+  "body_kind": "plain",
+  "subject": "会议纪要（十二月）"
+ },
+ "synthetic/zh-gb2312-qp.eml": {
+  "body": "本次会议讨论了产品路线图和招聘计划。",
+  "body_kind": "plain",
+  "subject": "会议纪要（十二月）"
+ },
+ "synthetic/zh-gbk-alternative.eml": {
+  "body": "诚邀您参加我们的新品发布会。\n时间：12月20日",
+  "body_kind": "plain",
+  "subject": "新品发布会邀请"
+ },
+ "synthetic/zh-gbk-b64.eml": {
+  "body": "各位同事：\n附件是第三季度的财务报告，请在周五前确认预算。\n谢谢！",
+  "body_kind": "plain",
+  "subject": "季度报告：请在周五前确认预算"
+ },
+ "synthetic/zh-gbk-qp.eml": {
+  "body": "各位同事：\n附件是第三季度的财务报告，请在周五前确认预算。\n谢谢！",
+  "body_kind": "plain",
+  "subject": "季度报告：请在周五前确认预算"
+ },
+ "synthetic/zh-gbk-raw8bit-subject.eml": {
+  "body": "本周末全场商品五折优惠，欢迎选购。",
+  "body_kind": "plain",
+  "subject": "促销活动通知：全场五折"
+ },
+ "synthetic/zh-tw-related-attachment.eml": {
+  "body": "附上第二版設計稿，請查收。",
+  "body_kind": "plain",
+  "subject": "設計稿第二版"
+ },
+ "synthetic/zh-utf8-split-encoded-word.eml": {
+  "body": "正文。",
+  "body_kind": "plain",
+  "subject": "长主题测试：这是一个非常长的中文主题用于测试折行"
+ }
+}

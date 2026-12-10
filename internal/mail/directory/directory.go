@@ -14,6 +14,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/mail/folders"
 )
 
 // Mailbox types and member permissions.
@@ -206,6 +207,9 @@ func (s *Service) CreateMailbox(ctx context.Context, id *auth.Identity, in Creat
 			DisplayName: strings.TrimSpace(in.DisplayName), Type: in.Type, QuotaBytes: in.QuotaBytes,
 		})
 		if err != nil {
+			return err
+		}
+		if err := folders.Ensure(ctx, q, id.TenantID, box.ID); err != nil {
 			return err
 		}
 		out = mailboxView(box)

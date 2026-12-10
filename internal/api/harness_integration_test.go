@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
 
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/db"
@@ -27,8 +28,14 @@ import (
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/domain/domaintest"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/mail/inbound"
+	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
+	"github.com/mailsail-app/mailsail/internal/mail/reader"
+	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/obs"
+	"github.com/mailsail-app/mailsail/internal/queue"
 	"github.com/mailsail-app/mailsail/internal/secretbox"
+	"github.com/mailsail-app/mailsail/internal/storage"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/testutil"
 )
@@ -51,6 +58,7 @@ type env struct {
 	domains *domain.Service
 	dns     *domaintest.Resolver
 	routes  []Route
+	inbound *inbound.Service
 
 	mu  sync.Mutex
 	now time.Time
@@ -81,9 +89,30 @@ func newEnv(t *testing.T) *env {
 	e.domains = domain.New(e.store, box, e.dns, testMailHost, logger)
 	e.domains.SetDKIMKeyBits(1024) // fast; production uses 2048
 
+	reg := obs.NewRegistry()
+	blobs, err := storage.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	metrics := inbound.NewMetrics(reg)
+	e.inbound = inbound.New(e.store, blobs, msgauth.New(e.dns), metrics, logger)
+	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.inbound.SetQueue(q)
+	if err := q.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		c, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = q.Stop(c)
+	})
+
 	deps := Deps{
 		Logger:         logger,
-		Registry:       obs.NewRegistry(),
+		Registry:       reg,
 		Web:            fstest.MapFS{"index.html": {Data: []byte("<html>app</html>")}, "assets/app.js": {Data: []byte("1")}},
 		PublicURL:      publicURL,
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("::1/128")},
@@ -91,6 +120,8 @@ func newEnv(t *testing.T) *env {
 		Tenants:        tenant.New(e.store),
 		Domains:        e.domains,
 		Directory:      directory.New(e.store),
+		Reader:         reader.New(e.store, blobs),
+		Relays:         relay.New(e.store, box, e.inbound, metrics, publicURL, logger),
 	}
 	e.routes = (&app{d: deps}).routes()
 	e.srv = httptest.NewServer(NewRouter(deps))
@@ -287,4 +318,49 @@ func recordStatuses(v domain.View) map[string]string {
 		out[r.Type] = r.Status
 	}
 	return out
+}
+
+// verifyDomain adds a domain and makes it pass its DNS checks, so it can
+// receive mail.
+func (e *env) verifyDomain(admin *client, name string) domain.View {
+	e.t.Helper()
+	v := e.addDomain(admin, name)
+	e.publishDNS(v)
+	admin.post("/admin/domains/"+v.ID.String()+"/check", nil).want(200).decode(&v)
+	if v.VerifiedAt == nil {
+		e.t.Fatalf("domain %s did not verify", name)
+	}
+	return v
+}
+
+// deliver receives raw for the given addresses, as if over SMTP, and waits
+// until it is filed.
+func (e *env) deliver(raw string, to ...string) {
+	e.t.Helper()
+	ctx := context.Background()
+	var rcpts []inbound.Recipient
+	for _, a := range to {
+		r, err := e.inbound.Resolve(ctx, a)
+		if err != nil {
+			e.t.Fatalf("resolve %s: %v", a, err)
+		}
+		rcpts = append(rcpts, r)
+	}
+	var before int
+	_ = e.store.Pool().QueryRow(ctx, `SELECT count(*) FROM messages`).Scan(&before)
+	if err := e.inbound.Accept(ctx, inbound.Envelope{Source: inbound.SourceSMTP, Recipients: rcpts}, []byte(raw)); err != nil {
+		e.t.Fatal(err)
+	}
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		var n int
+		_ = e.store.Pool().QueryRow(ctx, `SELECT count(*) FROM messages`).Scan(&n)
+		if n > before {
+			return
+		}
+		if time.Now().After(deadline) {
+			e.t.Fatal("message not filed")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }

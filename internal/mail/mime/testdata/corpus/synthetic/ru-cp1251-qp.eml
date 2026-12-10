@@ -1,0 +1,11 @@
+From: sender@example.com
+To: team@example.com
+Subject: =?windows-1251?Q?=CF=F0=E8=E3=EB=E0=F8=E5=ED=E8=E5_=ED=E0_=E2=F1=F2=F0=E5=F7=F3?=
+Date: Thu, 10 Dec 2026 09:30:00 +0800
+Message-ID: <synthetic-18@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=windows-1251
+Content-Transfer-Encoding: quoted-printable
+
+=CF=F0=E8=E3=EB=E0=F8=E0=E5=EC =E2=E0=F1 =ED=E0 =E2=F1=F2=F0=E5=F7=F3 =E2 =
+=EF=FF=F2=ED=E8=F6=F3.

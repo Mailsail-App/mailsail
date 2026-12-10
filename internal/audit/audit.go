@@ -36,6 +36,8 @@ const (
 	MailboxMemberDel  = "mailbox.member_remove"
 	AliasCreate       = "alias.create"
 	AliasDelete       = "alias.delete"
+	RelayCreate       = "relay.create"
+	RelayDelete       = "relay.delete"
 )
 
 // Entry is one audit record. Detail must never hold secrets.

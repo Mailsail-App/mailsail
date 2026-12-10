@@ -1,0 +1,29 @@
+From: fwd@example.com
+To: team@example.com
+Subject: =?iso-2022-jp?B?GyRCRT5BdxsoQjogGyRCODUkTiVhITwlaxsoQg==?=
+Date: Thu, 10 Dec 2026 09:30:00 +0800
+Message-ID: <synthetic-50@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="FWD"
+
+--FWD
+Content-Type: text/plain; charset=iso-2022-jp
+Content-Transfer-Encoding: 7bit
+
+以下のメールを転送します。
+--FWD
+Content-Type: message/rfc822
+Content-Disposition: attachment
+
+From: original@example.com
+To: team@example.com
+Subject: =?iso-2022-jp?B?GyRCODUkTiVhITwlaxsoQg==?=
+Date: Thu, 10 Dec 2026 09:30:00 +0800
+Message-ID: <synthetic-50@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=iso-2022-jp
+Content-Transfer-Encoding: 7bit
+
+元の本文です。
+
+--FWD--

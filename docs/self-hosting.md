@@ -4,8 +4,9 @@ Mailsail runs anywhere Docker does: one stateless app container, PostgreSQL,
 and a place to keep blobs (a local volume by default, or any S3-compatible
 store).
 
-> Mailsail is in early development (milestone M0). The stack starts and
-> reports its health; mail features arrive with later milestones.
+> Mailsail is in early development (milestone M2). It receives mail, over
+> SMTP or through a relay; sending, the web mail client, calendar and
+> contacts arrive with later milestones.
 
 ## Requirements
 
@@ -28,7 +29,7 @@ This builds the image and starts three services:
 | --- | --- |
 | `keygen` | Runs once: creates the master key in the `secrets` volume if there is none |
 | `postgres` | PostgreSQL 17 (not exposed outside the compose network) |
-| `app` | Mailsail on port 8080 |
+| `app` | Mailsail: web UI and APIs on port 8080, inbound SMTP on port 25 |
 
 Open http://localhost:8080. The page shows whether the database and object
 storage are reachable.
@@ -40,6 +41,8 @@ Put overrides in a `.env` file next to `compose.yaml`:
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `MAILSAIL_PORT` | `8080` | Host port for the web UI and APIs |
+| `MAILSAIL_SMTP_PORT` | `25` | Host port for inbound SMTP. Other servers only deliver to port 25; change it for local testing or when you receive through a relay only |
+| `MAILSAIL_SMTP_HOSTNAME` | the mail host | Name the SMTP server greets with |
 | `POSTGRES_PASSWORD` | `mailsail` | Database password. Set before first start; changing it later requires changing it in PostgreSQL too |
 | `MAILSAIL_IMAGE` | `mailsail:local` | Use a published image instead of the local build |
 
@@ -65,6 +68,63 @@ use (for example `https://mail.example.com`): passkeys are tied to that host
 name. Behind a reverse proxy, also set `MAILSAIL_TRUSTED_PROXIES` to the
 proxy's address so sign-in limits and the audit log see real client IPs.
 Serve Mailsail over HTTPS for anything but local testing.
+
+## Receiving mail
+
+Mail reaches Mailsail in one of two ways. You can use both at once.
+
+### Directly over SMTP
+
+1. Add your domain under **Admin → Domains** and create the DNS records it
+   lists. The MX record points at `MAILSAIL_MAIL_HOST`; that name must
+   resolve to this server.
+2. Make sure port 25 on the server is reachable from the internet. Many
+   home connections and some cloud providers (AWS, GCP, Azure, DigitalOcean
+   by default) block it; ask the provider to lift the block, or use a relay.
+3. Create mailboxes under **Admin → Mailboxes and aliases**.
+
+Mail to an address that does not exist is refused during the SMTP
+conversation (`550 5.1.1`), so nobody else ends up sending bounces. Messages
+over 25 MB are refused with `552`. While the database or blob storage is
+unavailable, senders get `451` and retry later; nothing is half stored.
+
+To offer STARTTLS, mount a certificate and key and set
+`MAILSAIL_SMTP_TLS_CERT_FILE` and `MAILSAIL_SMTP_TLS_KEY_FILE` (see the
+[configuration reference](configuration.md#inbound-smtp)). The certificate
+must name `MAILSAIL_SMTP_HOSTNAME`.
+
+### Through a relay (Amazon SES or Resend)
+
+If port 25 is not an option, let a relay service receive the mail and
+forward it to Mailsail over HTTPS. Under **Admin → Receiving** click **Add
+relay**; the page then shows the webhook URL to give the relay.
+
+- **Amazon SES**: create a receipt rule for your domain with an **SNS**
+  action, encoding **Base64**, publishing to a topic. Enter that topic's ARN
+  in Mailsail, then subscribe the webhook URL (HTTPS protocol) to the topic.
+  Mailsail checks the SNS signature, accepts only that topic, and confirms
+  the subscription on its own. SNS carries messages up to 150 KB; larger
+  ones (which SES can only deliver through S3) are not supported yet and
+  are dropped with a warning in the log.
+- **Resend**: enter an API key and, after creating a webhook for the
+  `email.received` event pointing at the webhook URL, its signing secret
+  (`whsec_…`). Mailsail verifies each webhook and downloads the message
+  with the API key.
+
+`MAILSAIL_PUBLIC_URL` must be the HTTPS address the relay can reach.
+Webhooks with a wrong or missing signature get `401` and store nothing. API
+keys and secrets are stored encrypted with the master key.
+
+The relay's own SPF/DKIM/DMARC and spam verdicts are used for messages that
+arrive this way, since the relay saw the original connection.
+
+### Authentication and junk mail
+
+Every message gets SPF, DKIM and DMARC results, stored with it. Messages
+that fail DMARC where the sender's policy is `reject` or `quarantine`, and
+messages that look like spam (failed checks, missing standard headers, a
+relay's spam or virus verdict), go to the **Junk** folder rather than being
+refused. Unreachable DNS never counts against a message.
 
 ## Blobs in S3 / MinIO
 
@@ -101,3 +161,12 @@ starting together coordinate through a database lock.
 | `GET /healthz` | The process is alive (always 200 while it runs) |
 | `GET /readyz` | 200 when the database and object storage are usable, otherwise 503 with the failing check named |
 | `GET /metrics` | Prometheus metrics. **Not authenticated**: do not expose this path to the internet; block it at your reverse proxy |
+
+Mail-related metrics:
+
+| Metric | Meaning |
+| --- | --- |
+| `mailsail_inbound_messages_total{source,result}` | Messages received over `smtp`, `ses` or `resend`, by result: `accepted`, `rejected` or `deferred` at the door, then `delivered` or `junk` once filed |
+| `mailsail_inbound_filing_seconds{source}` | Time from acceptance to the message being visible in its mailbox |
+| `mailsail_relay_webhooks_total{kind,result}` | Relay webhook calls, including signature failures |
+| `mailsail_queue_jobs{state}` | Background jobs by state; a growing `available` count means a backlog |

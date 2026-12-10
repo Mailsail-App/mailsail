@@ -66,7 +66,8 @@
       "members": "Members",
       "domains": "Domains",
       "mailboxes": "Mailboxes and aliases",
-      "auditLog": "Audit log"
+      "auditLog": "Audit log",
+      "receiving": "Receiving"
     }
   },
   "members": {
@@ -161,6 +162,33 @@
     "deleteTitle": "Delete this mailbox?",
     "deleteBody": "{{address}} and its aliases will be removed. This cannot be undone."
   },
+  "receiving": {
+    "title": "Receiving",
+    "description": "How mail reaches this workspace: directly over SMTP, or through a relay service that forwards it here.",
+    "smtpTitle": "Direct SMTP",
+    "smtpBody": "Mail for your verified domains is received directly when their MX records point at this server and port 25 reaches it. Check each domain's MX record on the Domains page.",
+    "relaysTitle": "Relays",
+    "empty": "No relays. Add one if your server cannot receive on port 25, or if you already receive mail through Amazon SES or Resend.",
+    "add": "Add relay",
+    "kind": "Service",
+    "kinds": { "ses": "Amazon SES", "resend": "Resend" },
+    "addedAt": "Added {{when}}",
+    "webhookUrl": "Webhook URL",
+    "copyWebhook": "Copy the webhook URL",
+    "webhookHint": {
+      "ses": "Subscribe this URL (HTTPS) to the SNS topic of your SES receipt rule. The subscription is confirmed automatically. Use the SNS action with Base64 encoding; messages over 150 KB are not supported yet.",
+      "resend": "Add this URL as a webhook endpoint in Resend for the email.received event."
+    },
+    "apiKeyHint": "API key ending {{hint}}",
+    "topicArn": "SNS topic ARN",
+    "topicArnHint": "The topic your SES receipt rule publishes to. Notifications from any other topic are refused.",
+    "apiKey": "API key",
+    "apiKeyHelp": "Used to download received messages. Stored encrypted; it cannot be shown again.",
+    "webhookSecret": "Webhook signing secret",
+    "webhookSecretHint": "Shown in Resend when you create the webhook. It starts with whsec_.",
+    "deleteTitle": "Delete relay?",
+    "deleteBody": "Mail that {{name}} forwards will be refused from now on."
+  },
   "audit": {
     "title": "Audit log",
     "description": "Security-relevant changes in this workspace, newest first. Entries cannot be edited or deleted.",
@@ -195,7 +223,9 @@
       "mailbox_member_set": "Mailbox access granted",
       "mailbox_member_remove": "Mailbox access removed",
       "alias_create": "Alias created",
-      "alias_delete": "Alias deleted"
+      "alias_delete": "Alias deleted",
+      "relay_create": "Relay added",
+      "relay_delete": "Relay deleted"
     }
   },
   "security": {
@@ -288,6 +318,10 @@
     "invalid_json": "The request was not understood. Reload the page and try again.",
     "invalid_cursor": "The list could not be continued. Reload the page.",
     "body_too_large": "That is too much data to send at once.",
-    "unsupported_media_type": "The request was not understood. Reload the page and try again."
+    "unsupported_media_type": "The request was not understood. Reload the page and try again.",
+    "invalid_kind": "Choose Amazon SES or Resend.",
+    "invalid_topic_arn": "Enter the SNS topic ARN, such as arn:aws:sns:us-east-1:123456789012:mailsail-inbound.",
+    "invalid_api_key": "Enter a Resend API key (it starts with re_).",
+    "invalid_webhook_secret": "Enter the webhook signing secret (it starts with whsec_)."
   }
 }

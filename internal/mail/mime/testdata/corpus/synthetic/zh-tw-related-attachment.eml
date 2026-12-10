@@ -1,0 +1,42 @@
+From: designer@example.com
+To: team@example.com
+Subject: =?utf-8?B?6Kit6KiI56i/56ys5LqM54mI?=
+Date: Thu, 10 Dec 2026 09:30:00 +0800
+Message-ID: <synthetic-49@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="MIX"
+
+--MIX
+Content-Type: multipart/related; boundary="REL"
+
+--REL
+Content-Type: multipart/alternative; boundary="ALT"
+
+--ALT
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: base64
+
+6ZmE5LiK56ys5LqM54mI6Kit6KiI56i/77yM6KuL5p+l5pS244CC
+--ALT
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: base64
+
+PGh0bWw+PGJvZHk+PHA+6ZmE5LiK56ys5LqM54mI6Kit6KiI56i/77yM6KuL5p+l5pS244CCPC9w
+PjxpbWcgc3JjPSJjaWQ6bG9nb0BleGFtcGxlLmNvbSI+PC9ib2R5PjwvaHRtbD4=
+--ALT--
+--REL
+Content-Type: image/png
+Content-ID: <logo@example.com>
+Content-Disposition: inline; filename=logo.png
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9
+awAAAABJRU5ErkJggg==
+--REL--
+--MIX
+Content-Type: application/pdf; name="draft.pdf"
+Content-Disposition: attachment; filename*=utf-8''%E8%A8%AD%E8%A8%88%E7%A8%BF.pdf
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQKJeLjz9MK
+--MIX--

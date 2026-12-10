@@ -66,7 +66,8 @@
       "members": "成员",
       "domains": "域名",
       "mailboxes": "邮箱与别名",
-      "auditLog": "审计日志"
+      "auditLog": "审计日志",
+      "receiving": "收信"
     }
   },
   "members": {
@@ -160,6 +161,33 @@
     "deleteTitle": "删除此邮箱？",
     "deleteBody": "{{address}} 及其别名将被移除。此操作无法撤销。"
   },
+  "receiving": {
+    "title": "收信",
+    "description": "邮件如何到达本工作区：直接通过 SMTP 接收，或经由中继服务转发过来。",
+    "smtpTitle": "直接 SMTP",
+    "smtpBody": "已验证域名的 MX 记录指向本服务器、且 25 端口可以访问时，邮件会直接投递到这里。可在“域名”页面检查各域名的 MX 记录。",
+    "relaysTitle": "中继",
+    "empty": "还没有中继。如果服务器无法在 25 端口收信，或者你已经在用 Amazon SES 或 Resend 收信，可以添加一个。",
+    "add": "添加中继",
+    "kind": "服务",
+    "kinds": { "ses": "Amazon SES", "resend": "Resend" },
+    "addedAt": "添加于 {{when}}",
+    "webhookUrl": "Webhook 地址",
+    "copyWebhook": "复制 Webhook 地址",
+    "webhookHint": {
+      "ses": "在 SES 收信规则使用的 SNS 主题中订阅这个地址（HTTPS），订阅会自动确认。请使用 SNS 动作并选择 Base64 编码；暂不支持超过 150 KB 的邮件。",
+      "resend": "在 Resend 中把这个地址添加为 webhook 端点，订阅 email.received 事件。"
+    },
+    "apiKeyHint": "API 密钥末尾为 {{hint}}",
+    "topicArn": "SNS 主题 ARN",
+    "topicArnHint": "SES 收信规则发布到的主题。来自其他主题的通知会被拒绝。",
+    "apiKey": "API 密钥",
+    "apiKeyHelp": "用于下载收到的邮件。加密保存，之后无法再次查看。",
+    "webhookSecret": "Webhook 签名密钥",
+    "webhookSecretHint": "在 Resend 创建 webhook 时显示，以 whsec_ 开头。",
+    "deleteTitle": "删除中继？",
+    "deleteBody": "此后 {{name}} 转发的邮件将被拒收。"
+  },
   "audit": {
     "title": "审计日志",
     "description": "此工作区内与安全相关的变更，最新的在前。日志不可修改或删除。",
@@ -194,7 +222,9 @@
       "mailbox_member_set": "授予邮箱访问权限",
       "mailbox_member_remove": "移除邮箱访问权限",
       "alias_create": "创建别名",
-      "alias_delete": "删除别名"
+      "alias_delete": "删除别名",
+      "relay_create": "添加中继",
+      "relay_delete": "删除中继"
     }
   },
   "security": {
@@ -287,6 +317,10 @@
     "invalid_json": "请求无法识别，请刷新页面后重试。",
     "invalid_cursor": "无法继续加载列表，请刷新页面。",
     "body_too_large": "一次发送的数据太多。",
-    "unsupported_media_type": "请求无法识别，请刷新页面后重试。"
+    "unsupported_media_type": "请求无法识别，请刷新页面后重试。",
+    "invalid_kind": "请选择 Amazon SES 或 Resend。",
+    "invalid_topic_arn": "请输入 SNS 主题 ARN，例如 arn:aws:sns:us-east-1:123456789012:mailsail-inbound。",
+    "invalid_api_key": "请输入 Resend API 密钥（以 re_ 开头）。",
+    "invalid_webhook_secret": "请输入 webhook 签名密钥（以 whsec_ 开头）。"
   }
 }

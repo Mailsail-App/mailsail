@@ -25,6 +25,18 @@ every problem by name.
 Losing the master key makes encrypted secrets unrecoverable. `genkey --out`
 never overwrites an existing key file.
 
+## Inbound SMTP
+
+| Environment variable | YAML key | Default | Description |
+| --- | --- | --- | --- |
+| `MAILSAIL_SMTP_ADDR` | `smtp.addr` | `:2525` | `host:port` to receive mail on. `off` turns SMTP receiving off (mail can still arrive through a relay). The Docker setup maps host port 25 to this |
+| `MAILSAIL_SMTP_HOSTNAME` | `smtp.hostname` | the mail host | Name used in the greeting and in `Received:` headers |
+| `MAILSAIL_SMTP_TLS_CERT_FILE` | `smtp.tls_cert_file` | – | PEM certificate (with chain) for STARTTLS. Set both or neither |
+| `MAILSAIL_SMTP_TLS_KEY_FILE` | `smtp.tls_key_file` | – | PEM private key for STARTTLS |
+
+Fixed limits: 25 MB per message, 100 recipients per message, 60
+connections per minute per client IP (`451` beyond that).
+
 ## Object storage
 
 | Environment variable | YAML key | Default | Description |
@@ -54,6 +66,11 @@ http:
 database:
   url: postgres://mailsail:change-me@localhost:5432/mailsail
 master_key_file: /etc/mailsail/master.key
+smtp:
+  addr: ":2525"
+  hostname: mx.example.com
+  tls_cert_file: /etc/mailsail/tls/fullchain.pem
+  tls_key_file: /etc/mailsail/tls/privkey.pem
 log:
   level: info
   format: json

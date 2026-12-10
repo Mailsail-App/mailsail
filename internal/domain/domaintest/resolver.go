@@ -13,12 +13,19 @@ type Resolver struct {
 	mu  sync.Mutex
 	mx  map[string][]string
 	txt map[string][]string
+	ip  map[string][]net.IPAddr
+	ptr map[string][]string
 	Err error
+	// Hang makes every lookup block until its context ends, like an
+	// unreachable DNS server.
+	Hang bool
+	// Lookups counts queries by name, for tests that check caching.
+	Lookups map[string]int
 }
 
 // New returns an empty resolver.
 func New() *Resolver {
-	return &Resolver{mx: map[string][]string{}, txt: map[string][]string{}}
+	return &Resolver{mx: map[string][]string{}, txt: map[string][]string{}, ip: map[string][]net.IPAddr{}, ptr: map[string][]string{}, Lookups: map[string]int{}}
 }
 
 // SetMX replaces the MX hosts of name; none removes the record.
@@ -55,13 +62,17 @@ func notFound(name string) error {
 }
 
 // LookupMX implements domain.Resolver.
-func (r *Resolver) LookupMX(_ context.Context, name string) ([]*net.MX, error) {
+func (r *Resolver) LookupMX(ctx context.Context, name string) ([]*net.MX, error) {
+	if err := r.hang(ctx); err != nil {
+		return nil, err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.Lookups["MX "+name]++
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	hosts, ok := r.mx[name]
+	hosts, ok := r.mx[trimDot(name)]
 	if !ok {
 		return nil, notFound(name)
 	}
@@ -73,15 +84,94 @@ func (r *Resolver) LookupMX(_ context.Context, name string) ([]*net.MX, error) {
 }
 
 // LookupTXT implements domain.Resolver.
-func (r *Resolver) LookupTXT(_ context.Context, name string) ([]string, error) {
+func (r *Resolver) LookupTXT(ctx context.Context, name string) ([]string, error) {
+	if err := r.hang(ctx); err != nil {
+		return nil, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.Lookups["TXT "+name]++
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	values, ok := r.txt[trimDot(name)]
+	if !ok {
+		return nil, notFound(name)
+	}
+	return append([]string(nil), values...), nil
+}
+
+// SetIP replaces the A/AAAA addresses of name.
+func (r *Resolver) SetIP(name string, addrs ...string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(addrs) == 0 {
+		delete(r.ip, name)
+		return
+	}
+	out := make([]net.IPAddr, 0, len(addrs))
+	for _, a := range addrs {
+		out = append(out, net.IPAddr{IP: net.ParseIP(a)})
+	}
+	r.ip[name] = out
+}
+
+// SetPTR replaces the reverse names of addr.
+func (r *Resolver) SetPTR(addr string, names ...string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.ptr[addr] = names
+}
+
+// LookupIPAddr implements the address lookup SPF needs.
+func (r *Resolver) LookupIPAddr(ctx context.Context, name string) ([]net.IPAddr, error) {
+	if err := r.hang(ctx); err != nil {
+		return nil, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.Lookups["A "+name]++
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	addrs, ok := r.ip[trimDot(name)]
+	if !ok {
+		return nil, notFound(name)
+	}
+	return append([]net.IPAddr(nil), addrs...), nil
+}
+
+// LookupAddr implements reverse lookups.
+func (r *Resolver) LookupAddr(ctx context.Context, addr string) ([]string, error) {
+	if err := r.hang(ctx); err != nil {
+		return nil, err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	values, ok := r.txt[name]
+	names, ok := r.ptr[addr]
 	if !ok {
-		return nil, notFound(name)
+		return nil, notFound(addr)
 	}
-	return append([]string(nil), values...), nil
+	return append([]string(nil), names...), nil
+}
+
+func trimDot(name string) string {
+	if len(name) > 0 && name[len(name)-1] == '.' {
+		return name[:len(name)-1]
+	}
+	return name
+}
+
+func (r *Resolver) hang(ctx context.Context) error {
+	r.mu.Lock()
+	hang := r.Hang
+	r.mu.Unlock()
+	if !hang {
+		return nil
+	}
+	<-ctx.Done()
+	return &net.DNSError{Err: "i/o timeout", IsTimeout: true, IsTemporary: true}
 }
