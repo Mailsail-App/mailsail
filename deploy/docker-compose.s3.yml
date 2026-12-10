@@ -1,0 +1,32 @@
+# Override: keep blobs in a bundled MinIO (S3 API) instead of the local volume.
+#   docker compose -f compose.yaml -f deploy/docker-compose.s3.yml up -d
+# Set MINIO_ROOT_PASSWORD in .env before first start.
+
+services:
+  minio:
+    # MinIO no longer publishes community images on Docker Hub or Quay;
+    # Chainguard maintains this build.
+    image: cgr.dev/chainguard/minio:latest
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: mailsail
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    volumes:
+      - miniodata:/data
+    restart: unless-stopped
+
+  app:
+    depends_on:
+      minio:
+        condition: service_started
+    environment:
+      MAILSAIL_STORAGE_KIND: s3
+      MAILSAIL_STORAGE_S3_ENDPOINT: http://minio:9000
+      MAILSAIL_STORAGE_S3_BUCKET: mailsail
+      MAILSAIL_STORAGE_S3_ACCESS_KEY_ID: mailsail
+      MAILSAIL_STORAGE_S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+      MAILSAIL_STORAGE_S3_PATH_STYLE: "true"
+      MAILSAIL_STORAGE_S3_CREATE_BUCKET: "true"
+
+volumes:
+  miniodata:

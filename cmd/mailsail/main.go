@@ -1,0 +1,321 @@
+// Command mailsail is the Mailsail server: one binary that serves REST,
+// JMAP, CalDAV/CardDAV and inbound SMTP, and runs the background queue.
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"github.com/mailsail/mailsail/internal/api"
+	"github.com/mailsail/mailsail/internal/config"
+	"github.com/mailsail/mailsail/internal/db"
+	"github.com/mailsail/mailsail/internal/obs"
+	"github.com/mailsail/mailsail/internal/queue"
+	"github.com/mailsail/mailsail/internal/storage"
+	"github.com/mailsail/mailsail/internal/version"
+	"github.com/mailsail/mailsail/internal/webui"
+)
+
+const usage = `Usage: mailsail <command> [flags]
+
+Commands:
+  serve                 Run the server (applies pending migrations first)
+  migrate up            Apply pending database migrations
+  migrate status        List migrations and whether they are applied
+  admin genkey          Generate a master key (MAILSAIL_MASTER_KEY)
+  healthcheck           Probe a running server's /readyz (for container health checks)
+  version               Print the version
+
+Configuration comes from MAILSAIL_* environment variables and, optionally, a
+YAML file given with --config or $MAILSAIL_CONFIG. See docs/configuration.md.
+`
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
+	stop()
+	os.Exit(code)
+}
+
+// env bundles the process surroundings so commands can be tested.
+type env struct {
+	getenv func(string) string
+	stdout io.Writer
+	stderr io.Writer
+	// onListen, when set, receives the HTTP listener's address once serving.
+	onListen func(net.Addr)
+}
+
+func run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	return runEnv(ctx, args, &env{getenv: getenv, stdout: stdout, stderr: stderr})
+}
+
+func runEnv(ctx context.Context, args []string, e *env) int {
+	if len(args) == 0 {
+		fmt.Fprint(e.stderr, usage)
+		return 2
+	}
+	var err error
+	switch args[0] {
+	case "serve":
+		err = e.cmdServe(ctx, args[1:])
+	case "migrate":
+		err = e.cmdMigrate(ctx, args[1:])
+	case "admin":
+		err = e.cmdAdmin(args[1:])
+	case "healthcheck":
+		err = e.cmdHealthcheck(ctx, args[1:])
+	case "version":
+		fmt.Fprintln(e.stdout, version.Version)
+	case "help", "-h", "--help":
+		fmt.Fprint(e.stdout, usage)
+	default:
+		fmt.Fprintf(e.stderr, "mailsail: unknown command %q\n\n%s", args[0], usage)
+		return 2
+	}
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 2
+		}
+		fmt.Fprintf(e.stderr, "mailsail: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func (e *env) flags(name string) *flag.FlagSet {
+	fs := flag.NewFlagSet("mailsail "+name, flag.ContinueOnError)
+	fs.SetOutput(e.stderr)
+	return fs
+}
+
+func (e *env) loadConfig(fs *flag.FlagSet, args []string) (*config.Config, error) {
+	path := fs.String("config", "", "path to a YAML config file (default $MAILSAIL_CONFIG)")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	return config.Load(e.getenv, *path)
+}
+
+func (e *env) cmdServe(ctx context.Context, args []string) error {
+	cfg, err := e.loadConfig(e.flags("serve"), args)
+	if err != nil {
+		return err
+	}
+	logger := obs.NewLogger(e.stderr, cfg.LogLevel, cfg.LogFormat)
+
+	shutdownTracing, err := obs.SetupTracing(ctx, version.Version, e.getenv)
+	if err != nil {
+		return fmt.Errorf("set up tracing: %w", err)
+	}
+	defer func() { _ = shutdownTracing(context.WithoutCancel(ctx)) }()
+
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	if cfg.AutoMigrate {
+		if err := db.Migrate(ctx, pool); err != nil {
+			return err
+		}
+		logger.InfoContext(ctx, "database schema is up to date")
+	}
+
+	store, err := storage.Open(ctx, cfg.Storage)
+	if err != nil {
+		return err
+	}
+
+	reg := obs.NewRegistry()
+	q, err := queue.New(pool, logger, reg)
+	if err != nil {
+		return err
+	}
+	if err := q.Start(ctx); err != nil {
+		return fmt.Errorf("start queue: %w", err)
+	}
+
+	deps := api.Deps{
+		Logger:   logger,
+		Registry: reg,
+		Ready: []api.Check{
+			{Name: "database", Fn: pool.Ping},
+			{Name: "storage", Fn: store.Check},
+		},
+	}
+	if web, ok := webui.FS(); ok {
+		deps.Web = web
+	}
+	srv := &http.Server{
+		Handler:           api.NewRouter(deps),
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+
+	ln, err := net.Listen("tcp", cfg.HTTPAddr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", cfg.HTTPAddr, err)
+	}
+	logger.InfoContext(ctx, "mailsail started",
+		"version", version.Version, "http_addr", ln.Addr().String(),
+		"storage", cfg.Storage.Kind, "multi_tenant", cfg.MultiTenant)
+	if e.onListen != nil {
+		e.onListen(ln.Addr())
+	}
+
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.Serve(ln) }()
+
+	select {
+	case err = <-serveErr:
+	case <-ctx.Done():
+		err = nil
+	}
+
+	logger.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	defer cancel()
+	if serr := srv.Shutdown(shutdownCtx); serr != nil {
+		logger.Warn("http shutdown", "error", serr)
+	}
+	// Let running jobs finish; anything interrupted is retried on next start.
+	if serr := q.Stop(shutdownCtx); serr != nil {
+		logger.Warn("queue shutdown", "error", serr)
+	}
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("http server: %w", err)
+	}
+	return nil
+}
+
+func (e *env) cmdMigrate(ctx context.Context, args []string) error {
+	if len(args) == 0 || (args[0] != "up" && args[0] != "status") {
+		return errors.New("usage: mailsail migrate <up|status> [--config file]")
+	}
+	cfg, err := e.loadConfig(e.flags("migrate "+args[0]), args[1:])
+	if err != nil {
+		return err
+	}
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	if args[0] == "up" {
+		if err := db.Migrate(ctx, pool); err != nil {
+			return err
+		}
+		fmt.Fprintln(e.stdout, "database schema is up to date")
+		return nil
+	}
+	sts, err := db.Status(ctx, pool)
+	if err != nil {
+		return err
+	}
+	for _, s := range sts {
+		state := "pending"
+		if s.Applied {
+			state = "applied"
+		}
+		fmt.Fprintf(e.stdout, "%-8s %s\n", state, s.Name)
+	}
+	return nil
+}
+
+func (e *env) cmdAdmin(args []string) error {
+	if len(args) == 0 || args[0] != "genkey" {
+		return errors.New("usage: mailsail admin genkey [--out file] [--if-missing]")
+	}
+	fl := e.flags("admin genkey")
+	out := fl.String("out", "", "write the key to this file (mode 0600) instead of stdout")
+	ifMissing := fl.Bool("if-missing", false, "with --out: succeed without changes if the file already exists")
+	if err := fl.Parse(args[1:]); err != nil {
+		return err
+	}
+
+	raw := make([]byte, config.MasterKeySize)
+	if _, err := rand.Read(raw); err != nil {
+		return fmt.Errorf("generate key: %w", err)
+	}
+	key := base64.StdEncoding.EncodeToString(raw)
+	if *out == "" {
+		fmt.Fprintln(e.stdout, key)
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(*out), 0o700); err != nil {
+		return fmt.Errorf("create key directory: %w", err)
+	}
+	// O_EXCL: never overwrite a key, which would make existing secrets unreadable.
+	f, err := os.OpenFile(*out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			if *ifMissing {
+				return nil
+			}
+			return fmt.Errorf("%s already exists; refusing to overwrite a master key", *out)
+		}
+		return fmt.Errorf("create key file: %w", err)
+	}
+	if _, err := f.WriteString(key + "\n"); err != nil {
+		_ = f.Close()
+		return fmt.Errorf("write key file: %w", err)
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		return fmt.Errorf("sync key file: %w", err)
+	}
+	return f.Close()
+}
+
+func (e *env) cmdHealthcheck(ctx context.Context, args []string) error {
+	fl := e.flags("healthcheck")
+	target := fl.String("url", "", "URL to probe (default: /readyz on $MAILSAIL_HTTP_ADDR)")
+	if err := fl.Parse(args); err != nil {
+		return err
+	}
+	if *target == "" {
+		addr := e.getenv("MAILSAIL_HTTP_ADDR")
+		if addr == "" {
+			addr = ":8080"
+		}
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return fmt.Errorf("parse MAILSAIL_HTTP_ADDR: %w", err)
+		}
+		if host == "" || host == "0.0.0.0" || host == "::" {
+			host = "127.0.0.1"
+		}
+		*target = "http://" + net.JoinHostPort(host, port) + "/readyz"
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, *target, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("probe failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("probe returned HTTP %d", resp.StatusCode)
+	}
+	return nil
+}

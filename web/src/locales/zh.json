@@ -1,0 +1,27 @@
+{
+  "app": {
+    "name": "Mailsail",
+    "tagline": "为你自己的域名提供开源的邮箱、日历、通讯录和网盘。"
+  },
+  "status": {
+    "title": "服务状态",
+    "loading": "检测中…",
+    "ready": "所有服务就绪",
+    "unavailable": "部分服务不可用",
+    "unreachable": "无法连接服务器",
+    "retry": "重新检测",
+    "checks": {
+      "database": "数据库",
+      "storage": "对象存储"
+    },
+    "state": {
+      "ok": "正常",
+      "unavailable": "不可用"
+    }
+  },
+  "language": {
+    "label": "语言",
+    "en": "English",
+    "zh": "中文"
+  }
+}

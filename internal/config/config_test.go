@@ -1,0 +1,230 @@
+package config
+
+import (
+	"encoding/base64"
+	"errors"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+var testKey = base64.StdEncoding.EncodeToString(make([]byte, MasterKeySize))
+
+func envOf(m map[string]string) func(string) string {
+	return func(k string) string { return m[k] }
+}
+
+func minimalEnv() map[string]string {
+	return map[string]string{
+		"MAILSAIL_DATABASE_URL":       "postgres://u:p@localhost:5432/mailsail",
+		"MAILSAIL_MASTER_KEY":         testKey,
+		"MAILSAIL_STORAGE_LOCAL_PATH": "/data/blobs",
+	}
+}
+
+func problems(t *testing.T, err error) string {
+	t.Helper()
+	var ve *ValidationError
+	if !errors.As(err, &ve) {
+		t.Fatalf("error = %v, want *ValidationError", err)
+	}
+	return ve.Error()
+}
+
+func TestLoadDefaults(t *testing.T) {
+	cfg, err := Load(envOf(minimalEnv()), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.HTTPAddr != ":8080" || !cfg.AutoMigrate || cfg.MultiTenant ||
+		cfg.LogLevel != slog.LevelInfo || cfg.LogFormat != "json" ||
+		cfg.Storage.Kind != StorageLocal || cfg.Storage.LocalPath != "/data/blobs" ||
+		len(cfg.MasterKey) != MasterKeySize {
+		t.Fatalf("unexpected defaults: %+v", cfg)
+	}
+}
+
+// M0 acceptance: a missing required setting stops startup and the error
+// names exactly what is missing.
+func TestLoadReportsEveryMissingRequiredSetting(t *testing.T) {
+	_, err := Load(envOf(nil), "")
+	msg := problems(t, err)
+	for _, want := range []string{"MAILSAIL_DATABASE_URL", "MAILSAIL_MASTER_KEY", "MAILSAIL_STORAGE_LOCAL_PATH"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("error does not name %s:\n%s", want, msg)
+		}
+	}
+}
+
+func TestLoadEachRequiredSettingIndividually(t *testing.T) {
+	for _, missing := range []string{"MAILSAIL_DATABASE_URL", "MAILSAIL_MASTER_KEY", "MAILSAIL_STORAGE_LOCAL_PATH"} {
+		env := minimalEnv()
+		delete(env, missing)
+		msg := problems(t, func() error { _, err := Load(envOf(env), ""); return err }())
+		if !strings.Contains(msg, missing) || !strings.Contains(msg, "is required but not set") {
+			t.Errorf("missing %s: unhelpful error:\n%s", missing, msg)
+		}
+		if n := strings.Count(msg, "\n  - "); n != 1 {
+			t.Errorf("missing %s: %d problems reported, want 1:\n%s", missing, n, msg)
+		}
+	}
+}
+
+func TestLoadS3RequiresItsSettings(t *testing.T) {
+	env := minimalEnv()
+	env["MAILSAIL_STORAGE_KIND"] = "s3"
+	msg := problems(t, func() error { _, err := Load(envOf(env), ""); return err }())
+	for _, want := range []string{"MAILSAIL_STORAGE_S3_ENDPOINT", "MAILSAIL_STORAGE_S3_BUCKET", "MAILSAIL_STORAGE_S3_ACCESS_KEY_ID", "MAILSAIL_STORAGE_S3_SECRET_ACCESS_KEY"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("error does not name %s:\n%s", want, msg)
+		}
+	}
+
+	env["MAILSAIL_STORAGE_S3_ENDPOINT"] = "http://minio:9000"
+	env["MAILSAIL_STORAGE_S3_BUCKET"] = "mailsail"
+	env["MAILSAIL_STORAGE_S3_ACCESS_KEY_ID"] = "id"
+	env["MAILSAIL_STORAGE_S3_SECRET_ACCESS_KEY"] = "secret"
+	env["MAILSAIL_STORAGE_S3_PATH_STYLE"] = "true"
+	cfg, err := Load(envOf(env), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := cfg.Storage.S3; s.Region != "us-east-1" || !s.PathStyle || s.CreateBucket || s.Bucket != "mailsail" {
+		t.Fatalf("unexpected S3 config: %+v", s)
+	}
+}
+
+func TestLoadInvalidValues(t *testing.T) {
+	cases := []struct {
+		name, env, value, want string
+	}{
+		{"database scheme", "MAILSAIL_DATABASE_URL", "mysql://secretpw@h/db", "must be a postgres:// URL"},
+		{"short key", "MAILSAIL_MASTER_KEY", base64.StdEncoding.EncodeToString([]byte("short")), "must be 32 random bytes"},
+		{"key not base64", "MAILSAIL_MASTER_KEY", "!!!not-base64!!!", "must be 32 random bytes"},
+		{"bool", "MAILSAIL_AUTO_MIGRATE", "maybe", "must be true or false"},
+		{"log level", "MAILSAIL_LOG_LEVEL", "loud", "must be one of debug"},
+		{"log format", "MAILSAIL_LOG_FORMAT", "xml", "must be one of json, text"},
+		{"storage kind", "MAILSAIL_STORAGE_KIND", "ftp", "must be one of local, s3"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			env := minimalEnv()
+			env[tc.env] = tc.value
+			_, err := Load(envOf(env), "")
+			msg := problems(t, err)
+			if !strings.Contains(msg, tc.env) || !strings.Contains(msg, tc.want) {
+				t.Errorf("error = %s", msg)
+			}
+			if strings.Contains(msg, "secretpw") || strings.Contains(msg, tc.value) && tc.env == "MAILSAIL_MASTER_KEY" {
+				t.Errorf("error leaks a secret value: %s", msg)
+			}
+		})
+	}
+}
+
+func TestLoadInvalidS3Endpoint(t *testing.T) {
+	env := minimalEnv()
+	env["MAILSAIL_STORAGE_KIND"] = "s3"
+	env["MAILSAIL_STORAGE_S3_ENDPOINT"] = "minio:9000"
+	env["MAILSAIL_STORAGE_S3_BUCKET"] = "b"
+	env["MAILSAIL_STORAGE_S3_ACCESS_KEY_ID"] = "id"
+	env["MAILSAIL_STORAGE_S3_SECRET_ACCESS_KEY"] = "secret"
+	_, err := Load(envOf(env), "")
+	if msg := problems(t, err); !strings.Contains(msg, "must be an http:// or https:// URL") {
+		t.Errorf("error = %s", msg)
+	}
+}
+
+func TestLoadFileAndEnvPrecedence(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mailsail.yaml")
+	yaml := `
+http:
+  addr: ":9999"
+database:
+  url: postgres://file@localhost/db
+master_key: ` + testKey + `
+multi_tenant: true
+log:
+  level: debug
+  format: text
+storage:
+  kind: local
+  local:
+    path: /from/file
+`
+	if err := os.WriteFile(path, []byte(yaml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load(envOf(nil), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.HTTPAddr != ":9999" || !cfg.MultiTenant || cfg.LogLevel != slog.LevelDebug ||
+		cfg.LogFormat != "text" || cfg.Storage.LocalPath != "/from/file" {
+		t.Fatalf("file values not applied: %+v", cfg)
+	}
+
+	// Environment overrides the file; the file path may come from the env too.
+	cfg, err = Load(envOf(map[string]string{
+		EnvConfigFile:                 path,
+		"MAILSAIL_HTTP_ADDR":          ":7777",
+		"MAILSAIL_STORAGE_LOCAL_PATH": "/from/env",
+		"MAILSAIL_MULTI_TENANT":       "false",
+	}), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.HTTPAddr != ":7777" || cfg.Storage.LocalPath != "/from/env" || cfg.MultiTenant {
+		t.Fatalf("env did not override file: %+v", cfg)
+	}
+}
+
+func TestLoadFileErrors(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Load(envOf(minimalEnv()), filepath.Join(dir, "missing.yaml")); err == nil || !strings.Contains(err.Error(), "read config file") {
+		t.Errorf("missing file: err = %v", err)
+	}
+
+	typo := filepath.Join(dir, "typo.yaml")
+	if err := os.WriteFile(typo, []byte("databse:\n  url: x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(envOf(minimalEnv()), typo); err == nil || !strings.Contains(err.Error(), "databse") {
+		t.Errorf("unknown key: err = %v", err)
+	}
+
+	empty := filepath.Join(dir, "empty.yaml")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(envOf(minimalEnv()), empty); err != nil {
+		t.Errorf("empty file should be accepted: %v", err)
+	}
+}
+
+func TestLoadMasterKeyFile(t *testing.T) {
+	dir := t.TempDir()
+	keyFile := filepath.Join(dir, "master.key")
+	if err := os.WriteFile(keyFile, []byte(testKey+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := minimalEnv()
+	delete(env, "MAILSAIL_MASTER_KEY")
+	env["MAILSAIL_MASTER_KEY_FILE"] = keyFile
+	cfg, err := Load(envOf(env), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.MasterKey) != MasterKeySize {
+		t.Fatalf("key length = %d", len(cfg.MasterKey))
+	}
+
+	env["MAILSAIL_MASTER_KEY_FILE"] = filepath.Join(dir, "nope.key")
+	_, err = Load(envOf(env), "")
+	if msg := problems(t, err); !strings.Contains(msg, "MAILSAIL_MASTER_KEY_FILE") || !strings.Contains(msg, "cannot be read") {
+		t.Errorf("error = %s", msg)
+	}
+}

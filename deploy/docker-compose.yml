@@ -1,0 +1,73 @@
+# Mailsail self-hosting stack: the app plus PostgreSQL. Run from the repository
+# root with `docker compose up -d` (the root compose.yaml includes this file).
+#
+# Optional settings go in a .env file next to the root compose.yaml:
+#   MAILSAIL_PORT       host port for the web UI and APIs (default 8080)
+#   POSTGRES_PASSWORD   database password (default "mailsail"; the database is
+#                       only reachable from inside the compose network)
+#   MAILSAIL_IMAGE      use a published image instead of building from source
+#
+# To store blobs in the bundled S3-compatible MinIO instead of a local volume:
+#   docker compose -f compose.yaml -f deploy/docker-compose.s3.yml up -d
+
+name: mailsail
+
+services:
+  # Generates the master key on first start and never touches it again. The key
+  # encrypts secrets in the database: back up the mailsail_secrets volume.
+  keygen:
+    image: ${MAILSAIL_IMAGE:-mailsail:local}
+    build:
+      context: ..
+    command: ["admin", "genkey", "--out", "/secrets/master.key", "--if-missing"]
+    volumes:
+      - secrets:/secrets
+    restart: "no"
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: mailsail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mailsail}
+      POSTGRES_DB: mailsail
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mailsail -d mailsail"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  app:
+    image: ${MAILSAIL_IMAGE:-mailsail:local}
+    build:
+      context: ..
+    depends_on:
+      keygen:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    environment:
+      MAILSAIL_DATABASE_URL: postgres://mailsail:${POSTGRES_PASSWORD:-mailsail}@postgres:5432/mailsail?sslmode=disable
+      MAILSAIL_MASTER_KEY_FILE: /secrets/master.key
+      MAILSAIL_STORAGE_KIND: local
+      MAILSAIL_STORAGE_LOCAL_PATH: /data/blobs
+    ports:
+      - "${MAILSAIL_PORT:-8080}:8080"
+    volumes:
+      - data:/data
+      - secrets:/secrets:ro
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/mailsail", "healthcheck"]
+      interval: 5s
+      timeout: 6s
+      retries: 6
+      start_period: 20s
+      start_interval: 1s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  data:
+  secrets:

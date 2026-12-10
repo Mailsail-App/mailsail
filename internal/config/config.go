@@ -1,0 +1,261 @@
+// Package config loads and validates Mailsail's configuration.
+//
+// Settings come from environment variables and, optionally, a single YAML
+// file. Environment variables win over the file; the file wins over defaults.
+// Validation runs at startup and reports every problem at once, naming the
+// environment variable and YAML key of each missing or invalid setting.
+package config
+
+import (
+	"bytes"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// MasterKeySize is the length in bytes of the AES-256-GCM master key.
+const MasterKeySize = 32
+
+// Storage kinds.
+const (
+	StorageLocal = "local"
+	StorageS3    = "s3"
+)
+
+// Config is the validated runtime configuration.
+type Config struct {
+	HTTPAddr    string
+	DatabaseURL string
+	// MasterKey encrypts secret columns (relay API keys, SMTP passwords, TOTP secrets).
+	MasterKey   []byte
+	AutoMigrate bool
+	MultiTenant bool
+	LogLevel    slog.Level
+	LogFormat   string // "json" or "text"
+	Storage     Storage
+}
+
+// Storage selects and configures the object storage backend.
+type Storage struct {
+	Kind      string // StorageLocal or StorageS3
+	LocalPath string
+	S3        S3
+}
+
+// S3 configures an S3-compatible backend (AWS S3, MinIO, Cloudflare R2).
+type S3 struct {
+	Endpoint        string // URL, e.g. https://s3.eu-central-1.amazonaws.com or http://minio:9000
+	Region          string
+	Bucket          string
+	AccessKeyID     string
+	SecretAccessKey string
+	PathStyle       bool
+	CreateBucket    bool
+}
+
+// file mirrors the YAML layout. Every leaf is a string so that the same
+// parsing and error reporting applies to values from the file and from env.
+type file struct {
+	HTTP struct {
+		Addr string `yaml:"addr"`
+	} `yaml:"http"`
+	Database struct {
+		URL string `yaml:"url"`
+	} `yaml:"database"`
+	MasterKey     string `yaml:"master_key"`
+	MasterKeyFile string `yaml:"master_key_file"`
+	AutoMigrate   string `yaml:"auto_migrate"`
+	MultiTenant   string `yaml:"multi_tenant"`
+	Log           struct {
+		Level  string `yaml:"level"`
+		Format string `yaml:"format"`
+	} `yaml:"log"`
+	Storage struct {
+		Kind  string `yaml:"kind"`
+		Local struct {
+			Path string `yaml:"path"`
+		} `yaml:"local"`
+		S3 struct {
+			Endpoint        string `yaml:"endpoint"`
+			Region          string `yaml:"region"`
+			Bucket          string `yaml:"bucket"`
+			AccessKeyID     string `yaml:"access_key_id"`
+			SecretAccessKey string `yaml:"secret_access_key"`
+			PathStyle       string `yaml:"path_style"`
+			CreateBucket    string `yaml:"create_bucket"`
+		} `yaml:"s3"`
+	} `yaml:"storage"`
+}
+
+// EnvConfigFile names the environment variable that points at the YAML file.
+const EnvConfigFile = "MAILSAIL_CONFIG"
+
+// Load reads configuration from getenv and from the YAML file at path. An
+// empty path falls back to $MAILSAIL_CONFIG; if that is empty too, only the
+// environment is used.
+func Load(getenv func(string) string, path string) (*Config, error) {
+	if path == "" {
+		path = getenv(EnvConfigFile)
+	}
+	var f file
+	if path != "" {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("read config file: %w", err)
+		}
+		dec := yaml.NewDecoder(bytes.NewReader(data))
+		dec.KnownFields(true)
+		if err := dec.Decode(&f); err != nil && !errors.Is(err, io.EOF) {
+			return nil, fmt.Errorf("parse config file %s: %w", path, err)
+		}
+	}
+
+	l := &loader{getenv: getenv}
+	cfg := &Config{
+		HTTPAddr:    l.str("MAILSAIL_HTTP_ADDR", "http.addr", f.HTTP.Addr, ":8080"),
+		DatabaseURL: l.required("MAILSAIL_DATABASE_URL", "database.url", f.Database.URL),
+		AutoMigrate: l.boolean("MAILSAIL_AUTO_MIGRATE", "auto_migrate", f.AutoMigrate, true),
+		MultiTenant: l.boolean("MAILSAIL_MULTI_TENANT", "multi_tenant", f.MultiTenant, false),
+		LogFormat:   l.oneOf("MAILSAIL_LOG_FORMAT", "log.format", f.Log.Format, "json", "json", "text"),
+	}
+
+	level := l.str("MAILSAIL_LOG_LEVEL", "log.level", f.Log.Level, "info")
+	if err := cfg.LogLevel.UnmarshalText([]byte(level)); err != nil {
+		l.fail("MAILSAIL_LOG_LEVEL", "log.level", "must be one of debug, info, warn, error")
+	}
+
+	if cfg.DatabaseURL != "" {
+		if u, err := url.Parse(cfg.DatabaseURL); err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") {
+			// Never echo the value: it contains the database password.
+			l.fail("MAILSAIL_DATABASE_URL", "database.url", "must be a postgres:// URL")
+		}
+	}
+
+	cfg.MasterKey = l.masterKey(f)
+
+	cfg.Storage.Kind = l.oneOf("MAILSAIL_STORAGE_KIND", "storage.kind", f.Storage.Kind, StorageLocal, StorageLocal, StorageS3)
+	switch cfg.Storage.Kind {
+	case StorageLocal:
+		cfg.Storage.LocalPath = l.required("MAILSAIL_STORAGE_LOCAL_PATH", "storage.local.path", f.Storage.Local.Path)
+	case StorageS3:
+		s3 := f.Storage.S3
+		cfg.Storage.S3 = S3{
+			Endpoint:        l.required("MAILSAIL_STORAGE_S3_ENDPOINT", "storage.s3.endpoint", s3.Endpoint),
+			Region:          l.str("MAILSAIL_STORAGE_S3_REGION", "storage.s3.region", s3.Region, "us-east-1"),
+			Bucket:          l.required("MAILSAIL_STORAGE_S3_BUCKET", "storage.s3.bucket", s3.Bucket),
+			AccessKeyID:     l.required("MAILSAIL_STORAGE_S3_ACCESS_KEY_ID", "storage.s3.access_key_id", s3.AccessKeyID),
+			SecretAccessKey: l.required("MAILSAIL_STORAGE_S3_SECRET_ACCESS_KEY", "storage.s3.secret_access_key", s3.SecretAccessKey),
+			PathStyle:       l.boolean("MAILSAIL_STORAGE_S3_PATH_STYLE", "storage.s3.path_style", s3.PathStyle, false),
+			CreateBucket:    l.boolean("MAILSAIL_STORAGE_S3_CREATE_BUCKET", "storage.s3.create_bucket", s3.CreateBucket, false),
+		}
+		if e := cfg.Storage.S3.Endpoint; e != "" {
+			if u, err := url.Parse(e); err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+				l.fail("MAILSAIL_STORAGE_S3_ENDPOINT", "storage.s3.endpoint", "must be an http:// or https:// URL")
+			}
+		}
+	}
+
+	if len(l.errs) > 0 {
+		return nil, &ValidationError{Problems: l.errs}
+	}
+	return cfg, nil
+}
+
+// ValidationError lists every configuration problem found at startup.
+type ValidationError struct {
+	Problems []string
+}
+
+func (e *ValidationError) Error() string {
+	return "invalid configuration:\n  - " + strings.Join(e.Problems, "\n  - ")
+}
+
+type loader struct {
+	getenv func(string) string
+	errs   []string
+}
+
+func (l *loader) fail(env, key, msg string) {
+	l.errs = append(l.errs, fmt.Sprintf("%s (config file key %q): %s", env, key, msg))
+}
+
+func (l *loader) lookup(env, fileVal string) string {
+	if v := strings.TrimSpace(l.getenv(env)); v != "" {
+		return v
+	}
+	return strings.TrimSpace(fileVal)
+}
+
+func (l *loader) str(env, key, fileVal, def string) string {
+	if v := l.lookup(env, fileVal); v != "" {
+		return v
+	}
+	return def
+}
+
+func (l *loader) required(env, key, fileVal string) string {
+	v := l.lookup(env, fileVal)
+	if v == "" {
+		l.fail(env, key, "is required but not set")
+	}
+	return v
+}
+
+func (l *loader) boolean(env, key, fileVal string, def bool) bool {
+	v := l.lookup(env, fileVal)
+	if v == "" {
+		return def
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		l.fail(env, key, "must be true or false")
+		return def
+	}
+	return b
+}
+
+func (l *loader) oneOf(env, key, fileVal, def string, allowed ...string) string {
+	v := strings.ToLower(l.str(env, key, fileVal, def))
+	for _, a := range allowed {
+		if v == a {
+			return v
+		}
+	}
+	l.fail(env, key, "must be one of "+strings.Join(allowed, ", "))
+	return def
+}
+
+// masterKey resolves the key from MAILSAIL_MASTER_KEY or, failing that, from
+// the file named by MAILSAIL_MASTER_KEY_FILE.
+func (l *loader) masterKey(f file) []byte {
+	const env, key = "MAILSAIL_MASTER_KEY", "master_key"
+	encoded := l.lookup(env, f.MasterKey)
+	if encoded == "" {
+		path := l.lookup("MAILSAIL_MASTER_KEY_FILE", f.MasterKeyFile)
+		if path == "" {
+			l.fail(env, key, "is required but not set (alternatively set MAILSAIL_MASTER_KEY_FILE; generate a key with `mailsail admin genkey`)")
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			l.fail("MAILSAIL_MASTER_KEY_FILE", "master_key_file", "cannot be read: "+err.Error())
+			return nil
+		}
+		encoded = strings.TrimSpace(string(data))
+	}
+	raw, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(raw) != MasterKeySize {
+		// Never echo the value.
+		l.fail(env, key, fmt.Sprintf("must be %d random bytes, base64-encoded (generate one with `mailsail admin genkey`)", MasterKeySize))
+		return nil
+	}
+	return raw
+}

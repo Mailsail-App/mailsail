@@ -1,0 +1,55 @@
+# Mailsail
+
+Open-source workspace for your own domain: mail, calendar, contacts, files and
+native mobile apps. One codebase runs as a one-command self-hosted install and
+as the hosted service.
+
+> **Status: early development.** Milestone M0 (engineering skeleton) is in
+> place: configuration, database migrations, object storage, the job queue,
+> health checks, the Docker image and CI. There is no mail functionality yet.
+
+## Quick start
+
+```bash
+docker compose up -d
+```
+
+Then open http://localhost:8080. See [docs/self-hosting.md](docs/self-hosting.md).
+
+## Development
+
+Requirements: Go (version in `go.mod`), Node 24 + pnpm, Docker.
+
+```bash
+make test              # unit tests
+make test-integration  # + integration tests (PostgreSQL and MinIO via testcontainers)
+make cover             # all tests with coverage thresholds
+make lint vuln         # vet, staticcheck, eslint, tsc, govulncheck, pnpm audit
+make build             # binary with embedded frontend -> bin/mailsail
+```
+
+Frontend dev server with hot reload (proxies API calls to a server on :8080):
+
+```bash
+pnpm --dir web dev
+```
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `cmd/mailsail` | Entry point: `serve`, `migrate`, `admin`, `healthcheck` |
+| `internal/` | Server modules (config, db, storage, queue, api, obs, …) |
+| `migrations/` | goose SQL migrations, embedded in the binary |
+| `web/` | React + TypeScript frontend |
+| `apps/ios`, `apps/android` | Native mobile apps (M6) |
+| `pushrelay/` | Official push relay (M6) |
+| `deploy/` | Docker Compose files |
+| `docs/` | User and operator documentation |
+| `test/e2e/` | End-to-end tests (from M4) |
+
+## Documentation
+
+- [Self-hosting guide](docs/self-hosting.md)
+- [Configuration reference](docs/configuration.md)
+- [Troubleshooting](docs/troubleshooting.md)

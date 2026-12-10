@@ -1,0 +1,22 @@
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+
+const backend = process.env.MAILSAIL_DEV_BACKEND ?? "http://localhost:8080";
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  build: {
+    // The Go binary embeds this directory (see internal/webui).
+    outDir: "../internal/webui/dist",
+    emptyOutDir: true,
+  },
+  server: {
+    proxy: Object.fromEntries(
+      ["/api", "/healthz", "/readyz", "/.well-known"].map((path) => [path, backend]),
+    ),
+  },
+  test: {
+    environment: "node",
+  },
+});

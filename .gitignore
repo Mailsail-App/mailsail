@@ -1,0 +1,24 @@
+# Go
+/bin/
+/mailsail
+*.test
+coverage.out
+coverage.html
+
+# Frontend
+node_modules/
+/internal/webui/dist/
+*.tsbuildinfo
+
+# Local configuration and data
+.env
+/mailsail.yaml
+/data/
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Internal planning (product strategy, competitor notes): not part of the public repo
+/docs/SPEC.md

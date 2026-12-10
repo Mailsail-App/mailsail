@@ -1,0 +1,76 @@
+# Configuration reference
+
+Settings come from environment variables and, optionally, one YAML file
+(`--config <file>` or `MAILSAIL_CONFIG`). An environment variable overrides
+the same setting in the file. Configuration is validated at startup: if
+anything required is missing or invalid, Mailsail refuses to start and lists
+every problem by name.
+
+## Core
+
+| Environment variable | YAML key | Default | Description |
+| --- | --- | --- | --- |
+| `MAILSAIL_DATABASE_URL` | `database.url` | **required** | PostgreSQL 16+ URL, `postgres://user:pass@host:5432/db` |
+| `MAILSAIL_MASTER_KEY` | `master_key` | **required**¹ | 32 random bytes, base64. Encrypts secrets stored in the database. Generate with `mailsail admin genkey` |
+| `MAILSAIL_MASTER_KEY_FILE` | `master_key_file` | – | ¹Alternative to the above: path of a file containing the key |
+| `MAILSAIL_HTTP_ADDR` | `http.addr` | `:8080` | Listen address for the web UI and all HTTP APIs |
+| `MAILSAIL_AUTO_MIGRATE` | `auto_migrate` | `true` | Apply pending database migrations when `serve` starts |
+| `MAILSAIL_MULTI_TENANT` | `multi_tenant` | `false` | SaaS mode. Self-hosted installs keep one default tenant |
+| `MAILSAIL_LOG_LEVEL` | `log.level` | `info` | `debug`, `info`, `warn` or `error` |
+| `MAILSAIL_LOG_FORMAT` | `log.format` | `json` | `json` or `text` |
+
+Losing the master key makes encrypted secrets unrecoverable. `genkey --out`
+never overwrites an existing key file.
+
+## Object storage
+
+| Environment variable | YAML key | Default | Description |
+| --- | --- | --- | --- |
+| `MAILSAIL_STORAGE_KIND` | `storage.kind` | `local` | `local` or `s3` |
+| `MAILSAIL_STORAGE_LOCAL_PATH` | `storage.local.path` | **required** for `local` (the Docker image sets `/data/blobs`) | Directory for blobs |
+| `MAILSAIL_STORAGE_S3_ENDPOINT` | `storage.s3.endpoint` | **required** for `s3` | `https://…` or `http://…` URL of the S3 API |
+| `MAILSAIL_STORAGE_S3_BUCKET` | `storage.s3.bucket` | **required** for `s3` | Bucket name |
+| `MAILSAIL_STORAGE_S3_ACCESS_KEY_ID` | `storage.s3.access_key_id` | **required** for `s3` | |
+| `MAILSAIL_STORAGE_S3_SECRET_ACCESS_KEY` | `storage.s3.secret_access_key` | **required** for `s3` | |
+| `MAILSAIL_STORAGE_S3_REGION` | `storage.s3.region` | `us-east-1` | |
+| `MAILSAIL_STORAGE_S3_PATH_STYLE` | `storage.s3.path_style` | `false` | Path-style addressing; needed for MinIO |
+| `MAILSAIL_STORAGE_S3_CREATE_BUCKET` | `storage.s3.create_bucket` | `false` | Create the bucket at startup if missing |
+
+## Tracing
+
+Every request and queue job gets a trace ID, visible in logs (`trace_id`) and
+in the `X-Trace-Id` response header. To export spans, set the standard
+OpenTelemetry variables, e.g. `OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318`
+(OTLP over HTTP).
+
+## Example YAML
+
+```yaml
+http:
+  addr: ":8080"
+database:
+  url: postgres://mailsail:change-me@localhost:5432/mailsail
+master_key_file: /etc/mailsail/master.key
+log:
+  level: info
+  format: json
+storage:
+  kind: s3
+  s3:
+    endpoint: https://s3.eu-central-1.amazonaws.com
+    region: eu-central-1
+    bucket: my-mailsail
+    access_key_id: AKIA...
+    secret_access_key: ...
+```
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `mailsail serve` | Run the server |
+| `mailsail migrate up` | Apply pending migrations and exit (safe to repeat) |
+| `mailsail migrate status` | List migrations and whether each is applied |
+| `mailsail admin genkey [--out file] [--if-missing]` | Generate a master key |
+| `mailsail healthcheck [--url URL]` | Exit 0 if a running server's `/readyz` returns 200 |
+| `mailsail version` | Print the version |

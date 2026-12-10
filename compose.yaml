@@ -1,0 +1,4 @@
+# `docker compose up -d` from the repository root starts the self-hosting
+# stack defined in deploy/docker-compose.yml.
+include:
+  - deploy/docker-compose.yml
