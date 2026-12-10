@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -28,18 +29,19 @@ type MigrationStatus struct {
 // (River), then the application migrations (goose). It is idempotent and
 // safe to run concurrently from several instances.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
-	conn, err := pool.Acquire(ctx)
+	// The lock lives on a dedicated connection, not one from the pool: with
+	// several instances waiting on the lock, pooled lock connections could
+	// use up the pool and starve the lock holder of the connections it needs
+	// to run the migrations.
+	conn, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig)
 	if err != nil {
-		return fmt.Errorf("acquire connection for migration lock: %w", err)
+		return fmt.Errorf("open connection for migration lock: %w", err)
 	}
-	defer conn.Release()
+	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	// Closing the connection releases the session-level lock, even on error.
 	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrationLockID); err != nil {
 		return fmt.Errorf("take migration lock: %w", err)
 	}
-	defer func() {
-		// Use a fresh context so the lock is released even if ctx was cancelled.
-		_, _ = conn.Exec(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock($1)", migrationLockID)
-	}()
 
 	rm, err := rivermigrate.New(riverpgxv5.New(pool), nil)
 	if err != nil {

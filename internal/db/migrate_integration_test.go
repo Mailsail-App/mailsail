@@ -81,7 +81,9 @@ func TestMigrateIsRepeatable(t *testing.T) {
 func TestMigrateConcurrently(t *testing.T) {
 	ctx := context.Background()
 	pg := testutil.StartPostgres(t)
-	pool, err := db.Open(ctx, pg.URL)
+	// A pool smaller than the number of instances: waiting for the migration
+	// lock must not consume the connections the lock holder needs.
+	pool, err := db.Open(ctx, pg.URL+"&pool_max_conns=2")
 	if err != nil {
 		t.Fatal(err)
 	}
