@@ -14,6 +14,9 @@ every problem by name.
 | `MAILSAIL_MASTER_KEY` | `master_key` | **required**¹ | 32 random bytes, base64. Encrypts secrets stored in the database. Generate with `mailsail admin genkey` |
 | `MAILSAIL_MASTER_KEY_FILE` | `master_key_file` | – | ¹Alternative to the above: path of a file containing the key |
 | `MAILSAIL_HTTP_ADDR` | `http.addr` | `:8080` | Listen address for the web UI and all HTTP APIs |
+| `MAILSAIL_PUBLIC_URL` | `http.public_url` | `http://localhost:8080` | The address people type to reach Mailsail, e.g. `https://mail.example.com`. No path. Passkeys are bound to this host name, and requests from any other origin are refused, so set it before anyone signs in |
+| `MAILSAIL_MAIL_HOST` | `mail.host` | host of the public URL | Host name your domains' MX records must point at. Shown on the DNS setup page |
+| `MAILSAIL_TRUSTED_PROXIES` | `http.trusted_proxies` | – | Comma-separated IPs or CIDR ranges of your reverse proxies. `X-Forwarded-For` is only believed when the request comes from one of them. Needed for per-IP sign-in limits and audit-log addresses to show real client IPs |
 | `MAILSAIL_AUTO_MIGRATE` | `auto_migrate` | `true` | Apply pending database migrations when `serve` starts |
 | `MAILSAIL_MULTI_TENANT` | `multi_tenant` | `false` | SaaS mode. Self-hosted installs keep one default tenant |
 | `MAILSAIL_LOG_LEVEL` | `log.level` | `info` | `debug`, `info`, `warn` or `error` |

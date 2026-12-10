@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 profile="${COVERPROFILE:-coverage.out}"
 # Test helpers are not product code.
-pkgs=$(go list -tags integration ./... | grep -v -e /internal/testutil -e /storagetest | paste -sd, -)
+pkgs=$(go list -tags integration ./... | grep -v -e /internal/testutil -e /storagetest -e /domaintest -e /internal/db/dbgen | paste -sd, -)
 
 go test -tags integration -count=1 -coverpkg="$pkgs" -coverprofile="$profile" ./...
 

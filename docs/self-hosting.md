@@ -45,6 +45,27 @@ Put overrides in a `.env` file next to `compose.yaml`:
 
 All application settings are listed in the [configuration reference](configuration.md).
 
+## First run
+
+Open the address in a browser. A new installation shows an install wizard
+that creates your workspace and the first owner account; it works exactly
+once. Then:
+
+1. **Admin → Domains → Add domain.** Mailsail lists the MX, SPF, DKIM and
+   DMARC records to create at your DNS provider and checks them every 5
+   minutes for the first day (hourly afterwards). The domain becomes active
+   when MX, SPF and DKIM are correct.
+2. **Admin → Members** to add people, **Admin → Mailboxes and aliases** to
+   give them addresses.
+3. Each person can turn on two-step sign-in, add passkeys and create app
+   passwords under **Account security** (their initial, bottom left).
+
+Before inviting anyone, set `MAILSAIL_PUBLIC_URL` to the address people will
+use (for example `https://mail.example.com`): passkeys are tied to that host
+name. Behind a reverse proxy, also set `MAILSAIL_TRUSTED_PROXIES` to the
+proxy's address so sign-in limits and the audit log see real client IPs.
+Serve Mailsail over HTTPS for anything but local testing.
+
 ## Blobs in S3 / MinIO
 
 To use the bundled MinIO instead of the local volume, set

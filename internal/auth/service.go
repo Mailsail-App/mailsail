@@ -1,0 +1,543 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/go-webauthn/webauthn/protocol"
+	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/mailsail-app/mailsail/internal/apperr"
+	"github.com/mailsail-app/mailsail/internal/audit"
+	"github.com/mailsail-app/mailsail/internal/db"
+	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/secretbox"
+)
+
+// Roles.
+const (
+	RoleOwner  = "owner"
+	RoleAdmin  = "admin"
+	RoleMember = "member"
+)
+
+// Credential kinds.
+const (
+	KindPasskey     = "passkey"
+	KindAppPassword = "app_password"
+	KindAPIKey      = "api_key"
+	KindDeviceKey   = "device_key"
+)
+
+// Sign-in limits and lifetimes.
+const (
+	// MaxLoginFailures failed attempts per IP per minute are answered
+	// normally; further attempts get 429 until the window passes.
+	MaxLoginFailures = 10
+	SessionTTL       = 30 * 24 * time.Hour
+	sessionRefresh   = time.Hour
+)
+
+// Errors specific to sign-in.
+var (
+	ErrInvalidCredentials = apperr.New(http.StatusUnauthorized, "invalid_credentials", "Wrong email, password or code.")
+	ErrTOTPRequired       = apperr.New(http.StatusUnauthorized, "totp_required", "Enter the code from your authenticator app.")
+	ErrRateLimited        = apperr.New(http.StatusTooManyRequests, "rate_limited", "Too many failed attempts. Try again in a minute.")
+	ErrSuspended          = apperr.New(http.StatusForbidden, "account_suspended", "This account is suspended.")
+)
+
+// Identity is the authenticated caller of a request.
+type Identity struct {
+	SessionID   uuid.UUID
+	UserID      uuid.UUID
+	TenantID    uuid.UUID
+	Email       string
+	DisplayName string
+	Role        string
+	TOTPEnabled bool
+	TenantName  string
+}
+
+// IsAdmin reports whether the caller may use the admin API.
+func (i *Identity) IsAdmin() bool { return i.Role == RoleOwner || i.Role == RoleAdmin }
+
+// Meta describes the client of a request, for sessions and the audit log.
+type Meta struct {
+	IP        string
+	UserAgent string
+}
+
+// Service implements sign-in and credential management.
+type Service struct {
+	store    *db.Store
+	box      *secretbox.Box
+	wa       *webauthn.WebAuthn
+	failures *Limiter
+	now      func() time.Time
+	// dummyHash is verified when the email is unknown, so that response
+	// time does not reveal whether an account exists.
+	dummyHash string
+}
+
+// New creates the service. publicURL is the address users open in their
+// browser; passkeys are bound to its host.
+func New(store *db.Store, box *secretbox.Box, publicURL *url.URL) (*Service, error) {
+	wa, err := webauthn.New(&webauthn.Config{
+		RPID:          publicURL.Hostname(),
+		RPDisplayName: "Mailsail",
+		RPOrigins:     []string{publicURL.Scheme + "://" + publicURL.Host},
+		AuthenticatorSelection: protocol.AuthenticatorSelection{
+			ResidentKey:      protocol.ResidentKeyRequirementRequired,
+			UserVerification: protocol.VerificationRequired,
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	dummy, err := HashPassword("mailsail-dummy-password")
+	if err != nil {
+		return nil, err
+	}
+	return &Service{
+		store:     store,
+		box:       box,
+		wa:        wa,
+		failures:  NewLimiter(MaxLoginFailures, time.Minute),
+		now:       time.Now,
+		dummyHash: dummy,
+	}, nil
+}
+
+// NormalizeEmail lower-cases and trims an address.
+func NormalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
+
+// Login checks a password (and TOTP code, when the account uses one) and
+// returns a new session token.
+func (s *Service) Login(ctx context.Context, email, password, code string, m Meta) (string, error) {
+	if s.failures.Exceeded(m.IP) {
+		return "", ErrRateLimited
+	}
+	var user dbgen.User
+	err := s.store.System(ctx, func(q *dbgen.Queries) (err error) {
+		user, err = q.GetUserByEmail(ctx, NormalizeEmail(email))
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		_, _ = VerifyPassword(s.dummyHash, password)
+		s.failures.Add(m.IP)
+		return "", ErrInvalidCredentials
+	}
+	if err != nil {
+		return "", err
+	}
+
+	ok, err := VerifyPassword(user.PasswordHash, password)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", s.loginFailed(ctx, user, m, "wrong_password")
+	}
+	if user.Status != "active" {
+		return "", ErrSuspended
+	}
+
+	var counter int64
+	if user.TotpEnabledAt != nil {
+		if strings.TrimSpace(code) == "" {
+			// Not a failure: the client now asks for the code.
+			return "", ErrTOTPRequired
+		}
+		secret, err := s.box.Open(user.TotpSecretEnc, totpPurpose(user.ID))
+		if err != nil {
+			return "", err
+		}
+		c, ok := VerifyTOTP(string(secret), code, s.now())
+		if !ok {
+			return "", s.loginFailed(ctx, user, m, "wrong_totp")
+		}
+		counter = c
+	}
+
+	var token string
+	err = s.store.Tenant(ctx, user.TenantID, func(q *dbgen.Queries) error {
+		if counter != 0 {
+			n, err := q.AdvanceUserTOTPCounter(ctx, dbgen.AdvanceUserTOTPCounterParams{ID: user.ID, TotpLastCounter: counter})
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return errTOTPReplay
+			}
+		}
+		var err error
+		token, err = s.createSession(ctx, q, user.TenantID, user.ID, m, "password")
+		return err
+	})
+	if errors.Is(err, errTOTPReplay) {
+		return "", s.loginFailed(ctx, user, m, "totp_replay")
+	}
+	return token, err
+}
+
+var errTOTPReplay = errors.New("auth: TOTP code already used")
+
+func totpPurpose(userID uuid.UUID) string { return "totp:" + userID.String() }
+
+func (s *Service) loginFailed(ctx context.Context, user dbgen.User, m Meta, reason string) error {
+	s.failures.Add(m.IP)
+	// Best effort: a failure to write the audit record must not turn a
+	// rejected login into a 500.
+	_ = s.store.Tenant(ctx, user.TenantID, func(q *dbgen.Queries) error {
+		return audit.Record(ctx, q, audit.Entry{
+			TenantID: user.TenantID, ActorID: &user.ID, Action: audit.LoginFailure,
+			Target: user.Email, Detail: map[string]any{"reason": reason}, IP: m.IP,
+		})
+	})
+	return ErrInvalidCredentials
+}
+
+// createSession stores a new session and returns its token. Only the hash
+// of the token is kept.
+func (s *Service) createSession(ctx context.Context, q *dbgen.Queries, tenantID, userID uuid.UUID, m Meta, method string) (string, error) {
+	token, err := newSessionToken()
+	if err != nil {
+		return "", err
+	}
+	ua := m.UserAgent
+	if len(ua) > 512 {
+		ua = ua[:512]
+	}
+	if err := q.CreateSession(ctx, dbgen.CreateSessionParams{
+		ID:        uuid.Must(uuid.NewV7()),
+		TenantID:  tenantID,
+		UserID:    userID,
+		TokenHash: hashToken(token),
+		ExpiresAt: s.now().Add(SessionTTL),
+		Ip:        m.IP,
+		UserAgent: ua,
+	}); err != nil {
+		return "", err
+	}
+	if err := audit.Record(ctx, q, audit.Entry{
+		TenantID: tenantID, ActorID: &userID, Action: audit.LoginSuccess,
+		Detail: map[string]any{"method": method}, IP: m.IP,
+	}); err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+// Authenticate resolves a session token to the caller's identity.
+func (s *Service) Authenticate(ctx context.Context, token string) (*Identity, error) {
+	if token == "" {
+		return nil, apperr.ErrUnauthorized
+	}
+	var row dbgen.GetSessionIdentityRow
+	err := s.store.System(ctx, func(q *dbgen.Queries) (err error) {
+		row, err = q.GetSessionIdentity(ctx, hashToken(token))
+		if err != nil {
+			return err
+		}
+		// Sliding expiry, written at most once an hour.
+		if fresh := s.now().Add(SessionTTL); fresh.Sub(row.ExpiresAt) > sessionRefresh {
+			return q.TouchSession(ctx, dbgen.TouchSessionParams{ID: row.SessionID, ExpiresAt: fresh})
+		}
+		return nil
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperr.ErrUnauthorized
+	}
+	if err != nil {
+		return nil, err
+	}
+	if row.Status != "active" || row.TenantStatus == "suspended" {
+		return nil, apperr.ErrUnauthorized
+	}
+	return &Identity{
+		SessionID: row.SessionID, UserID: row.UserID, TenantID: row.TenantID,
+		Email: row.Email, DisplayName: row.DisplayName, Role: row.Role,
+		TOTPEnabled: row.TotpEnabled, TenantName: row.TenantName,
+	}, nil
+}
+
+// Logout ends the caller's session.
+func (s *Service) Logout(ctx context.Context, id *Identity) error {
+	return s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
+		return q.DeleteSession(ctx, id.SessionID)
+	})
+}
+
+// ChangePassword replaces the caller's password. Every app password and
+// device key stops working and every other session is signed out.
+func (s *Service) ChangePassword(ctx context.Context, id *Identity, current, next string, m Meta) error {
+	if err := CheckPasswordPolicy(next); err != nil {
+		return err
+	}
+	hash, err := HashPassword(next)
+	if err != nil {
+		return err
+	}
+	return s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
+		user, err := q.GetUserForUpdate(ctx, id.UserID)
+		if err != nil {
+			return apperr.From(err)
+		}
+		if ok, err := VerifyPassword(user.PasswordHash, current); err != nil {
+			return err
+		} else if !ok {
+			return apperr.Invalid("wrong_password", "The current password is wrong.")
+		}
+		if err := q.UpdateUserPassword(ctx, dbgen.UpdateUserPasswordParams{ID: user.ID, PasswordHash: hash}); err != nil {
+			return err
+		}
+		revoked, err := q.DeleteUserCredentialsOfKinds(ctx, dbgen.DeleteUserCredentialsOfKindsParams{
+			UserID: user.ID, Kinds: []string{KindAppPassword, KindDeviceKey},
+		})
+		if err != nil {
+			return err
+		}
+		if err := q.DeleteUserSessionsExcept(ctx, dbgen.DeleteUserSessionsExceptParams{UserID: user.ID, ID: id.SessionID}); err != nil {
+			return err
+		}
+		return audit.Record(ctx, q, audit.Entry{
+			TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.PasswordChange,
+			Target: user.Email, Detail: map[string]any{"credentials_revoked": revoked}, IP: m.IP,
+		})
+	})
+}
+
+// BeginTOTP generates a new TOTP secret for the caller and returns it with
+// the otpauth:// URL. Two-step sign-in turns on only after ConfirmTOTP.
+func (s *Service) BeginTOTP(ctx context.Context, id *Identity) (secret, otpauthURL string, err error) {
+	secret, err = NewTOTPSecret()
+	if err != nil {
+		return "", "", err
+	}
+	sealed, err := s.box.Seal([]byte(secret), totpPurpose(id.UserID))
+	if err != nil {
+		return "", "", err
+	}
+	err = s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
+		user, err := q.GetUserForUpdate(ctx, id.UserID)
+		if err != nil {
+			return apperr.From(err)
+		}
+		if user.TotpEnabledAt != nil {
+			return apperr.Conflict("totp_already_enabled", "Two-step sign-in is already on. Turn it off first to set it up again.")
+		}
+		return q.SetUserTOTPSecret(ctx, dbgen.SetUserTOTPSecretParams{ID: id.UserID, TotpSecretEnc: sealed})
+	})
+	if err != nil {
+		return "", "", err
+	}
+	return secret, TOTPURL("Mailsail", id.Email, secret), nil
+}
+
+// ConfirmTOTP turns two-step sign-in on once the caller proves their
+// authenticator app produces valid codes.
+func (s *Service) ConfirmTOTP(ctx context.Context, id *Identity, code string, m Meta) error {
+	return s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
+		user, err := q.GetUserForUpdate(ctx, id.UserID)
+		if err != nil {
+			return apperr.From(err)
+		}
+		if user.TotpEnabledAt != nil {
+			return apperr.Conflict("totp_already_enabled", "Two-step sign-in is already on.")
+		}
+		if user.TotpSecretEnc == nil {
+			return apperr.Invalid("totp_not_started", "Start two-step setup first.")
+		}
+		secret, err := s.box.Open(user.TotpSecretEnc, totpPurpose(user.ID))
+		if err != nil {
+			return err
+		}
+		counter, ok := VerifyTOTP(string(secret), code, s.now())
+		if !ok {
+			return apperr.Invalid("wrong_totp", "That code is not right. Check the time on your phone and try again.")
+		}
+		if err := q.EnableUserTOTP(ctx, dbgen.EnableUserTOTPParams{ID: user.ID, TotpLastCounter: counter}); err != nil {
+			return err
+		}
+		return audit.Record(ctx, q, audit.Entry{
+			TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.TOTPEnable, Target: user.Email, IP: m.IP,
+		})
+	})
+}
+
+// DisableTOTP turns two-step sign-in off after re-checking the password.
+func (s *Service) DisableTOTP(ctx context.Context, id *Identity, password string, m Meta) error {
+	return s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
+		user, err := q.GetUserForUpdate(ctx, id.UserID)
+		if err != nil {
+			return apperr.From(err)
+		}
+		if ok, err := VerifyPassword(user.PasswordHash, password); err != nil {
+			return err
+		} else if !ok {
+			return apperr.Invalid("wrong_password", "The password is wrong.")
+		}
+		if err := q.DisableUserTOTP(ctx, user.ID); err != nil {
+			return err
+		}
+		return audit.Record(ctx, q, audit.Entry{
+			TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.TOTPDisable, Target: user.Email, IP: m.IP,
+		})
+	})
+}
+
+// CredentialInfo is the safe-to-show part of a credential.
+type CredentialInfo struct {
+	ID         uuid.UUID  `json:"id"`
+	Name       string     `json:"name"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at"`
+}
+
+func credentialInfos(rows []dbgen.Credential) []CredentialInfo {
+	out := make([]CredentialInfo, 0, len(rows))
+	for _, c := range rows {
+		out = append(out, CredentialInfo{ID: c.ID, Name: c.Name, CreatedAt: c.CreatedAt, LastUsedAt: c.LastUsedAt})
+	}
+	return out
+}
+
+func cleanName(name, fallback string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = fallback
+	}
+	if len(name) > 100 {
+		return "", apperr.Invalid("invalid_name", "Name is too long.")
+	}
+	return name, nil
+}
+
+// ListCredentials lists the caller's credentials of one kind.
+func (s *Service) ListCredentials(ctx context.Context, id *Identity, kind string) ([]CredentialInfo, error) {
+	var rows []dbgen.Credential
+	err := s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) (err error) {
+		rows, err = q.ListUserCredentials(ctx, dbgen.ListUserCredentialsParams{UserID: id.UserID, Kind: kind})
+		return err
+	})
+	return credentialInfos(rows), err
+}
+
+// DeleteCredential removes one of the caller's own credentials.
+func (s *Service) DeleteCredential(ctx context.Context, id *Identity, kind string, credID uuid.UUID, m Meta) error {
+	action := audit.AppPasswordDelete
+	if kind == KindPasskey {
+		action = audit.PasskeyDelete
+	}
+	return s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
+		n, err := q.DeleteUserCredential(ctx, dbgen.DeleteUserCredentialParams{ID: credID, UserID: id.UserID, Kind: kind})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return apperr.ErrNotFound
+		}
+		return audit.Record(ctx, q, audit.Entry{
+			TenantID: id.TenantID, ActorID: &id.UserID, Action: action, Target: credID.String(), IP: m.IP,
+		})
+	})
+}
+
+// CreateAppPassword makes an app password for the caller. The returned
+// secret is shown once; only its hash is stored.
+func (s *Service) CreateAppPassword(ctx context.Context, id *Identity, name string, m Meta) (secret string, info CredentialInfo, err error) {
+	name, err = cleanName(name, "App password")
+	if err != nil {
+		return "", info, err
+	}
+	secret, err = newAppPassword()
+	if err != nil {
+		return "", info, err
+	}
+	err = s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
+		row, err := q.CreateCredential(ctx, dbgen.CreateCredentialParams{
+			ID: uuid.Must(uuid.NewV7()), TenantID: id.TenantID, UserID: id.UserID,
+			Kind: KindAppPassword, Name: name, SecretHash: hashToken(secret), Scopes: []string{},
+		})
+		if err != nil {
+			return err
+		}
+		info = credentialInfos([]dbgen.Credential{row})[0]
+		return audit.Record(ctx, q, audit.Entry{
+			TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.AppPasswordCreate,
+			Target: row.ID.String(), Detail: map[string]any{"name": name}, IP: m.IP,
+		})
+	})
+	if err != nil {
+		return "", CredentialInfo{}, err
+	}
+	return secret, info, nil
+}
+
+// VerifyAppPassword authenticates a non-browser client (CalDAV, CardDAV,
+// mail apps) by email and app password.
+func (s *Service) VerifyAppPassword(ctx context.Context, email, secret string, m Meta) (*Identity, error) {
+	if s.failures.Exceeded(m.IP) {
+		return nil, ErrRateLimited
+	}
+	var id *Identity
+	err := s.store.System(ctx, func(q *dbgen.Queries) error {
+		if !strings.HasPrefix(secret, AppPasswordPrefix) {
+			return pgx.ErrNoRows
+		}
+		cred, err := q.GetCredentialBySecretHash(ctx, hashToken(secret))
+		if err != nil {
+			return err
+		}
+		user, err := q.GetUser(ctx, cred.UserID)
+		if err != nil {
+			return err
+		}
+		if cred.Kind != KindAppPassword || user.Email != NormalizeEmail(email) || user.Status != "active" {
+			return pgx.ErrNoRows
+		}
+		tenant, err := q.GetTenant(ctx, user.TenantID)
+		if err != nil {
+			return err
+		}
+		if tenant.Status == "suspended" {
+			return pgx.ErrNoRows
+		}
+		id = &Identity{
+			UserID: user.ID, TenantID: user.TenantID, Email: user.Email, DisplayName: user.DisplayName,
+			Role: user.Role, TOTPEnabled: user.TotpEnabledAt != nil, TenantName: tenant.Name,
+		}
+		return q.TouchCredential(ctx, cred.ID)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		s.failures.Add(m.IP)
+		return nil, ErrInvalidCredentials
+	}
+	if err != nil {
+		return nil, err
+	}
+	return id, nil
+}
+
+// PurgeExpiredSessions deletes sessions past their expiry.
+func (s *Service) PurgeExpiredSessions(ctx context.Context) (int64, error) {
+	var n int64
+	err := s.store.System(ctx, func(q *dbgen.Queries) (err error) {
+		n, err = q.DeleteExpiredSessions(ctx)
+		return err
+	})
+	return n, err
+}
+
+// SetClock replaces the service's time source, including the one used for
+// rate limiting. For tests.
+func (s *Service) SetClock(now func() time.Time) {
+	s.now = now
+	s.failures.now = now
+}

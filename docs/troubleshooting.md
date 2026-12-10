@@ -46,3 +46,40 @@ Set `MAILSAIL_PORT=<other port>` in `.env` and run `docker compose up -d`.
 `mailsail_queue_last_heartbeat_timestamp_seconds`, which should advance about
 once a minute. If it does not, check the log for queue errors and the
 database connection.
+
+## Every action fails with "The request was blocked"
+
+The browser's address does not match `MAILSAIL_PUBLIC_URL`. Mailsail refuses
+requests from any other origin. Set `MAILSAIL_PUBLIC_URL` to exactly what is
+in the address bar (scheme, host and port, no path) and restart.
+
+## Signing in works but the next page asks to sign in again
+
+The session cookie is marked `Secure` when the public URL is `https://`, so
+it is not sent over plain HTTP. Open the site over HTTPS, or for local
+testing set `MAILSAIL_PUBLIC_URL` to the `http://localhost:…` address you use.
+
+## Passkeys cannot be added or stopped working
+
+Passkeys are bound to the host name in `MAILSAIL_PUBLIC_URL` and need HTTPS
+(or `localhost`). Changing the host name invalidates existing passkeys;
+people sign in with their password and add new ones.
+
+## "Too many failed attempts" for everyone at once
+
+Behind a reverse proxy every request appears to come from the proxy, so all
+users share one sign-in limit. Set `MAILSAIL_TRUSTED_PROXIES` to the proxy's
+IP or network.
+
+## A domain stays on "Waiting for DNS"
+
+Open the domain under Admin → Domains: each record shows what Mailsail
+found. "Missing" means no record at that host; "Mismatch" shows the value it
+saw. DNS changes can take hours to spread; **Check again** re-checks at once.
+A domain that another workspace on the same server has already verified
+cannot be activated a second time.
+
+## Locked out of the only owner account
+
+There is no password-reset email yet. Ask another owner or admin to remove
+and re-add the account, or restore from a backup.

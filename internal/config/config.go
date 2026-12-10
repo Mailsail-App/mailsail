@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -32,8 +33,16 @@ const (
 
 // Config is the validated runtime configuration.
 type Config struct {
-	HTTPAddr    string
-	DatabaseURL string
+	HTTPAddr string
+	// PublicURL is the address users open in their browser. Passkeys and
+	// the session cookie are bound to it.
+	PublicURL *url.URL
+	// MailHost is the hostname domains point their MX records at.
+	MailHost string
+	// TrustedProxies are the reverse proxies whose X-Forwarded-For header
+	// is believed when working out a client's IP address.
+	TrustedProxies []netip.Prefix
+	DatabaseURL    string
 	// MasterKey encrypts secret columns (relay API keys, SMTP passwords, TOTP secrets).
 	MasterKey   []byte
 	AutoMigrate bool
@@ -65,8 +74,13 @@ type S3 struct {
 // parsing and error reporting applies to values from the file and from env.
 type file struct {
 	HTTP struct {
-		Addr string `yaml:"addr"`
+		Addr           string `yaml:"addr"`
+		PublicURL      string `yaml:"public_url"`
+		TrustedProxies string `yaml:"trusted_proxies"`
 	} `yaml:"http"`
+	Mail struct {
+		Host string `yaml:"host"`
+	} `yaml:"mail"`
 	Database struct {
 		URL string `yaml:"url"`
 	} `yaml:"database"`
@@ -140,6 +154,31 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 	}
 
 	cfg.MasterKey = l.masterKey(f)
+
+	public := l.str("MAILSAIL_PUBLIC_URL", "http.public_url", f.HTTP.PublicURL, "http://localhost:8080")
+	if u, err := url.Parse(public); err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || strings.Trim(u.Path, "/") != "" {
+		l.fail("MAILSAIL_PUBLIC_URL", "http.public_url", "must be an http:// or https:// URL without a path, e.g. https://mail.example.com")
+	} else {
+		u.Path = ""
+		cfg.PublicURL = u
+		cfg.MailHost = strings.ToLower(l.str("MAILSAIL_MAIL_HOST", "mail.host", f.Mail.Host, u.Hostname()))
+	}
+	for _, part := range strings.Split(l.lookup("MAILSAIL_TRUSTED_PROXIES", f.HTTP.TrustedProxies), ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		prefix, err := netip.ParsePrefix(part)
+		if err != nil {
+			addr, aerr := netip.ParseAddr(part)
+			if aerr != nil {
+				l.fail("MAILSAIL_TRUSTED_PROXIES", "http.trusted_proxies", "must be a comma-separated list of IP addresses or CIDR ranges")
+				break
+			}
+			prefix = netip.PrefixFrom(addr, addr.BitLen())
+		}
+		cfg.TrustedProxies = append(cfg.TrustedProxies, prefix)
+	}
 
 	cfg.Storage.Kind = l.oneOf("MAILSAIL_STORAGE_KIND", "storage.kind", f.Storage.Kind, StorageLocal, StorageLocal, StorageS3)
 	switch cfg.Storage.Kind {

@@ -1,0 +1,257 @@
+//go:build integration
+
+package api
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/domain"
+	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/tenant"
+)
+
+// world is one workspace with one of everything.
+type world struct {
+	owner    *client
+	tenantID uuid.UUID
+	member   tenant.Member
+	domain   domain.View
+	mailbox  directory.MailboxView
+	alias    directory.AliasView
+	appPW    appPasswordCreated
+}
+
+func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
+	e.t.Helper()
+	w := world{owner: owner, tenantID: tenantID}
+	_, w.member = e.member(owner, "staff@"+domainName, "member")
+	w.domain = e.addDomain(owner, domainName)
+	owner.post("/admin/mailboxes", map[string]any{"address": "team@" + domainName, "type": "shared"}).want(200).decode(&w.mailbox)
+	owner.post("/admin/aliases", map[string]any{"mailbox_id": w.mailbox.ID, "address": "hello@" + domainName}).want(200).decode(&w.alias)
+	owner.do("PUT", "/admin/mailboxes/"+w.mailbox.ID.String()+"/members/"+w.member.ID.String(), map[string]string{"permission": "read"}).want(204)
+	owner.post("/account/app-passwords", map[string]string{"name": "phone"}).want(200).decode(&w.appPW)
+	return w
+}
+
+func twoWorlds(t *testing.T) (*env, world, world) {
+	e := newEnv(t)
+	ownerA := e.setup()
+	var tenantA uuid.UUID
+	_ = e.store.Pool().QueryRow(context.Background(), `SELECT id FROM tenants`).Scan(&tenantA)
+	ownerB, tenantB := e.otherTenant("Rival Ltd", "owner@rival.example")
+	return e, e.populate(ownerA, tenantA, "northquay.co"), e.populate(ownerB, tenantB, "rival.example")
+}
+
+// Global criterion: with tenant A's credentials, every endpoint that names a
+// resource answers 404 for tenant B's resources, and lists show only A's.
+func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
+	e, a, b := twoWorlds(t)
+
+	// Which of B's IDs to try for each {param}, by route prefix.
+	idFor := func(path string) map[string]string {
+		switch {
+		case strings.HasPrefix(path, "/admin/members"):
+			return map[string]string{"id": b.member.ID.String()}
+		case strings.HasPrefix(path, "/admin/domains"):
+			return map[string]string{"id": b.domain.ID.String()}
+		case strings.HasPrefix(path, "/admin/mailboxes"):
+			return map[string]string{"id": b.mailbox.ID.String(), "user_id": b.member.ID.String()}
+		case strings.HasPrefix(path, "/admin/aliases"):
+			return map[string]string{"id": b.alias.ID.String()}
+		case strings.HasPrefix(path, "/account/app-passwords"):
+			return map[string]string{"id": b.appPW.ID.String()}
+		case strings.HasPrefix(path, "/account/passkeys"):
+			return map[string]string{"id": b.appPW.ID.String()}
+		}
+		return nil
+	}
+	bodies := map[string]any{
+		"PATCH /admin/members/{id}":                   map[string]string{"role": "admin"},
+		"PATCH /admin/mailboxes/{id}":                 map[string]string{"display_name": "pwned"},
+		"PUT /admin/mailboxes/{id}/members/{user_id}": map[string]string{"permission": "owner"},
+	}
+	tried := 0
+	for _, rt := range e.routes {
+		if !strings.Contains(rt.Path, "{") {
+			continue
+		}
+		ids := idFor(rt.Path)
+		if ids == nil {
+			t.Errorf("%s %s takes an ID but the isolation test does not know which; add it", rt.Method, rt.Path)
+			continue
+		}
+		path := pathParam.ReplaceAllStringFunc(rt.Path, func(p string) string { return ids[strings.Trim(p, "{}")] })
+		a.owner.do(rt.Method, path, bodies[rt.Method+" "+rt.Path]).wantError(404, "not_found")
+		tried++
+	}
+	if tried < 12 {
+		t.Fatalf("only %d ID-taking routes were tried", tried)
+	}
+
+	// A's own mailbox with B's user, and B's mailbox referenced from a body.
+	a.owner.do("PUT", "/admin/mailboxes/"+a.mailbox.ID.String()+"/members/"+b.member.ID.String(), map[string]string{"permission": "read"}).wantError(404, "not_found")
+	a.owner.post("/admin/aliases", map[string]any{"mailbox_id": b.mailbox.ID, "address": "x@northquay.co"}).wantError(404, "not_found")
+	a.owner.post("/admin/mailboxes", map[string]any{"address": "x@northquay.co", "type": "personal", "user_id": b.member.ID}).wantError(404, "not_found")
+	// B's domain is not A's to create addresses on.
+	a.owner.post("/admin/mailboxes", map[string]any{"address": "spy@rival.example", "type": "shared"}).wantError(400, "unknown_domain")
+	a.owner.post("/admin/aliases", map[string]any{"mailbox_id": a.mailbox.ID, "address": "spy@rival.example"}).wantError(400, "unknown_domain")
+
+	// Lists contain nothing of B's.
+	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/passkeys", "/session"} {
+		body := string(a.owner.get(path).want(200).Body)
+		for _, secret := range []string{"rival", b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String()} {
+			if strings.Contains(strings.ToLower(body), secret) {
+				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
+			}
+		}
+	}
+
+	// And everything of B's is intact.
+	var members []tenant.Member
+	b.owner.get("/admin/members").want(200).decode(&members)
+	var boxes []directory.MailboxView
+	b.owner.get("/admin/mailboxes").want(200).decode(&boxes)
+	if len(members) != 2 || members[1].Role != "member" || len(boxes) != 1 || boxes[0].DisplayName == "pwned" || len(boxes[0].Members) != 1 || boxes[0].Members[0].Permission != "read" || len(boxes[0].Aliases) != 1 {
+		t.Fatalf("tenant B was modified: members=%+v mailboxes=%+v", members, boxes)
+	}
+	b.owner.get("/admin/domains/" + b.domain.ID.String()).want(200)
+	if _, err := e.auth.VerifyAppPassword(context.Background(), "owner@rival.example", b.appPW.Secret, auth.Meta{}); err != nil {
+		t.Fatalf("tenant B's app password was revoked: %v", err)
+	}
+}
+
+// Global criterion, the special test: with every application-level tenant
+// filter switched off (raw SQL with no WHERE clause), row-level security
+// alone still confines a tenant-scoped transaction to its own rows.
+func TestRowLevelSecurityWithoutApplicationFiltering(t *testing.T) {
+	e, a, b := twoWorlds(t)
+	ctx := context.Background()
+	pool := e.store.Pool()
+
+	// Every table that carries a tenant_id, straight from the catalog, so
+	// tables added in later milestones are covered automatically.
+	rows, err := pool.Query(ctx, `SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'tenant_id' ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tables) < 9 {
+		t.Fatalf("only %d tenant tables found: %v", len(tables), tables)
+	}
+
+	for _, table := range tables {
+		var enabled, forced bool
+		if err := pool.QueryRow(ctx, `SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = ('public.' || $1)::regclass`, table).Scan(&enabled, &forced); err != nil {
+			t.Fatal(err)
+		}
+		if !enabled {
+			t.Errorf("table %s has a tenant_id but row-level security is off", table)
+		}
+
+		var total, ofA, ofB int
+		_ = pool.QueryRow(ctx, fmt.Sprintf(`SELECT count(*), count(*) FILTER (WHERE tenant_id = $1), count(*) FILTER (WHERE tenant_id = $2) FROM %s`, table), a.tenantID, b.tenantID).Scan(&total, &ofA, &ofB)
+		if ofA == 0 || ofB == 0 {
+			t.Errorf("table %s: tenant A has %d rows and B %d; the test needs both to have some", table, ofA, ofB)
+			continue
+		}
+
+		for _, tc := range []struct {
+			name   string
+			tenant uuid.UUID
+			want   int
+		}{{"tenant A", a.tenantID, ofA}, {"tenant B", b.tenantID, ofB}, {"an unknown tenant", uuid.New(), 0}} {
+			err := e.store.TenantTx(ctx, tc.tenant, func(tx pgx.Tx) error {
+				var seen, foreign int
+				if err := tx.QueryRow(ctx, fmt.Sprintf(`SELECT count(*), count(*) FILTER (WHERE tenant_id <> $1) FROM %s`, table), tc.tenant).Scan(&seen, &foreign); err != nil {
+					return err
+				}
+				if seen != tc.want || foreign != 0 {
+					t.Errorf("%s: unfiltered SELECT as %s sees %d rows (%d foreign), want %d of %d", table, tc.name, seen, foreign, tc.want, total)
+				}
+				return nil
+			})
+			if err != nil {
+				t.Errorf("%s as %s: %v", table, tc.name, err)
+			}
+		}
+
+		// The application role with no tenant set at all sees nothing, and
+		// the store refuses to open such a scope in the first place.
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var seen int
+		if _, err := tx.Exec(ctx, `SET LOCAL ROLE mailsail_app`); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM `+table).Scan(&seen); err != nil || seen != 0 {
+			t.Errorf("%s: with no tenant set the application role sees %d rows (%v), want 0", table, seen, err)
+		}
+		_ = tx.Rollback(ctx)
+		if err := e.store.TenantTx(ctx, uuid.Nil, func(pgx.Tx) error { return nil }); err == nil {
+			t.Error("the store opened a tenant scope without a tenant")
+		}
+
+		// Unfiltered writes as A cannot touch B's rows. Each runs in its own
+		// transaction and is rolled back.
+		for _, stmt := range []string{`UPDATE %s SET tenant_id = tenant_id`, `DELETE FROM %s`} {
+			_ = e.store.TenantTx(ctx, a.tenantID, func(tx pgx.Tx) error {
+				tag, err := tx.Exec(ctx, fmt.Sprintf(stmt, table))
+				if err == nil && int(tag.RowsAffected()) > ofA {
+					t.Errorf("%s: %q as tenant A affected %d rows, but A owns %d", table, stmt, tag.RowsAffected(), ofA)
+				}
+				return fmt.Errorf("roll back")
+			})
+		}
+		// Nor move a row into B.
+		err = e.store.TenantTx(ctx, a.tenantID, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, fmt.Sprintf(`UPDATE %s SET tenant_id = $1`, table), b.tenantID)
+			return err
+		})
+		if err == nil {
+			t.Errorf("%s: tenant A could reassign rows to tenant B", table)
+		}
+	}
+
+	// Inserting a row for another tenant is refused.
+	err = e.store.TenantTx(ctx, a.tenantID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO audit_logs (id, tenant_id, action) VALUES ($1, $2, 'forged')`, uuid.New(), b.tenantID)
+		return err
+	})
+	if err == nil || !strings.Contains(err.Error(), "row-level security") {
+		t.Errorf("inserting into another tenant: %v, want a row-level security violation", err)
+	}
+	// The tenant role cannot read the tenant list or lift its own restriction.
+	err = e.store.TenantTx(ctx, a.tenantID, func(tx pgx.Tx) error {
+		var n int
+		return tx.QueryRow(ctx, `SELECT count(*) FROM tenants`).Scan(&n)
+	})
+	if err == nil {
+		t.Error("the application role can read the tenants table")
+	}
+	err = e.store.TenantTx(ctx, a.tenantID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `ALTER TABLE users DISABLE ROW LEVEL SECURITY`)
+		return err
+	})
+	if err == nil {
+		t.Error("the application role can disable row-level security")
+	}
+
+	// Nothing above left a trace.
+	var after int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM users`).Scan(&after)
+	if after != 4 {
+		t.Errorf("%d users after the test, want 4", after)
+	}
+}

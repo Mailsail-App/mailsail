@@ -16,7 +16,9 @@ function values(obj: object): string[] {
 
 describe("translations", () => {
   it("English and Chinese define exactly the same keys", () => {
-    expect(keys(zh).sort()).toEqual(keys(en).sort());
+    // Plural forms differ by language (Chinese has only "other").
+    const base = (obj: object) => [...new Set(keys(obj).map((k) => k.replace(/_(one|other)$/, "")))].sort();
+    expect(base(zh)).toEqual(base(en));
   });
 
   it("no translation is empty", () => {

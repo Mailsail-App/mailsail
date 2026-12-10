@@ -6,6 +6,10 @@ package testutil
 
 import (
 	"context"
+	"fmt"
+	"net/url"
+	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -87,4 +91,62 @@ func StartMinio(t *testing.T) config.S3 {
 		SecretAccessKey: ctr.Password,
 		PathStyle:       true,
 	}
+}
+
+var (
+	sharedMu  sync.Mutex
+	sharedURL string
+	sharedSeq int
+)
+
+// RunWithPostgres is a TestMain body: it starts one PostgreSQL for the whole
+// package, runs the tests and removes the container. Tests get their own
+// empty, migrated database from NewDatabase.
+func RunWithPostgres(m *testing.M) int {
+	ctx := context.Background()
+	ctr, err := tcpostgres.Run(ctx, PostgresImage,
+		tcpostgres.WithDatabase("mailsail"),
+		tcpostgres.WithUsername("mailsail"),
+		tcpostgres.WithPassword("mailsail"),
+		tcpostgres.BasicWaitStrategies(),
+	)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "start postgres:", err)
+		return 1
+	}
+	defer func() { _ = testcontainers.TerminateContainer(ctr) }()
+	sharedURL, err = ctr.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "postgres connection string:", err)
+		return 1
+	}
+	return m.Run()
+}
+
+// NewDatabase creates a fresh database on the package's shared PostgreSQL
+// and returns its URL. The caller migrates it.
+func NewDatabase(t *testing.T) string {
+	t.Helper()
+	sharedMu.Lock()
+	defer sharedMu.Unlock()
+	if sharedURL == "" {
+		t.Fatal("testutil.NewDatabase needs TestMain to call testutil.RunWithPostgres")
+	}
+	ctx := context.Background()
+	admin, err := pgxpool.New(ctx, sharedURL)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer admin.Close()
+	sharedSeq++
+	name := fmt.Sprintf("t%d_%d", os.Getpid(), sharedSeq)
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		t.Fatalf("create database: %v", err)
+	}
+	u, err := url.Parse(sharedURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	return u.String()
 }

@@ -107,6 +107,9 @@ func TestLoadInvalidValues(t *testing.T) {
 		{"log level", "MAILSAIL_LOG_LEVEL", "loud", "must be one of debug"},
 		{"log format", "MAILSAIL_LOG_FORMAT", "xml", "must be one of json, text"},
 		{"storage kind", "MAILSAIL_STORAGE_KIND", "ftp", "must be one of local, s3"},
+		{"public URL scheme", "MAILSAIL_PUBLIC_URL", "mail.example.com", "must be an http:// or https:// URL"},
+		{"public URL path", "MAILSAIL_PUBLIC_URL", "https://example.com/mail", "without a path"},
+		{"trusted proxies", "MAILSAIL_TRUSTED_PROXIES", "10.0.0.0/8, not-an-ip", "comma-separated list of IP addresses"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -226,5 +229,40 @@ func TestLoadMasterKeyFile(t *testing.T) {
 	_, err = Load(envOf(env), "")
 	if msg := problems(t, err); !strings.Contains(msg, "MAILSAIL_MASTER_KEY_FILE") || !strings.Contains(msg, "cannot be read") {
 		t.Errorf("error = %s", msg)
+	}
+}
+
+func TestLoadPublicURLAndProxies(t *testing.T) {
+	cfg, err := Load(envOf(minimalEnv()), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PublicURL.String() != "http://localhost:8080" || cfg.MailHost != "localhost" || len(cfg.TrustedProxies) != 0 {
+		t.Fatalf("defaults: %s %q %v", cfg.PublicURL, cfg.MailHost, cfg.TrustedProxies)
+	}
+
+	env := minimalEnv()
+	env["MAILSAIL_PUBLIC_URL"] = "https://Mail.Example.com:8443/"
+	env["MAILSAIL_TRUSTED_PROXIES"] = "10.0.0.0/8, 192.168.1.5 ,, fd00::/8"
+	if cfg, err = Load(envOf(env), ""); err != nil {
+		t.Fatal(err)
+	}
+	// The mail host follows the public host unless set, without the port.
+	if cfg.PublicURL.Scheme != "https" || cfg.PublicURL.Path != "" || cfg.MailHost != "mail.example.com" {
+		t.Errorf("public URL %s, mail host %q", cfg.PublicURL, cfg.MailHost)
+	}
+	want := []string{"10.0.0.0/8", "192.168.1.5/32", "fd00::/8"}
+	if len(cfg.TrustedProxies) != len(want) {
+		t.Fatalf("trusted proxies = %v", cfg.TrustedProxies)
+	}
+	for i, w := range want {
+		if cfg.TrustedProxies[i].String() != w {
+			t.Errorf("trusted proxy %d = %s, want %s", i, cfg.TrustedProxies[i], w)
+		}
+	}
+
+	env["MAILSAIL_MAIL_HOST"] = "MX.Example.com"
+	if cfg, err = Load(envOf(env), ""); err != nil || cfg.MailHost != "mx.example.com" {
+		t.Errorf("mail host = %q, %v", cfg.MailHost, err)
 	}
 }

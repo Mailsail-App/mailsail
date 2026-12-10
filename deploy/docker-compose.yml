@@ -3,6 +3,10 @@
 #
 # Optional settings go in a .env file next to the root compose.yaml:
 #   MAILSAIL_PORT       host port for the web UI and APIs (default 8080)
+#   MAILSAIL_PUBLIC_URL the address people type to reach Mailsail, e.g.
+#                       https://mail.example.com (default http://localhost:PORT)
+#   MAILSAIL_MAIL_HOST  the host name your domains' MX records point at
+#                       (default: the host of MAILSAIL_PUBLIC_URL)
 #   POSTGRES_PASSWORD   database password (default "mailsail"; the database is
 #                       only reachable from inside the compose network)
 #   MAILSAIL_IMAGE      use a published image instead of building from source
@@ -51,6 +55,9 @@ services:
     environment:
       MAILSAIL_DATABASE_URL: postgres://mailsail:${POSTGRES_PASSWORD:-mailsail}@postgres:5432/mailsail?sslmode=disable
       MAILSAIL_MASTER_KEY_FILE: /secrets/master.key
+      MAILSAIL_PUBLIC_URL: ${MAILSAIL_PUBLIC_URL:-http://localhost:${MAILSAIL_PORT:-8080}}
+      MAILSAIL_MAIL_HOST: ${MAILSAIL_MAIL_HOST:-}
+      MAILSAIL_TRUSTED_PROXIES: ${MAILSAIL_TRUSTED_PROXIES:-}
       MAILSAIL_STORAGE_KIND: local
       MAILSAIL_STORAGE_LOCAL_PATH: /data/blobs
     ports:

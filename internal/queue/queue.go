@@ -40,10 +40,17 @@ func (w *heartbeatWorker) Work(context.Context, *river.Job[HeartbeatArgs]) error
 	return nil
 }
 
+// Config lets feature modules plug their jobs into the queue.
+type Config struct {
+	// Register adds workers.
+	Register []func(*river.Workers)
+	// Periodic lists recurring jobs.
+	Periodic []*river.PeriodicJob
+}
+
 // New builds the queue client and registers its metrics on reg. Call Start
-// on the result to begin working jobs. Later milestones add their workers
-// through register.
-func New(pool *pgxpool.Pool, logger *slog.Logger, reg prometheus.Registerer, register ...func(*river.Workers)) (*Client, error) {
+// on the result to begin working jobs.
+func New(pool *pgxpool.Pool, logger *slog.Logger, reg prometheus.Registerer, cfg Config) (*Client, error) {
 	last := prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "mailsail_queue_last_heartbeat_timestamp_seconds",
 		Help: "Unix time the queue last completed its heartbeat job.",
@@ -52,22 +59,23 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, reg prometheus.Registerer, reg
 
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &heartbeatWorker{last: last})
-	for _, fn := range register {
+	for _, fn := range cfg.Register {
 		fn(workers)
 	}
+	periodic := append([]*river.PeriodicJob{
+		river.NewPeriodicJob(
+			river.PeriodicInterval(time.Minute),
+			func() (river.JobArgs, *river.InsertOpts) { return HeartbeatArgs{}, nil },
+			&river.PeriodicJobOpts{RunOnStart: true},
+		),
+	}, cfg.Periodic...)
 
 	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Logger:     logger,
-		Queues:     map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 20}},
-		Workers:    workers,
-		Middleware: []rivertype.Middleware{&traceMiddleware{logger: logger}},
-		PeriodicJobs: []*river.PeriodicJob{
-			river.NewPeriodicJob(
-				river.PeriodicInterval(time.Minute),
-				func() (river.JobArgs, *river.InsertOpts) { return HeartbeatArgs{}, nil },
-				&river.PeriodicJobOpts{RunOnStart: true},
-			),
-		},
+		Logger:       logger,
+		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 20}},
+		Workers:      workers,
+		Middleware:   []rivertype.Middleware{&traceMiddleware{logger: logger}},
+		PeriodicJobs: periodic,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create queue client: %w", err)

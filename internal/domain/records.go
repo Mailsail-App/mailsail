@@ -1,0 +1,189 @@
+// Package domain handles custom domains: the DNS records a domain needs,
+// checking them, and activating the domain once they are in place.
+package domain
+
+import (
+	"context"
+	"errors"
+	"net"
+	"strings"
+)
+
+// Record types, in display order.
+const (
+	TypeMX    = "mx"
+	TypeSPF   = "spf"
+	TypeDKIM  = "dkim"
+	TypeDMARC = "dmarc"
+)
+
+// Check statuses.
+const (
+	StatusPass     = "pass"
+	StatusMissing  = "missing"
+	StatusMismatch = "mismatch"
+	// StatusError means the lookup itself failed (timeout, SERVFAIL); the
+	// record may be fine, so the domain's state is left alone.
+	StatusError = "error"
+)
+
+// Record is one DNS record the domain owner must publish.
+type Record struct {
+	Type     string `json:"type"`     // mx, spf, dkim, dmarc
+	DNSType  string `json:"dns_type"` // MX or TXT
+	Host     string `json:"host"`
+	Expected string `json:"expected"`
+	// Required records gate activation: MX for receiving, SPF and DKIM for
+	// sending. DMARC is recommended but does not block.
+	Required bool `json:"required"`
+}
+
+// ExpectedRecords lists the records for a domain. Until a sending relay is
+// configured (M3) SPF authorises the domain's own MX and DKIM uses the key
+// Mailsail generated for the domain.
+func ExpectedRecords(name, mailHost, dkimSelector, dkimPublicKey string) []Record {
+	return []Record{
+		{Type: TypeMX, DNSType: "MX", Host: name, Expected: "10 " + mailHost, Required: true},
+		{Type: TypeSPF, DNSType: "TXT", Host: name, Expected: "v=spf1 mx ~all", Required: true},
+		{Type: TypeDKIM, DNSType: "TXT", Host: dkimSelector + "._domainkey." + name, Expected: "v=DKIM1; k=rsa; p=" + dkimPublicKey, Required: true},
+		{Type: TypeDMARC, DNSType: "TXT", Host: "_dmarc." + name, Expected: "v=DMARC1; p=none", Required: false},
+	}
+}
+
+// Resolver is the part of the DNS client the checker uses; tests substitute
+// a fake.
+type Resolver interface {
+	LookupMX(ctx context.Context, name string) ([]*net.MX, error)
+	LookupTXT(ctx context.Context, name string) ([]string, error)
+}
+
+// Result is the outcome of checking one record.
+type Result struct {
+	Status   string
+	Observed string
+}
+
+// CheckRecord looks the record up and compares it with what is expected.
+func CheckRecord(ctx context.Context, r Resolver, rec Record, mailHost string) Result {
+	switch rec.Type {
+	case TypeMX:
+		mxs, err := r.LookupMX(ctx, rec.Host)
+		if res, done := lookupFailed(err, len(mxs)); done {
+			return res
+		}
+		hosts := make([]string, 0, len(mxs))
+		ok := false
+		for _, mx := range mxs {
+			h := strings.TrimSuffix(strings.ToLower(mx.Host), ".")
+			if h == "" {
+				hosts = append(hosts, ".") // RFC 7505 null MX: "accepts no mail"
+				continue
+			}
+			hosts = append(hosts, h)
+			ok = ok || h == strings.ToLower(mailHost)
+		}
+		return verdict(ok, strings.Join(hosts, ", "))
+
+	case TypeSPF:
+		txts, err := r.LookupTXT(ctx, rec.Host)
+		spf := withPrefix(txts, "v=spf1")
+		if res, done := lookupFailed(err, len(spf)); done {
+			return res
+		}
+		// More than one SPF record is itself an error (RFC 7208 §3.2).
+		return verdict(len(spf) == 1 && spfCovers(spf[0], rec.Expected), strings.Join(spf, " | "))
+
+	case TypeDKIM:
+		txts, err := r.LookupTXT(ctx, rec.Host)
+		if res, done := lookupFailed(err, len(txts)); done {
+			return res
+		}
+		want := tags(rec.Expected)["p"]
+		ok := false
+		for _, t := range txts {
+			ok = ok || (want != "" && tags(t)["p"] == want)
+		}
+		return verdict(ok, strings.Join(txts, " | "))
+
+	case TypeDMARC:
+		txts, err := r.LookupTXT(ctx, rec.Host)
+		dmarc := withPrefix(txts, "v=dmarc1")
+		if res, done := lookupFailed(err, len(dmarc)); done {
+			return res
+		}
+		// Any valid policy passes: a stricter one than the suggested
+		// p=none is the owner's choice.
+		p := strings.ToLower(tags(dmarc[0])["p"])
+		return verdict(len(dmarc) == 1 && (p == "none" || p == "quarantine" || p == "reject"), strings.Join(dmarc, " | "))
+	}
+	return Result{Status: StatusError}
+}
+
+func verdict(ok bool, observed string) Result {
+	if ok {
+		return Result{Status: StatusPass, Observed: observed}
+	}
+	return Result{Status: StatusMismatch, Observed: observed}
+}
+
+// lookupFailed classifies a lookup with no usable answer: "no such record"
+// is missing, any other failure is an error.
+func lookupFailed(err error, found int) (Result, bool) {
+	if err != nil {
+		var dnsErr *net.DNSError
+		if errors.As(err, &dnsErr) && dnsErr.IsNotFound {
+			return Result{Status: StatusMissing}, true
+		}
+		return Result{Status: StatusError}, true
+	}
+	if found == 0 {
+		return Result{Status: StatusMissing}, true
+	}
+	return Result{}, false
+}
+
+func withPrefix(txts []string, prefix string) []string {
+	var out []string
+	for _, t := range txts {
+		t = strings.TrimSpace(t)
+		if strings.HasPrefix(strings.ToLower(t), prefix) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// spfCovers reports whether the published SPF record contains every
+// mechanism of the expected one and ends in an "all" mechanism that does
+// not allow everyone.
+func spfCovers(published, expected string) bool {
+	have := map[string]bool{}
+	fields := strings.Fields(strings.ToLower(published))
+	for _, f := range fields {
+		have[strings.TrimPrefix(f, "+")] = true
+	}
+	for _, f := range strings.Fields(strings.ToLower(expected)) {
+		if strings.HasSuffix(f, "all") {
+			continue
+		}
+		if !have[f] {
+			return false
+		}
+	}
+	last := fields[len(fields)-1]
+	return last == "~all" || last == "-all"
+}
+
+// tags parses a "k=v; k=v" record (DKIM, DMARC). Whitespace inside values
+// is dropped, since DNS providers split long keys into chunks.
+func tags(record string) map[string]string {
+	out := map[string]string{}
+	for _, part := range strings.Split(record, ";") {
+		k, v, ok := strings.Cut(part, "=")
+		if !ok {
+			continue
+		}
+		out[strings.ToLower(strings.TrimSpace(k))] = strings.Join(strings.Fields(v), "")
+	}
+	return out
+}

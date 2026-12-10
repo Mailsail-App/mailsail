@@ -8,6 +8,9 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/netip"
+	"net/url"
+	"path"
 	"strings"
 	"time"
 
@@ -15,7 +18,13 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"github.com/mailsail-app/mailsail/internal/apperr"
+	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/domain"
+	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/obs"
+	"github.com/mailsail-app/mailsail/internal/tenant"
+	"github.com/mailsail-app/mailsail/internal/version"
 )
 
 // Check is one readiness dependency.
@@ -32,6 +41,14 @@ type Deps struct {
 	Ready []Check
 	// Web is the built frontend; nil serves a placeholder at /.
 	Web fs.FS
+
+	// The REST API is mounted when Auth is set.
+	PublicURL      *url.URL
+	TrustedProxies []netip.Prefix
+	Auth           *auth.Service
+	Tenants        *tenant.Service
+	Domains        *domain.Service
+	Directory      *directory.Service
 }
 
 const readyTimeout = 3 * time.Second
@@ -48,12 +65,24 @@ func NewRouter(d Deps) http.Handler {
 	r.Get("/readyz", readyz(d))
 	r.Method(http.MethodGet, "/metrics", promhttp.HandlerFor(d.Registry, promhttp.HandlerOpts{}))
 
-	r.HandleFunc("/api/*", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+	a := &app{d: d}
+	if d.Auth != nil {
+		routes := a.routes()
+		spec := openAPI(routes, version.Version)
+		r.Route("/api/v1", func(api chi.Router) {
+			api.Use(a.sameOrigin)
+			for _, rt := range routes {
+				api.Method(rt.Method, rt.Path, a.handler(rt))
+			}
+			api.Get("/openapi.json", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, spec) })
+		})
+	}
+	r.HandleFunc("/api/*", func(w http.ResponseWriter, req *http.Request) {
+		a.writeError(w, req, apperr.ErrNotFound)
 	})
 
 	if d.Web != nil {
-		r.NotFound(spa(d.Web).ServeHTTP)
+		r.NotFound(a.setupGate(spa(d.Web)).ServeHTTP)
 	} else {
 		r.NotFound(func(w http.ResponseWriter, req *http.Request) {
 			if req.URL.Path != "/" {
@@ -99,6 +128,30 @@ func readyz(d Deps) http.HandlerFunc {
 		}
 		writeJSON(w, status, body)
 	}
+}
+
+// setupGate sends every page of a fresh install to the install wizard, and
+// keeps the wizard unreachable once setup is done.
+func (a *app) setupGate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		isPage := !strings.HasPrefix(req.URL.Path, "/assets/") && path.Ext(req.URL.Path) == ""
+		if a.d.Tenants != nil && isPage && (req.Method == http.MethodGet || req.Method == http.MethodHead) {
+			needs, err := a.d.Tenants.NeedsSetup(req.Context())
+			if err != nil {
+				a.writeError(w, req, err)
+				return
+			}
+			if needs && req.URL.Path != "/setup" {
+				http.Redirect(w, req, "/setup", http.StatusFound)
+				return
+			}
+			if !needs && req.URL.Path == "/setup" {
+				http.Redirect(w, req, "/", http.StatusFound)
+				return
+			}
+		}
+		next.ServeHTTP(w, req)
+	})
 }
 
 // spa serves the built frontend: real files as-is, everything else falls back

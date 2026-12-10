@@ -1,0 +1,71 @@
+// Package audit records administrative actions and security events.
+package audit
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/google/uuid"
+
+	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+)
+
+// Actions.
+const (
+	TenantSetup       = "tenant.setup"
+	UserCreate        = "user.create"
+	UserUpdate        = "user.update"
+	UserRoleChange    = "user.role_change"
+	UserDelete        = "user.delete"
+	LoginSuccess      = "auth.login"
+	LoginFailure      = "auth.login_failed"
+	PasswordChange    = "auth.password_change"
+	TOTPEnable        = "auth.totp_enable"
+	TOTPDisable       = "auth.totp_disable"
+	PasskeyAdd        = "auth.passkey_add"
+	PasskeyDelete     = "auth.passkey_delete"
+	AppPasswordCreate = "auth.app_password_create"
+	AppPasswordDelete = "auth.app_password_delete"
+	DomainAdd         = "domain.add"
+	DomainDelete      = "domain.delete"
+	DomainVerified    = "domain.verified"
+	MailboxCreate     = "mailbox.create"
+	MailboxUpdate     = "mailbox.update"
+	MailboxDelete     = "mailbox.delete"
+	MailboxMemberSet  = "mailbox.member_set"
+	MailboxMemberDel  = "mailbox.member_remove"
+	AliasCreate       = "alias.create"
+	AliasDelete       = "alias.delete"
+)
+
+// Entry is one audit record. Detail must never hold secrets.
+type Entry struct {
+	TenantID uuid.UUID
+	ActorID  *uuid.UUID
+	Action   string
+	Target   string
+	Detail   map[string]any
+	IP       string
+}
+
+// Record writes e inside the caller's transaction, so the action and its
+// audit record commit or roll back together.
+func Record(ctx context.Context, q *dbgen.Queries, e Entry) error {
+	detail := []byte("{}")
+	if len(e.Detail) > 0 {
+		b, err := json.Marshal(e.Detail)
+		if err != nil {
+			return err
+		}
+		detail = b
+	}
+	return q.CreateAuditLog(ctx, dbgen.CreateAuditLogParams{
+		ID:       uuid.Must(uuid.NewV7()),
+		TenantID: e.TenantID,
+		ActorID:  e.ActorID,
+		Action:   e.Action,
+		Target:   e.Target,
+		Detail:   detail,
+		Ip:       e.IP,
+	})
+}

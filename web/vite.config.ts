@@ -10,6 +10,8 @@ export default defineConfig({
     // The Go binary embeds this directory (see internal/webui).
     outDir: "../internal/webui/dist",
     emptyOutDir: true,
+    // The CSP is default-src 'self': nothing may be inlined as a data: URL.
+    assetsInlineLimit: 0,
   },
   server: {
     proxy: Object.fromEntries(

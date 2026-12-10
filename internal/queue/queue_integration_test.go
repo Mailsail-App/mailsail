@@ -78,7 +78,7 @@ func TestQueueRunsAndRetriesJobs(t *testing.T) {
 	logger := obs.NewLogger(logs, slog.LevelWarn, "json")
 	reg := prometheus.NewRegistry()
 	flaky := &flakyWorker{done: make(chan struct{})}
-	client, err := queue.New(pool, logger, reg, func(w *river.Workers) { river.AddWorker(w, flaky) })
+	client, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){func(w *river.Workers) { river.AddWorker(w, flaky) }}})
 	if err != nil {
 		t.Fatal(err)
 	}

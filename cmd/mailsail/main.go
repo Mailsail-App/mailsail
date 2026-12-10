@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -19,12 +20,19 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/riverqueue/river"
+
 	"github.com/mailsail-app/mailsail/internal/api"
+	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/config"
 	"github.com/mailsail-app/mailsail/internal/db"
+	"github.com/mailsail-app/mailsail/internal/domain"
+	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/queue"
+	"github.com/mailsail-app/mailsail/internal/secretbox"
 	"github.com/mailsail-app/mailsail/internal/storage"
+	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/version"
 	"github.com/mailsail-app/mailsail/internal/webui"
 )
@@ -141,14 +149,33 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		return err
 	}
 
+	box, err := secretbox.New(cfg.MasterKey)
+	if err != nil {
+		return err
+	}
+	dbStore := db.NewStore(pool)
+	authSvc, err := auth.New(dbStore, box, cfg.PublicURL)
+	if err != nil {
+		return fmt.Errorf("set up sign-in: %w", err)
+	}
+	tenants := tenant.New(dbStore)
+	domains := domain.New(dbStore, box, net.DefaultResolver, cfg.MailHost, logger)
+	mailboxes := directory.New(dbStore)
+
 	reg := obs.NewRegistry()
-	q, err := queue.New(pool, logger, reg)
+	q, err := queue.New(pool, logger, reg, queue.Config{
+		Register: []func(*river.Workers){
+			func(w *river.Workers) { river.AddWorker(w, &domain.Worker{Service: domains}) },
+		},
+		Periodic: []*river.PeriodicJob{domain.Periodic()},
+	})
 	if err != nil {
 		return err
 	}
 	if err := q.Start(ctx); err != nil {
 		return fmt.Errorf("start queue: %w", err)
 	}
+	go purgeSessions(ctx, authSvc, logger)
 
 	deps := api.Deps{
 		Logger:   logger,
@@ -157,6 +184,12 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 			{Name: "database", Fn: pool.Ping},
 			{Name: "storage", Fn: store.Check},
 		},
+		PublicURL:      cfg.PublicURL,
+		TrustedProxies: cfg.TrustedProxies,
+		Auth:           authSvc,
+		Tenants:        tenants,
+		Domains:        domains,
+		Directory:      mailboxes,
 	}
 	if web, ok := webui.FS(); ok {
 		deps.Web = web
@@ -172,7 +205,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		return fmt.Errorf("listen on %s: %w", cfg.HTTPAddr, err)
 	}
 	logger.InfoContext(ctx, "mailsail started",
-		"version", version.Version, "http_addr", ln.Addr().String(),
+		"version", version.Version, "http_addr", ln.Addr().String(), "public_url", cfg.PublicURL.String(),
 		"storage", cfg.Storage.Kind, "multi_tenant", cfg.MultiTenant)
 	if e.onListen != nil {
 		e.onListen(ln.Addr())
@@ -318,4 +351,23 @@ func (e *env) cmdHealthcheck(ctx context.Context, args []string) error {
 		return fmt.Errorf("probe returned HTTP %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// purgeSessions deletes expired sessions once an hour until ctx ends. Expired
+// sessions are already refused at sign-in; this only keeps the table small.
+func purgeSessions(ctx context.Context, svc *auth.Service, logger *slog.Logger) {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		if n, err := svc.PurgeExpiredSessions(ctx); err != nil && ctx.Err() == nil {
+			logger.Warn("purge expired sessions", "error", err)
+		} else if n > 0 {
+			logger.Info("purged expired sessions", "count", n)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }

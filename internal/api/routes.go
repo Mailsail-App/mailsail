@@ -1,0 +1,483 @@
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+
+	"github.com/google/uuid"
+
+	"github.com/mailsail-app/mailsail/internal/apperr"
+	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/domain"
+	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/tenant"
+)
+
+// Access is who may call a route.
+type Access string
+
+// Access levels.
+const (
+	Public        Access = "public"        // no session needed
+	Authenticated Access = "authenticated" // any signed-in user
+	Admin         Access = "admin"         // owners and admins only
+)
+
+// Route is one REST endpoint. The route list is the single source for the
+// router, the OpenAPI document and the access-control tests.
+type Route struct {
+	Method  string
+	Path    string // relative to /api/v1
+	Summary string
+	Access  Access
+	// Request and Response are zero values of the JSON bodies, for the
+	// OpenAPI document; nil means no body.
+	Request  any
+	Response any
+	Handle   func(w http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error)
+}
+
+// app holds the dependencies the handlers use.
+type app struct {
+	d Deps
+}
+
+// handler adapts a Route to net/http, enforcing its access level.
+func (a *app) handler(rt Route) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var id *auth.Identity
+		if rt.Access != Public {
+			var err error
+			if id, err = a.identify(r); err != nil {
+				a.writeError(w, r, err)
+				return
+			}
+			if rt.Access == Admin && !id.IsAdmin() {
+				a.writeError(w, r, apperr.ErrForbidden)
+				return
+			}
+		}
+		res, err := rt.Handle(w, r, id)
+		if err != nil {
+			a.writeError(w, r, err)
+			return
+		}
+		if res == nil {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		writeJSON(w, http.StatusOK, res)
+	}
+}
+
+// Request and response bodies.
+type (
+	userView struct {
+		ID          uuid.UUID `json:"id"`
+		Email       string    `json:"email"`
+		DisplayName string    `json:"display_name"`
+		Role        string    `json:"role"`
+		TOTPEnabled bool      `json:"totp_enabled"`
+	}
+	workspaceView struct {
+		Name string `json:"name"`
+	}
+	sessionView struct {
+		// SetupRequired is true on a fresh install: the client must show
+		// the install wizard and nothing else.
+		SetupRequired     bool           `json:"setup_required"`
+		User              *userView      `json:"user"`
+		Workspace         *workspaceView `json:"workspace"`
+		PasswordMinLength int            `json:"password_min_length"`
+		Host              string         `json:"host"`
+	}
+	loginRequest struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+		TOTPCode string `json:"totp_code,omitempty"`
+	}
+	changePasswordRequest struct {
+		CurrentPassword string `json:"current_password"`
+		NewPassword     string `json:"new_password"`
+	}
+	totpBeginResponse struct {
+		Secret     string `json:"secret"`
+		OTPAuthURL string `json:"otpauth_url"`
+	}
+	codeRequest struct {
+		Code string `json:"code"`
+	}
+	passwordRequest struct {
+		Password string `json:"password"`
+	}
+	nameRequest struct {
+		Name string `json:"name"`
+	}
+	passkeyFinishRequest struct {
+		Name string `json:"name,omitempty"`
+		// Credential is the PublicKeyCredential from the browser, as JSON.
+		Credential json.RawMessage `json:"credential"`
+	}
+	appPasswordCreated struct {
+		auth.CredentialInfo
+		// Secret is shown exactly once; it cannot be retrieved later.
+		Secret string `json:"secret"`
+	}
+	nameBody struct {
+		Name string `json:"name"`
+	}
+	permissionRequest struct {
+		Permission string `json:"permission"`
+	}
+)
+
+func (a *app) session(r *http.Request, id *auth.Identity) (*sessionView, error) {
+	needs, err := a.d.Tenants.NeedsSetup(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	v := &sessionView{SetupRequired: needs, PasswordMinLength: auth.MinPasswordLength, Host: a.d.PublicURL.Host}
+	if id != nil {
+		v.User = &userView{ID: id.UserID, Email: id.Email, DisplayName: id.DisplayName, Role: id.Role, TOTPEnabled: id.TOTPEnabled}
+		v.Workspace = &workspaceView{Name: id.TenantName}
+	}
+	return v, nil
+}
+
+// signedIn sets the session cookie and returns the new session's view.
+func (a *app) signedIn(w http.ResponseWriter, r *http.Request, token string) (any, error) {
+	id, err := a.d.Auth.Authenticate(r.Context(), token)
+	if err != nil {
+		return nil, err
+	}
+	a.setSessionCookie(w, token)
+	return a.session(r, id)
+}
+
+func (a *app) routes() []Route {
+	au, tn, dm, dir := a.d.Auth, a.d.Tenants, a.d.Domains, a.d.Directory
+	return []Route{
+		// Session and first-run setup.
+		{Method: "GET", Path: "/session", Summary: "Current session, or whether setup is required", Access: Public, Response: sessionView{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, _ *auth.Identity) (any, error) {
+				id, _ := a.identify(r) // signed out is a valid answer here
+				return a.session(r, id)
+			}},
+		{Method: "POST", Path: "/setup", Summary: "Create the workspace and its owner (fresh install only)", Access: Public, Request: tenant.SetupInput{}, Response: sessionView{},
+			Handle: func(w http.ResponseWriter, r *http.Request, _ *auth.Identity) (any, error) {
+				var in tenant.SetupInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				if err := tn.Setup(r.Context(), in, a.meta(r)); err != nil {
+					return nil, err
+				}
+				token, err := au.Login(r.Context(), in.Email, in.Password, "", a.meta(r))
+				if err != nil {
+					return nil, err
+				}
+				return a.signedIn(w, r, token)
+			}},
+
+		// Sign-in.
+		{Method: "POST", Path: "/auth/login", Summary: "Sign in with email, password and (if enabled) a TOTP code", Access: Public, Request: loginRequest{}, Response: sessionView{},
+			Handle: func(w http.ResponseWriter, r *http.Request, _ *auth.Identity) (any, error) {
+				var in loginRequest
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				token, err := au.Login(r.Context(), in.Email, in.Password, in.TOTPCode, a.meta(r))
+				if err != nil {
+					return nil, err
+				}
+				return a.signedIn(w, r, token)
+			}},
+		{Method: "POST", Path: "/auth/passkey/begin", Summary: "Start a passkey sign-in", Access: Public, Response: map[string]any{},
+			Handle: func(w http.ResponseWriter, r *http.Request, _ *auth.Identity) (any, error) {
+				options, state, err := au.BeginPasskeyLogin(r.Context())
+				if err != nil {
+					return nil, err
+				}
+				a.setCeremonyCookie(w, state)
+				return options, nil
+			}},
+		{Method: "POST", Path: "/auth/passkey/finish", Summary: "Finish a passkey sign-in", Access: Public, Request: passkeyFinishRequest{}, Response: sessionView{},
+			Handle: func(w http.ResponseWriter, r *http.Request, _ *auth.Identity) (any, error) {
+				var in passkeyFinishRequest
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				state, err := a.takeCeremonyCookie(w, r)
+				if err != nil {
+					return nil, err
+				}
+				token, err := au.FinishPasskeyLogin(r.Context(), state, in.Credential, a.meta(r))
+				if err != nil {
+					return nil, err
+				}
+				return a.signedIn(w, r, token)
+			}},
+		{Method: "POST", Path: "/auth/logout", Summary: "Sign out", Access: Authenticated,
+			Handle: func(w http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				a.clearCookie(w, sessionCookie, "/")
+				return nil, au.Logout(r.Context(), id)
+			}},
+
+		// The signed-in user's own security settings.
+		{Method: "POST", Path: "/account/password", Summary: "Change password; revokes app passwords, device keys and other sessions", Access: Authenticated, Request: changePasswordRequest{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in changePasswordRequest
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return nil, au.ChangePassword(r.Context(), id, in.CurrentPassword, in.NewPassword, a.meta(r))
+			}},
+		{Method: "POST", Path: "/account/totp/begin", Summary: "Generate a TOTP secret to scan", Access: Authenticated, Response: totpBeginResponse{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				secret, url, err := au.BeginTOTP(r.Context(), id)
+				if err != nil {
+					return nil, err
+				}
+				return totpBeginResponse{Secret: secret, OTPAuthURL: url}, nil
+			}},
+		{Method: "POST", Path: "/account/totp/confirm", Summary: "Turn on two-step sign-in with a first code", Access: Authenticated, Request: codeRequest{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in codeRequest
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return nil, au.ConfirmTOTP(r.Context(), id, in.Code, a.meta(r))
+			}},
+		{Method: "POST", Path: "/account/totp/disable", Summary: "Turn off two-step sign-in", Access: Authenticated, Request: passwordRequest{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in passwordRequest
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return nil, au.DisableTOTP(r.Context(), id, in.Password, a.meta(r))
+			}},
+		{Method: "GET", Path: "/account/passkeys", Summary: "List your passkeys", Access: Authenticated, Response: []auth.CredentialInfo{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return au.ListCredentials(r.Context(), id, auth.KindPasskey)
+			}},
+		{Method: "POST", Path: "/account/passkeys/begin", Summary: "Start adding a passkey", Access: Authenticated, Response: map[string]any{},
+			Handle: func(w http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				options, state, err := au.BeginPasskeyRegistration(r.Context(), id)
+				if err != nil {
+					return nil, err
+				}
+				a.setCeremonyCookie(w, state)
+				return options, nil
+			}},
+		{Method: "POST", Path: "/account/passkeys/finish", Summary: "Finish adding a passkey", Access: Authenticated, Request: passkeyFinishRequest{}, Response: auth.CredentialInfo{},
+			Handle: func(w http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in passkeyFinishRequest
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				state, err := a.takeCeremonyCookie(w, r)
+				if err != nil {
+					return nil, err
+				}
+				return au.FinishPasskeyRegistration(r.Context(), id, state, in.Name, in.Credential, a.meta(r))
+			}},
+		{Method: "DELETE", Path: "/account/passkeys/{id}", Summary: "Remove a passkey", Access: Authenticated,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				credID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return nil, au.DeleteCredential(r.Context(), id, auth.KindPasskey, credID, a.meta(r))
+			}},
+		{Method: "GET", Path: "/account/app-passwords", Summary: "List your app passwords", Access: Authenticated, Response: []auth.CredentialInfo{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return au.ListCredentials(r.Context(), id, auth.KindAppPassword)
+			}},
+		{Method: "POST", Path: "/account/app-passwords", Summary: "Create an app password; the secret is returned once", Access: Authenticated, Request: nameRequest{}, Response: appPasswordCreated{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in nameRequest
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				secret, info, err := au.CreateAppPassword(r.Context(), id, in.Name, a.meta(r))
+				if err != nil {
+					return nil, err
+				}
+				return appPasswordCreated{CredentialInfo: info, Secret: secret}, nil
+			}},
+		{Method: "DELETE", Path: "/account/app-passwords/{id}", Summary: "Revoke an app password", Access: Authenticated,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				credID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return nil, au.DeleteCredential(r.Context(), id, auth.KindAppPassword, credID, a.meta(r))
+			}},
+
+		// Admin: members.
+		{Method: "GET", Path: "/admin/members", Summary: "List members", Access: Admin, Response: []tenant.Member{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return tn.ListMembers(r.Context(), id)
+			}},
+		{Method: "POST", Path: "/admin/members", Summary: "Add a member", Access: Admin, Request: tenant.CreateMemberInput{}, Response: tenant.Member{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in tenant.CreateMemberInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return tn.CreateMember(r.Context(), id, in, a.meta(r))
+			}},
+		{Method: "PATCH", Path: "/admin/members/{id}", Summary: "Change a member's name, role or status", Access: Admin, Request: tenant.UpdateMemberInput{}, Response: tenant.Member{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				userID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				var in tenant.UpdateMemberInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return tn.UpdateMember(r.Context(), id, userID, in, a.meta(r))
+			}},
+		{Method: "DELETE", Path: "/admin/members/{id}", Summary: "Delete a member", Access: Admin,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				userID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return nil, tn.DeleteMember(r.Context(), id, userID, a.meta(r))
+			}},
+
+		// Admin: domains.
+		{Method: "GET", Path: "/admin/domains", Summary: "List domains with their DNS record status", Access: Admin, Response: []domain.View{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return dm.List(r.Context(), id)
+			}},
+		{Method: "POST", Path: "/admin/domains", Summary: "Add a domain", Access: Admin, Request: nameBody{}, Response: domain.View{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in nameBody
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return dm.Add(r.Context(), id, in.Name, a.meta(r))
+			}},
+		{Method: "GET", Path: "/admin/domains/{id}", Summary: "Get a domain", Access: Admin, Response: domain.View{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				domainID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return dm.Get(r.Context(), id, domainID)
+			}},
+		{Method: "POST", Path: "/admin/domains/{id}/check", Summary: "Check a domain's DNS records now", Access: Admin, Response: domain.View{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				domainID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return dm.Check(r.Context(), id.TenantID, domainID)
+			}},
+		{Method: "DELETE", Path: "/admin/domains/{id}", Summary: "Delete a domain", Access: Admin,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				domainID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return nil, dm.Delete(r.Context(), id, domainID, a.meta(r))
+			}},
+
+		// Admin: mailboxes and aliases.
+		{Method: "GET", Path: "/admin/mailboxes", Summary: "List mailboxes with members and aliases", Access: Admin, Response: []directory.MailboxView{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return dir.List(r.Context(), id)
+			}},
+		{Method: "POST", Path: "/admin/mailboxes", Summary: "Create a mailbox", Access: Admin, Request: directory.CreateMailboxInput{}, Response: directory.MailboxView{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in directory.CreateMailboxInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return dir.CreateMailbox(r.Context(), id, in, a.meta(r))
+			}},
+		{Method: "PATCH", Path: "/admin/mailboxes/{id}", Summary: "Change a mailbox's name or quota", Access: Admin, Request: directory.UpdateMailboxInput{}, Response: directory.MailboxView{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mailboxID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				var in directory.UpdateMailboxInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return dir.UpdateMailbox(r.Context(), id, mailboxID, in, a.meta(r))
+			}},
+		{Method: "DELETE", Path: "/admin/mailboxes/{id}", Summary: "Delete a mailbox", Access: Admin,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mailboxID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return nil, dir.DeleteMailbox(r.Context(), id, mailboxID, a.meta(r))
+			}},
+		{Method: "PUT", Path: "/admin/mailboxes/{id}/members/{user_id}", Summary: "Grant or change a user's access to a mailbox", Access: Admin, Request: permissionRequest{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mailboxID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				userID, err := pathID(r, "user_id")
+				if err != nil {
+					return nil, err
+				}
+				var in permissionRequest
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return nil, dir.SetMember(r.Context(), id, mailboxID, userID, in.Permission, a.meta(r))
+			}},
+		{Method: "DELETE", Path: "/admin/mailboxes/{id}/members/{user_id}", Summary: "Revoke a user's access to a mailbox", Access: Admin,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mailboxID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				userID, err := pathID(r, "user_id")
+				if err != nil {
+					return nil, err
+				}
+				return nil, dir.RemoveMember(r.Context(), id, mailboxID, userID, a.meta(r))
+			}},
+		{Method: "POST", Path: "/admin/aliases", Summary: "Create an alias or catch-all", Access: Admin, Request: directory.CreateAliasInput{}, Response: directory.AliasView{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in directory.CreateAliasInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return dir.CreateAlias(r.Context(), id, in, a.meta(r))
+			}},
+		{Method: "DELETE", Path: "/admin/aliases/{id}", Summary: "Delete an alias", Access: Admin,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				aliasID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return nil, dir.DeleteAlias(r.Context(), id, aliasID, a.meta(r))
+			}},
+
+		// Admin: audit log.
+		{Method: "GET", Path: "/admin/audit-logs", Summary: "List audit log entries, newest first (query: before, limit)", Access: Admin, Response: []tenant.AuditEntry{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var before *uuid.UUID
+				if s := r.URL.Query().Get("before"); s != "" {
+					b, err := uuid.Parse(s)
+					if err != nil {
+						return nil, apperr.Invalid("invalid_cursor", "Invalid 'before' value.")
+					}
+					before = &b
+				}
+				limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+				return tn.ListAuditLogs(r.Context(), id, before, limit)
+			}},
+	}
+}

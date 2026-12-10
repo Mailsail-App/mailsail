@@ -1,1 +1,39 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* Mailsail design tokens (see the Foundations page of the design system). */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-sail: #2563eb;
+  --color-sail-deep: #1d4ed8;
+  --color-sail-soft: #dbeafe;
+  --color-sail-tint: #eff6ff;
+  --color-ink: #0f172a;
+  --color-text2: #475569;
+  --color-line: #e2e8f0;
+  --color-ground: #f3f6fc;
+  --color-rail: #e9eff9;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #b91c1c;
+
+  --radius-field: 8px;
+  --radius-button: 10px;
+  --radius-card: 14px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
