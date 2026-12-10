@@ -170,7 +170,7 @@ func (m *Message) readHeader(h message.Header) {
 	m.ReplyTo = parseAddresses(h.Get("Reply-To"), cs)
 	if d := h.Get("Date"); d != "" {
 		if t, err := parseDate(d); err == nil {
-			m.Date = t.UTC()
+			m.Date = t // keeps the sender's offset (JMAP sentAt)
 		} else {
 			m.Problems = append(m.Problems, "unparsable Date header")
 		}

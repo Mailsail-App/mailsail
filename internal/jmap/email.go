@@ -44,20 +44,21 @@ type emailRow struct {
 	ReplyTo       []mailmime.Address
 	Subject       string
 	SentAt        *time.Time
+	SentOffset    *int16 // minutes east of UTC, from the Date header
 	HasAttachment bool
 	Preview       string
 }
 
 const emailColumns = `m.id, m.raw_blob_id, m.thread_id, m.folder_id, m.keywords, m.size, m.received_at,
 	m.message_id_hdr, m.in_reply_to, m.references_hdr, m.from_addr, m.from_name, m.to_addrs, m.cc_addrs,
-	m.bcc_addrs, m.reply_to, m.subject, m.sent_at, m.has_attachment, m.preview`
+	m.bcc_addrs, m.reply_to, m.subject, m.sent_at, m.sent_at_offset, m.has_attachment, m.preview`
 
 func scanEmail(r pgx.CollectableRow) (emailRow, error) {
 	var e emailRow
 	var to, cc, bcc, rt []byte
 	err := r.Scan(&e.ID, &e.BlobID, &e.ThreadID, &e.FolderID, &e.Keywords, &e.Size, &e.ReceivedAt,
 		&e.MessageIDHdr, &e.InReplyTo, &e.References, &e.FromAddr, &e.FromName, &to, &cc, &bcc, &rt,
-		&e.Subject, &e.SentAt, &e.HasAttachment, &e.Preview)
+		&e.Subject, &e.SentAt, &e.SentOffset, &e.HasAttachment, &e.Preview)
 	if err != nil {
 		return e, err
 	}
@@ -160,7 +161,11 @@ func (s *Server) renderEmail(v emailView, emailID uuid.UUID, stored map[string]u
 		out["to"], out["cc"], out["bcc"], out["replyTo"] = addrList(r.To), addrList(r.Cc), addrList(r.Bcc), addrList(r.ReplyTo)
 		out["subject"] = r.Subject
 		if r.SentAt != nil {
-			out["sentAt"] = jmapDate(*r.SentAt)
+			t := *r.SentAt
+			if r.SentOffset != nil {
+				t = t.In(time.FixedZone("", int(*r.SentOffset)*60))
+			}
+			out["sentAt"] = jmapDate(t)
 		} else {
 			out["sentAt"] = nil
 		}

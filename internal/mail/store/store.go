@@ -152,9 +152,13 @@ func File(ctx context.Context, q *dbgen.Queries, m Message) (uuid.UUID, error) {
 	}
 	searchText = mailmime.SearchText(searchText + " " + body)
 	var sentAt *time.Time
+	var sentOffset *int16
 	if !p.Date.IsZero() {
 		t := p.Date
 		sentAt = &t
+		_, off := t.Zone()
+		o := int16(off / 60)
+		sentOffset = &o
 	}
 	fromAddr, fromName := "", ""
 	if p.From != nil {
@@ -182,6 +186,7 @@ func File(ctx context.Context, q *dbgen.Queries, m Message) (uuid.UUID, error) {
 		RawBlobID: m.RawBlobID,
 		Spf:       spf, Dkim: dkim, Dmarc: dmarc, DmarcPolicy: m.Auth.DMARCPolicy,
 		SpamScore: m.Auth.SpamScore, AuthDetails: details, SearchText: searchText, BccAddrs: addrJSON(p.Bcc),
+		SentAtOffset: sentOffset,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, ErrAlreadyFiled // filed concurrently

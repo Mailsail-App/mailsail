@@ -230,7 +230,7 @@ func (q *Queries) GetFolder(ctx context.Context, id uuid.UUID) (Folder, error) {
 }
 
 const getMessage = `-- name: GetMessage :one
-SELECT id, tenant_id, mailbox_id, folder_id, thread_id, delivery_id, message_id_hdr, in_reply_to, references_hdr, from_addr, from_name, to_addrs, cc_addrs, reply_to, subject, preview, size, has_attachment, keywords, sent_at, received_at, raw_blob_id, spf, dkim, dmarc, dmarc_policy, spam_score, auth_details, search_tsv, created_at, bcc_addrs FROM messages WHERE id = $1
+SELECT id, tenant_id, mailbox_id, folder_id, thread_id, delivery_id, message_id_hdr, in_reply_to, references_hdr, from_addr, from_name, to_addrs, cc_addrs, reply_to, subject, preview, size, has_attachment, keywords, sent_at, received_at, raw_blob_id, spf, dkim, dmarc, dmarc_policy, spam_score, auth_details, search_tsv, created_at, bcc_addrs, sent_at_offset FROM messages WHERE id = $1
 `
 
 func (q *Queries) GetMessage(ctx context.Context, id uuid.UUID) (Message, error) {
@@ -268,6 +268,7 @@ func (q *Queries) GetMessage(ctx context.Context, id uuid.UUID) (Message, error)
 		&i.SearchTsv,
 		&i.CreatedAt,
 		&i.BccAddrs,
+		&i.SentAtOffset,
 	)
 	return i, err
 }
@@ -311,12 +312,12 @@ INSERT INTO messages (
   id, tenant_id, mailbox_id, folder_id, thread_id, delivery_id,
   message_id_hdr, in_reply_to, references_hdr, from_addr, from_name, to_addrs, cc_addrs, reply_to,
   subject, preview, size, has_attachment, keywords, sent_at, received_at, raw_blob_id,
-  spf, dkim, dmarc, dmarc_policy, spam_score, auth_details, search_tsv, bcc_addrs
+  spf, dkim, dmarc, dmarc_policy, spam_score, auth_details, search_tsv, bcc_addrs, sent_at_offset
 ) VALUES (
   $1, $2, $3, $4, $5, $6,
   $7, $8, $9, $10, $11, $12, $13, $14,
   $15, $16, $17, $18, $19, $20, $21, $22,
-  $23, $24, $25, $26, $27, $28, to_tsvector('simple', $29::text), $30
+  $23, $24, $25, $26, $27, $28, to_tsvector('simple', $29::text), $30, $31
 )
 ON CONFLICT (mailbox_id, delivery_id) DO NOTHING
 RETURNING id
@@ -353,6 +354,7 @@ type InsertMessageParams struct {
 	AuthDetails   []byte
 	SearchText    string
 	BccAddrs      []byte
+	SentAtOffset  *int16
 }
 
 // ON CONFLICT makes re-processing a delivery harmless. Returns no row when
@@ -389,6 +391,7 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (u
 		arg.AuthDetails,
 		arg.SearchText,
 		arg.BccAddrs,
+		arg.SentAtOffset,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)

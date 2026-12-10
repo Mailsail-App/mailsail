@@ -162,7 +162,7 @@ type JmapState struct {
 	MailboxID       uuid.UUID
 	TenantID        uuid.UUID
 	Modseq          int64
-	MinModseq       int64
+	MinModseqs      []byte
 	MailboxState    int64
 	EmailState      int64
 	ThreadState     int64
@@ -243,6 +243,7 @@ type Message struct {
 	SearchTsv     interface{}
 	CreatedAt     time.Time
 	BccAddrs      []byte
+	SentAtOffset  *int16
 }
 
 type OutboundJob struct {
