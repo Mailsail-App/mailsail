@@ -229,3 +229,31 @@ Unzip the Takeout archive first and choose the `.mbox` file inside
 Imports run on the background queue; see [Queue looks stuck](#queue-looks-stuck).
 A long import works in short runs and saves its place after each, so a restart
 carries on where it stopped.
+
+## A calendar app cannot find the account
+
+Check that `https://<host>/.well-known/caldav` redirects to `/dav/` and
+that a `PROPFIND` to `/dav/` with the app password answers `207`:
+
+```sh
+curl -si -X PROPFIND -u you@example.com:msap_… -H 'Depth: 0' https://mail.example.com/dav/
+```
+
+A `405` or `404` means the reverse proxy drops WebDAV methods or the path;
+`401` means the user name is not the address you sign in with, or the app
+password was deleted. If the app only knows your mail domain, add the SRV
+records from [calendars.md](calendars.md).
+
+## Invitations arrive but show no Yes / Maybe / No
+
+The buttons appear only when one of your mailbox addresses is on the guest
+list and the event has not been cancelled; an invitation forwarded to you,
+or sent to an address that is not one of your mailboxes, shows the event
+without them. Invitations in Spam, or from senders that fail DMARC, are not
+added to your calendar until you answer them.
+
+## A subscribed calendar shows "!"
+
+The calendar could not be fetched; the reason is in the calendar's
+settings. Mailsail refuses addresses on private networks and files over
+20 MB, and retries every hour.

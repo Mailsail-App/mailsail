@@ -227,6 +227,13 @@ through, with no response buffering for `/jmap/eventsource` and with
 WebSocket upgrades allowed for `/jmap/ws`, or push updates arrive late.
 See [jmap.md](jmap.md) for clients and API keys.
 
+## Calendar and contacts apps (CalDAV / CardDAV)
+
+Calendars and contacts are served at `/dav/`, with discovery at
+`/.well-known/caldav` and `/.well-known/carddav`. A reverse proxy must pass
+these through with every request method (PROPFIND, REPORT, MKCALENDAR, …).
+See [calendars.md](calendars.md) for apps and the optional DNS records.
+
 ## Importing mail
 
 Users import from Settings → Import mail; see [Importing mail](importing.md).

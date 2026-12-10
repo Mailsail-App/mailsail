@@ -27,6 +27,7 @@ export function Settings() {
       <General />
       <AutoReply />
       <Rules />
+      <Blocked />
       <Imports />
     </main>
   );
@@ -212,6 +213,65 @@ type RuleInput = Omit<Rule, "id">;
 const fields = ["from", "to", "subject", "body", "list_id", "has_attachment"];
 const ops = ["contains", "not_contains", "equals", "starts_with", "ends_with"];
 const actionTypes = ["move", "mark_read", "star", "keyword"];
+
+interface BlockedEntry {
+  id: string;
+  address: string;
+  created_at: string;
+}
+
+function Blocked() {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const writable = useWritable();
+  const [account, setAccount] = useState("");
+  const accountId = account || writable[0]?.id || "";
+  const key = ["blocked", accountId];
+  const list = useQuery({ queryKey: key, enabled: !!accountId, queryFn: () => api<BlockedEntry[]>("GET", `/mail/mailboxes/${accountId}/blocked`) });
+  const [address, setAddress] = useState("");
+  const refresh = () => client.invalidateQueries({ queryKey: key });
+  const add = useMutation({
+    mutationFn: () => api("POST", `/mail/mailboxes/${accountId}/blocked`, { address }),
+    onSuccess: () => setAddress(""),
+    onSettled: refresh,
+  });
+  const remove = useMutation({ mutationFn: (id: string) => api("DELETE", `/mail/mailboxes/${accountId}/blocked/${id}`), onSettled: refresh });
+  if (!accountId) return null;
+  return (
+    <Section title={t("settings.blocked.title")} description={t("settings.blocked.description")}>
+      <AccountPicker value={accountId} onChange={setAccount} />
+      <form
+        className="mb-4 flex items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add.mutate();
+        }}
+      >
+        <div className="flex-1">
+          <TextField label={t("settings.blocked.address")} value={address} required placeholder="name@example.com" onChange={(e) => setAddress(e.target.value)} />
+        </div>
+        <Button type="submit" busy={add.isPending}>
+          {t("settings.blocked.block")}
+        </Button>
+      </form>
+      {add.isError && <Alert>{errorText(t, add.error)}</Alert>}
+      {(list.data ?? []).length === 0 ? (
+        <p className="text-sm text-text2">{t("settings.blocked.empty")}</p>
+      ) : (
+        <ul className="divide-y divide-line rounded-field border border-line" aria-label={t("settings.blocked.title")}>
+          {list.data!.map((b) => (
+            <li key={b.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+              <span className="min-w-0 flex-1 truncate">{b.address.startsWith("@") ? t("settings.blocked.domain", { domain: b.address.slice(1) }) : b.address}</span>
+              <Button variant="ghost" size="sm" onClick={() => remove.mutate(b.id)}>
+                {t("settings.blocked.unblock")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
 
 function Rules() {
   const { t } = useTranslation();

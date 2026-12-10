@@ -61,6 +61,7 @@ pnpm --dir web dev
 - [Troubleshooting](docs/troubleshooting.md)
 - [JMAP for mail apps and scripts](docs/jmap.md)
 - [Importing mail from Gmail and other providers](docs/importing.md)
+- [Calendars and contacts (CalDAV / CardDAV)](docs/calendars.md)
 
 ## License
 

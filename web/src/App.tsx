@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 
 import { errorText } from "./api";
+import { CalendarPage } from "./calendar/CalendarPage";
+import { ContactsPage } from "./contacts/ContactsPage";
 import { ComposeProvider } from "./mail/Compose";
 import { MailHome, MailPage } from "./mail/MailPage";
 import { Security } from "./pages/account/Security";
@@ -52,6 +54,8 @@ export function App() {
         <Route path="/mail/:accountId" element={<MailPage />} />
         <Route path="/mail/:accountId/:folder" element={<MailPage />} />
         <Route path="/mail/:accountId/:folder/:threadId" element={<MailPage />} />
+        <Route path="/calendar" element={<CalendarPage />} />
+        <Route path="/contacts" element={<ContactsPage />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/account/security" element={<Security user={user} minLength={session.data.password_min_length} />} />
         {isAdmin && (

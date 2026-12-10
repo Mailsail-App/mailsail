@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 
 import { api, type Session } from "../api";
+import { useReminders } from "../calendar/reminders";
 import { usePreferences } from "../mail/hooks";
 import { dropUserData, sessionKey } from "../session";
 import { cx, LanguageSwitch, Logo } from "../ui";
@@ -42,7 +43,9 @@ export function Shell({ session }: { session: Session }) {
   const { t } = useTranslation();
   const prefs = usePreferences();
   useTheme(prefs.data?.theme);
-  const inMail = useLocation().pathname.startsWith("/mail");
+  useReminders();
+  const path = useLocation().pathname;
+  const inMail = path.startsWith("/mail") || path.startsWith("/calendar") || path.startsWith("/contacts");
   const client = useQueryClient();
   const user = session.user!;
   const logout = useMutation({
@@ -62,6 +65,18 @@ export function Shell({ session }: { session: Session }) {
           <Icon>
             <rect x="3" y="5" width="18" height="14" rx="2" />
             <path d="m3 7 9 6 9-6" />
+          </Icon>
+        </RailLink>
+        <RailLink to="/calendar" label={t("nav.calendar")}>
+          <Icon>
+            <rect x="4" y="5" width="16" height="15" rx="1.5" />
+            <path d="M4 10h16M8 3v4M16 3v4" />
+          </Icon>
+        </RailLink>
+        <RailLink to="/contacts" label={t("nav.contacts")}>
+          <Icon>
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 20c.8-3.6 4-6 8-6s7.2 2.4 8 6" />
           </Icon>
         </RailLink>
         {user.role !== "member" && (

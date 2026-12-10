@@ -371,6 +371,30 @@ type Share struct {
 	Access      string    `json:"access"`
 }
 
+// ShareWith shares a calendar with the workspace member who signs in with
+// email.
+func (s *Service) ShareWith(ctx context.Context, id *auth.Identity, calID uuid.UUID, email, access string) error {
+	if c, err := s.Calendar(ctx, id, calID); err != nil {
+		return err
+	} else if c.Access != Owner {
+		return apperr.ErrForbidden
+	}
+	var userID uuid.UUID
+	err := s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT id FROM users WHERE lower(email) = lower($1) AND status = 'active'`, strings.TrimSpace(email)).Scan(&userID)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return apperr.New(http.StatusNotFound, "unknown_member", "Nobody in this workspace signs in as %s.", strings.TrimSpace(email))
+	}
+	if err != nil {
+		return err
+	}
+	if userID == id.UserID {
+		return apperr.Invalid("share_with_self", "This is your own calendar.")
+	}
+	return s.SetShare(ctx, id, calID, userID, access)
+}
+
 // Shares lists who a calendar is shared with; owner only.
 func (s *Service) Shares(ctx context.Context, id *auth.Identity, calID uuid.UUID) ([]Share, error) {
 	var list []Share

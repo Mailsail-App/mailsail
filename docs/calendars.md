@@ -1,0 +1,99 @@
+# Calendars and contacts (CalDAV / CardDAV)
+
+Every user has a calendar and an address book. Both are served over CalDAV
+(RFC 4791) and CardDAV (RFC 6352), so phone and desktop apps sync them
+both ways with the web client at `/calendar` and `/contacts`.
+
+## Adding an account in an app
+
+Create an **app password** under **Security** in the web client, then add
+the account in the app with:
+
+| Field | Value |
+| --- | --- |
+| Server | your Mailsail address, such as `mail.example.com` |
+| User name | the email address you sign in with |
+| Password | the app password (`msap_…`) |
+
+Apps find the calendars and address books by themselves (RFC 6764
+discovery). If one asks for a full URL, use `https://mail.example.com/dav/`.
+
+- **iPhone and iPad**: Settings → Calendar → Accounts → Add Account → Other
+  → Add CalDAV Account (and Add CardDAV Account for contacts).
+- **macOS**: Calendar → Settings → Accounts → + → Other CalDAV Account,
+  account type **Manual**. Contacts → Settings → Accounts → + → Other
+  Contacts Account → CardDAV, **Manual**.
+- **Thunderbird**: New Calendar → On the Network, enter the email address
+  and `https://mail.example.com/`; for contacts, New Address Book →
+  CardDAV Address Book with the same address.
+- **Android (DAVx⁵)**: Add account → Login with URL and user name, URL
+  `https://mail.example.com/`.
+
+API keys work too, as `Authorization: Bearer <key>`, except keys limited
+to mail.
+
+## Discovery behind a reverse proxy
+
+Pass `/dav/`, `/.well-known/caldav` and `/.well-known/carddav` through to
+Mailsail with all request methods (PROPFIND, REPORT, MKCALENDAR, MKCOL,
+PROPPATCH) and bodies intact. Apps that only know your mail domain, not the
+web client's host name, look for DNS records; add them on the mail domain:
+
+```
+_caldavs._tcp.example.com.  3600 IN SRV 0 1 443 mail.example.com.
+_caldavs._tcp.example.com.  3600 IN TXT "path=/dav/"
+_carddavs._tcp.example.com. 3600 IN SRV 0 1 443 mail.example.com.
+_carddavs._tcp.example.com. 3600 IN TXT "path=/dav/"
+```
+
+## Sharing
+
+The owner of a calendar can share it with other members of the workspace,
+read-only or with editing, from **Share** next to the calendar in the web
+client. Shared calendars show up in the members' apps as well. Address
+books are personal.
+
+## Invitations
+
+Adding guests to an event sends them an invitation by email through your
+relay, from your first mailbox. Changes send updates, and deleting the event
+(or removing a guest) sends a cancellation. This works the same whether the
+event was made in the web client or in an app (RFC 6638 scheduling).
+
+When an invitation arrives from anyone, Google Calendar and Outlook
+included, the message shows a card with **Yes**, **Maybe** and **No**. The
+event goes into your calendar, and your answer goes back to the organizer
+by email. Answers to your own invitations update the guest list.
+Invitations are only acted on when the message passed DMARC (or had no
+policy) and is not in Spam.
+
+## Reminders
+
+Reminders are standard alarms, so phones and desktop apps show them. The
+web client shows them as browser notifications while it is open, once you
+turn notifications on in the calendar's sidebar.
+
+## Subscriptions
+
+**Subscribe** adds a public calendar by its `https://` or `webcal://`
+address, such as a holiday calendar or another service's sharing link.
+Mailsail checks it every hour; it is read-only. Addresses on private
+networks are refused.
+
+## Importing from Google
+
+- **Calendar**: in Google Calendar, Settings → Import & export → Export.
+  Unzip the download and import each `.ics` file with **Import .ics** in the
+  calendar's sidebar. Importing the same file again updates the events
+  instead of duplicating them.
+- **Contacts**: in Google Contacts, Export → vCard. Import the `.vcf` with
+  **Import .vcf** on the Contacts page.
+
+Apps can also copy everything over by themselves once both accounts are
+added.
+
+## Blocking senders
+
+**Block sender** in the reader, or **Settings → Blocked senders**, sends
+all later mail from an address, or from a whole domain (`example.com`),
+straight to Spam. Rules, auto-replies and invitations are skipped for it.

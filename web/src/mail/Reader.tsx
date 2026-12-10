@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { api } from "../api";
 import { cx } from "../ui";
 import { destroy, inFolder, move, setKeyword } from "./actions";
 import { formatSize, useCompose } from "./Compose";
@@ -9,9 +10,10 @@ import { replyDraft, type Draft } from "./compose-model";
 import { invalidateAccount, rolesOf, useAccounts, useIdentities, useMailboxes, useThread } from "./hooks";
 import { Icon, icons } from "./icons";
 import { addressText, call, downloadUrl, renderUrl, type Email } from "./jmap";
+import { hasCalendarPart, InvitationCard } from "./Invitation";
 import { Avatar } from "./MessageList";
 
-export type ReaderAction = "archive" | "trash" | "junk" | "star" | "unread" | "reply" | "replyAll" | "forward";
+export type ReaderAction = "archive" | "trash" | "junk" | "block" | "star" | "unread" | "reply" | "replyAll" | "forward";
 
 export interface ReaderHandle {
   run(action: ReaderAction): void;
@@ -87,6 +89,13 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
         case "junk":
           if (roles.junk) await move(accountId, here, mailboxId === roles.junk ? roles.inbox! : roles.junk);
           break;
+        case "block": {
+          const sender = [...emails].reverse().find((e) => !e.keywords.$draft)?.from?.[0]?.email;
+          if (!sender || !window.confirm(t("mail.confirmBlock", { address: sender }))) return;
+          await api("POST", `/mail/mailboxes/${accountId}/blocked`, { address: sender });
+          if (roles.junk && mailboxId !== roles.junk) await move(accountId, here, roles.junk);
+          break;
+        }
         case "trash":
           if (mailboxId && mailboxId === roles.trash) {
             if (!window.confirm(t("mail.confirmDeleteForever"))) return;
@@ -95,7 +104,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
           break;
       }
       invalidateAccount(client, accountId);
-      if (action === "archive" || action === "trash" || action === "junk") onGone();
+      if (action === "archive" || action === "trash" || action === "junk" || (action === "block" && mailboxId !== roles.junk)) onGone();
     } catch {
       setError(t("mail.actionFailed"));
     }
@@ -128,6 +137,9 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
             <button type="button" aria-label={mailboxId === roles.junk ? t("mail.actions.notJunk") : t("mail.actions.junk")} title={mailboxId === roles.junk ? t("mail.actions.notJunk") : t("mail.actions.junk")} className={toolbarButton} onClick={() => void run("junk")}>
               <Icon d={icons.junk} />
             </button>
+            <button type="button" aria-label={t("mail.actions.block")} title={t("mail.actions.block")} className={toolbarButton} onClick={() => void run("block")}>
+              <Icon d={icons.block} />
+            </button>
             <button type="button" aria-pressed={starred} aria-label={starred ? t("mail.actions.unstar") : t("mail.actions.star")} title={`${t("mail.actions.star")} (s)`} className={toolbarButton} onClick={() => void run("star")}>
               <Icon d={icons.star} className={cx(starred && "fill-amber-400 text-amber-500")} />
             </button>
@@ -149,6 +161,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
               email={e}
               expanded={i === emails.length - 1 || !e.keywords.$seen}
               date={fmt.format(new Date(e.receivedAt))}
+              timeZone={timeZone}
               onEditDraft={readOnly ? undefined : () => void loadBody(accountId, e).then((full) => compose.open(draftFrom(full, accountId, identities.data?.[0]?.id ?? "")))}
             />
           ))}
@@ -202,7 +215,10 @@ function draftFrom(e: Email, accountId: string, identityId: string): Draft {
   };
 }
 
-function Message({ accountId, email, expanded: initial, date, onEditDraft }: { accountId: string; email: Email; expanded: boolean; date: string; onEditDraft?: () => void }) {
+function Message({ accountId, email, expanded: initial, date, timeZone, onEditDraft }: { accountId: string; email: Email; expanded: boolean; date: string; timeZone: string; onEditDraft?: () => void }) {
+  const invitation = hasCalendarPart(email.attachments);
+  // The invitation's inline text/calendar part is shown as the card, not as a file.
+  const files = (email.attachments ?? []).filter((a) => !(invitation && !a.name && (a.type ?? "").toLowerCase() === "text/calendar"));
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(initial);
   const [images, setImages] = useState(false);
@@ -239,10 +255,11 @@ function Message({ accountId, email, expanded: initial, date, onEditDraft }: { a
           </button>
         )}
       </div>
+      {invitation && <InvitationCard emailId={email.id} timeZone={timeZone} />}
       <Body accountId={accountId} emailId={email.id} images={images} onShowImages={() => setImages(true)} />
-      {(email.attachments ?? []).length > 0 && (
+      {files.length > 0 && (
         <ul className="flex flex-wrap gap-2.5">
-          {email.attachments!.map((a) => (
+          {files.map((a) => (
             <li key={a.partId ?? a.blobId}>
               <a
                 href={downloadUrl(accountId, a.blobId!, a.name ?? "attachment", a.type)}

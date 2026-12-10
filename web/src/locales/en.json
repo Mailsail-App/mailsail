@@ -34,7 +34,9 @@
     "signOut": "Sign out",
     "account": "Account security ({{email}})",
     "mail": "Mail",
-    "settings": "Settings"
+    "settings": "Settings",
+    "calendar": "Calendar",
+    "contacts": "Contacts"
   },
   "roles": {
     "owner": "Owner",
@@ -520,7 +522,23 @@
     "invalid_filename": "The file name is not allowed.",
     "invalid_upload_size": "The file is empty or too large.",
     "invalid_part": "A part of the upload was the wrong size. Choose the file again.",
-    "upload_incomplete": "The upload is not complete. Choose the same file again to carry on."
+    "upload_incomplete": "The upload is not complete. Choose the same file again to carry on.",
+    "invalid_time": "The event must end after it starts.",
+    "invalid_rrule": "The repeat rule is not valid.",
+    "invalid_attendee": "A guest's address is not valid.",
+    "invalid_alarm": "Reminders can be at most four weeks before.",
+    "no_sending_address": "You need a mailbox to invite people.",
+    "invalid_calendar_data": "This is not a calendar file Mailsail can read.",
+    "invalid_address_data": "This is not a contacts file Mailsail can read.",
+    "invalid_contact": "Give the contact a name, address or company.",
+    "invalid_url": "Enter the calendar's address, starting with https:// or webcal://.",
+    "unknown_member": "Nobody in this workspace signs in with that email.",
+    "share_with_self": "This is your own calendar.",
+    "calendar_read_only": "This calendar is read-only.",
+    "precondition_failed": "Someone changed this in the meantime. Reload and try again.",
+    "file_too_large": "The file is too large.",
+    "invitation_cancelled": "This event was cancelled.",
+    "not_invited": "You are not on the guest list."
   },
   "mail": {
     "folders": "Folders",
@@ -581,7 +599,8 @@
       "markUnread": "Mark as unread",
       "reply": "Reply",
       "replyAll": "Reply all",
-      "forward": "Forward"
+      "forward": "Forward",
+      "block": "Block sender"
     },
     "folder": {
       "new": "New folder",
@@ -639,7 +658,8 @@
       "noRecipients": "Add at least one recipient.",
       "invalidEmail": "The message is not valid.",
       "accountReadOnly": "This mailbox is read-only for you."
-    }
+    },
+    "confirmBlock": "Block {{address}}? Their mail will go to Spam from now on."
   },
   "settings": {
     "title": "Settings",
@@ -763,6 +783,162 @@
       },
       "tls": "TLS (port 993)",
       "starttls": "STARTTLS (port 143)"
+    },
+    "blocked": {
+      "title": "Blocked senders",
+      "description": "Mail from these addresses or domains goes straight to Spam, without rules or auto-replies.",
+      "address": "Address or domain",
+      "block": "Block",
+      "unblock": "Unblock",
+      "empty": "You have not blocked anyone.",
+      "domain": "Everyone at {{domain}}"
+    }
+  },
+  "calendar": {
+    "title": "Calendar",
+    "calendars": "Calendars",
+    "today": "Today",
+    "previous": "Previous",
+    "next": "Next",
+    "viewLabel": "View",
+    "view": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month"
+    },
+    "allDay": "All day",
+    "untitled": "(No title)",
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more",
+    "newEvent": "New event",
+    "editEvent": "Edit event",
+    "attendees": "Guests",
+    "organizer": "organizer",
+    "mine": "My calendars",
+    "shared": "Shared with me",
+    "subscribed": "Subscriptions",
+    "create": "New calendar",
+    "settings": "Calendar settings",
+    "color": "Colour",
+    "refresh": "Refresh now",
+    "subscribe": "Subscribe",
+    "subscribeUrl": "Calendar address",
+    "subscribeHint": "Add a public calendar by its .ics or webcal:// address. Mailsail checks it for changes every hour; it stays read-only.",
+    "subscribeFailed": "Subscribed, but the calendar could not be read yet: {{reason}}",
+    "import": "Import .ics",
+    "importInto": "Import into",
+    "imported": "Imported: {{created}} new, {{updated}} updated, {{skipped}} skipped.",
+    "share": "Share",
+    "shareTitle": "Share “{{name}}”",
+    "shareWith": "Workspace member's email",
+    "sharedWith": "Shared with",
+    "access": "Access",
+    "accessRead": "Can view",
+    "accessWrite": "Can edit",
+    "notifications": {
+      "enable": "Turn on reminder notifications",
+      "on": "Reminder notifications are on.",
+      "blocked": "Notifications are blocked in this browser."
+    },
+    "field": {
+      "title": "Title",
+      "calendar": "Calendar",
+      "allDay": "All day",
+      "start": "Starts",
+      "end": "Ends",
+      "timeZone": "Time zone",
+      "repeat": "Repeat",
+      "location": "Location",
+      "guests": "Guests",
+      "guestsHint": "Email addresses, separated by commas. They get an invitation.",
+      "reminder": "Reminder",
+      "description": "Description"
+    },
+    "repeat": {
+      "none": "Does not repeat",
+      "daily": "Every day",
+      "weekdays": "Every weekday",
+      "weekly": "Every week",
+      "monthly": "Every month",
+      "yearly": "Every year",
+      "custom": "Custom rule"
+    },
+    "reminder": {
+      "none": "No reminder",
+      "atStart": "When it starts",
+      "minutes_one": "{{count}} minute before",
+      "minutes_other": "{{count}} minutes before",
+      "hours_one": "{{count}} hour before",
+      "hours_other": "{{count}} hours before",
+      "days_one": "{{count}} day before",
+      "days_other": "{{count}} days before"
+    },
+    "scope": {
+      "label": "Apply to",
+      "this": "This event only",
+      "all": "All events in the series"
+    },
+    "partstat": {
+      "ACCEPTED": "Going",
+      "DECLINED": "Not going",
+      "TENTATIVE": "Maybe",
+      "NEEDS_ACTION": "No answer",
+      "DELEGATED": "Delegated"
+    }
+  },
+  "invitation": {
+    "label": "Invitation",
+    "invited": "{{name}} invited you",
+    "cancelled": "This event was cancelled",
+    "replied": {
+      "ACCEPTED": "{{name}} is going",
+      "DECLINED": "{{name}} is not going",
+      "TENTATIVE": "{{name}} might go",
+      "NEEDS_ACTION": "{{name}} has not answered",
+      "DELEGATED": "{{name}} delegated"
+    },
+    "repeats": "repeats",
+    "inCalendar": "In your calendar",
+    "outdated": "There is a newer version of this invitation.",
+    "going": "Going?",
+    "answer": {
+      "ACCEPTED": "Yes",
+      "TENTATIVE": "Maybe",
+      "DECLINED": "No"
+    }
+  },
+  "contacts": {
+    "title": "Contacts",
+    "new": "New contact",
+    "list": "Contacts",
+    "addressBook": "Address book",
+    "search": "Search contacts",
+    "import": "Import .vcf",
+    "imported": "Imported: {{created}} new, {{updated}} updated, {{skipped}} skipped.",
+    "count_one": "{{count}} contact",
+    "count_other": "{{count}} contacts",
+    "empty": "No contacts yet. Add one or import a .vcf file.",
+    "noMatches": "No contacts match.",
+    "pick": "Pick a contact, or add a new one.",
+    "write": "Write email",
+    "confirmDelete": "Delete {{name}}?",
+    "kind": "Type",
+    "kinds": {
+      "other": "Other",
+      "work": "Work",
+      "home": "Home",
+      "cell": "Mobile"
+    },
+    "field": {
+      "given": "First name",
+      "family": "Last name",
+      "fullName": "Display name",
+      "emails": "Email",
+      "phones": "Phone",
+      "org": "Company",
+      "title": "Job title",
+      "birthday": "Birthday",
+      "note": "Notes"
     }
   }
 }

@@ -9,6 +9,7 @@ export const icons = {
   archive: "M4 4h16v5H4zM5 9v10h14V9M10 13h4",
   junk: "M12 3 4 6v6c0 4.5 3.2 7.8 8 9 4.8-1.2 8-4.5 8-9V6zM12 8v5M12 16v.5",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  block: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8",
   folder: "M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   compose: "M4 20h4L19.5 8.5l-4-4L4 16z",
   search: "M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5",
