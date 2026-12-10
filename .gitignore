@@ -24,3 +24,14 @@ node_modules/
 
 # Internal planning (product strategy, competitor notes): not part of the public repo
 /docs/SPEC.md
+
+# Apple and Android apps
+/apps/.deps/
+.build/
+xcuserdata/
+DerivedData/
+*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+/apps/ios/build/
+.gradle/
+/apps/android/**/build/
+local.properties

@@ -1,0 +1,133 @@
+import CryptoKit
+import Foundation
+import GRDB
+import Testing
+
+@testable import MailsailKit
+
+@Suite struct ServerAddressTests {
+    @Test func normalizes() throws {
+        #expect(try ServerAddress.parse("  Mail.Example.com ").absoluteString == "https://mail.example.com")
+        #expect(try ServerAddress.parse("https://mail.example.com/some/path?x=1").absoluteString == "https://mail.example.com")
+        #expect(try ServerAddress.parse("mail.example.com:8443").absoluteString == "https://mail.example.com:8443")
+        #expect(try ServerAddress.parse("http://127.0.0.1:8765").absoluteString == "http://127.0.0.1:8765")
+    }
+
+    @Test func refuses() {
+        #expect(throws: ServerAddress.Problem.empty) { try ServerAddress.parse("  ") }
+        #expect(throws: ServerAddress.Problem.insecure) { try ServerAddress.parse("http://mail.example.com") }
+        #expect(throws: ServerAddress.Problem.invalid) { try ServerAddress.parse("ftp://mail.example.com") }
+        #expect(throws: ServerAddress.Problem.invalid) { try ServerAddress.parse("not a host") }
+    }
+
+    @Test func pairingLinks() throws {
+        let link = try #require(PairingLink(URL(string: "mailsail://pair?code=ABCD-1234&server=https%3A%2F%2Fmail.example.com")!))
+        #expect(link.code == "ABCD-1234")
+        #expect(link.server.absoluteString == "https://mail.example.com")
+        #expect(PairingLink(URL(string: "mailsail://pair?code=X&server=http%3A%2F%2Fevil.example")!) == nil)
+        #expect(PairingLink(URL(string: "https://pair?code=X&server=mail.example.com")!) == nil)
+        #expect(PairingLink(URL(string: "mailsail://pair?server=mail.example.com")!) == nil)
+    }
+}
+
+@Suite struct PushCryptoTests {
+    static let key = try! Curve25519.KeyAgreement.PrivateKey(rawRepresentation: Data(repeating: 1, count: 32))
+
+    /// Sealed by the server's Go code (go run ./apps/scripts/pushpayload
+    /// -key pOCSkrZRwni5dyxWn1+puxPZBrRqtoyd+dwrRAn4ogk= -format raw
+    /// -subject 'Vector 你好' -from Pat -preview 'From Go').
+    static let fromGo = "NMl/1zK1Bayqjy+dpd2WjQ9hgORTfSSuMnwoabehZxRVrinIblSRJte3TossG+ucFxQ8CogYMcrHSZ583y5roThC8e3OiNI6b9nmlgoSXZzC38m9Pk/iL+RwLhYYIPoXtMVBLvXdRT+l5hhiWv4JbryQY0WpwYHJbFoUJM74bp4S97oHQI0wDIHMGKmHkvdaHRRvnBbdHF8w25tGRWh4QrUnE9mHmFv1c0OFORfig9Bic5SxjaZDxui077bCbrl/H6BjejiAg2L8NVq5Jgr7oa7XDD5vihvWcJGaIJUCcszlnzhIDIrCpg6SSL8lg1RbO4+G0LSKE2gwCXmpXpy2J4SvcI1j/JX1a33PQmiCca9mHSqZ2t9zMG4QQouGLAe9IVyme0hrR2tvwU7XCxn7K1SCt29KddskFDj9Iy4wy3l1qSJaR1VtBRAOVucpoCsI0Mh00feCInjFWxw="
+
+    @Test func opensWhatTheServerSeals() throws {
+        #expect(Self.key.publicKey.rawRepresentation.base64EncodedString() == "pOCSkrZRwni5dyxWn1+puxPZBrRqtoyd+dwrRAn4ogk=")
+        let p = try PushCrypto.open(Self.fromGo, key: Self.key)
+        #expect(p.subject == "Vector 你好")
+        #expect(p.fromName == "Pat")
+        #expect(p.preview == "From Go")
+        #expect(p.sender == "Pat")
+    }
+
+    @Test func otherKeysCannotOpen() throws {
+        let other = Curve25519.KeyAgreement.PrivateKey()
+        #expect(throws: (any Error).self) { try PushCrypto.open(Self.fromGo, key: other) }
+        #expect(throws: (any Error).self) { try PushCrypto.open("not base64!", key: Self.key) }
+        var tampered = Data(base64Encoded: Self.fromGo)!
+        tampered[tampered.count - 1] ^= 1
+        #expect(throws: (any Error).self) { try PushCrypto.open(tampered.base64EncodedString(), key: Self.key) }
+    }
+
+    @Test func roundTrip() throws {
+        let p = PushPreview(v: 1, accountId: "a", emailId: "e", threadId: "t", fromName: "", fromEmail: "x@example.org",
+                            subject: "S", preview: "P", receivedAt: Date(timeIntervalSince1970: 1_800_000_000))
+        let sealed = try PushCrypto.seal(p, to: Self.key.publicKey)
+        #expect(try PushCrypto.open(sealed, key: Self.key) == p)
+        #expect(p.sender == "x@example.org")
+    }
+}
+
+@Suite struct StoreTests {
+    func tempURL() -> URL {
+        FileManager.default.temporaryDirectory.appending(path: "mailsail-\(UUID().uuidString)/mail.sqlite")
+    }
+
+    func email(_ id: String, mailbox: String, at: Date, body: String? = nil) -> Email {
+        Email(id: id, accountId: "a", threadId: id, receivedAt: at, fromName: "Pat", fromEmail: "pat@example.org", to: [], cc: [],
+              subject: "Subject \(id)", preview: "Secret words", hasAttachment: false, isUnread: true, isFlagged: false,
+              mailboxIds: [mailbox], bodyText: body, bodyHTML: nil)
+    }
+
+    @Test func encryptedAtRest() throws {
+        let url = tempURL()
+        let key = Data((0..<32).map { UInt8($0) })
+        do {
+            let store = try Store(url: url, key: key)
+            try store.db.write { db in try store.save(db, [email("1", mailbox: "inbox", at: Date(), body: "Secret words")]) }
+            try store.db.close()
+        }
+        let raw = try Data(contentsOf: url)
+        #expect(!raw.starts(with: Data("SQLite format 3".utf8)))
+        #expect(raw.range(of: Data("Secret words".utf8)) == nil)
+        #expect(throws: (any Error).self) { try Store(url: url, key: Data(repeating: 9, count: 32)) }
+        let again = try Store(url: url, key: key)
+        #expect(try again.email("1")?.bodyText == "Secret words")
+    }
+
+    @Test func listsAndKeepsBodies() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 1, count: 32))
+        let now = Date()
+        try store.db.write { db in
+            try store.save(db, [self.email("old", mailbox: "inbox", at: now.addingTimeInterval(-60), body: "kept"),
+                                self.email("new", mailbox: "inbox", at: now),
+                                self.email("other", mailbox: "archive", at: now)])
+            // A later summary update must not drop the body.
+            try store.save(db, [self.email("old", mailbox: "inbox", at: now.addingTimeInterval(-60))])
+        }
+        #expect(try store.emails(mailbox: "inbox").map(\.id) == ["new", "old"])
+        #expect(try store.email("old")?.bodyText == "kept")
+        let item = try store.enqueue(account: "a", to: [Address(email: "x@example.org")], subject: "Hi", body: "Body")
+        #expect(try store.outbox().map(\.id) == [item.id])
+        #expect(item.messageId.hasSuffix("@app.mailsail"))
+    }
+}
+
+@MainActor
+@Suite struct AppLockTests {
+    @Test func locksOnlyWhenEnabled() async {
+        let defaults = UserDefaults(suiteName: "lock-\(UUID().uuidString)")!
+        var answer = false
+        let lock = AppLock(defaults: defaults, authenticate: { _ in answer })
+        #expect(!lock.locked)
+        lock.lock()
+        #expect(!lock.locked)
+        lock.enabled = true
+        lock.lock()
+        #expect(lock.locked)
+        await lock.unlock(reason: "test")
+        #expect(lock.locked)
+        answer = true
+        await lock.unlock(reason: "test")
+        #expect(!lock.locked)
+        // A new launch starts locked.
+        #expect(AppLock(defaults: defaults, authenticate: { _ in false }).locked)
+    }
+}

@@ -1,0 +1,218 @@
+import Foundation
+import GRDB
+
+public struct Mailbox: Codable, Sendable, Equatable, Identifiable, FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "mailbox"
+    public var id: String
+    public var accountId: String
+    public var name: String
+    public var role: String?
+    public var parentId: String?
+    public var sortOrder: Int
+    public var totalEmails: Int
+    public var unreadEmails: Int
+}
+
+public struct Address: Codable, Sendable, Equatable, Hashable {
+    public var name: String?
+    public var email: String
+
+    public init(name: String? = nil, email: String) {
+        self.name = name
+        self.email = email
+    }
+
+    public var display: String { (name?.isEmpty == false ? name : nil) ?? email }
+}
+
+public struct Email: Codable, Sendable, Equatable, Identifiable, FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "email"
+    public var id: String
+    public var accountId: String
+    public var threadId: String
+    public var receivedAt: Date
+    public var fromName: String?
+    public var fromEmail: String?
+    public var to: [Address]
+    public var cc: [Address]
+    public var subject: String
+    public var preview: String
+    public var hasAttachment: Bool
+    public var isUnread: Bool
+    public var isFlagged: Bool
+    public var mailboxIds: [String]
+    /// Filled in the background for the last 30 days, so mail reads offline.
+    public var bodyText: String?
+    public var bodyHTML: String?
+
+    public var from: Address? { fromEmail.map { Address(name: fromName, email: $0) } }
+}
+
+/// A message written in the app, waiting to be sent.
+public struct OutboxItem: Codable, Sendable, Equatable, Identifiable, FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "outbox"
+    public var id: String
+    public var accountId: String
+    public var to: [Address]
+    public var cc: [Address]
+    public var subject: String
+    public var body: String
+    public var inReplyTo: String?
+    public var createdAt: Date
+    public var attempts: Int
+    public var lastError: String?
+
+    /// The Message-ID it is sent with: lets a retry find a send that went
+    /// through although the answer was lost.
+    public var messageId: String { "\(id)@app.mailsail" }
+}
+
+/// The local cache: an SQLCipher database, so mail on the device is
+/// encrypted at rest with a key kept in the Keychain.
+public final class Store: Sendable {
+    public let db: DatabasePool
+    public let url: URL
+
+    /// Opens (or creates) the store. A wrong key fails here.
+    public init(url: URL, key: Data) throws {
+        var config = Configuration()
+        config.prepareDatabase { db in
+            try db.usePassphrase(key)
+        }
+        self.url = url
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        db = try DatabasePool(path: url.path, configuration: config)
+        try Self.migrator.migrate(db)
+    }
+
+    static var migrator: DatabaseMigrator {
+        var m = DatabaseMigrator()
+        m.registerMigration("v1") { db in
+            try db.create(table: "mailbox") { t in
+                t.primaryKey("id", .text)
+                t.column("accountId", .text).notNull().indexed()
+                t.column("name", .text).notNull()
+                t.column("role", .text)
+                t.column("parentId", .text)
+                t.column("sortOrder", .integer).notNull()
+                t.column("totalEmails", .integer).notNull()
+                t.column("unreadEmails", .integer).notNull()
+            }
+            try db.create(table: "email") { t in
+                t.primaryKey("id", .text)
+                t.column("accountId", .text).notNull()
+                t.column("threadId", .text).notNull()
+                t.column("receivedAt", .datetime).notNull().indexed()
+                t.column("fromName", .text)
+                t.column("fromEmail", .text)
+                t.column("to", .jsonText).notNull()
+                t.column("cc", .jsonText).notNull()
+                t.column("subject", .text).notNull()
+                t.column("preview", .text).notNull()
+                t.column("hasAttachment", .boolean).notNull()
+                t.column("isUnread", .boolean).notNull()
+                t.column("isFlagged", .boolean).notNull()
+                t.column("mailboxIds", .jsonText).notNull()
+                t.column("bodyText", .text)
+                t.column("bodyHTML", .text)
+            }
+            try db.create(table: "emailMailbox") { t in
+                t.column("emailId", .text).notNull().references("email", onDelete: .cascade)
+                t.column("mailboxId", .text).notNull()
+                t.primaryKey(["mailboxId", "emailId"])
+            }
+            try db.create(index: "emailMailbox_email", on: "emailMailbox", columns: ["emailId"])
+            try db.create(table: "outbox") { t in
+                t.primaryKey("id", .text)
+                t.column("accountId", .text).notNull()
+                t.column("to", .jsonText).notNull()
+                t.column("cc", .jsonText).notNull()
+                t.column("subject", .text).notNull()
+                t.column("body", .text).notNull()
+                t.column("inReplyTo", .text)
+                t.column("createdAt", .datetime).notNull()
+                t.column("attempts", .integer).notNull()
+                t.column("lastError", .text)
+            }
+            try db.create(table: "syncState") { t in
+                t.primaryKey("key", .text)
+                t.column("value", .text).notNull()
+            }
+        }
+        return m
+    }
+
+    // MARK: Sync state
+
+    public func state(_ key: String) throws -> String? {
+        try db.read { try String.fetchOne($0, sql: "SELECT value FROM syncState WHERE key = ?", arguments: [key]) }
+    }
+
+    func setState(_ db: Database, _ key: String, _ value: String?) throws {
+        if let value {
+            try db.execute(sql: "INSERT OR REPLACE INTO syncState(key, value) VALUES (?, ?)", arguments: [key, value])
+        } else {
+            try db.execute(sql: "DELETE FROM syncState WHERE key = ?", arguments: [key])
+        }
+    }
+
+    // MARK: Writes from sync
+
+    func save(_ db: Database, _ emails: [Email], keepBodies: Bool = true) throws {
+        for var e in emails {
+            if keepBodies, e.bodyText == nil, e.bodyHTML == nil,
+               let old = try Email.fetchOne(db, key: e.id) {
+                e.bodyText = old.bodyText
+                e.bodyHTML = old.bodyHTML
+            }
+            try e.save(db)
+            try db.execute(sql: "DELETE FROM emailMailbox WHERE emailId = ?", arguments: [e.id])
+            for m in e.mailboxIds {
+                try db.execute(sql: "INSERT OR IGNORE INTO emailMailbox(emailId, mailboxId) VALUES (?, ?)", arguments: [e.id, m])
+            }
+        }
+    }
+
+    // MARK: Reads for the UI
+
+    public func mailboxes(account: String) throws -> [Mailbox] {
+        try db.read { try Self.mailboxRequest(account: account).fetchAll($0) }
+    }
+
+    public static func mailboxRequest(account: String) -> QueryInterfaceRequest<Mailbox> {
+        Mailbox.filter(Column("accountId") == account).order(Column("sortOrder"), Column("name"))
+    }
+
+    public func emails(mailbox: String, limit: Int = 200) throws -> [Email] {
+        try db.read { try Self.emailRequest(mailbox: mailbox, limit: limit).fetchAll($0) }
+    }
+
+    public static func emailRequest(mailbox: String, limit: Int) -> SQLRequest<Email> {
+        SQLRequest<Email>(sql: """
+            SELECT email.* FROM email JOIN emailMailbox ON emailMailbox.emailId = email.id
+            WHERE emailMailbox.mailboxId = ? ORDER BY email.receivedAt DESC LIMIT ?
+            """, arguments: [mailbox, limit])
+    }
+
+    public func email(_ id: String) throws -> Email? {
+        try db.read { try Email.fetchOne($0, key: id) }
+    }
+
+    public func emailCount() throws -> Int {
+        try db.read { try Email.fetchCount($0) }
+    }
+
+    // MARK: Outbox
+
+    @discardableResult
+    public func enqueue(account: String, to: [Address], cc: [Address] = [], subject: String, body: String, inReplyTo: String? = nil) throws -> OutboxItem {
+        let item = OutboxItem(id: UUID().uuidString.lowercased(), accountId: account, to: to, cc: cc, subject: subject, body: body,
+                              inReplyTo: inReplyTo, createdAt: Date(), attempts: 0, lastError: nil)
+        try db.write { try item.insert($0) }
+        return item
+    }
+
+    public func outbox() throws -> [OutboxItem] {
+        try db.read { try OutboxItem.order(Column("createdAt")).fetchAll($0) }
+    }
+}

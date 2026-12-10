@@ -1,0 +1,313 @@
+import Foundation
+import GRDB
+
+/// Keeps the store in step with the server over JMAP.
+///
+/// The first sync shows the newest 50 inbox messages after two requests,
+/// then fills in the last 30 days (with bodies, for offline reading) page
+/// by page. Later syncs ask only for changes (Mailbox/changes,
+/// Email/changes).
+public actor Sync {
+    public static let offlineWindow: TimeInterval = 30 * 24 * 3600
+    static let firstPage = 50
+    static let pageSize = 250
+    static let bodyBatch = 40
+
+    let client: JMAPClient
+    let store: Store
+    var session: JMAPSession?
+    var running = false
+
+    public init(client: JMAPClient, store: Store) {
+        self.client = client
+        self.store = store
+    }
+
+    static let summaryProps: JSON = ["id", "threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "cc",
+                                     "subject", "preview", "hasAttachment"]
+
+    public func currentSession() async throws -> JMAPSession {
+        if let session { return session }
+        let s = try await client.session()
+        session = s
+        return s
+    }
+
+    /// The accounts to sync: every mail account the user can open.
+    public func accounts() async throws -> [(id: String, account: JMAPSession.Account)] {
+        let s = try await currentSession()
+        return s.accounts.map { ($0.key, $0.value) }.sorted {
+            ($0.id == s.primaryMailAccount ? 0 : 1, $0.account.name) < ($1.id == s.primaryMailAccount ? 0 : 1, $1.account.name)
+        }
+    }
+
+    /// Brings every account up to date. Returns once the newest inbox mail
+    /// is stored; `backfill` continues in the background.
+    public func sync() async throws {
+        if running { return }
+        running = true
+        defer { running = false }
+        for (id, _) in try await accounts() {
+            if try store.state("email:\(id)") == nil {
+                try await firstSync(account: id)
+            } else {
+                try await changes(account: id)
+            }
+        }
+    }
+
+    // MARK: First sync
+
+    func firstSync(account: String) async throws {
+        let s = try await currentSession()
+        let answers = try await client.call(s, [
+            Invocation("Mailbox/get", ["accountId": .string(account)], id: "m"),
+            Invocation("Identity/get", ["accountId": .string(account)], id: "i"),
+        ])
+        let mailboxes = try client.result(answers, "m")
+        // Who the user sends as; a read-only account has none.
+        let identity = (try? client.result(answers, "i"))?["list"]?.array?.first
+        try await store.db.write { db in
+            try Mailbox.filter(Column("accountId") == account).deleteAll(db)
+            for m in mailboxes["list"]?.array ?? [] { try Self.mailbox(m, account: account).save(db) }
+            try self.store.setState(db, "mailbox:\(account)", mailboxes["state"]?.string)
+            try self.store.setState(db, "identity:\(account)", identity?["id"]?.string)
+            try self.store.setState(db, "identityEmail:\(account)", identity?["email"]?.string)
+            try self.store.setState(db, "identityName:\(account)", identity?["name"]?.string)
+        }
+        let inbox = try await store.db.read { db in
+            try String.fetchOne(db, sql: "SELECT id FROM mailbox WHERE accountId = ? AND role = 'inbox'", arguments: [account])
+        }
+        // The newest 50 in the inbox first: these show at once.
+        var filter: JSON = [:]
+        if let inbox { filter = ["inMailbox": .string(inbox)] }
+        let first = try await page(account: account, filter: filter, position: 0, limit: Self.firstPage)
+        try await store.db.write { db in
+            try self.store.save(db, first.emails)
+            try self.store.setState(db, "email:\(account)", first.state)
+        }
+    }
+
+    /// Fills in the last 30 days of every mailbox, then their bodies.
+    public func backfill() async throws {
+        for (account, _) in try await accounts() {
+            if try store.state("backfilled:\(account)") != nil { continue }
+            let since = Date().addingTimeInterval(-Self.offlineWindow)
+            let filter: JSON = ["after": .string(Date.ISO8601FormatStyle().format(since))]
+            var position = 0
+            while true {
+                let p = try await page(account: account, filter: filter, position: position, limit: Self.pageSize)
+                try await store.db.write { db in try self.store.save(db, p.emails) }
+                position += p.emails.count
+                if p.emails.isEmpty || position >= p.total { break }
+            }
+            try await fetchBodies(account: account)
+            try await store.db.write { try self.store.setState($0, "backfilled:\(account)", "1") }
+        }
+    }
+
+    struct Page {
+        var emails: [Email]
+        var total: Int
+        var state: String?
+    }
+
+    func page(account: String, filter: JSON, position: Int, limit: Int) async throws -> Page {
+        let s = try await currentSession()
+        let answers = try await client.call(s, [
+            Invocation("Email/query", ["accountId": .string(account), "filter": filter,
+                                       "sort": [["property": "receivedAt", "isAscending": false]],
+                                       "position": .number(Double(position)), "limit": .number(Double(limit)),
+                                       "calculateTotal": true], id: "q"),
+            Invocation("Email/get", ["accountId": .string(account), "properties": Self.summaryProps,
+                                     "#ids": ["resultOf": "q", "name": "Email/query", "path": "/ids"]], id: "g"),
+        ])
+        let q = try client.result(answers, "q")
+        let g = try client.result(answers, "g")
+        return Page(emails: try (g["list"]?.array ?? []).map { try Self.email($0, account: account) },
+                    total: q["total"]?.int ?? 0, state: g["state"]?.string)
+    }
+
+    /// Downloads bodies of recent mail that has none yet.
+    public func fetchBodies(account: String) async throws {
+        let since = Date().addingTimeInterval(-Self.offlineWindow)
+        let s = try await currentSession()
+        while true {
+            let ids = try await store.db.read { db in
+                try String.fetchAll(db, sql: """
+                    SELECT id FROM email WHERE accountId = ? AND bodyText IS NULL AND bodyHTML IS NULL AND receivedAt >= ?
+                    ORDER BY receivedAt DESC LIMIT ?
+                    """, arguments: [account, since, Self.bodyBatch])
+            }
+            if ids.isEmpty { return }
+            let g = try client.result(try await client.call(s, [Invocation("Email/get", [
+                "accountId": .string(account), "ids": .array(ids.map { .string($0) }),
+                "properties": ["id", "textBody", "htmlBody", "bodyValues"],
+                "fetchTextBodyValues": true, "fetchHTMLBodyValues": true, "maxBodyValueBytes": 262_144,
+            ], id: "b")]), "b")
+            let found = g["list"]?.array ?? []
+            try await store.db.write { db in
+                for e in found {
+                    guard let id = e["id"]?.string else { continue }
+                    let text = Self.body(e, "textBody") ?? ""
+                    let html = Self.body(e, "htmlBody")
+                    try db.execute(sql: "UPDATE email SET bodyText = ?, bodyHTML = ? WHERE id = ?",
+                                   arguments: [text, html == text ? nil : html, id])
+                }
+                // Gone on the server: mark them so the loop ends.
+                let missing = Set(ids).subtracting(found.compactMap { $0["id"]?.string })
+                for id in missing { try Email.deleteOne(db, key: id) }
+            }
+        }
+    }
+
+    // MARK: Changes
+
+    func changes(account: String) async throws {
+        let s = try await currentSession()
+        // Mailboxes: few, so fetch them all when anything changed.
+        let mstate = try store.state("mailbox:\(account)")
+        let mc = try client.result(try await client.call(s, [Invocation("Mailbox/changes", [
+            "accountId": .string(account), "sinceState": mstate.map { .string($0) } ?? .null,
+        ], id: "c")]), "c")
+        if mc["newState"]?.string != mstate {
+            let mailboxes = try client.result(try await client.call(s, [Invocation("Mailbox/get", ["accountId": .string(account)], id: "m")]), "m")
+            try await store.db.write { db in
+                try Mailbox.filter(Column("accountId") == account).deleteAll(db)
+                for m in mailboxes["list"]?.array ?? [] { try Self.mailbox(m, account: account).save(db) }
+                try self.store.setState(db, "mailbox:\(account)", mailboxes["state"]?.string)
+            }
+        }
+        var since = try store.state("email:\(account)")
+        while let state = since {
+            let answers: [String: Invocation]
+            do {
+                answers = try await client.call(s, [
+                    Invocation("Email/changes", ["accountId": .string(account), "sinceState": .string(state), "maxChanges": 500], id: "c"),
+                    Invocation("Email/get", ["accountId": .string(account), "properties": Self.summaryProps,
+                                             "#ids": ["resultOf": "c", "name": "Email/changes", "path": "/created"]], id: "n"),
+                    Invocation("Email/get", ["accountId": .string(account), "properties": Self.summaryProps,
+                                             "#ids": ["resultOf": "c", "name": "Email/changes", "path": "/updated"]], id: "u"),
+                ])
+                _ = try client.result(answers, "c")
+            } catch let e as JMAPError where e.type == "cannotCalculateChanges" {
+                try await resync(account: account)
+                return
+            }
+            let c = try client.result(answers, "c")
+            let created = try (try client.result(answers, "n")["list"]?.array ?? []).map { try Self.email($0, account: account) }
+            let updated = try (try client.result(answers, "u")["list"]?.array ?? []).map { try Self.email($0, account: account) }
+            let destroyed = (c["destroyed"]?.array ?? []).compactMap(\.string)
+            try await store.db.write { db in
+                try self.store.save(db, created + updated)
+                for id in destroyed { try Email.deleteOne(db, key: id) }
+                try self.store.setState(db, "email:\(account)", c["newState"]?.string)
+            }
+            since = c["hasMoreChanges"]?.bool == true ? c["newState"]?.string : nil
+        }
+        try await fetchBodies(account: account)
+    }
+
+    /// Starts an account over: the server cannot tell what changed.
+    func resync(account: String) async throws {
+        try await store.db.write { db in
+            try Email.filter(Column("accountId") == account).deleteAll(db)
+            try self.store.setState(db, "email:\(account)", nil)
+            try self.store.setState(db, "backfilled:\(account)", nil)
+        }
+        try await firstSync(account: account)
+    }
+
+    // MARK: Actions
+
+    /// Marks read or unread, on the server and then here.
+    public func setUnread(_ email: Email, _ unread: Bool) async throws {
+        try await update(email, ["keywords/$seen": unread ? .null : true])
+        try await store.db.write { db in
+            try db.execute(sql: "UPDATE email SET isUnread = ? WHERE id = ?", arguments: [unread, email.id])
+        }
+    }
+
+    public func setFlagged(_ email: Email, _ flagged: Bool) async throws {
+        try await update(email, ["keywords/$flagged": flagged ? true : .null])
+        try await store.db.write { db in
+            try db.execute(sql: "UPDATE email SET isFlagged = ? WHERE id = ?", arguments: [flagged, email.id])
+        }
+    }
+
+    /// Moves to Trash (or deletes for good when already there).
+    public func trash(_ email: Email) async throws {
+        let s = try await currentSession()
+        let trash = try await store.db.read { db in
+            try String.fetchOne(db, sql: "SELECT id FROM mailbox WHERE accountId = ? AND role = 'trash'", arguments: [email.accountId])
+        }
+        let args: JSON
+        if let trash, !email.mailboxIds.contains(trash) {
+            args = ["accountId": .string(email.accountId), "update": .object([email.id: ["mailboxIds": .object([trash: true])]])]
+        } else {
+            args = ["accountId": .string(email.accountId), "destroy": [.string(email.id)]]
+        }
+        let r = try client.result(try await client.call(s, [Invocation("Email/set", args, id: "s")]), "s")
+        try Self.checkSet(r, email.id)
+        try await store.db.write { db in
+            if let trash, !email.mailboxIds.contains(trash) {
+                var moved = email
+                moved.mailboxIds = [trash]
+                try self.store.save(db, [moved])
+            } else {
+                try Email.deleteOne(db, key: email.id)
+            }
+        }
+    }
+
+    func update(_ email: Email, _ patch: JSON) async throws {
+        let s = try await currentSession()
+        let r = try client.result(try await client.call(s, [Invocation("Email/set", [
+            "accountId": .string(email.accountId), "update": .object([email.id: patch]),
+        ], id: "s")]), "s")
+        try Self.checkSet(r, email.id)
+    }
+
+    static func checkSet(_ r: JSON, _ id: String) throws {
+        for key in ["notUpdated", "notDestroyed", "notCreated"] {
+            if let e = r[key]?[id] {
+                throw JMAPError(type: e["type"]?.string ?? "serverFail", description: e["description"]?.string)
+            }
+        }
+    }
+
+    // MARK: Decoding
+
+    static func mailbox(_ m: JSON, account: String) throws -> Mailbox {
+        Mailbox(id: m["id"]?.string ?? "", accountId: account, name: m["name"]?.string ?? "",
+                role: m["role"]?.string, parentId: m["parentId"]?.string, sortOrder: m["sortOrder"]?.int ?? 0,
+                totalEmails: m["totalEmails"]?.int ?? 0, unreadEmails: m["unreadEmails"]?.int ?? 0)
+    }
+
+    static func addresses(_ j: JSON?) -> [Address] {
+        (j?.array ?? []).compactMap { a in a["email"]?.string.map { Address(name: a["name"]?.string, email: $0) } }
+    }
+
+    static func email(_ e: JSON, account: String) throws -> Email {
+        guard let id = e["id"]?.string, let received = e["receivedAt"]?.string.flatMap(Coding.parseDate) else {
+            throw JMAPError(type: "invalidResponse", description: "An email without id or date")
+        }
+        let keywords = e["keywords"]
+        let from = addresses(e["from"]).first
+        var mailboxIds: [String] = []
+        if case .object(let o)? = e["mailboxIds"] { mailboxIds = o.keys.sorted() }
+        return Email(id: id, accountId: account, threadId: e["threadId"]?.string ?? id, receivedAt: received,
+                     fromName: from?.name, fromEmail: from?.email, to: addresses(e["to"]), cc: addresses(e["cc"]),
+                     subject: e["subject"]?.string ?? "", preview: e["preview"]?.string ?? "",
+                     hasAttachment: e["hasAttachment"]?.bool ?? false,
+                     isUnread: keywords?["$seen"]?.bool != true, isFlagged: keywords?["$flagged"]?.bool == true,
+                     mailboxIds: mailboxIds, bodyText: nil, bodyHTML: nil)
+    }
+
+    static func body(_ e: JSON, _ key: String) -> String? {
+        let parts = e[key]?.array ?? []
+        if parts.isEmpty { return nil }
+        let values = parts.compactMap { p in p["partId"]?.string.flatMap { e["bodyValues"]?[$0]?["value"]?.string } }
+        return values.isEmpty ? nil : values.joined(separator: "\n")
+    }
+}

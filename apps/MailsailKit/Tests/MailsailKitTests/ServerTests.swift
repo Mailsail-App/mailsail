@@ -1,0 +1,156 @@
+import Foundation
+import GRDB
+import Testing
+
+@testable import MailsailKit
+
+/// Runs against a real server: apps/scripts/with-test-server.sh swift test
+let testServer = ProcessInfo.processInfo.environment["MAILSAIL_TEST_SERVER"].flatMap(URL.init(string:))
+let password = "correct horse battery staple"
+let device = DeviceInput(name: "Test Mac", platform: "macos", model: "Mac", appVersion: "test")
+
+func tempStore() throws -> Store {
+    try Store(url: FileManager.default.temporaryDirectory.appending(path: "mailsail-\(UUID().uuidString)/mail.sqlite"),
+              key: Data(repeating: 3, count: 32))
+}
+
+func signedIn(_ email: String) async throws -> (SignIn, Sync, Store) {
+    let s = try await MobileAPI(server: testServer!).login(email: email, password: password, totpCode: nil, device: device)
+    let store = try tempStore()
+    return (s, Sync(client: JMAPClient(sessionURL: s.jmapUrl, token: s.token), store: store), store)
+}
+
+func inbox(_ store: Store) throws -> String {
+    try #require(try store.db.read { try String.fetchOne($0, sql: "SELECT id FROM mailbox WHERE role = 'inbox'") })
+}
+
+func eventually(_ what: Comment, timeout: TimeInterval = 20, _ check: () async throws -> Bool) async throws {
+    let end = Date().addingTimeInterval(timeout)
+    while Date() < end {
+        if try await check() { return }
+        try await Task.sleep(for: .milliseconds(250))
+    }
+    Issue.record(what)
+}
+
+@Suite(.serialized, .enabled(if: testServer != nil, "set MAILSAIL_TEST_SERVER (apps/scripts/with-test-server.sh)"))
+struct ServerTests {
+    @Test func signInWrongPasswordAndInfo() async throws {
+        let api = MobileAPI(server: testServer!)
+        let info = try await api.info()
+        #expect(info.name == "Mailsail")
+        await #expect(throws: APIError.self) {
+            try await api.login(email: "ana@northquay.co", password: "nope", totpCode: nil, device: device)
+        }
+    }
+
+    /// M6: on first sync of a large mailbox (100,000 messages here), the
+    /// newest 50 are stored and ready to show within 3 seconds.
+    @Test func firstFiftyOfALargeMailboxQuickly() async throws {
+        let (_, sync, store) = try await signedIn("lee@northquay.co")
+        let start = ContinuousClock.now
+        try await sync.sync()
+        let took = ContinuousClock.now - start
+        let shown = try store.emails(mailbox: try inbox(store), limit: 50)
+        #expect(shown.count == 50)
+        #expect(shown.map(\.receivedAt) == shown.map(\.receivedAt).sorted(by: >))
+        #expect(took < .seconds(3), "first 50 took \(took)")
+        print("first sync of 100,000 messages: 50 shown after \(took)")
+    }
+
+    /// Mail written offline waits in the outbox, goes out when the network
+    /// is back, and a retry after a lost answer does not send it twice.
+    @Test func outboxSendsWhenBackOnline() async throws {
+        let (ana, sync, store) = try await signedIn("ana@northquay.co")
+        try await sync.sync()
+        let account = try #require(try await sync.accounts().first?.id)
+        let subject = "Offline \(UUID().uuidString.prefix(8))"
+        let item = try store.enqueue(account: account, to: [Address(name: "Harriet", email: "harriet@northquay.co")],
+                                     subject: subject, body: "Written on the train.")
+
+        // No network: a server address nobody answers.
+        let offline = Sync(client: JMAPClient(sessionURL: URL(string: "http://127.0.0.1:9/.well-known/jmap")!, token: ana.token), store: store)
+        await #expect(throws: URLError.self) { try await offline.flushOutbox() }
+        #expect(try store.outbox().count == 1)
+
+        #expect(try await sync.flushOutbox() == 1)
+        #expect(try store.outbox().isEmpty)
+        // The answer was lost and the app tries again: nothing new goes out.
+        try await sync.send(item)
+
+        let (_, hsync, hstore) = try await signedIn("owner@northquay.co")
+        try await eventually("Harriet gets it once") {
+            try await hsync.sync()
+            return try await hstore.db.read { try Email.filter(Column("subject") == subject).fetchCount($0) } == 1
+        }
+        try await sync.sync()
+        let sent = try await store.db.read { db in
+            try Email.filter(Column("subject") == subject).fetchAll(db)
+        }
+        #expect(sent.count == 1)
+        let sentBox = try await store.db.read { try String.fetchOne($0, sql: "SELECT id FROM mailbox WHERE role = 'sent'") }
+        #expect(sent.first?.mailboxIds == [sentBox!])
+    }
+
+    /// Recent mail has its body stored, so it reads without a network, and
+    /// later changes arrive incrementally.
+    @Test func offlineBodiesAndChanges() async throws {
+        let (_, hsync, hstore) = try await signedIn("owner@northquay.co")
+        let (_, async_, astore) = try await signedIn("ana@northquay.co")
+        try await async_.sync()
+        let account = try #require(try await hsync.accounts().first?.id)
+        try await hsync.sync()
+        let subject = "Body \(UUID().uuidString.prefix(8))"
+        try hstore.enqueue(account: account, to: [Address(email: "ana@northquay.co")], subject: subject, body: "Read me on a plane.")
+        #expect(try await hsync.flushOutbox() == 1)
+
+        var got: Email?
+        try await eventually("Ana gets it through Email/changes") {
+            try await async_.sync()
+            got = try await astore.db.read { try Email.filter(Column("subject") == subject).fetchOne($0) }
+            return got?.bodyText != nil
+        }
+        #expect(got?.bodyText?.contains("Read me on a plane.") == true)
+        #expect(got?.isUnread == true)
+
+        try await async_.setUnread(got!, false)
+        try await async_.setFlagged(got!, true)
+        try await async_.sync()
+        let after = try astore.email(got!.id)
+        #expect(after?.isUnread == false)
+        #expect(after?.isFlagged == true)
+        try await async_.trash(after!)
+        try await async_.sync()
+        let trash = try await astore.db.read { try String.fetchOne($0, sql: "SELECT id FROM mailbox WHERE role = 'trash'") }
+        #expect(try astore.email(got!.id)?.mailboxIds == [trash!])
+
+        try await async_.backfill()
+        #expect(try astore.state("backfilled:\(try #require(try await async_.accounts().first?.id))") == "1")
+    }
+
+    /// Signing the device out elsewhere makes the next request fail with
+    /// 401, and the app wipes the account, its keys and its mail.
+    @MainActor @Test func revokedDeviceWipesItself() async throws {
+        let secrets = MemorySecrets()
+        let dir = FileManager.default.temporaryDirectory.appending(path: "mailsail-\(UUID().uuidString)")
+        let model = AccountModel(device: device, keychain: secrets, directory: dir)
+        try await model.signIn(server: testServer!, email: "ana@northquay.co", password: password, totpCode: nil)
+        await model.refresh()
+        let account = try #require(model.account)
+        #expect(try account.store.emailCount() > 0)
+        #expect(FileManager.default.fileExists(atPath: dir.appending(path: "mail.sqlite").path))
+
+        // Restoring after a restart finds the same account.
+        let again = AccountModel(device: device, keychain: secrets, directory: dir)
+        #expect(again.account?.user.email == "ana@northquay.co")
+
+        // The web signs the device out (same effect: its key stops working).
+        try await MobileAPI(server: testServer!, token: secrets.string(Keys.deviceKey)).signOut()
+        await model.refresh()
+        #expect(model.account == nil)
+        #expect(model.signedOutReason == .revoked)
+        #expect(secrets.data(Keys.deviceKey) == nil)
+        #expect(secrets.data(Keys.storeKey) == nil)
+        #expect(!FileManager.default.fileExists(atPath: dir.appending(path: "mail.sqlite").path))
+    }
+}

@@ -1,0 +1,7 @@
+{
+  "Enter your server's address.": "请输入服务器地址。",
+  "That is not a server address.": "这不是有效的服务器地址。",
+  "The server must use HTTPS.": "服务器必须使用 HTTPS。",
+  "This mailbox cannot send.": "此邮箱不能发信。",
+  "The mailbox has no Drafts folder.": "此邮箱没有草稿文件夹。"
+}
