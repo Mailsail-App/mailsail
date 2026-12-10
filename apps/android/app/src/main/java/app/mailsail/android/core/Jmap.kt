@@ -1,0 +1,94 @@
+package app.mailsail.android.core
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+
+@Serializable
+data class JmapSession(
+    val apiUrl: String,
+    val accounts: Map<String, Account>,
+    val primaryAccounts: Map<String, String> = emptyMap(),
+    val username: String = "",
+    val state: String = "",
+) {
+    @Serializable
+    data class Account(val name: String, val isPersonal: Boolean = true, val isReadOnly: Boolean = false)
+
+    val primaryMailAccount get() = primaryAccounts[JmapClient.CAP_MAIL]
+}
+
+/** A method error (RFC 8620 §3.6.2), or a request-level problem. */
+class JmapError(val type: String, val description: String? = null) : Exception(description ?: type)
+
+/** One method call and its answer. */
+data class Invocation(val name: String, val arguments: JsonObject, val id: String)
+
+/** Talks JMAP (RFC 8620, 8621) with a device key. */
+open class JmapClient(val sessionUrl: String, private val token: String, private val http: OkHttpClient = defaultHttp) {
+    companion object {
+        const val CAP_CORE = "urn:ietf:params:jmap:core"
+        const val CAP_MAIL = "urn:ietf:params:jmap:mail"
+        const val CAP_SUBMISSION = "urn:ietf:params:jmap:submission"
+    }
+
+    open suspend fun session(): JmapSession = plainJson.decodeFromString(http.send("GET", sessionUrl.toHttpUrl(), token))
+
+    /** Sends calls in one request; answers come back by call id. */
+    open suspend fun call(session: JmapSession, calls: List<Invocation>): Map<String, Invocation> {
+        val body = buildJsonObject {
+            put("using", JsonArray(listOf(CAP_CORE, CAP_MAIL, CAP_SUBMISSION).map(::JsonPrimitive)))
+            put("methodCalls", JsonArray(calls.map { JsonArray(listOf(JsonPrimitive(it.name), it.arguments, JsonPrimitive(it.id))) }))
+        }
+        val out = plainJson.parseToJsonElement(http.send("POST", session.apiUrl.toHttpUrl(), token, body.toString())).jsonObject
+        val answers = mutableMapOf<String, Invocation>()
+        for (r in out["methodResponses"]?.jsonArray ?: JsonArray(emptyList())) {
+            val a = r as? JsonArray ?: continue
+            if (a.size != 3) continue
+            val id = a[2].jsonPrimitive.content
+            answers[id] = Invocation(a[0].jsonPrimitive.content, a[1] as? JsonObject ?: JsonObject(emptyMap()), id)
+        }
+        return answers
+    }
+
+    /** The arguments of a call's answer, or its error. */
+    fun result(answers: Map<String, Invocation>, id: String): JsonObject {
+        val a = answers[id] ?: throw JmapError("missingResponse", "No answer to $id")
+        if (a.name == "error") throw JmapError(a.arguments.str("type") ?: "serverFail", a.arguments.str("description"))
+        return a.arguments
+    }
+}
+
+// Small helpers for reading JMAP objects.
+fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()?.toInt()
+fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull()
+fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
+fun JsonObject.list(key: String): List<JsonElement> = (this[key] as? JsonArray) ?: emptyList()
+fun JsonObject.objects(key: String): List<JsonObject> = list(key).filterIsInstance<JsonObject>()
+
+/** JSON for JMAP arguments: maps, lists, strings, numbers, booleans and null. */
+fun json(value: Any?): JsonElement = when (value) {
+    null -> kotlinx.serialization.json.JsonNull
+    is JsonElement -> value
+    is String -> JsonPrimitive(value)
+    is Number -> JsonPrimitive(value)
+    is Boolean -> JsonPrimitive(value)
+    is Map<*, *> -> JsonObject(value.entries.associate { (k, v) -> k.toString() to json(v) })
+    is List<*> -> JsonArray(value.map(::json))
+    else -> error("not JSON: $value")
+}
+
+fun args(vararg pairs: kotlin.Pair<String, Any?>): JsonObject = json(mapOf(*pairs)) as JsonObject
+
+fun ref(resultOf: String, name: String, path: String) = mapOf("resultOf" to resultOf, "name" to name, "path" to path)

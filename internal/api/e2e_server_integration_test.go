@@ -41,6 +41,9 @@ func TestE2EServer(t *testing.T) {
 		t.Fatalf("build the frontend first (pnpm --dir web build): %v", err)
 	}
 	e := newEnvWith(t, "http://"+addr, os.DirFS(dist))
+	// This server runs for hours against real clients: rate-limit windows
+	// and sessions must age with the real clock, not the harness's frozen one.
+	e.auth.SetClock(time.Now)
 	ctx := context.Background()
 	e.relay.onMessage = func(m relayed) {
 		var rcpts []inbound.Recipient

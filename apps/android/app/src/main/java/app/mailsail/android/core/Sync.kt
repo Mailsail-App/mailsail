@@ -1,0 +1,377 @@
+package app.mailsail.android.core
+
+import androidx.room.withTransaction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
+
+/**
+ * Keeps the store in step with the server over JMAP.
+ *
+ * The first sync shows the newest 50 inbox messages after two requests,
+ * then fills in the last 30 days (with bodies, for offline reading) page by
+ * page. Later syncs ask only for changes (Mailbox/changes, Email/changes).
+ */
+class Sync(private val client: JmapClient, private val db: MailDb) {
+    companion object {
+        const val OFFLINE_WINDOW_MS = 30L * 24 * 3600 * 1000
+        const val FIRST_PAGE = 50
+        const val PAGE_SIZE = 250
+        const val BODY_BATCH = 40
+        val SUMMARY_PROPS = listOf("id", "threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "cc",
+            "subject", "preview", "hasAttachment")
+
+        fun parseDate(s: String): Long? =
+            runCatching { Instant.parse(s).toEpochMilli() }.getOrNull()
+                ?: runCatching { OffsetDateTime.parse(s).toInstant().toEpochMilli() }.getOrNull()
+
+        fun utcDate(ms: Long): String = Instant.ofEpochMilli(ms).truncatedTo(ChronoUnit.SECONDS).toString()
+    }
+
+    private val dao = db.mail()
+    private var session: JmapSession? = null
+    private val running = Mutex()
+
+    suspend fun currentSession(): JmapSession = session ?: client.session().also { session = it }
+
+    /** The accounts to sync: every mail account the user can open, the primary one first. */
+    suspend fun accounts(): List<String> {
+        val s = currentSession()
+        return s.accounts.entries.sortedWith(compareBy({ it.key != s.primaryMailAccount }, { it.value.name })).map { it.key }
+    }
+
+    /**
+     * Brings every account up to date. Returns once the newest inbox mail is
+     * stored. A call made while another runs waits for it and then syncs
+     * again: what it was called for (a message just sent) may be newer.
+     */
+    suspend fun sync() = withContext(Dispatchers.Default) {
+        running.withLock {
+            for (id in accounts()) {
+                if (dao.state("email:$id") == null) firstSync(id) else changes(id)
+            }
+        }
+    }
+
+    // First sync
+
+    private suspend fun firstSync(account: String) {
+        val s = currentSession()
+        val answers = client.call(s, listOf(
+            Invocation("Mailbox/get", args("accountId" to account), "m"),
+            Invocation("Identity/get", args("accountId" to account), "i"),
+        ))
+        val mailboxes = client.result(answers, "m")
+        // Who the user sends as; a read-only account has none.
+        val identity = runCatching { client.result(answers, "i").objects("list").firstOrNull() }.getOrNull()
+        db.withTransaction {
+            dao.deleteMailboxes(account)
+            dao.upsertMailboxes(mailboxes.objects("list").map { mailbox(it, account) })
+            dao.setState("mailbox:$account", mailboxes.str("state"))
+            dao.setState("identity:$account", identity?.str("id"))
+            dao.setState("identityEmail:$account", identity?.str("email"))
+            dao.setState("identityName:$account", identity?.str("name"))
+        }
+        val inbox = dao.roleId(account, "inbox")
+        // The newest 50 in the inbox first: these show at once.
+        val filter = if (inbox != null) mapOf("inMailbox" to inbox) else emptyMap()
+        val first = page(account, filter, 0, FIRST_PAGE)
+        db.withTransaction {
+            dao.save(first.emails)
+            dao.setState("email:$account", first.state)
+        }
+    }
+
+    /** Fills in the last 30 days of every mailbox, then their bodies. */
+    suspend fun backfill() = withContext(Dispatchers.Default) {
+        for (account in accounts()) {
+            if (dao.state("backfilled:$account") != null) continue
+            val filter = mapOf("after" to utcDate(System.currentTimeMillis() - OFFLINE_WINDOW_MS))
+            var position = 0
+            while (true) {
+                val p = page(account, filter, position, PAGE_SIZE)
+                db.withTransaction { dao.save(p.emails) }
+                position += p.emails.size
+                if (p.emails.isEmpty() || position >= p.total) break
+            }
+            fetchBodies(account)
+            dao.setState("backfilled:$account", "1")
+        }
+    }
+
+    private class Page(val emails: List<Email>, val total: Int, val state: String?)
+
+    private suspend fun page(account: String, filter: Map<String, Any?>, position: Int, limit: Int): Page {
+        val s = currentSession()
+        val answers = client.call(s, listOf(
+            Invocation("Email/query", args("accountId" to account, "filter" to filter,
+                "sort" to listOf(mapOf("property" to "receivedAt", "isAscending" to false)),
+                "position" to position, "limit" to limit, "calculateTotal" to true), "q"),
+            Invocation("Email/get", args("accountId" to account, "properties" to SUMMARY_PROPS,
+                "#ids" to ref("q", "Email/query", "/ids")), "g"),
+        ))
+        val q = client.result(answers, "q")
+        val g = client.result(answers, "g")
+        return Page(g.objects("list").map { email(it, account) }, q.int("total") ?: 0, g.str("state"))
+    }
+
+    /** Downloads bodies of recent mail that has none yet. */
+    suspend fun fetchBodies(account: String) {
+        val since = System.currentTimeMillis() - OFFLINE_WINDOW_MS
+        val s = currentSession()
+        while (true) {
+            val ids = dao.missingBodies(account, since, BODY_BATCH)
+            if (ids.isEmpty()) return
+            val g = client.result(client.call(s, listOf(Invocation("Email/get", args(
+                "accountId" to account, "ids" to ids, "properties" to listOf("id", "textBody", "htmlBody", "bodyValues"),
+                "fetchTextBodyValues" to true, "fetchHTMLBodyValues" to true, "maxBodyValueBytes" to 262_144,
+            ), "b"))), "b")
+            val found = g.objects("list")
+            db.withTransaction {
+                for (e in found) {
+                    val id = e.str("id") ?: continue
+                    val text = body(e, "textBody") ?: ""
+                    val html = body(e, "htmlBody")
+                    dao.setBody(id, text, if (html == text) null else html)
+                }
+                // Gone on the server: drop them so the loop ends.
+                dao.deleteEmails(ids - found.mapNotNull { it.str("id") }.toSet())
+            }
+        }
+    }
+
+    /** Downloads one message's body (opened, but older than the offline window). */
+    suspend fun fetchBody(email: Email) {
+        val s = currentSession()
+        val g = client.result(client.call(s, listOf(Invocation("Email/get", args(
+            "accountId" to email.accountId, "ids" to listOf(email.id), "properties" to listOf("id", "textBody", "htmlBody", "bodyValues"),
+            "fetchTextBodyValues" to true, "fetchHTMLBodyValues" to true, "maxBodyValueBytes" to 262_144,
+        ), "b"))), "b")
+        val e = g.objects("list").firstOrNull() ?: return
+        val text = body(e, "textBody") ?: ""
+        val html = body(e, "htmlBody")
+        dao.setBody(email.id, text, if (html == text) null else html)
+    }
+
+    // Changes
+
+    private suspend fun changes(account: String) {
+        val s = currentSession()
+        // Mailboxes: few, so fetch them all when anything changed.
+        val mstate = dao.state("mailbox:$account")
+        val mc = client.result(client.call(s, listOf(Invocation("Mailbox/changes",
+            args("accountId" to account, "sinceState" to mstate), "c"))), "c")
+        if (mc.str("newState") != mstate) {
+            val mailboxes = client.result(client.call(s, listOf(Invocation("Mailbox/get", args("accountId" to account), "m"))), "m")
+            db.withTransaction {
+                dao.deleteMailboxes(account)
+                dao.upsertMailboxes(mailboxes.objects("list").map { mailbox(it, account) })
+                dao.setState("mailbox:$account", mailboxes.str("state"))
+            }
+        }
+        var since = dao.state("email:$account")
+        while (since != null) {
+            val answers = client.call(s, listOf(
+                Invocation("Email/changes", args("accountId" to account, "sinceState" to since, "maxChanges" to 500), "c"),
+                Invocation("Email/get", args("accountId" to account, "properties" to SUMMARY_PROPS,
+                    "#ids" to ref("c", "Email/changes", "/created")), "n"),
+                Invocation("Email/get", args("accountId" to account, "properties" to SUMMARY_PROPS,
+                    "#ids" to ref("c", "Email/changes", "/updated")), "u"),
+            ))
+            val c = try {
+                client.result(answers, "c")
+            } catch (e: JmapError) {
+                if (e.type != "cannotCalculateChanges") throw e
+                resync(account)
+                return
+            }
+            val created = client.result(answers, "n").objects("list").map { email(it, account) }
+            val updated = client.result(answers, "u").objects("list").map { email(it, account) }
+            val destroyed = c.list("destroyed").mapNotNull { (it as? JsonPrimitive)?.content }
+            db.withTransaction {
+                dao.save(created + updated)
+                dao.deleteEmails(destroyed)
+                dao.setState("email:$account", c.str("newState"))
+            }
+            since = if (c.bool("hasMoreChanges") == true) c.str("newState") else null
+        }
+        fetchBodies(account)
+    }
+
+    /** Starts an account over: the server cannot tell what changed. */
+    private suspend fun resync(account: String) {
+        db.withTransaction {
+            dao.unlinkAccount(account)
+            dao.deleteAccountEmails(account)
+            dao.setState("email:$account", null)
+            dao.setState("backfilled:$account", null)
+        }
+        firstSync(account)
+    }
+
+    // Actions
+
+    /** Marks read or unread, on the server and then here. */
+    suspend fun setUnread(email: Email, unread: Boolean) {
+        update(email, mapOf("keywords/\$seen" to if (unread) null else true))
+        dao.setUnread(email.id, unread)
+    }
+
+    suspend fun setFlagged(email: Email, flagged: Boolean) {
+        update(email, mapOf("keywords/\$flagged" to if (flagged) true else null))
+        dao.setFlagged(email.id, flagged)
+    }
+
+    /** Moves to Trash (or deletes for good when already there). */
+    suspend fun trash(email: Email) {
+        val s = currentSession()
+        val trash = dao.roleId(email.accountId, "trash")
+        val move = trash != null && trash !in email.mailboxIds
+        val a = if (move) {
+            args("accountId" to email.accountId, "update" to mapOf(email.id to mapOf("mailboxIds" to mapOf(trash to true))))
+        } else {
+            args("accountId" to email.accountId, "destroy" to listOf(email.id))
+        }
+        checkSet(client.result(client.call(s, listOf(Invocation("Email/set", a, "s"))), "s"), email.id)
+        db.withTransaction {
+            if (move) dao.save(listOf(email.copy(mailboxIds = listOf(trash!!)))) else dao.deleteEmails(listOf(email.id))
+        }
+    }
+
+    private suspend fun update(email: Email, patch: Map<String, Any?>) {
+        val s = currentSession()
+        val r = client.result(client.call(s, listOf(Invocation("Email/set",
+            args("accountId" to email.accountId, "update" to mapOf(email.id to patch)), "s"))), "s")
+        checkSet(r, email.id)
+    }
+
+    // Outbox
+
+    /**
+     * Sends what is waiting in the outbox. Safe to call at any time and again
+     * after a failure: a message whose send went through although the answer
+     * was lost is found by its Message-ID and not sent twice. Returns how many were sent.
+     */
+    suspend fun flushOutbox(): Int = withContext(Dispatchers.Default) {
+        var sent = 0
+        for (item in dao.outbox()) {
+            try {
+                send(item)
+                dao.sent(item.id)
+                sent++
+            } catch (e: JmapError) {
+                // The server refused this message: keep it, with the reason, and go on with the others.
+                dao.failed(item.id, e.message)
+            }
+            // Network and auth errors end the flush; the caller retries when the network returns.
+        }
+        if (sent > 0) runCatching { sync() }
+        sent
+    }
+
+    suspend fun enqueue(account: String, to: List<Address>, cc: List<Address>, subject: String, body: String, inReplyTo: String?): OutboxItem {
+        val item = OutboxItem(java.util.UUID.randomUUID().toString(), account, to, cc, subject, body, inReplyTo, System.currentTimeMillis())
+        dao.enqueue(item)
+        return item
+    }
+
+    private suspend fun send(item: OutboxItem) {
+        val s = currentSession()
+        val account = item.accountId
+        val identity = dao.state("identity:$account") ?: throw JmapError("forbidden", "This mailbox cannot send.")
+        val drafts = dao.roleId(account, "drafts") ?: throw JmapError("notFound", "The mailbox has no Drafts folder.")
+        val sentBox = dao.roleId(account, "sent")
+
+        // Did an earlier try get through?
+        val found = client.result(client.call(s, listOf(
+            Invocation("Email/query", args("accountId" to account,
+                "filter" to mapOf("header" to listOf("Message-ID", item.messageId))), "q"),
+            Invocation("Email/get", args("accountId" to account, "properties" to listOf("id", "mailboxIds", "keywords"),
+                "#ids" to ref("q", "Email/query", "/ids")), "g"),
+        )), "g").objects("list")
+        if (found.any { it.obj("keywords")?.bool("\$draft") != true }) return // already sent
+
+        val onSuccess = buildMap<String, Any?> {
+            put("keywords/\$draft", null)
+            put("mailboxIds/$drafts", null)
+            if (sentBox != null) put("mailboxIds/$sentBox", true)
+        }
+        val calls = mutableListOf<Invocation>()
+        val draft = found.firstOrNull()?.str("id")
+        val emailRef = draft ?: "#e" // a draft created before, never submitted
+        if (draft == null) {
+            val addresses = ListSerializer(Address.serializer())
+            val email = buildMap<String, Any?> {
+                put("mailboxIds", mapOf(drafts to true))
+                put("keywords", mapOf("\$draft" to true, "\$seen" to true))
+                put("from", listOf(mapOf("email" to (dao.state("identityEmail:$account") ?: ""), "name" to (dao.state("identityName:$account") ?: ""))))
+                put("to", plainJson.encodeToJsonElement(addresses, item.to))
+                if (item.cc.isNotEmpty()) put("cc", plainJson.encodeToJsonElement(addresses, item.cc))
+                put("subject", item.subject)
+                put("messageId", listOf(item.messageId))
+                put("bodyStructure", mapOf("type" to "text/plain", "partId" to "1"))
+                put("bodyValues", mapOf("1" to mapOf("value" to item.body)))
+                if (item.inReplyTo != null) {
+                    put("inReplyTo", listOf(item.inReplyTo))
+                    put("references", listOf(item.inReplyTo))
+                }
+            }
+            calls += Invocation("Email/set", args("accountId" to account, "create" to mapOf("e" to email)), "c")
+        }
+        calls += Invocation("EmailSubmission/set", args(
+            "accountId" to account,
+            "create" to mapOf("s" to mapOf("identityId" to identity, "emailId" to emailRef)),
+            "onSuccessUpdateEmail" to mapOf("#s" to onSuccess),
+        ), "s")
+        val answers = client.call(s, calls)
+        if (draft == null) checkSet(client.result(answers, "c"), "e")
+        checkSet(client.result(answers, "s"), "s")
+    }
+
+    // Decoding
+
+    private fun checkSet(r: JsonObject, id: String) {
+        for (key in listOf("notUpdated", "notDestroyed", "notCreated")) {
+            val e = r.obj(key)?.obj(id) ?: continue
+            throw JmapError(e.str("type") ?: "serverFail", e.str("description"))
+        }
+    }
+
+    private fun mailbox(m: JsonObject, account: String) = Mailbox(
+        id = m.str("id") ?: "", accountId = account, name = m.str("name") ?: "", role = m.str("role"),
+        parentId = m.str("parentId"), sortOrder = m.int("sortOrder") ?: 0,
+        totalEmails = m.int("totalEmails") ?: 0, unreadEmails = m.int("unreadEmails") ?: 0,
+    )
+
+    private fun addresses(e: JsonObject, key: String) =
+        e.objects(key).mapNotNull { a -> a.str("email")?.let { Address(a.str("name"), it) } }
+
+    private fun email(e: JsonObject, account: String): Email {
+        val id = e.str("id")
+        val received = e.str("receivedAt")?.let(::parseDate)
+        if (id == null || received == null) throw JmapError("invalidResponse", "An email without id or date")
+        val keywords = e.obj("keywords")
+        val from = addresses(e, "from").firstOrNull()
+        return Email(
+            id = id, accountId = account, threadId = e.str("threadId") ?: id, receivedAt = received,
+            fromName = from?.name, fromEmail = from?.email, to = addresses(e, "to"), cc = addresses(e, "cc"),
+            subject = e.str("subject") ?: "", preview = e.str("preview") ?: "", hasAttachment = e.bool("hasAttachment") ?: false,
+            isUnread = keywords?.bool("\$seen") != true, isFlagged = keywords?.bool("\$flagged") == true,
+            mailboxIds = e.obj("mailboxIds")?.keys?.sorted() ?: emptyList(),
+        )
+    }
+
+    private fun body(e: JsonObject, key: String): String? {
+        val parts = e.objects(key)
+        if (parts.isEmpty()) return null
+        val values = parts.mapNotNull { p -> p.str("partId")?.let { e.obj("bodyValues")?.obj(it)?.str("value") } }
+        return values.takeIf { it.isNotEmpty() }?.joinToString("\n")
+    }
+}

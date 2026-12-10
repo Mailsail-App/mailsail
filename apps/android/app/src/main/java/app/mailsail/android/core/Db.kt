@@ -1,0 +1,246 @@
+package app.mailsail.android.core
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverter
+import androidx.room.TypeConverters
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import java.io.File
+
+@Entity(tableName = "mailbox", indices = [Index("accountId")])
+data class Mailbox(
+    @PrimaryKey val id: String,
+    val accountId: String,
+    val name: String,
+    val role: String?,
+    val parentId: String?,
+    val sortOrder: Int,
+    val totalEmails: Int,
+    val unreadEmails: Int,
+)
+
+@Serializable
+data class Address(val name: String? = null, val email: String) {
+    val display get() = name?.takeIf { it.isNotEmpty() } ?: email
+}
+
+@Entity(tableName = "email", indices = [Index("receivedAt"), Index("accountId")])
+data class Email(
+    @PrimaryKey val id: String,
+    val accountId: String,
+    val threadId: String,
+    /** Milliseconds since 1970. */
+    val receivedAt: Long,
+    val fromName: String?,
+    val fromEmail: String?,
+    val to: List<Address>,
+    val cc: List<Address>,
+    val subject: String,
+    val preview: String,
+    val hasAttachment: Boolean,
+    val isUnread: Boolean,
+    val isFlagged: Boolean,
+    val mailboxIds: List<String>,
+    /** Filled in the background for the last 30 days, so mail reads offline. */
+    val bodyText: String? = null,
+    val bodyHtml: String? = null,
+) {
+    val from get() = fromEmail?.let { Address(fromName, it) }
+}
+
+@Entity(tableName = "emailMailbox", primaryKeys = ["mailboxId", "emailId"], indices = [Index("emailId")])
+data class EmailMailbox(val emailId: String, val mailboxId: String)
+
+/** A message written in the app, waiting to be sent. */
+@Entity(tableName = "outbox")
+data class OutboxItem(
+    @PrimaryKey val id: String,
+    val accountId: String,
+    val to: List<Address>,
+    val cc: List<Address>,
+    val subject: String,
+    val body: String,
+    val inReplyTo: String?,
+    val createdAt: Long,
+    val attempts: Int = 0,
+    val lastError: String? = null,
+) {
+    /** The Message-ID it is sent with: lets a retry find a send that went through although the answer was lost. */
+    val messageId get() = "$id@app.mailsail"
+}
+
+@Entity(tableName = "syncState")
+data class SyncState(@PrimaryKey val key: String, val value: String)
+
+private val addressList = ListSerializer(Address.serializer())
+private val stringList = ListSerializer(String.serializer())
+
+class Converters {
+    @TypeConverter fun fromAddresses(v: List<Address>): String = plainJson.encodeToString(addressList, v)
+    @TypeConverter fun toAddresses(v: String): List<Address> = plainJson.decodeFromString(addressList, v)
+    @TypeConverter fun fromStrings(v: List<String>): String = plainJson.encodeToString(stringList, v)
+    @TypeConverter fun toStrings(v: String): List<String> = plainJson.decodeFromString(stringList, v)
+}
+
+data class Bodies(val id: String, val bodyText: String?, val bodyHtml: String?)
+
+@Dao
+interface MailDao {
+    @Query("SELECT * FROM mailbox ORDER BY accountId, sortOrder, name")
+    fun mailboxes(): Flow<List<Mailbox>>
+
+    @Query("SELECT * FROM mailbox WHERE id = :id")
+    suspend fun mailbox(id: String): Mailbox?
+
+    @Query("SELECT id FROM mailbox WHERE accountId = :account AND role = :role LIMIT 1")
+    suspend fun roleId(account: String, role: String): String?
+
+    @Upsert
+    suspend fun upsertMailboxes(m: List<Mailbox>)
+
+    @Query("DELETE FROM mailbox WHERE accountId = :account")
+    suspend fun deleteMailboxes(account: String)
+
+    @Query(
+        """SELECT email.* FROM email JOIN emailMailbox ON emailMailbox.emailId = email.id
+           WHERE emailMailbox.mailboxId = :mailbox ORDER BY email.receivedAt DESC LIMIT :limit""",
+    )
+    fun emails(mailbox: String, limit: Int): Flow<List<Email>>
+
+    @Query("SELECT * FROM email WHERE id = :id")
+    fun email(id: String): Flow<Email?>
+
+    @Query("SELECT * FROM email WHERE id = :id")
+    suspend fun emailNow(id: String): Email?
+
+    @Query("SELECT id, bodyText, bodyHtml FROM email WHERE id IN (:ids)")
+    suspend fun bodies(ids: List<String>): List<Bodies>
+
+    @Upsert
+    suspend fun upsertEmails(e: List<Email>)
+
+    @Query("DELETE FROM emailMailbox WHERE emailId IN (:ids)")
+    suspend fun unlink(ids: List<String>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun link(l: List<EmailMailbox>)
+
+    @Query("DELETE FROM email WHERE id IN (:ids)")
+    suspend fun deleteEmailRows(ids: List<String>)
+
+    @Query("DELETE FROM emailMailbox WHERE emailId IN (SELECT id FROM email WHERE accountId = :account)")
+    suspend fun unlinkAccount(account: String)
+
+    @Query("DELETE FROM email WHERE accountId = :account")
+    suspend fun deleteAccountEmails(account: String)
+
+    @Query(
+        """SELECT id FROM email WHERE accountId = :account AND bodyText IS NULL AND bodyHtml IS NULL
+           AND receivedAt >= :since ORDER BY receivedAt DESC LIMIT :limit""",
+    )
+    suspend fun missingBodies(account: String, since: Long, limit: Int): List<String>
+
+    @Query("UPDATE email SET bodyText = :text, bodyHtml = :html WHERE id = :id")
+    suspend fun setBody(id: String, text: String, html: String?)
+
+    @Query("UPDATE email SET isUnread = :unread WHERE id = :id")
+    suspend fun setUnread(id: String, unread: Boolean)
+
+    @Query("UPDATE email SET isFlagged = :flagged WHERE id = :id")
+    suspend fun setFlagged(id: String, flagged: Boolean)
+
+    @Query("SELECT COUNT(*) FROM email")
+    suspend fun emailCount(): Int
+
+    @Query("SELECT value FROM syncState WHERE `key` = :key")
+    suspend fun state(key: String): String?
+
+    @Upsert
+    suspend fun putState(s: SyncState)
+
+    @Query("DELETE FROM syncState WHERE `key` = :key")
+    suspend fun clearState(key: String)
+
+    @Insert
+    suspend fun enqueue(o: OutboxItem)
+
+    @Query("SELECT * FROM outbox ORDER BY createdAt")
+    suspend fun outbox(): List<OutboxItem>
+
+    @Query("SELECT COUNT(*) FROM outbox")
+    fun outboxCount(): Flow<Int>
+
+    @Query("DELETE FROM outbox WHERE id = :id")
+    suspend fun sent(id: String)
+
+    @Query("UPDATE outbox SET attempts = attempts + 1, lastError = :error WHERE id = :id")
+    suspend fun failed(id: String, error: String?)
+}
+
+@Database(entities = [Mailbox::class, Email::class, EmailMailbox::class, OutboxItem::class, SyncState::class], version = 1)
+@TypeConverters(Converters::class)
+abstract class MailDb : RoomDatabase() {
+    abstract fun mail(): MailDao
+
+    companion object {
+        init {
+            System.loadLibrary("sqlcipher")
+        }
+
+        /**
+         * The local cache: an SQLCipher database, so mail on the device is
+         * encrypted at rest with a key kept by the Keystore. The key is 32
+         * random bytes, so it is given raw (x'…'): no passphrase derivation
+         * on every open.
+         */
+        fun open(context: Context, file: File, key: ByteArray): MailDb {
+            require(key.size == 32) { "the store key is 32 bytes" }
+            val raw = "x'" + key.joinToString("") { "%02x".format(it) } + "'"
+            return Room.databaseBuilder(context, MailDb::class.java, file.path)
+                .openHelperFactory(SupportOpenHelperFactory(raw.toByteArray()))
+                .build()
+        }
+
+        fun delete(file: File) {
+            for (suffix in listOf("", "-wal", "-shm", "-journal")) File(file.path + suffix).delete()
+        }
+    }
+}
+
+suspend fun MailDao.setState(key: String, value: String?) {
+    if (value == null) clearState(key) else putState(SyncState(key, value))
+}
+
+/** Saves emails from the server, keeping bodies already downloaded. */
+suspend fun MailDao.save(emails: List<Email>) {
+    if (emails.isEmpty()) return
+    val ids = emails.map { it.id }
+    val old = ids.chunked(500).flatMap { bodies(it) }.associateBy { it.id }
+    upsertEmails(emails.map { e ->
+        val o = old[e.id]
+        if (e.bodyText == null && e.bodyHtml == null && o != null) e.copy(bodyText = o.bodyText, bodyHtml = o.bodyHtml) else e
+    })
+    ids.chunked(500).forEach { unlink(it) }
+    link(emails.flatMap { e -> e.mailboxIds.map { EmailMailbox(e.id, it) } })
+}
+
+suspend fun MailDao.deleteEmails(ids: List<String>) {
+    ids.chunked(500).forEach {
+        unlink(it)
+        deleteEmailRows(it)
+    }
+}
