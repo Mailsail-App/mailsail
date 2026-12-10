@@ -438,7 +438,9 @@ func TestTemporaryFailuresBackOffThenFail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	j := e.waitJob(res.JobID, func(j dbgen.OutboundJob) bool { return j.Attempts == 1 && j.Status == "queued" && j.NextAttemptAt != nil })
+	j := e.waitJob(res.JobID, func(j dbgen.OutboundJob) bool {
+		return j.Attempts == 1 && j.Status == "queued" && j.NextAttemptAt != nil
+	})
 	if wait := time.Until(*j.NextAttemptAt); wait < 50*time.Second || wait > 70*time.Second {
 		t.Errorf("first retry in %v, want about a minute", wait)
 	}

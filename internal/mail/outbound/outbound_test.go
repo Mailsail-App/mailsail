@@ -32,9 +32,13 @@ func TestBuildVariants(t *testing.T) {
 	base := draft{From: &mail.Address{Name: "Zoë", Address: "z@northquay.test"}, To: []*mail.Address{{Address: "a@example.org"}},
 		Subject: "Grüße", Text: "line one\nline two", MessageID: "m@northquay.test", Date: time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)}
 	for name, d := range map[string]draft{
-		"text":       base,
-		"alt":        func() draft { d := base; d.HTML = "<p>hi</p>"; return d }(),
-		"attachment": func() draft { d := base; d.Attachments = []AttachmentInput{{Filename: "a.txt", ContentType: "bad type", Content: []byte("x")}}; return d }(),
+		"text": base,
+		"alt":  func() draft { d := base; d.HTML = "<p>hi</p>"; return d }(),
+		"attachment": func() draft {
+			d := base
+			d.Attachments = []AttachmentInput{{Filename: "a.txt", ContentType: "bad type", Content: []byte("x")}}
+			return d
+		}(),
 	} {
 		raw, err := d.build()
 		if err != nil {

@@ -50,7 +50,7 @@ func TestSendAPI(t *testing.T) {
 	// see what was sent.
 	staff, _ := e.member(owner, "staff@northquay.co", "member")
 	staff.post("/mail/send", msg).wantError(403, "sender_not_allowed")
-	staff.get("/mail/messages/" + res.MessageID.String() + "/delivery").wantError(404, "not_found")
+	staff.get("/mail/messages/"+res.MessageID.String()+"/delivery").wantError(404, "not_found")
 
 	owner.do("DELETE", "/admin/suppressions/gone@example.org", nil).want(204)
 	owner.do("DELETE", "/admin/suppressions/gone@example.org", nil).wantError(404, "not_found")
