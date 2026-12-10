@@ -9,12 +9,14 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-virtual": "^3.14.32",
     "i18next": "^27.2.11",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
@@ -24,6 +26,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
@@ -32,6 +35,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
+    "jmap-jam": "^0.13.9",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",

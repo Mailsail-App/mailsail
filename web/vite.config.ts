@@ -15,10 +15,11 @@ export default defineConfig({
   },
   server: {
     proxy: Object.fromEntries(
-      ["/api", "/healthz", "/readyz", "/.well-known"].map((path) => [path, backend]),
+      ["/api", "/jmap", "/healthz", "/readyz", "/.well-known"].map((path) => [path, backend]),
     ),
   },
   test: {
     environment: "node",
+    include: ["src/**/*.test.{ts,tsx}"],
   },
 });

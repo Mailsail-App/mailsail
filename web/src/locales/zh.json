@@ -3,7 +3,11 @@
     "name": "Mailsail",
     "tagline": "用你自己的域名，开源的邮件、日历、通讯录和文件。"
   },
-  "language": { "label": "语言", "en": "English", "zh": "中文" },
+  "language": {
+    "label": "语言",
+    "en": "English",
+    "zh": "中文"
+  },
   "common": {
     "loading": "加载中…",
     "retry": "重试",
@@ -20,13 +24,17 @@
     "copied": "已复制",
     "on": "已开启",
     "off": "未开启",
-    "save": "保存"
+    "save": "保存",
+    "close": "关闭",
+    "edit": "编辑"
   },
   "nav": {
     "apps": "应用",
     "admin": "管理",
     "signOut": "退出登录",
-    "account": "账号安全（{{email}}）"
+    "account": "账号安全（{{email}}）",
+    "mail": "邮件",
+    "settings": "设置"
   },
   "roles": {
     "owner": "所有者",
@@ -83,7 +91,10 @@
     "twoStep": "两步验证",
     "added": "添加时间",
     "you": "你",
-    "statuses": { "active": "正常", "suspended": "已停用" },
+    "statuses": {
+      "active": "正常",
+      "suspended": "已停用"
+    },
     "suspend": "停用",
     "activate": "恢复",
     "emailHint": "对方登录时使用的地址。",
@@ -103,7 +114,11 @@
     "allGood": "全部记录正确",
     "checkedAt": "检测于 {{when}}",
     "checkAgain": "重新检测",
-    "statuses": { "pending": "等待 DNS 生效", "active": "已激活", "failing": "异常" },
+    "statuses": {
+      "pending": "等待 DNS 生效",
+      "active": "已激活",
+      "failing": "异常"
+    },
     "ready": "就绪",
     "notReady": "未就绪",
     "stats": {
@@ -117,9 +132,24 @@
     },
     "records": "DNS 记录",
     "recordsHint": "请在你的 DNS 服务商处按下列内容原样添加。",
-    "columns": { "status": "状态", "type": "类型", "host": "主机记录", "expected": "期望值" },
-    "recordTypes": { "mx": "MX", "spf": "SPF", "dkim": "DKIM", "dmarc": "DMARC" },
-    "recordStatuses": { "pass": "通过", "missing": "缺失", "mismatch": "不匹配", "error": "无法检测" },
+    "columns": {
+      "status": "状态",
+      "type": "类型",
+      "host": "主机记录",
+      "expected": "期望值"
+    },
+    "recordTypes": {
+      "mx": "MX",
+      "spf": "SPF",
+      "dkim": "DKIM",
+      "dmarc": "DMARC"
+    },
+    "recordStatuses": {
+      "pass": "通过",
+      "missing": "缺失",
+      "mismatch": "不匹配",
+      "error": "无法检测"
+    },
     "optional": "建议配置",
     "copyValue": "复制 {{type}} 的值",
     "notes": {
@@ -149,7 +179,10 @@
     "address": "地址",
     "domain": "域名",
     "type": "类型",
-    "types": { "personal": "个人邮箱", "shared": "共享邮箱" },
+    "types": {
+      "personal": "个人邮箱",
+      "shared": "共享邮箱"
+    },
     "typeHints": {
       "personal": "属于某一个人。",
       "shared": "团队地址，例如 support@，可授权多人访问。"
@@ -162,7 +195,11 @@
     "addPerson": "添加成员…",
     "permission": "权限",
     "permissionOf": "{{email}} 的权限",
-    "permissions": { "owner": "所有者", "write": "可读可发", "read": "只读" },
+    "permissions": {
+      "owner": "所有者",
+      "write": "可读可发",
+      "read": "只读"
+    },
     "aliases": "别名",
     "noAliases": "没有别名。",
     "aliasName": "别名",
@@ -368,6 +405,21 @@
       "add": "创建 App 密码",
       "createdTitle": "你的新 App 密码",
       "createdBody": "请立即复制并粘贴到对应的应用中。出于安全考虑，它不会再次显示。"
+    },
+    "apiKeys": {
+      "title": "API 密钥",
+      "description": "供 JMAP 邮件应用和脚本使用，以 Authorization: Bearer 方式发送；JMAP 地址是 {{url}}。",
+      "empty": "还没有 API 密钥。",
+      "name": "名称",
+      "namePlaceholder": "例如：备份脚本",
+      "scope": "权限",
+      "add": "创建密钥",
+      "scopes": {
+        "mail": "读取和发送",
+        "read": "只读"
+      },
+      "createdTitle": "新的 API 密钥",
+      "createdBody": "请立即复制：它只显示这一次。任何拿到这个密钥的人都能使用你的邮件。"
     }
   },
   "errors": {
@@ -445,6 +497,223 @@
     "daily_send_limit_reached": "本工作区已达到每日发信限额，请在 UTC 零点后再试。",
     "message_too_large": "邮件太大。包括附件在内上限为 25 MB。",
     "subject_too_long": "主题太长。",
-    "invalid_in_reply_to": "你回复的邮件已不存在。"
+    "invalid_in_reply_to": "你回复的邮件已不存在。",
+    "invalid_rule_actions": "请检查规则的操作。",
+    "invalid_rule_conditions": "一条规则需要 1 到 20 个条件。",
+    "invalid_rule_name": "规则名称最多 100 个字符。",
+    "too_many_rules": "一个邮箱最多 200 条规则。",
+    "invalid_scope": "请选择密钥的权限。",
+    "invalid_theme": "请选择主题。",
+    "invalid_time_zone": "这不是有效的时区。",
+    "invalid_undo_send": "请选择发送前的等待时间。"
+  },
+  "mail": {
+    "folders": "文件夹",
+    "mailboxes": "邮箱",
+    "shared": "共享",
+    "starred": "已加星标",
+    "messages": "邮件",
+    "roles": {
+      "inbox": "收件箱",
+      "drafts": "草稿",
+      "sent": "已发送",
+      "archive": "归档",
+      "junk": "垃圾邮件",
+      "trash": "已删除"
+    },
+    "search": "搜索邮件",
+    "searchPlaceholder": "from:ana has:attachment",
+    "searchResults": "搜索结果",
+    "clearSearch": "清除搜索",
+    "noResults": "没有符合条件的邮件。",
+    "empty": "这里什么也没有。",
+    "selectMessage": "选择一封邮件来阅读。",
+    "unreadCount_one": "{{count, number}} 封未读",
+    "unreadCount_other": "{{count, number}} 封未读",
+    "unreadOnly": "只看未读",
+    "unread": "未读",
+    "loadFailed": "邮件加载失败，请稍后重试。",
+    "actionFailed": "操作没有成功，请重试。",
+    "noSubject": "（无主题）",
+    "unknownSender": "（未知发件人）",
+    "noRecipients": "（无收件人）",
+    "draft": "草稿",
+    "toList": "发给 {{names}}",
+    "bccList": "密送 {{names}}",
+    "attachment": "附件",
+    "body": "邮件正文",
+    "messageFrom": "来自 {{name}} 的邮件",
+    "editDraft": "编辑草稿",
+    "inConversation_one": "此会话共 {{count}} 封邮件",
+    "inConversation_other": "此会话共 {{count}} 封邮件",
+    "imagesBlocked": "为保护隐私，已阻止加载远程图片。",
+    "loadImages": "加载图片",
+    "confirmDeleteForever": "要永久删除这个会话吗？删除后无法恢复。",
+    "quoteHeader": "{{name}} 于 {{date}} 写道：",
+    "noMailbox": {
+      "title": "还没有邮箱",
+      "body": "请联系工作区管理员为你创建邮箱，或与你共享一个邮箱。"
+    },
+    "actions": {
+      "back": "返回列表",
+      "archive": "归档",
+      "trash": "移到已删除",
+      "deleteForever": "永久删除",
+      "junk": "举报垃圾邮件",
+      "notJunk": "不是垃圾邮件",
+      "star": "加星标",
+      "unstar": "取消星标",
+      "markUnread": "标为未读",
+      "reply": "回复",
+      "replyAll": "全部回复",
+      "forward": "转发"
+    },
+    "folder": {
+      "new": "新建文件夹",
+      "newTitle": "新建文件夹",
+      "editTitle": "编辑文件夹",
+      "edit": "编辑 {{name}}",
+      "name": "名称",
+      "parent": "放在",
+      "noParent": "（顶层）",
+      "confirmDelete": "要删除文件夹 {{name}} 吗？请先把里面的邮件移走。",
+      "errors": {
+        "failed": "文件夹保存失败。",
+        "invalidProperties": "请检查名称和位置。",
+        "mailboxHasChild": "请先删除或移走其中的子文件夹。",
+        "mailboxHasEmail": "文件夹里还有邮件，请先移走。",
+        "forbidden": "标准文件夹不能修改。"
+      }
+    },
+    "compose": {
+      "new": "写邮件",
+      "title": "新邮件",
+      "from": "发件人",
+      "to": "收件人",
+      "cc": "抄送",
+      "bcc": "密送",
+      "ccBcc": "抄送 密送",
+      "subject": "主题",
+      "body": "正文",
+      "send": "发送",
+      "attach": "添加附件",
+      "discard": "放弃草稿",
+      "saved": "草稿已于 {{time}} 保存",
+      "uploading": "正在上传…",
+      "removeAttachment": "移除 {{name}}",
+      "undoHint_one": "发送后 {{count}} 秒内可撤回",
+      "undoHint_other": "发送后 {{count}} 秒内可撤回",
+      "invalidAddress": "{{address}} 不是有效的邮箱地址。",
+      "noRecipients": "请至少添加一位收件人。",
+      "sendFailed": "邮件发送失败。",
+      "tooLarge": "{{name}} 太大，无法作为附件。",
+      "uploadFailed": "{{name}} 上传失败。"
+    },
+    "undo": {
+      "sending_one": "{{count}} 秒后发送…",
+      "sending_other": "{{count}} 秒后发送…",
+      "sent": "邮件已发送。",
+      "undo": "撤回",
+      "tooLate": "来不及了：邮件已经发出。",
+      "failed": "撤回失败。"
+    },
+    "errors": {
+      "forbiddenFrom": "你不能使用这个地址发信。",
+      "forbiddenToSend": "你不能从这个邮箱发信。",
+      "overQuota": "今天的发信额度已用完。",
+      "noRecipients": "请至少添加一位收件人。",
+      "invalidEmail": "邮件格式无效。",
+      "accountReadOnly": "你对这个邮箱只有只读权限。"
+    }
+  },
+  "settings": {
+    "title": "设置",
+    "description": "按你的习惯调整邮件的外观和用法。",
+    "mailbox": "邮箱",
+    "saved": "已保存。",
+    "general": {
+      "title": "通用",
+      "description": "你的个人偏好，在所有设备上生效。",
+      "theme": "主题",
+      "themes": {
+        "system": "跟随系统",
+        "light": "浅色",
+        "dark": "深色"
+      },
+      "timeZone": "时区",
+      "browserZone": "当前浏览器（{{zone}}）",
+      "undoSend": "撤回发送",
+      "undoSendHint": "邮件会先等待这段时间，期间可以撤回。",
+      "undoOff": "关闭",
+      "seconds_one": "{{count}} 秒",
+      "seconds_other": "{{count}} 秒",
+      "conversationView": "按会话归组回复",
+      "shortcuts": "键盘快捷键",
+      "shortcutsHint": "j/k 下一封和上一封，e 归档，# 删除，s 星标，r 回复，a 全部回复，f 转发，c 写邮件，/ 搜索。"
+    },
+    "autoReply": {
+      "title": "自动回复",
+      "description": "你不在时自动回复来信。每位发件人每四天最多收到一次。",
+      "enabled": "发送自动回复",
+      "from": "开始日期",
+      "to": "结束日期（可选）",
+      "subject": "主题",
+      "subjectPlaceholder": "Auto: （原邮件主题）",
+      "message": "回复内容",
+      "note": "邮件列表、自动邮件和退信永远不会收到自动回复。",
+      "failed": "自动回复保存失败。"
+    },
+    "rules": {
+      "title": "规则",
+      "description": "新邮件到达时自动整理。规则按顺序执行，不处理垃圾邮件。",
+      "empty": "还没有规则。",
+      "add": "添加规则",
+      "newTitle": "新建规则",
+      "editTitle": "编辑规则",
+      "name": "名称",
+      "off": "已停用",
+      "matchLabel": "需要满足哪些条件",
+      "matchAll": "满足以下全部条件时",
+      "matchAny": "满足以下任一条件时",
+      "field": "字段",
+      "op": "判断",
+      "value": "值",
+      "action": "操作",
+      "folder": "文件夹",
+      "keyword": "标签",
+      "addCondition": "添加条件",
+      "addAction": "添加操作",
+      "then": "然后",
+      "enabled": "启用规则",
+      "stop": "到此为止：跳过下面的规则",
+      "and": "且",
+      "or": "或",
+      "summary": "{{field}}{{op}}“{{value}}”",
+      "moveTo": "移到 {{folder}}",
+      "label": "添加标签“{{keyword}}”",
+      "up": "上移 {{name}}",
+      "down": "下移 {{name}}",
+      "fields": {
+        "from": "发件人",
+        "to": "收件人或抄送",
+        "subject": "主题",
+        "body": "正文",
+        "list_id": "邮件列表",
+        "has_attachment": "带附件"
+      },
+      "ops": {
+        "contains": "包含",
+        "not_contains": "不包含",
+        "equals": "等于",
+        "starts_with": "开头是",
+        "ends_with": "结尾是"
+      },
+      "actions": {
+        "move": "移到文件夹",
+        "mark_read": "标为已读",
+        "star": "加星标",
+        "keyword": "添加标签"
+      }
+    }
   }
 }

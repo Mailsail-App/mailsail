@@ -215,8 +215,17 @@ all), `subject`, `text` and/or `html`, optional `attachments`
 (`filename`, `content_type`, base64 `content`) and `in_reply_to` (a message
 ID, to keep the thread). The message is saved in **Sent** and queued; `GET
 /api/v1/mail/messages/{id}/delivery` shows its progress per recipient. The
-API authenticates with the web session for now; API keys arrive with a
-later milestone. [testing-m3.md](testing-m3.md) shows a curl example.
+API authenticates with the web session; scripts and mail apps use
+[JMAP](jmap.md) with an API key or app password instead.
+[testing-m3.md](testing-m3.md) shows a curl example.
+
+## Mail apps (JMAP)
+
+Mailsail serves JMAP at `/.well-known/jmap`, the standard discovery path.
+If a reverse proxy sits in front, pass `/jmap/` and `/.well-known/jmap`
+through, with no response buffering for `/jmap/eventsource` and with
+WebSocket upgrades allowed for `/jmap/ws`, or push updates arrive late.
+See [jmap.md](jmap.md) for clients and API keys.
 
 ## Blobs in S3 / MinIO
 

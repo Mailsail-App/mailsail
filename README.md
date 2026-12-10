@@ -28,6 +28,7 @@ Requirements: Go (version in `go.mod`), Node 24 + pnpm, Docker.
 ```bash
 make test              # unit tests
 make test-integration  # + integration tests (PostgreSQL and MinIO via testcontainers)
+make e2e               # Playwright: the web client and a JMAP library against a full server
 make cover             # all tests with coverage thresholds
 make lint vuln         # vet, staticcheck, eslint, tsc, govulncheck, pnpm audit
 make build             # binary with embedded frontend -> bin/mailsail
@@ -51,13 +52,14 @@ pnpm --dir web dev
 | `pushrelay/` | Official push relay (M6) |
 | `deploy/` | Docker Compose files |
 | `docs/` | User and operator documentation |
-| `test/e2e/` | End-to-end tests (from M4) |
+| `web/e2e/` | End-to-end tests (Playwright), run against `TestE2EServer` |
 
 ## Documentation
 
 - [Self-hosting guide](docs/self-hosting.md)
 - [Configuration reference](docs/configuration.md)
 - [Troubleshooting](docs/troubleshooting.md)
+- [JMAP for mail apps and scripts](docs/jmap.md)
 
 ## License
 

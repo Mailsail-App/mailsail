@@ -21,6 +21,8 @@ type testRelay struct {
 	n    int
 	// got holds every message received, in order.
 	got []relayed
+	// onMessage, when set, is called with each message after it is stored.
+	onMessage func(relayed)
 }
 
 // relayed is one message a relay received.
@@ -78,8 +80,13 @@ func (s *relaySession) Data(r io.Reader) error {
 	}
 	s.r.mu.Lock()
 	s.r.n++
-	s.r.got = append(s.r.got, relayed{From: s.from, To: s.to, Raw: raw})
+	m := relayed{From: s.from, To: s.to, Raw: raw}
+	s.r.got = append(s.r.got, m)
+	hook := s.r.onMessage
 	s.r.mu.Unlock()
+	if hook != nil {
+		hook(m)
+	}
 	return nil
 }
 func (s *relaySession) Reset()        { s.from, s.to = "", nil }

@@ -172,3 +172,37 @@ func ids(v any) []string {
 	}
 	return out
 }
+
+// seedBulk fills a mailbox's inbox with n messages in n threads straight in
+// SQL, sharing the raw message of one real delivery, newest first.
+func (e *env) seedBulk(address string, n int) {
+	e.t.Helper()
+	ctx := context.Background()
+	e.deliver("From: Seed <seed@example.org>\r\nTo: "+address+"\r\nSubject: seed\r\n\r\nseed\r\n", address)
+	_, err := e.store.Pool().Exec(ctx, `
+		WITH box AS (
+			SELECT b.id AS mailbox_id, b.tenant_id, f.id AS folder_id, m.raw_blob_id
+			FROM mailboxes b JOIN folders f ON f.mailbox_id = b.id AND f.role = 'inbox'
+			JOIN messages m ON m.mailbox_id = b.id
+			WHERE b.address = $1 LIMIT 1
+		), rows AS (
+			SELECT g, gen_random_uuid() AS thread_id, now() - make_interval(mins => g) AS at FROM generate_series(1, $2::int) g
+		), th AS (
+			INSERT INTO threads (id, tenant_id, mailbox_id, subject_norm, last_message_at)
+			SELECT r.thread_id, box.tenant_id, box.mailbox_id, 'bulk message ' || r.g, r.at FROM rows r, box
+		)
+		INSERT INTO messages (id, tenant_id, mailbox_id, folder_id, thread_id, message_id_hdr, from_addr, from_name, to_addrs,
+			subject, preview, size, keywords, received_at, sent_at, raw_blob_id, search_tsv)
+		SELECT gen_random_uuid(), box.tenant_id, box.mailbox_id, box.folder_id, r.thread_id, 'bulk-' || r.g || '@example.org',
+			'sender' || (r.g % 500) || '@example.org', 'Sender ' || (r.g % 500), jsonb_build_array(jsonb_build_object('email', $1::text)),
+			'Bulk message ' || r.g, 'Preview of bulk message number ' || r.g, 1000,
+			CASE WHEN r.g % 3 = 0 THEN '{}'::text[] ELSE '{$seen}'::text[] END, r.at, r.at, box.raw_blob_id,
+			to_tsvector('simple', 'Bulk message ' || r.g)
+		FROM rows r, box`, address, n)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if _, err := e.store.Pool().Exec(ctx, `ANALYZE messages; ANALYZE threads`); err != nil {
+		e.t.Fatal(err)
+	}
+}

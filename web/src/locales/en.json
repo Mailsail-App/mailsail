@@ -3,7 +3,11 @@
     "name": "Mailsail",
     "tagline": "Open-source mail, calendar, contacts and files for your own domain."
   },
-  "language": { "label": "Language", "en": "English", "zh": "中文" },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "zh": "中文"
+  },
   "common": {
     "loading": "Loading…",
     "retry": "Try again",
@@ -20,13 +24,17 @@
     "copied": "Copied",
     "on": "On",
     "off": "Off",
-    "save": "Save"
+    "save": "Save",
+    "close": "Close",
+    "edit": "Edit"
   },
   "nav": {
     "apps": "Apps",
     "admin": "Admin",
     "signOut": "Sign out",
-    "account": "Account security ({{email}})"
+    "account": "Account security ({{email}})",
+    "mail": "Mail",
+    "settings": "Settings"
   },
   "roles": {
     "owner": "Owner",
@@ -83,7 +91,10 @@
     "twoStep": "Two-step",
     "added": "Added",
     "you": "You",
-    "statuses": { "active": "Active", "suspended": "Suspended" },
+    "statuses": {
+      "active": "Active",
+      "suspended": "Suspended"
+    },
     "suspend": "Suspend",
     "activate": "Reactivate",
     "emailHint": "The address they sign in with.",
@@ -104,7 +115,11 @@
     "allGood": "All records correct",
     "checkedAt": "Checked {{when}}",
     "checkAgain": "Check again",
-    "statuses": { "pending": "Waiting for DNS", "active": "Active", "failing": "Failing" },
+    "statuses": {
+      "pending": "Waiting for DNS",
+      "active": "Active",
+      "failing": "Failing"
+    },
     "ready": "Ready",
     "notReady": "Not ready",
     "stats": {
@@ -118,9 +133,24 @@
     },
     "records": "DNS records",
     "recordsHint": "Add these at your DNS provider, exactly as shown.",
-    "columns": { "status": "Status", "type": "Type", "host": "Host", "expected": "Expected value" },
-    "recordTypes": { "mx": "MX", "spf": "SPF", "dkim": "DKIM", "dmarc": "DMARC" },
-    "recordStatuses": { "pass": "Pass", "missing": "Missing", "mismatch": "Mismatch", "error": "Could not check" },
+    "columns": {
+      "status": "Status",
+      "type": "Type",
+      "host": "Host",
+      "expected": "Expected value"
+    },
+    "recordTypes": {
+      "mx": "MX",
+      "spf": "SPF",
+      "dkim": "DKIM",
+      "dmarc": "DMARC"
+    },
+    "recordStatuses": {
+      "pass": "Pass",
+      "missing": "Missing",
+      "mismatch": "Mismatch",
+      "error": "Could not check"
+    },
     "optional": "recommended",
     "copyValue": "Copy the {{type}} value",
     "notes": {
@@ -150,7 +180,10 @@
     "address": "Address",
     "domain": "Domain",
     "type": "Type",
-    "types": { "personal": "Personal", "shared": "Shared" },
+    "types": {
+      "personal": "Personal",
+      "shared": "Shared"
+    },
     "typeHints": {
       "personal": "Belongs to one person.",
       "shared": "A team address such as support@. Give several people access."
@@ -163,7 +196,11 @@
     "addPerson": "Add a person…",
     "permission": "Permission",
     "permissionOf": "Permission of {{email}}",
-    "permissions": { "owner": "Owner", "write": "Read and send", "read": "Read only" },
+    "permissions": {
+      "owner": "Owner",
+      "write": "Read and send",
+      "read": "Read only"
+    },
     "aliases": "Aliases",
     "noAliases": "No aliases.",
     "aliasName": "Alias name",
@@ -369,6 +406,21 @@
       "add": "Create app password",
       "createdTitle": "Your new app password",
       "createdBody": "Copy it now and paste it into the app. For your security it will not be shown again."
+    },
+    "apiKeys": {
+      "title": "API keys",
+      "description": "For JMAP mail apps and scripts. They send the key as Authorization: Bearer; the JMAP address is {{url}}.",
+      "empty": "No API keys.",
+      "name": "Name",
+      "namePlaceholder": "e.g. Backup script",
+      "scope": "Access",
+      "add": "Create key",
+      "scopes": {
+        "mail": "Read and send",
+        "read": "Read only"
+      },
+      "createdTitle": "Your new API key",
+      "createdBody": "Copy it now: it is shown only once. Anyone with this key can use your mail."
     }
   },
   "errors": {
@@ -446,6 +498,223 @@
     "daily_send_limit_reached": "The workspace has reached its daily sending limit. Try again after midnight UTC.",
     "message_too_large": "The message is too large. The limit is 25 MB including attachments.",
     "subject_too_long": "The subject is too long.",
-    "invalid_in_reply_to": "The message you are replying to no longer exists."
+    "invalid_in_reply_to": "The message you are replying to no longer exists.",
+    "invalid_rule_actions": "Check the rule's actions.",
+    "invalid_rule_conditions": "A rule needs between 1 and 20 conditions.",
+    "invalid_rule_name": "Give the rule a name of at most 100 characters.",
+    "too_many_rules": "A mailbox can have at most 200 rules.",
+    "invalid_scope": "Choose what the key may do.",
+    "invalid_theme": "Choose a theme.",
+    "invalid_time_zone": "That is not a time zone.",
+    "invalid_undo_send": "Choose how long to wait before sending."
+  },
+  "mail": {
+    "folders": "Folders",
+    "mailboxes": "Mailboxes",
+    "shared": "Shared",
+    "starred": "Starred",
+    "messages": "Messages",
+    "roles": {
+      "inbox": "Inbox",
+      "drafts": "Drafts",
+      "sent": "Sent",
+      "archive": "Archive",
+      "junk": "Spam",
+      "trash": "Trash"
+    },
+    "search": "Search mail",
+    "searchPlaceholder": "from:ana has:attachment",
+    "searchResults": "Search results",
+    "clearSearch": "Clear search",
+    "noResults": "No messages match your search.",
+    "empty": "Nothing here.",
+    "selectMessage": "Select a message to read it.",
+    "unreadCount_one": "{{count, number}} unread",
+    "unreadCount_other": "{{count, number}} unread",
+    "unreadOnly": "Unread only",
+    "unread": "Unread",
+    "loadFailed": "Mail could not be loaded. Try again in a moment.",
+    "actionFailed": "That did not work. Try again.",
+    "noSubject": "(no subject)",
+    "unknownSender": "(unknown sender)",
+    "noRecipients": "(no recipients)",
+    "draft": "Draft",
+    "toList": "to {{names}}",
+    "bccList": "bcc {{names}}",
+    "attachment": "Attachment",
+    "body": "Message body",
+    "messageFrom": "Message from {{name}}",
+    "editDraft": "Edit draft",
+    "inConversation_one": "{{count}} message in this conversation",
+    "inConversation_other": "{{count}} messages in this conversation",
+    "imagesBlocked": "Remote images are blocked to protect your privacy.",
+    "loadImages": "Load images",
+    "confirmDeleteForever": "Delete this conversation for good? This cannot be undone.",
+    "quoteHeader": "On {{date}}, {{name}} wrote:",
+    "noMailbox": {
+      "title": "No mailbox yet",
+      "body": "Ask an admin of your workspace to create a mailbox for you or share one with you."
+    },
+    "actions": {
+      "back": "Back to the list",
+      "archive": "Archive",
+      "trash": "Move to trash",
+      "deleteForever": "Delete for good",
+      "junk": "Report spam",
+      "notJunk": "Not spam",
+      "star": "Star",
+      "unstar": "Remove star",
+      "markUnread": "Mark as unread",
+      "reply": "Reply",
+      "replyAll": "Reply all",
+      "forward": "Forward"
+    },
+    "folder": {
+      "new": "New folder",
+      "newTitle": "New folder",
+      "editTitle": "Edit folder",
+      "edit": "Edit {{name}}",
+      "name": "Name",
+      "parent": "Inside",
+      "noParent": "(top level)",
+      "confirmDelete": "Delete the folder {{name}}? Its messages stay in your mailbox only if you move them first.",
+      "errors": {
+        "failed": "The folder could not be saved.",
+        "invalidProperties": "Check the name and where the folder goes.",
+        "mailboxHasChild": "Delete or move the folders inside it first.",
+        "mailboxHasEmail": "The folder still has messages. Move them out first.",
+        "forbidden": "Standard folders cannot be changed."
+      }
+    },
+    "compose": {
+      "new": "Compose",
+      "title": "New message",
+      "from": "From",
+      "to": "To",
+      "cc": "Cc",
+      "bcc": "Bcc",
+      "ccBcc": "Cc Bcc",
+      "subject": "Subject",
+      "body": "Message",
+      "send": "Send",
+      "attach": "Attach files",
+      "discard": "Discard draft",
+      "saved": "Draft saved {{time}}",
+      "uploading": "Uploading…",
+      "removeAttachment": "Remove {{name}}",
+      "undoHint_one": "You can undo for {{count}} second after sending",
+      "undoHint_other": "You can undo for {{count}} seconds after sending",
+      "invalidAddress": "{{address}} is not an email address.",
+      "noRecipients": "Add at least one recipient.",
+      "sendFailed": "The message could not be sent.",
+      "tooLarge": "{{name}} is too large to attach.",
+      "uploadFailed": "{{name}} could not be uploaded."
+    },
+    "undo": {
+      "sending_one": "Sending in {{count}} second…",
+      "sending_other": "Sending in {{count}} seconds…",
+      "sent": "Message sent.",
+      "undo": "Undo",
+      "tooLate": "Too late: the message has already gone out.",
+      "failed": "Sending could not be undone."
+    },
+    "errors": {
+      "forbiddenFrom": "You cannot send from that address.",
+      "forbiddenToSend": "You cannot send from this mailbox.",
+      "overQuota": "Today's sending limit is reached.",
+      "noRecipients": "Add at least one recipient.",
+      "invalidEmail": "The message is not valid.",
+      "accountReadOnly": "This mailbox is read-only for you."
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "How mail looks and works for you.",
+    "mailbox": "Mailbox",
+    "saved": "Saved.",
+    "general": {
+      "title": "General",
+      "description": "Your own preferences; they follow you on every device.",
+      "theme": "Theme",
+      "themes": {
+        "system": "Match the system",
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "timeZone": "Time zone",
+      "browserZone": "This browser's ({{zone}})",
+      "undoSend": "Undo send",
+      "undoSendHint": "Sent mail waits this long so you can take it back.",
+      "undoOff": "Off",
+      "seconds_one": "{{count}} second",
+      "seconds_other": "{{count}} seconds",
+      "conversationView": "Group replies into conversations",
+      "shortcuts": "Keyboard shortcuts",
+      "shortcutsHint": "j/k next and previous, e archive, # delete, s star, r reply, a reply all, f forward, c compose, / search."
+    },
+    "autoReply": {
+      "title": "Auto-reply",
+      "description": "Answers incoming mail while you are away. Each sender gets it at most once every four days.",
+      "enabled": "Send auto-replies",
+      "from": "First day",
+      "to": "Last day (optional)",
+      "subject": "Subject",
+      "subjectPlaceholder": "Auto: (the original subject)",
+      "message": "Message",
+      "note": "Mailing lists, automatic mail and bounces never get an auto-reply.",
+      "failed": "The auto-reply could not be saved."
+    },
+    "rules": {
+      "title": "Rules",
+      "description": "Sort incoming mail as it arrives. Rules run in order; spam is never touched.",
+      "empty": "No rules yet.",
+      "add": "Add a rule",
+      "newTitle": "New rule",
+      "editTitle": "Edit rule",
+      "name": "Name",
+      "off": "Off",
+      "matchLabel": "Which conditions must match",
+      "matchAll": "When all of these match",
+      "matchAny": "When any of these match",
+      "field": "Field",
+      "op": "Test",
+      "value": "Value",
+      "action": "Action",
+      "folder": "Folder",
+      "keyword": "Label",
+      "addCondition": "Add a condition",
+      "addAction": "Add an action",
+      "then": "Then",
+      "enabled": "Rule is on",
+      "stop": "Stop here: skip the rules below",
+      "and": "and",
+      "or": "or",
+      "summary": "{{field}} {{op}} “{{value}}”",
+      "moveTo": "move to {{folder}}",
+      "label": "label “{{keyword}}”",
+      "up": "Move {{name}} up",
+      "down": "Move {{name}} down",
+      "fields": {
+        "from": "From",
+        "to": "To or Cc",
+        "subject": "Subject",
+        "body": "Body",
+        "list_id": "Mailing list",
+        "has_attachment": "Has an attachment"
+      },
+      "ops": {
+        "contains": "contains",
+        "not_contains": "does not contain",
+        "equals": "is",
+        "starts_with": "starts with",
+        "ends_with": "ends with"
+      },
+      "actions": {
+        "move": "Move to folder",
+        "mark_read": "Mark as read",
+        "star": "Star",
+        "keyword": "Add a label"
+      }
+    }
   }
 }

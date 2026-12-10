@@ -1,4 +1,4 @@
-.PHONY: build web test test-integration cover lint vuln image image-size up down
+.PHONY: build web test test-integration e2e cover lint vuln image image-size up down
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
@@ -17,6 +17,11 @@ test: ## Unit tests (no Docker needed)
 
 test-integration: ## Unit + integration tests (needs Docker)
 	go test -tags integration -count=1 ./...
+
+e2e: ## Playwright suite against a full server (needs Docker)
+	pnpm --dir web build
+	pnpm --dir web exec playwright install chromium
+	pnpm --dir web e2e
 
 cover: ## All tests with coverage thresholds (needs Docker)
 	./scripts/coverage.sh

@@ -179,3 +179,29 @@ exactly as shown on the domain page. With Resend or Postmark the relay
 signs; its records must be verified on its side (the domain page shows
 what it reports). A relay that rewrites messages (footers, link tracking)
 breaks Mailsail's own signature; turn that off at the relay.
+
+## New mail only shows up after a reload
+
+The web client gets updates over `/jmap/eventsource`. A reverse proxy that
+buffers responses holds them back: turn buffering off for that path
+(nginx: `proxy_buffering off;`, or the server sends `X-Accel-Buffering: no`
+already), and raise its read timeout above 60 seconds (the stream pings
+every 60). Mail apps using `/jmap/ws` also need WebSocket upgrades passed
+through.
+
+## A JMAP app says "accountReadOnly"
+
+The account is a shared mailbox you may only read, or the app signs in
+with a **Read only** API key. Create a **Read and send** key, or ask an
+admin for write access to the mailbox.
+
+## A JMAP app has to download everything again
+
+Changes are kept for 30 days. An app that has not synced for longer gets
+`cannotCalculateChanges` and starts over; this is expected.
+
+## Remote images do not load after "Load images"
+
+Images are fetched by the server through `/jmap/image`, which only fetches
+public `http`/`https` addresses on ports 80 and 443. Images on private
+networks or other ports stay blocked on purpose.

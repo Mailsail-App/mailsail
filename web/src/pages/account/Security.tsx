@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { api, ApiError, errorText, type Credential, type User } from "../../api";
 import { passkeysSupported, registerPasskey } from "../../passkey";
 import { sessionKey } from "../../session";
-import { Alert, Button, Card, Chip, CopyButton, Modal, PageHeader, TextField, useDateFormat } from "../../ui";
+import { Alert, Button, Card, Chip, CopyButton, Modal, PageHeader, SelectField, TextField, useDateFormat } from "../../ui";
 
 function Section({ title, description, aside, children }: { title: string; description: string; aside?: ReactNode; children: ReactNode }) {
   return (
@@ -32,6 +32,7 @@ export function Security({ user, minLength }: { user: User; minLength: number })
       <TwoStep user={user} />
       <Passkeys />
       <AppPasswords />
+      <ApiKeys />
     </main>
   );
 }
@@ -174,7 +175,14 @@ function CredentialList({ items, empty, onRemove, busy }: { items: Credential[] 
       {items.map((c) => (
         <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{c.name || t("security.unnamed")}</p>
+            <p className="flex items-center gap-2 truncate text-sm font-semibold">
+              {c.name || t("security.unnamed")}
+              {c.scopes?.map((s) => (
+                <Chip key={s} tone="neutral">
+                  {t(`security.apiKeys.scopes.${s === "mail:read" ? "read" : "mail"}`)}
+                </Chip>
+              ))}
+            </p>
             <p className="text-[13px] text-text2">
               {t("security.created", { when: date(c.created_at) })} · {c.last_used_at ? t("security.lastUsed", { when: date(c.last_used_at) }) : t("security.neverUsed")}
             </p>
@@ -277,6 +285,68 @@ function AppPasswords() {
       {created && (
         <Modal title={t("security.appPasswords.createdTitle")} onClose={() => setCreated(null)}>
           <p className="text-[15px] text-text2">{t("security.appPasswords.createdBody")}</p>
+          <div className="mt-4 flex items-center gap-2">
+            <code className="min-w-0 flex-1 break-all rounded-field bg-ground px-3 py-2.5 font-mono text-sm">{created.secret}</code>
+            <CopyButton value={created.secret} />
+          </div>
+          <div className="mt-6 flex justify-end">
+            <Button onClick={() => setCreated(null)}>{t("common.done")}</Button>
+          </div>
+        </Modal>
+      )}
+    </Section>
+  );
+}
+
+function ApiKeys() {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [name, setName] = useState("");
+  const [scope, setScope] = useState("mail");
+  const [created, setCreated] = useState<(Credential & { secret: string }) | null>(null);
+  const list = useQuery({ queryKey: ["api-keys"], queryFn: () => api<Credential[]>("GET", "/account/api-keys") });
+  const refresh = () => client.invalidateQueries({ queryKey: ["api-keys"] });
+  const create = useMutation({
+    mutationFn: () => api<Credential & { secret: string }>("POST", "/account/api-keys", { name: name.trim(), scope }),
+    onSuccess: (c) => {
+      setCreated(c);
+      setName("");
+    },
+    onSettled: refresh,
+  });
+  const remove = useMutation({ mutationFn: (id: string) => api("DELETE", `/account/api-keys/${id}`), onSettled: refresh });
+
+  return (
+    <Section title={t("security.apiKeys.title")} description={t("security.apiKeys.description", { url: `${window.location.origin}/.well-known/jmap` })}>
+      <CredentialList items={list.data} empty={t("security.apiKeys.empty")} busy={remove.isPending} onRemove={(id) => remove.mutate(id)} />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate();
+        }}
+        className="mt-4 flex flex-wrap items-end gap-3"
+      >
+        <div className="min-w-[200px] flex-1">
+          <TextField label={t("security.apiKeys.name")} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("security.apiKeys.namePlaceholder")} required maxLength={100} />
+        </div>
+        <div className="w-44">
+          <SelectField label={t("security.apiKeys.scope")} value={scope} onChange={(e) => setScope(e.target.value)}>
+            <option value="mail">{t("security.apiKeys.scopes.mail")}</option>
+            <option value="mail:read">{t("security.apiKeys.scopes.read")}</option>
+          </SelectField>
+        </div>
+        <Button type="submit" busy={create.isPending} className="mb-px">
+          {t("security.apiKeys.add")}
+        </Button>
+      </form>
+      {create.isError && (
+        <div className="mt-3">
+          <Alert>{errorText(t, create.error)}</Alert>
+        </div>
+      )}
+      {created && (
+        <Modal title={t("security.apiKeys.createdTitle")} onClose={() => setCreated(null)}>
+          <p className="text-[15px] text-text2">{t("security.apiKeys.createdBody")}</p>
           <div className="mt-4 flex items-center gap-2">
             <code className="min-w-0 flex-1 break-all rounded-field bg-ground px-3 py-2.5 font-mono text-sm">{created.secret}</code>
             <CopyButton value={created.secret} />

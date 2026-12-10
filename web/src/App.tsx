@@ -2,7 +2,10 @@ import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 
 import { errorText } from "./api";
+import { ComposeProvider } from "./mail/Compose";
+import { MailHome, MailPage } from "./mail/MailPage";
 import { Security } from "./pages/account/Security";
+import { Settings } from "./pages/account/Settings";
 import { AdminLayout } from "./pages/admin/AdminLayout";
 import { AuditLog } from "./pages/admin/AuditLog";
 import { DomainDetail } from "./pages/admin/DomainDetail";
@@ -41,10 +44,15 @@ export function App() {
   if (!user) return location.pathname === "/sign-in" ? <SignIn /> : <Navigate to="/sign-in" replace />;
 
   const isAdmin = user.role !== "member";
-  const home = isAdmin ? "/admin/domains" : "/account/security";
   return (
-    <Routes>
+    <ComposeProvider>
+      <Routes>
       <Route element={<Shell session={session.data} />}>
+        <Route path="/mail" element={<MailHome />} />
+        <Route path="/mail/:accountId" element={<MailPage />} />
+        <Route path="/mail/:accountId/:folder" element={<MailPage />} />
+        <Route path="/mail/:accountId/:folder/:threadId" element={<MailPage />} />
+        <Route path="/settings" element={<Settings />} />
         <Route path="/account/security" element={<Security user={user} minLength={session.data.password_min_length} />} />
         {isAdmin && (
           <Route path="/admin" element={<AdminLayout />}>
@@ -59,8 +67,9 @@ export function App() {
             <Route path="audit-log" element={<AuditLog />} />
           </Route>
         )}
-        <Route path="*" element={<Navigate to={home} replace />} />
+        <Route path="*" element={<Navigate to="/mail" replace />} />
       </Route>
-    </Routes>
+      </Routes>
+    </ComposeProvider>
   );
 }

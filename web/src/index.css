@@ -37,3 +37,28 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+
+/* Dark theme: the tokens swap, and the few literal colours follow. Mail
+   bodies stay light inside their frame, as senders designed them. */
+.dark {
+  color-scheme: dark;
+  --color-ink: #e2e8f0;
+  --color-text2: #94a3b8;
+  --color-line: #334155;
+  --color-ground: #0b1220;
+  --color-rail: #111a2c;
+  --color-sail-tint: #172340;
+  --color-sail-soft: #1e3a8a;
+  --color-sail-deep: #93c5fd;
+}
+.dark .bg-white { background-color: #0f172a; }
+.dark .border-slate-300 { border-color: #475569; }
+.dark .border-slate-100,
+.dark .border-t-slate-100 { border-color: #1e293b; }
+.dark .text-blue-900,
+.dark .text-slate-700,
+.dark .text-slate-800 { color: #cbd5e1; }
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-white\/70:hover { background-color: #1e293b; }
+.dark .bg-\[\#eef3fb\] { background-color: #1e293b; }
+.dark iframe { background-color: #fff; }

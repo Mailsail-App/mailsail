@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -66,12 +67,22 @@ type env struct {
 	jmap    *jmap.Server
 	// relay is a local SMTP relay that accepts everything.
 	relay *testRelay
+	// deps are the router's dependencies; origin is the public URL.
+	deps    Deps
+	handler http.Handler
+	origin  string
 
 	mu  sync.Mutex
 	now time.Time
 }
 
 func newEnv(t *testing.T) *env {
+	t.Helper()
+	return newEnvWith(t, testOrigin, fstest.MapFS{"index.html": {Data: []byte("<html>app</html>")}, "assets/app.js": {Data: []byte("1")}})
+}
+
+// newEnvWith is newEnv at another public URL, serving another frontend.
+func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 	t.Helper()
 	ctx := context.Background()
 	pool, err := db.Open(ctx, testutil.NewDatabase(t))
@@ -86,8 +97,8 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	publicURL, _ := url.Parse(testOrigin)
-	e := &env{t: t, store: db.NewStore(pool), dns: domaintest.New(), now: time.Now()}
+	publicURL, _ := url.Parse(origin)
+	e := &env{t: t, store: db.NewStore(pool), dns: domaintest.New(), now: time.Now(), origin: origin}
 	if e.auth, err = auth.New(e.store, box, publicURL); err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +141,7 @@ func newEnv(t *testing.T) *env {
 	deps := Deps{
 		Logger:         logger,
 		Registry:       reg,
-		Web:            fstest.MapFS{"index.html": {Data: []byte("<html>app</html>")}, "assets/app.js": {Data: []byte("1")}},
+		Web:            web,
 		PublicURL:      publicURL,
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("::1/128")},
 		Auth:           e.auth,
@@ -143,8 +154,10 @@ func newEnv(t *testing.T) *env {
 		JMAP:           e.jmap,
 		Rules:          rules.New(e.store),
 	}
+	e.deps = deps
 	e.routes = (&app{d: deps}).routes()
-	e.srv = httptest.NewServer(NewRouter(deps))
+	e.handler = NewRouter(deps)
+	e.srv = httptest.NewServer(e.handler)
 	t.Cleanup(e.srv.Close)
 	return e
 }
@@ -170,7 +183,7 @@ type client struct {
 }
 
 func (e *env) client() *client {
-	return &client{e: e, cookies: map[string]string{}, ip: "203.0.113.10", origin: testOrigin}
+	return &client{e: e, cookies: map[string]string{}, ip: "203.0.113.10", origin: e.origin}
 }
 
 type response struct {

@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet } from "react-router";
+import { useEffect } from "react";
+import { NavLink, Outlet, useLocation } from "react-router";
 
 import { api, type Session } from "../api";
+import { usePreferences } from "../mail/hooks";
 import { dropUserData, sessionKey } from "../session";
 import { cx, LanguageSwitch, Logo } from "../ui";
 
@@ -25,8 +27,22 @@ function RailLink({ to, label, children }: { to: string; label: string; children
   );
 }
 
+/** Applies the theme preference to the page. */
+function useTheme(theme: string | undefined) {
+  useEffect(() => {
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const apply = () => document.documentElement.classList.toggle("dark", theme === "dark" || (theme !== "light" && !!media?.matches));
+    apply();
+    media?.addEventListener("change", apply);
+    return () => media?.removeEventListener("change", apply);
+  }, [theme]);
+}
+
 export function Shell({ session }: { session: Session }) {
   const { t } = useTranslation();
+  const prefs = usePreferences();
+  useTheme(prefs.data?.theme);
+  const inMail = useLocation().pathname.startsWith("/mail");
   const client = useQueryClient();
   const user = session.user!;
   const logout = useMutation({
@@ -42,6 +58,12 @@ export function Shell({ session }: { session: Session }) {
     <div className="flex h-full">
       <nav aria-label={t("nav.apps")} className="flex w-16 shrink-0 flex-col items-center gap-2 bg-rail py-3">
         <Logo className="mb-3 size-9" />
+        <RailLink to="/mail" label={t("nav.mail")}>
+          <Icon>
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="m3 7 9 6 9-6" />
+          </Icon>
+        </RailLink>
         {user.role !== "member" && (
           <RailLink to="/admin" label={t("nav.admin")}>
             <Icon>
@@ -51,6 +73,12 @@ export function Shell({ session }: { session: Session }) {
           </RailLink>
         )}
         <div className="flex-1" />
+        <RailLink to="/settings" label={t("nav.settings")}>
+          <Icon>
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
+          </Icon>
+        </RailLink>
         <button type="button" title={t("nav.signOut")} aria-label={t("nav.signOut")} className={railItem} onClick={() => logout.mutate()}>
           <Icon>
             <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
@@ -71,7 +99,7 @@ export function Shell({ session }: { session: Session }) {
           <span className="truncate font-semibold text-ink">{session.workspace?.name}</span>
           <LanguageSwitch />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className={cx("min-h-0 flex-1", inMail ? "overflow-hidden" : "overflow-y-auto")}>
           <Outlet />
         </div>
       </div>
