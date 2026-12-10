@@ -30,6 +30,7 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
 	"github.com/mailsail-app/mailsail/internal/mail/store"
 	"github.com/mailsail-app/mailsail/internal/queue"
@@ -88,7 +89,17 @@ type Service struct {
 	queue   *queue.Client
 	now     func() time.Time
 	replier AutoReplier
+	sched   Scheduling
 }
+
+// Scheduling applies calendar invitations, replies and cancellations that
+// arrive by mail.
+type Scheduling interface {
+	Received(ctx context.Context, tenantID uuid.UUID, rcpts []string, from string, msg *mailmime.Message)
+}
+
+// SetScheduling enables applying calendar scheduling messages.
+func (s *Service) SetScheduling(sc Scheduling) { s.sched = sc }
 
 // New creates the service. Call SetQueue before accepting mail.
 func New(store *db.Store, blobs storage.Store, checker *msgauth.Checker, metrics *Metrics, logger *slog.Logger) *Service {

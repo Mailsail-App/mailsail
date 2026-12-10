@@ -1,0 +1,125 @@
+package calendar
+
+import (
+	"context"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/mailsail-app/mailsail/internal/auth"
+)
+
+// Addresses are a user's calendar-user addresses: their login address and
+// the personal mailboxes they may send from.
+func (s *Service) Addresses(ctx context.Context, tenantID, userID uuid.UUID) ([]string, error) {
+	var list []string
+	err := s.store.TenantTx(ctx, tenantID, func(tx pgx.Tx) error {
+		var err error
+		list, err = addresses(ctx, tx, userID)
+		return err
+	})
+	return list, err
+}
+
+func addresses(ctx context.Context, tx pgx.Tx, userID uuid.UUID) ([]string, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT lower(email) FROM users WHERE id = $1
+		UNION ALL
+		SELECT lower(b.address) FROM mailboxes b JOIN mailbox_members m ON m.mailbox_id = b.id
+		WHERE m.user_id = $1 AND b.type = 'personal' AND m.permission <> 'read'`, userID)
+	if err != nil {
+		return nil, err
+	}
+	all, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, a := range all {
+		if !contains(out, a) {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// UsersForAddress lists the active users for whom address is one of their
+// calendar-user addresses.
+func (s *Service) UsersForAddress(ctx context.Context, tenantID uuid.UUID, address string) ([]auth.Identity, error) {
+	address = strings.ToLower(strings.TrimSpace(address))
+	var list []auth.Identity
+	err := s.store.TenantTx(ctx, tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			SELECT u.id, u.email, u.display_name FROM users u
+			WHERE u.status = 'active' AND (lower(u.email) = $1 OR EXISTS (
+				SELECT 1 FROM mailboxes b JOIN mailbox_members m ON m.mailbox_id = b.id
+				WHERE m.user_id = u.id AND b.type = 'personal' AND m.permission <> 'read' AND lower(b.address) = $1))
+			ORDER BY u.created_at`, address)
+		if err != nil {
+			return err
+		}
+		list, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (auth.Identity, error) {
+			i := auth.Identity{TenantID: tenantID}
+			err := r.Scan(&i.UserID, &i.Email, &i.DisplayName)
+			return i, err
+		})
+		return err
+	})
+	return list, err
+}
+
+// Located is an object found by UID, with its calendar's owner.
+type Located struct {
+	Owner  auth.Identity
+	Object Object
+}
+
+// FindUID finds the objects with uid in the calendars owned by user (or,
+// with user nil, in the whole workspace) that are not subscriptions.
+func (s *Service) FindUID(ctx context.Context, tenantID uuid.UUID, user *uuid.UUID, uid string) ([]Located, error) {
+	var list []Located
+	err := s.store.TenantTx(ctx, tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			SELECT o.id, o.calendar_id, o.name, o.uid, o.etag, o.ics, o.component, o.summary, o.first_start, o.last_end,
+			       o.recurring, o.organizer, o.updated_at, u.id, u.email, u.display_name
+			FROM calendar_objects o JOIN calendars c ON c.id = o.calendar_id JOIN users u ON u.id = c.owner_id
+			WHERE o.uid = $1 AND c.source_url = '' AND ($2::uuid IS NULL OR c.owner_id = $2)
+			ORDER BY c.is_default DESC, c.created_at`, uid, user)
+		if err != nil {
+			return err
+		}
+		list, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Located, error) {
+			l := Located{Owner: auth.Identity{TenantID: tenantID}}
+			o := &l.Object
+			err := r.Scan(&o.ID, &o.CalendarID, &o.Name, &o.UID, &o.ETag, &o.ICS, &o.Component, &o.Summary, &o.FirstStart, &o.LastEnd,
+				&o.Recurring, &o.Organizer, &o.UpdatedAt, &l.Owner.UserID, &l.Owner.Email, &l.Owner.DisplayName)
+			return l, err
+		})
+		return err
+	})
+	return list, err
+}
+
+// DefaultCalendar returns the user's default calendar, creating it if needed.
+func (s *Service) DefaultCalendar(ctx context.Context, id *auth.Identity) (Calendar, error) {
+	list, err := s.Calendars(ctx, id)
+	if err != nil {
+		return Calendar{}, err
+	}
+	for _, c := range list {
+		if c.IsDefault && c.OwnerID == id.UserID {
+			return c, nil
+		}
+	}
+	return list[0], nil
+}

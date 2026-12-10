@@ -21,10 +21,12 @@ import (
 	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/calendar"
+	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/contacts"
 	"github.com/mailsail-app/mailsail/internal/dav"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/jmap"
+	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/importer"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
@@ -69,6 +71,8 @@ type Deps struct {
 	// addresses when set; Calendars and Contacts back the REST routes.
 	DAV       *dav.Handler
 	Calendars *calendar.Service
+	Scheduler *itip.Scheduler
+	Blocklist *blocklist.Service
 	Contacts  *contacts.Service
 }
 

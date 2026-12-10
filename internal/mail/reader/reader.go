@@ -323,3 +323,33 @@ func decodeCursor(c string) (time.Time, uuid.UUID, error) {
 	id, err := uuid.Parse(rawID)
 	return at, id, err
 }
+
+// Parsed reads and parses a message the user may read.
+func (s *Service) Parsed(ctx context.Context, id *auth.Identity, messageID uuid.UUID) (dbgen.Message, *mailmime.Message, error) {
+	var m dbgen.Message
+	var blob dbgen.Blob
+	err := s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
+		var err error
+		if m, err = q.GetMessage(ctx, messageID); err != nil {
+			return apperr.From(err)
+		}
+		if err := canRead(ctx, q, m.MailboxID, id.UserID); err != nil {
+			return err
+		}
+		blob, err = q.GetBlob(ctx, m.RawBlobID)
+		return err
+	})
+	if err != nil {
+		return m, nil, err
+	}
+	rc, err := s.blobs.Get(ctx, blob.StorageKey)
+	if err != nil {
+		return m, nil, err
+	}
+	defer rc.Close()
+	raw, err := io.ReadAll(io.LimitReader(rc, blob.Size+1))
+	if err != nil {
+		return m, nil, err
+	}
+	return m, mailmime.ParseBytes(raw), nil
+}

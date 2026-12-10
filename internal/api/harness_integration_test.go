@@ -25,6 +25,7 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/calendar"
+	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/contacts"
 	"github.com/mailsail-app/mailsail/internal/dav"
 	"github.com/mailsail-app/mailsail/internal/db"
@@ -32,6 +33,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/domain/domaintest"
 	"github.com/mailsail-app/mailsail/internal/jmap"
+	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/importer"
 	"github.com/mailsail-app/mailsail/internal/mail/inbound"
@@ -72,6 +74,7 @@ type env struct {
 	imports *importer.Service
 	cals    *calendar.Service
 	cards   *contacts.Service
+	sched   *itip.Scheduler
 	// relay is a local SMTP relay that accepts everything.
 	relay *testRelay
 	// deps are the router's dependencies; origin is the public URL.
@@ -140,10 +143,14 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 	e.imports = importer.New(e.store, blobs, box, logger)
 	e.cals = calendar.New(e.store, logger)
 	e.cards = contacts.New(e.store)
+	mailReader := reader.New(e.store, blobs)
+	e.sched = itip.New(e.cals, e.sender, logger)
+	e.sched.SetMessages(mailReader)
+	e.inbound.SetScheduling(e.sched)
 	hubCtx, stopHub := context.WithCancel(context.Background())
 	t.Cleanup(stopHub)
 	go e.jmap.Hub().Run(hubCtx)
-	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register}})
+	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register, e.cals.Register}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +176,7 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 		Tenants:        tenant.New(e.store),
 		Domains:        e.domains,
 		Directory:      directory.New(e.store),
-		Reader:         reader.New(e.store, blobs),
+		Reader:         mailReader,
 		Relays:         relays,
 		Sender:         e.sender,
 		JMAP:           e.jmap,
@@ -177,6 +184,8 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 		Imports:        e.imports,
 		DAV:            dav.New(e.store, e.cals, e.cards, logger),
 		Calendars:      e.cals,
+		Scheduler:      e.sched,
+		Blocklist:      blocklist.New(e.store),
 		Contacts:       e.cards,
 	}
 	e.deps = deps

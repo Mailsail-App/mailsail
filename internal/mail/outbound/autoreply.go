@@ -69,31 +69,44 @@ func (s *Service) SendAutoReply(ctx context.Context, r inbound.AutoReply) error 
 	if err != nil {
 		return fmt.Errorf("build auto-reply: %w", err)
 	}
-	sender, err := s.relays.Sender(prov)
+	jobID, err := s.queueRaw(ctx, r.TenantID, mb, dom, prov, raw, []string{to}, d.MessageID)
 	if err != nil {
 		return err
+	}
+	s.m.Submitted.WithLabelValues("auto_reply").Inc()
+	s.logger.InfoContext(ctx, "auto-reply queued", "tenant_id", r.TenantID, "job_id", jobID, "relay", prov.Kind)
+	return nil
+}
+
+// queueRaw signs and queues a message the system sends on a mailbox's
+// behalf (auto-replies, invitations): not filed in Sent, counted against
+// the daily limit.
+func (s *Service) queueRaw(ctx context.Context, tenantID uuid.UUID, mb dbgen.Mailbox, dom dbgen.Domain, prov dbgen.SenderProvider, raw []byte, rcpts []string, messageID string) (uuid.UUID, error) {
+	sender, err := s.relays.Sender(prov)
+	if err != nil {
+		return uuid.Nil, err
 	}
 	if sender.SignsWithOwnKey() {
 		key, err := s.box.Open(dom.DkimPrivateKeyEnc, "dkim:"+dom.ID.String())
 		if err != nil {
-			return fmt.Errorf("dkim key: %w", err)
+			return uuid.Nil, fmt.Errorf("dkim key: %w", err)
 		}
 		if raw, err = signDKIM(raw, dom.Name, dom.DkimSelector, key); err != nil {
-			return err
+			return uuid.Nil, err
 		}
 	}
-	key, sum, err := store.PutRaw(ctx, s.blobs, r.TenantID, raw)
+	key, sum, err := store.PutRaw(ctx, s.blobs, tenantID, raw)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
-	limit, err := s.dailyLimit(ctx, r.TenantID)
+	limit, err := s.dailyLimit(ctx, tenantID)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	jobID := uuid.Must(uuid.NewV7())
-	err = s.store.TenantTx(ctx, r.TenantID, func(tx pgx.Tx) error {
+	err = s.store.TenantTx(ctx, tenantID, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
-		if err := q.LockTenantSending(ctx, r.TenantID.String()); err != nil {
+		if err := q.LockTenantSending(ctx, tenantID.String()); err != nil {
 			return err
 		}
 		if limit > 0 {
@@ -101,20 +114,20 @@ func (s *Service) SendAutoReply(ctx context.Context, r inbound.AutoReply) error 
 			if err != nil {
 				return err
 			}
-			if used+1 > int64(limit) {
+			if used+int64(len(rcpts)) > int64(limit) {
 				return ErrNotSent
 			}
 		}
 		blob, err := q.UpsertBlob(ctx, dbgen.UpsertBlobParams{
-			ID: uuid.Must(uuid.NewV7()), TenantID: r.TenantID, StorageKey: key, Size: int64(len(raw)), Sha256: sum,
+			ID: uuid.Must(uuid.NewV7()), TenantID: tenantID, StorageKey: key, Size: int64(len(raw)), Sha256: sum,
 		})
 		if err != nil {
 			return err
 		}
 		provID := prov.ID
 		if _, err := q.CreateOutboundJob(ctx, dbgen.CreateOutboundJobParams{
-			ID: jobID, TenantID: r.TenantID, MailboxID: r.MailboxID, ProviderID: &provID,
-			MailFrom: mb.Address, Recipients: []string{to}, RawBlobID: blob.ID, MessageIDHdr: d.MessageID,
+			ID: jobID, TenantID: tenantID, MailboxID: mb.ID, ProviderID: &provID,
+			MailFrom: mb.Address, Recipients: rcpts, RawBlobID: blob.ID, MessageIDHdr: messageID,
 			TraceID: trace.SpanContextFromContext(ctx).TraceID().String(),
 		}); err != nil {
 			return err
@@ -122,13 +135,8 @@ func (s *Service) SendAutoReply(ctx context.Context, r inbound.AutoReply) error 
 		if _, err := tx.Exec(ctx, "RESET ROLE"); err != nil {
 			return err
 		}
-		_, err = s.queue.InsertTx(ctx, tx, SendArgs{TenantID: r.TenantID, JobID: jobID}, sendInsertOpts())
+		_, err = s.queue.InsertTx(ctx, tx, SendArgs{TenantID: tenantID, JobID: jobID}, sendInsertOpts())
 		return err
 	})
-	if err != nil {
-		return err
-	}
-	s.m.Submitted.WithLabelValues("auto_reply").Inc()
-	s.logger.InfoContext(ctx, "auto-reply queued", "tenant_id", r.TenantID, "job_id", jobID, "relay", prov.Kind)
-	return nil
+	return jobID, err
 }

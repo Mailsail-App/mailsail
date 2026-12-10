@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -18,6 +19,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
@@ -58,6 +60,8 @@ type prepared struct {
 	auth        msgauth.Result
 	verdict     msgauth.Verdict
 	attachments []store.Attachment
+	// blocked are the mailboxes that block the sender.
+	blocked map[uuid.UUID]bool
 }
 
 func (s *Service) process(ctx context.Context, job *river.Job[ProcessArgs]) error {
@@ -124,8 +128,17 @@ func (s *Service) process(ctx context.Context, job *river.Job[ProcessArgs]) erro
 	if crashHook != nil {
 		crashHook("after-commit")
 	}
+	var wanted []uuid.UUID // filed and not blocked
+	for _, mb := range filed {
+		if !p.blocked[mb] {
+			wanted = append(wanted, mb)
+		}
+	}
 	if !p.verdict.Junk && s.replier != nil {
-		s.autoReply(ctx, p, filed)
+		s.autoReply(ctx, p, wanted)
+	}
+	if !p.verdict.Junk && s.sched != nil && p.auth.DMARC != msgauth.Fail && p.msg.From != nil && len(wanted) > 0 {
+		s.schedule(ctx, p, wanted)
 	}
 
 	result := "delivered"
@@ -213,7 +226,19 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 	}
 	deliveryID := p.delivery.ID
 	var filed []uuid.UUID
+	p.blocked = map[uuid.UUID]bool{}
 	for _, mailboxID := range mailboxes {
+		role, keywords := role, keywords
+		if !p.verdict.Junk && p.msg.From != nil {
+			blocked, err := blocklist.Blocked(ctx, tx, mailboxID, p.msg.From.Email)
+			if err != nil {
+				return nil, err
+			}
+			if blocked {
+				p.blocked[mailboxID] = true
+				role, keywords = folders.Junk, []string{"$junk"}
+			}
+		}
 		msg := store.Message{
 			TenantID: p.delivery.TenantID, MailboxID: mailboxID, Role: role, Keywords: keywords,
 			Parsed: p.msg, RawBlobID: p.delivery.RawBlobID, RawSize: int64(len(p.raw)), Attachments: p.attachments,
@@ -221,7 +246,7 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 			Auth: store.Auth{SPF: p.auth.SPF, DKIM: p.auth.DKIM, DMARC: p.auth.DMARC, DMARCPolicy: p.auth.DMARCPolicy,
 				SpamScore: float32(p.verdict.Score), Details: details},
 		}
-		if !p.verdict.Junk {
+		if !p.verdict.Junk && !p.blocked[mailboxID] {
 			// The mailbox's own rules file mail that is not junk.
 			list, err := rules.ForMailbox(ctx, tx, mailboxID)
 			if err != nil {
@@ -246,6 +271,22 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 		filed = append(filed, mailboxID)
 	}
 	return filed, nil
+}
+
+// schedule hands a calendar message to scheduling, for the addresses it
+// was delivered to in the given mailboxes.
+func (s *Service) schedule(ctx context.Context, p *prepared, mailboxes []uuid.UUID) {
+	var rcpts []Recipient
+	if err := json.Unmarshal(p.delivery.Recipients, &rcpts); err != nil {
+		return
+	}
+	var addrs []string
+	for _, r := range rcpts {
+		if slices.Contains(mailboxes, r.MailboxID) && !slices.Contains(addrs, strings.ToLower(r.Address)) {
+			addrs = append(addrs, strings.ToLower(r.Address))
+		}
+	}
+	s.sched.Received(ctx, p.delivery.TenantID, addrs, p.msg.From.Email, p.msg)
 }
 
 // withTrace makes traceID (hex, as stored on the delivery) the parent of

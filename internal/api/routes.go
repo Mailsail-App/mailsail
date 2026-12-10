@@ -182,6 +182,9 @@ func (a *app) routes() []Route {
 	if a.d.Calendars != nil && a.d.Contacts != nil {
 		list = append(list, a.calendarRoutes()...)
 	}
+	if a.d.Scheduler != nil && a.d.Blocklist != nil {
+		list = append(list, a.schedulingRoutes()...)
+	}
 	return list
 }
 

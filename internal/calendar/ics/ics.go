@@ -438,8 +438,23 @@ func (o *Object) Bounds(loc *time.Location) (first, last *time.Time, err error) 
 	return &lo, &hi, nil
 }
 
-// Encode writes a calendar as iCalendar text.
+// Encode writes a calendar as iCalendar text. A component without the
+// DTSTAMP the format requires gets one from LAST-MODIFIED or CREATED, or
+// a fixed date, so the same input always encodes the same.
 func Encode(cal *ical.Calendar) ([]byte, error) {
+	for _, c := range cal.Children {
+		if !slices.Contains(Components, c.Name) || c.Props.Get(ical.PropDateTimeStamp) != nil {
+			continue
+		}
+		v := "19700101T000000Z"
+		for _, name := range []string{ical.PropLastModified, ical.PropCreated} {
+			if p := c.Props.Get(name); p != nil && strings.HasSuffix(p.Value, "Z") {
+				v = p.Value
+				break
+			}
+		}
+		c.Props.Set(&ical.Prop{Name: ical.PropDateTimeStamp, Params: ical.Params{}, Value: v})
+	}
 	var buf bytes.Buffer
 	if err := ical.NewEncoder(&buf).Encode(cal); err != nil {
 		return nil, err

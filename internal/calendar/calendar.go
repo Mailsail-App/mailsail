@@ -106,6 +106,7 @@ type Service struct {
 	logger *slog.Logger
 	now    func() time.Time
 	hooks  []func(context.Context, Change)
+	http   *http.Client
 }
 
 func New(store *db.Store, logger *slog.Logger) *Service {

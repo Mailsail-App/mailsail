@@ -28,12 +28,14 @@ import (
 	"github.com/mailsail-app/mailsail/internal/api"
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/calendar"
+	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/config"
 	"github.com/mailsail-app/mailsail/internal/contacts"
 	"github.com/mailsail-app/mailsail/internal/dav"
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/jmap"
+	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/importer"
 	"github.com/mailsail-app/mailsail/internal/mail/inbound"
@@ -190,14 +192,19 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	cals := calendar.New(dbStore, logger)
 	cards := contacts.New(dbStore)
 	davHandler := dav.New(dbStore, cals, cards, logger)
+	mailReader := reader.New(dbStore, store)
+	sched := itip.New(cals, sender, logger)
+	sched.SetMessages(mailReader)
+	receiver.SetScheduling(sched)
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){
 			func(w *river.Workers) { river.AddWorker(w, &domain.Worker{Service: domains}) },
 			receiver.Register,
 			sender.Register,
 			imports.Register,
+			cals.Register,
 		},
-		Periodic: []*river.PeriodicJob{domain.Periodic(), importer.Periodic()},
+		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic()}, cals.Periodic()...),
 	})
 	if err != nil {
 		return err
@@ -252,7 +259,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Tenants:        tenants,
 		Domains:        domains,
 		Directory:      mailboxes,
-		Reader:         reader.New(dbStore, store),
+		Reader:         mailReader,
 		Relays:         relays,
 		Sender:         sender,
 		JMAP:           mail,
@@ -260,6 +267,8 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Imports:        imports,
 		DAV:            davHandler,
 		Calendars:      cals,
+		Scheduler:      sched,
+		Blocklist:      blocklist.New(dbStore),
 		Contacts:       cards,
 	}
 	if web, ok := webui.FS(); ok {
