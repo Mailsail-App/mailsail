@@ -52,6 +52,9 @@ type Config struct {
 	LogFormat   string // "json" or "text"
 	Storage     Storage
 	SMTP        SMTP
+	// SendDailyLimit is the default number of recipients a workspace may
+	// send to per UTC day; 0 means no limit.
+	SendDailyLimit int
 }
 
 // SMTP configures the receiving SMTP server.
@@ -100,6 +103,9 @@ type file struct {
 		TLSCertFile string `yaml:"tls_cert_file"`
 		TLSKeyFile  string `yaml:"tls_key_file"`
 	} `yaml:"smtp"`
+	Send struct {
+		DailyLimit string `yaml:"daily_limit"`
+	} `yaml:"send"`
 	Database struct {
 		URL string `yaml:"url"`
 	} `yaml:"database"`
@@ -211,6 +217,13 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 	cfg.SMTP.Hostname = strings.ToLower(l.str("MAILSAIL_SMTP_HOSTNAME", "smtp.hostname", f.SMTP.Hostname, cfg.MailHost))
 	cfg.SMTP.TLSCertFile = l.str("MAILSAIL_SMTP_TLS_CERT_FILE", "smtp.tls_cert_file", f.SMTP.TLSCertFile, "")
 	cfg.SMTP.TLSKeyFile = l.str("MAILSAIL_SMTP_TLS_KEY_FILE", "smtp.tls_key_file", f.SMTP.TLSKeyFile, "")
+	if v := l.str("MAILSAIL_SEND_DAILY_LIMIT", "send.daily_limit", f.Send.DailyLimit, ""); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			l.fail("MAILSAIL_SEND_DAILY_LIMIT", "send.daily_limit", "must be a whole number of recipients per day (0 for no limit)")
+		}
+		cfg.SendDailyLimit = n
+	}
 	if (cfg.SMTP.TLSCertFile == "") != (cfg.SMTP.TLSKeyFile == "") {
 		l.fail("MAILSAIL_SMTP_TLS_CERT_FILE", "smtp.tls_cert_file", "set both the certificate and the key file, or neither")
 	}

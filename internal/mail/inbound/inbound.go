@@ -14,7 +14,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,6 +31,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
+	"github.com/mailsail-app/mailsail/internal/mail/store"
 	"github.com/mailsail-app/mailsail/internal/queue"
 	"github.com/mailsail-app/mailsail/internal/storage"
 )
@@ -250,7 +250,4 @@ func (s *Service) acceptForTenant(ctx context.Context, tenantID uuid.UUID, env E
 
 // BlobKey is where a workspace's object with the given SHA-256 lives.
 // Content addressing makes storing the same bytes twice harmless.
-func BlobKey(tenantID uuid.UUID, sum []byte) string {
-	h := hex.EncodeToString(sum)
-	return "t/" + tenantID.String() + "/" + h[:2] + "/" + h
-}
+func BlobKey(tenantID uuid.UUID, sum []byte) string { return store.BlobKey(tenantID, sum) }

@@ -1,18 +1,14 @@
 package inbound
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"slices"
-	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -25,6 +21,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
+	"github.com/mailsail-app/mailsail/internal/mail/store"
 )
 
 // ProcessArgs is the job that files one accepted delivery.
@@ -38,9 +35,6 @@ func (ProcessArgs) Kind() string { return "inbound.process" }
 
 // NotifyChannel is the PostgreSQL channel told about new messages.
 const NotifyChannel = "mailsail_mail"
-
-// maxSearchText caps how much body text is indexed per message.
-const maxSearchText = 256 << 10
 
 // crashHook lets the crash-recovery test kill the process at a chosen
 // point. It is nil outside tests.
@@ -62,13 +56,7 @@ type prepared struct {
 	msg         *mailmime.Message
 	auth        msgauth.Result
 	verdict     msgauth.Verdict
-	attachments []storedAttachment
-}
-
-type storedAttachment struct {
-	mailmime.Attachment
-	key string
-	sum []byte
+	attachments []store.Attachment
 }
 
 func (s *Service) process(ctx context.Context, job *river.Job[ProcessArgs]) error {
@@ -192,13 +180,8 @@ func (s *Service) prepare(ctx context.Context, d dbgen.InboundDelivery, blob dbg
 	signals.Auth = p.auth
 	p.verdict = msgauth.Evaluate(signals)
 
-	for _, a := range p.msg.Attachments {
-		sum := sha256.Sum256(a.Data)
-		key := BlobKey(d.TenantID, sum[:])
-		if err := s.blobs.Put(ctx, key, bytes.NewReader(a.Data), int64(len(a.Data))); err != nil {
-			return nil, fmt.Errorf("store attachment: %w", err)
-		}
-		p.attachments = append(p.attachments, storedAttachment{Attachment: a, key: key, sum: sum[:]})
+	if p.attachments, err = store.PutAttachments(ctx, s.blobs, d.TenantID, p.msg); err != nil {
+		return nil, err
 	}
 	return p, nil
 }
@@ -216,183 +199,32 @@ func (s *Service) file(ctx context.Context, q *dbgen.Queries, p *prepared) ([]uu
 			mailboxes = append(mailboxes, r.MailboxID)
 		}
 	}
-	m := p.msg
-	authDetails, _ := json.Marshal(map[string]any{"auth": p.auth, "spam": p.verdict, "parse_problems": len(m.Problems)})
-	searchText := m.Subject + " " + addressText(m.From) + " " + addressesText(m.To) + " " + addressesText(m.Cc)
-	for _, a := range m.Attachments {
-		searchText += " " + a.Filename
-	}
-	body := m.Text
-	if len(body) > maxSearchText {
-		body = strings.ToValidUTF8(body[:maxSearchText], "")
-	}
-	searchText = mailmime.SearchText(searchText + " " + body)
-	var sentAt *time.Time
-	if !m.Date.IsZero() {
-		t := m.Date
-		sentAt = &t
-	}
-	fromAddr, fromName := "", ""
-	if m.From != nil {
-		fromAddr, fromName = m.From.Email, m.From.Name
-	}
-	hasAttachment := false
-	for _, a := range m.Attachments {
-		if !a.Inline {
-			hasAttachment = true
-		}
-	}
+	details, _ := json.Marshal(map[string]any{"auth": p.auth, "spam": p.verdict, "parse_problems": len(p.msg.Problems)})
 	role := folders.Inbox
 	keywords := []string{}
 	if p.verdict.Junk {
 		role = folders.Junk
 		keywords = append(keywords, "$junk")
 	}
-	refs := threadRefs(m)
-
+	deliveryID := p.delivery.ID
 	var filed []uuid.UUID
 	for _, mailboxID := range mailboxes {
-		deliveryID := p.delivery.ID
-		exists, err := q.MessageExists(ctx, dbgen.MessageExistsParams{MailboxID: mailboxID, DeliveryID: &deliveryID})
-		if err != nil {
-			return nil, err
-		}
-		if exists {
+		_, err := store.File(ctx, q, store.Message{
+			TenantID: p.delivery.TenantID, MailboxID: mailboxID, Role: role, Keywords: keywords,
+			Parsed: p.msg, RawBlobID: p.delivery.RawBlobID, RawSize: int64(len(p.raw)), Attachments: p.attachments,
+			DeliveryID: &deliveryID, ReceivedAt: p.delivery.ReceivedAt,
+			Auth: store.Auth{SPF: p.auth.SPF, DKIM: p.auth.DKIM, DMARC: p.auth.DMARC, DMARCPolicy: p.auth.DMARCPolicy,
+				SpamScore: float32(p.verdict.Score), Details: details},
+		})
+		if errors.Is(err, store.ErrAlreadyFiled) {
 			continue
 		}
-		if err := folders.Ensure(ctx, q, p.delivery.TenantID, mailboxID); err != nil {
-			return nil, err
-		}
-		folder, err := q.FolderByRole(ctx, dbgen.FolderByRoleParams{MailboxID: mailboxID, Role: &role})
-		if err != nil {
-			return nil, fmt.Errorf("folder %s: %w", role, err)
-		}
-		if err := q.LockMailbox(ctx, mailboxID.String()); err != nil {
-			return nil, err
-		}
-		threadID, err := assignThread(ctx, q, p.delivery.TenantID, mailboxID, m, refs, p.delivery.ReceivedAt)
 		if err != nil {
 			return nil, err
-		}
-		msgID, err := q.InsertMessage(ctx, dbgen.InsertMessageParams{
-			ID: uuid.Must(uuid.NewV7()), TenantID: p.delivery.TenantID, MailboxID: mailboxID,
-			FolderID: folder.ID, ThreadID: threadID, DeliveryID: &deliveryID,
-			MessageIDHdr: m.MessageID, InReplyTo: nonNil(m.InReplyTo), ReferencesHdr: nonNil(m.References),
-			FromAddr: fromAddr, FromName: fromName,
-			ToAddrs: addrJSON(m.To), CcAddrs: addrJSON(m.Cc), ReplyTo: addrJSON(m.ReplyTo),
-			Subject: m.Subject, Preview: mailmime.Preview(m.Text, 256), Size: int64(len(p.raw)),
-			HasAttachment: hasAttachment, Keywords: keywords, SentAt: sentAt, ReceivedAt: p.delivery.ReceivedAt,
-			RawBlobID: p.delivery.RawBlobID,
-			Spf:       p.auth.SPF, Dkim: p.auth.DKIM, Dmarc: p.auth.DMARC, DmarcPolicy: p.auth.DMARCPolicy,
-			SpamScore: float32(p.verdict.Score), AuthDetails: authDetails, SearchText: searchText,
-		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			continue // filed concurrently
-		}
-		if err != nil {
-			return nil, err
-		}
-		if err := q.RetainBlob(ctx, p.delivery.RawBlobID); err != nil {
-			return nil, err
-		}
-		for _, a := range p.attachments {
-			blob, err := q.UpsertBlob(ctx, dbgen.UpsertBlobParams{
-				ID: uuid.Must(uuid.NewV7()), TenantID: p.delivery.TenantID, StorageKey: a.key, Size: int64(len(a.Data)), Sha256: a.sum,
-			})
-			if err != nil {
-				return nil, err
-			}
-			if err := q.InsertAttachment(ctx, dbgen.InsertAttachmentParams{
-				ID: uuid.Must(uuid.NewV7()), TenantID: p.delivery.TenantID, MessageID: msgID, PartID: a.PartID,
-				Filename: a.Filename, ContentType: a.ContentType, ContentID: a.ContentID,
-				Size: int64(len(a.Data)), BlobID: blob.ID, IsInline: a.Inline,
-			}); err != nil {
-				return nil, err
-			}
 		}
 		filed = append(filed, mailboxID)
 	}
 	return filed, nil
-}
-
-// threadRefs are the Message-IDs this message replies to.
-func threadRefs(m *mailmime.Message) []string {
-	var refs []string
-	for _, id := range append(slices.Clone(m.InReplyTo), m.References...) {
-		if id != "" && id != m.MessageID && !slices.Contains(refs, id) {
-			refs = append(refs, id)
-		}
-	}
-	return refs
-}
-
-// assignThread puts a message in the thread of the messages it references
-// and of earlier-arrived messages that reference it, merging those threads
-// if they differ. Threads follow only Message-ID references: two messages
-// with the same subject but no references stay apart.
-func assignThread(ctx context.Context, q *dbgen.Queries, tenantID, mailboxID uuid.UUID, m *mailmime.Message, refs []string, at time.Time) (uuid.UUID, error) {
-	var threads []uuid.UUID
-	if len(refs) > 0 {
-		ids, err := q.ThreadsReferencedBy(ctx, dbgen.ThreadsReferencedByParams{MailboxID: mailboxID, Ids: refs})
-		if err != nil {
-			return uuid.Nil, err
-		}
-		threads = append(threads, ids...)
-	}
-	if m.MessageID != "" {
-		ids, err := q.ThreadsReferencing(ctx, dbgen.ThreadsReferencingParams{MailboxID: mailboxID, MessageID: m.MessageID})
-		if err != nil {
-			return uuid.Nil, err
-		}
-		threads = append(threads, ids...)
-	}
-	slices.SortFunc(threads, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
-	threads = slices.Compact(threads)
-	if len(threads) == 0 {
-		id := uuid.Must(uuid.NewV7())
-		return id, q.CreateThread(ctx, dbgen.CreateThreadParams{
-			ID: id, TenantID: tenantID, MailboxID: mailboxID, SubjectNorm: mailmime.NormalizeSubject(m.Subject), LastMessageAt: at,
-		})
-	}
-	// UUIDv7 sorts by creation time: keep the oldest thread.
-	target := threads[0]
-	if len(threads) > 1 {
-		if err := q.MergeThreads(ctx, dbgen.MergeThreadsParams{Target: target, Sources: threads[1:]}); err != nil {
-			return uuid.Nil, err
-		}
-	}
-	return target, q.TouchThread(ctx, dbgen.TouchThreadParams{ID: target, At: at})
-}
-
-func addrJSON(list []mailmime.Address) []byte {
-	if list == nil {
-		list = []mailmime.Address{}
-	}
-	b, _ := json.Marshal(list)
-	return b
-}
-
-func addressText(a *mailmime.Address) string {
-	if a == nil {
-		return ""
-	}
-	return a.Name + " " + a.Email
-}
-
-func addressesText(list []mailmime.Address) string {
-	var b strings.Builder
-	for i := range list {
-		b.WriteString(addressText(&list[i]))
-		b.WriteByte(' ')
-	}
-	return b.String()
-}
-
-func nonNil(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return s
 }
 
 // withTrace makes traceID (hex, as stored on the delivery) the parent of

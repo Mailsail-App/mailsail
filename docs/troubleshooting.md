@@ -123,3 +123,59 @@ minutes are refused.
 SNS can only carry messages up to 150 KB. Larger ones arrive without
 content; Mailsail logs `relay webhook: SES message dropped` and counts them in `mailsail_inbound_messages_total{source="ses",result="rejected"}`.
 Receiving them through S3 is planned.
+
+## "The relay refused these settings" when adding a relay
+
+Mailsail tried the settings before saving them and the relay said no; the
+rest of the message is the relay's own answer. Common causes:
+
+- **SMTP**: wrong port or encryption (587 is usually STARTTLS, 465 is TLS),
+  a firewall blocking outgoing connections from the server, or a relay that
+  wants a login (`530`/`535`) or offers none (`Unsupported authentication
+  mechanism`: leave user name and password empty).
+- **Amazon SES**: the access key lacks `ses:GetAccount`, the region is not
+  the one the account sends from, or sending is paused for the account.
+- **Resend**: the API key is "sending access" only; Mailsail needs a
+  full-access key to check domains.
+- **Postmark**: the server token belongs to a different server, or the
+  account token is wrong.
+
+## Sending is refused with `domain_not_ready`
+
+The sender's domain is not **Active**. Open it under **Admin → Domains**:
+SPF must include what the sending relay needs (`include:amazonses.com`
+for SES), and DKIM must pass — Mailsail's `ms1` record for SMTP and SES, or
+the relay's own records for Resend and Postmark. After switching relays,
+click **Check again**: the records a domain needs follow the relay.
+
+## Sending is refused with `daily_send_limit_reached`
+
+The workspace has sent to its daily number of recipients (counted since
+midnight UTC). See and change the limit under **Admin → Sending**, or the
+installation default `MAILSAIL_SEND_DAILY_LIMIT`.
+
+## Messages stay queued
+
+The relay keeps answering with a temporary error. The message's delivery
+status (`GET /api/v1/mail/messages/{id}/delivery`) shows the last error and
+the next try; `mailsail_relay_errors_total{kind="temporary"}` rises while
+it lasts. Mailsail keeps trying for 72 hours, then gives up and puts an
+"Undelivered" notice in the sender's inbox.
+
+## Bounces are not recorded
+
+Delivery events reach Mailsail only through the relay's webhook. Check that
+the webhook URL on the Relays page is subscribed for bounce and complaint
+events (for SES: the configuration set's event topic, entered as **Events
+SNS topic**), and that the configuration set is entered so SES tags each
+message with it. SMTP relays cannot report bounces; they come back as
+ordinary mail to the sender instead.
+
+## Mail arrives at Gmail but shows DKIM or DMARC failing
+
+Open the message in Gmail → **Show original**. With an SMTP relay or SES,
+`DKIM: 'PASS' with domain your-domain` needs the `ms1._domainkey` record
+exactly as shown on the domain page. With Resend or Postmark the relay
+signs; its records must be verified on its side (the domain page shows
+what it reports). A relay that rewrites messages (footers, link tracking)
+breaks Mailsail's own signature; turn that off at the relay.

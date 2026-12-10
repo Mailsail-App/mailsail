@@ -46,3 +46,6 @@ SET host = EXCLUDED.host, expected = EXCLUDED.expected, observed = EXCLUDED.obse
 
 -- name: ListDomainDNSChecks :many
 SELECT * FROM domain_dns_checks WHERE domain_id = $1;
+
+-- name: SetDomainRelayStatus :exec
+UPDATE domains SET relay_status = sqlc.narg(relay_status) WHERE id = $1;

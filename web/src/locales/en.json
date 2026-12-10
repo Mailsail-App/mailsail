@@ -19,7 +19,8 @@
     "copy": "Copy",
     "copied": "Copied",
     "on": "On",
-    "off": "Off"
+    "off": "Off",
+    "save": "Save"
   },
   "nav": {
     "apps": "Apps",
@@ -67,7 +68,8 @@
       "domains": "Domains",
       "mailboxes": "Mailboxes and aliases",
       "auditLog": "Audit log",
-      "receiving": "Receiving"
+      "relays": "Relays",
+      "sending": "Sending"
     }
   },
   "members": {
@@ -111,6 +113,7 @@
       "receivingNote": "Needs MX",
       "sending": "Sending",
       "sendingNote": "Needs SPF and DKIM",
+      "sendingNoteRelay": "Needs SPF and the domain verified at {{relay}}",
       "lastChecked": "Last checked"
     },
     "records": "DNS records",
@@ -128,7 +131,15 @@
     },
     "propagation": "DNS changes can take from a few minutes to a few hours to spread. Mailsail checks new domains every 5 minutes for the first day, then hourly.",
     "deleteTitle": "Delete this domain?",
-    "deleteBody": "{{name}} will stop receiving and sending mail through this workspace."
+    "deleteBody": "{{name}} will stop receiving and sending mail through this workspace.",
+    "relay": {
+      "title": "Records for {{relay}}",
+      "hint": "{{relay}} signs this domain's mail with its own key. Add these records too; {{relay}} last reported on them {{when}}.",
+      "verified": "Verified",
+      "notVerified": "Not verified",
+      "pending": "Waiting",
+      "unknown": "{{relay}} signs this domain's mail with its own key. Add {{name}} at {{relay}} and publish the records it shows. With Postmark, add an account token to the relay so Mailsail can check them here."
+    }
   },
   "mailboxes": {
     "title": "Mailboxes and aliases",
@@ -162,32 +173,113 @@
     "deleteTitle": "Delete this mailbox?",
     "deleteBody": "{{address}} and its aliases will be removed. This cannot be undone."
   },
-  "receiving": {
-    "title": "Receiving",
-    "description": "How mail reaches this workspace: directly over SMTP, or through a relay service that forwards it here.",
-    "smtpTitle": "Direct SMTP",
-    "smtpBody": "Mail for your verified domains is received directly when their MX records point at this server and port 25 reaches it. Check each domain's MX record on the Domains page.",
-    "relaysTitle": "Relays",
-    "empty": "No relays. Add one if your server cannot receive on port 25, or if you already receive mail through Amazon SES or Resend.",
+  "relays": {
+    "title": "Relays",
+    "description": "Services that send this workspace's mail, and that can forward incoming mail to it.",
     "add": "Add relay",
+    "empty": "No relays yet. Add one to send mail; you can also receive through Amazon SES or Resend if this server cannot receive on port 25.",
+    "noSender": "Mail cannot be sent until a relay that sends is added.",
     "kind": "Service",
-    "kinds": { "ses": "Amazon SES", "resend": "Resend" },
+    "kinds": {
+      "smtp": "SMTP relay",
+      "ses": "Amazon SES",
+      "resend": "Resend",
+      "postmark": "Postmark"
+    },
+    "receives": "Receives",
+    "sends": "Sends",
+    "defaultSender": "Sends this workspace's mail",
+    "useForSending": "Use for sending",
     "addedAt": "Added {{when}}",
+    "use": "Use it to",
+    "useSend": "Send mail",
+    "useReceive": "Receive mail",
+    "sendOnly": "This service can only send.",
+    "checkedFirst": "Mailsail connects to the service with these settings before saving them. If the service refuses, nothing is saved.",
+    "checking": "Checking…",
     "webhookUrl": "Webhook URL",
     "copyWebhook": "Copy the webhook URL",
     "webhookHint": {
-      "ses": "Subscribe this URL (HTTPS) to the SNS topic of your SES receipt rule. The subscription is confirmed automatically. Use the SNS action with Base64 encoding; messages over 150 KB are not supported yet.",
-      "resend": "Add this URL as a webhook endpoint in Resend for the email.received event."
+      "ses": "Subscribe this URL (HTTPS) to the SNS topics: the receipt rule's topic for incoming mail, and the configuration set's event topic for bounces and complaints. Subscriptions are confirmed automatically. Incoming messages over 150 KB are not supported yet.",
+      "resend": "Add this URL as a webhook endpoint in Resend, for email.received and for email.bounced, email.complained and email.delivered.",
+      "postmark": "Add this URL as a webhook in your Postmark server for Bounce, Spam complaint and Delivery events. The password in it is how Mailsail knows the call is from Postmark."
     },
-    "apiKeyHint": "API key ending {{hint}}",
-    "topicArn": "SNS topic ARN",
-    "topicArnHint": "The topic your SES receipt rule publishes to. Notifications from any other topic are refused.",
-    "apiKey": "API key",
-    "apiKeyHelp": "Used to download received messages. Stored encrypted; it cannot be shown again.",
-    "webhookSecret": "Webhook signing secret",
-    "webhookSecretHint": "Shown in Resend when you create the webhook. It starts with whsec_.",
+    "smtpTitle": "Receiving directly over SMTP",
+    "smtpBody": "Mail for your verified domains is received directly when their MX records point at this server and port 25 reaches it. Check each domain's MX record on the Domains page.",
+    "fields": {
+      "server": "Server",
+      "host": "Server",
+      "port": "Port",
+      "tls": "Encryption",
+      "username": "User name",
+      "password": "Password",
+      "region": "Region",
+      "accessKeyId": "Access key ID",
+      "secretAccessKey": "Secret access key",
+      "configurationSet": "Configuration set",
+      "topicArn": "Incoming mail SNS topic",
+      "eventsTopicArn": "Events SNS topic",
+      "apiKey": "API key",
+      "webhookSecret": "Webhook signing secret",
+      "serverToken": "Server API token",
+      "accountToken": "Account API token",
+      "messageStream": "Message stream",
+      "keyEnding": "Key ending"
+    },
+    "tlsModes": {
+      "starttls": "STARTTLS (usually port 587)",
+      "tls": "TLS (usually port 465)",
+      "none": "None (local relays only)"
+    },
+    "hints": {
+      "credentials": "Leave both empty if the relay does not ask for a login. Stored encrypted.",
+      "sesKey": "An IAM user allowed ses:SendRawEmail and ses:GetAccount. Stored encrypted.",
+      "configurationSet": "Optional. Needed for bounce and complaint events.",
+      "eventsTopicArn": "Optional. The SNS topic your configuration set publishes bounces and complaints to.",
+      "topicArn": "The topic your SES receipt rule publishes to. Notifications from any other topic are refused.",
+      "resendKey": "Needs full access, so Mailsail can check your domains. Stored encrypted; it cannot be shown again.",
+      "webhookSecret": "Shown in Resend when you create the webhook. It starts with whsec_. Without it, bounces are not recorded.",
+      "accountToken": "Optional. Lets Mailsail show whether your domain is verified at Postmark.",
+      "messageStream": "Optional. Leave empty for the default transactional stream."
+    },
     "deleteTitle": "Delete relay?",
-    "deleteBody": "Mail that {{name}} forwards will be refused from now on."
+    "deleteBody": "{{name}} will no longer be used, and calls to its webhook will be refused.",
+    "deleteDefaultBody": "{{name}} sends this workspace's mail. After deleting it, nothing can be sent until another relay is chosen for sending."
+  },
+  "sending": {
+    "title": "Sending",
+    "description": "Limits on outgoing mail, and addresses this workspace does not send to.",
+    "limitTitle": "Daily limit",
+    "unlimited": "No limit",
+    "perDay_one": "{{n}} recipient a day",
+    "perDay_other": "{{n}} recipients a day",
+    "usedToday": "{{n}} sent today (UTC)",
+    "fromDefault": "the server's default",
+    "setByPlan": "The limit comes with your plan.",
+    "change": "Change",
+    "limitLabel": "Recipients per day",
+    "limitHintNone": "Leave empty for no limit. Each recipient of a message counts once. The count starts again at midnight UTC.",
+    "limitHintDefault": "Leave empty for the server's default of {{n}}. Each recipient of a message counts once. The count starts again at midnight UTC.",
+    "suppressionsTitle": "Suppression list",
+    "suppressionsHint": "Addresses that bounced for good or reported mail as spam. Messages leave them out and say so.",
+    "search": "Search addresses",
+    "addSuppression": "Add address",
+    "note": "Note (optional)",
+    "empty": "No suppressed addresses.",
+    "noMatches": "No addresses match.",
+    "columns": {
+      "address": "Address",
+      "reason": "Reason",
+      "since": "Since"
+    },
+    "reasons": {
+      "hard_bounce": "Bounced",
+      "complaint": "Spam report",
+      "manual": "Added by an admin"
+    },
+    "removeTitle": "Send to this address again?",
+    "removeBody": "{{address}} will receive mail from this workspace again. If it still bounces, it is added back.",
+    "removeComplaint": "{{address}} reported this workspace's mail as spam. Send to it again only if they asked you to: repeated complaints hurt delivery for everyone in the workspace."
   },
   "audit": {
     "title": "Audit log",
@@ -225,7 +317,11 @@
       "alias_create": "Alias created",
       "alias_delete": "Alias deleted",
       "relay_create": "Relay added",
-      "relay_delete": "Relay deleted"
+      "relay_delete": "Relay deleted",
+      "relay_default": "Sending relay changed",
+      "suppression_add": "Address suppressed",
+      "suppression_remove": "Address unsuppressed",
+      "sending_limit": "Daily limit changed"
     }
   },
   "security": {
@@ -319,9 +415,37 @@
     "invalid_cursor": "The list could not be continued. Reload the page.",
     "body_too_large": "That is too much data to send at once.",
     "unsupported_media_type": "The request was not understood. Reload the page and try again.",
-    "invalid_kind": "Choose Amazon SES or Resend.",
+    "invalid_kind": "Choose a relay service.",
     "invalid_topic_arn": "Enter the SNS topic ARN, such as arn:aws:sns:us-east-1:123456789012:mailsail-inbound.",
     "invalid_api_key": "Enter a Resend API key (it starts with re_).",
-    "invalid_webhook_secret": "Enter the webhook signing secret (it starts with whsec_)."
+    "invalid_webhook_secret": "Enter the webhook signing secret (it starts with whsec_).",
+    "invalid_direction": "Choose whether the relay sends mail, receives it, or both.",
+    "receive_unsupported": "This service can only send mail.",
+    "invalid_region": "Enter an AWS region such as us-east-1.",
+    "invalid_access_key": "Enter the access key ID and secret access key.",
+    "invalid_configuration_set": "Enter a valid configuration set name.",
+    "invalid_server_token": "Enter the Postmark server API token.",
+    "invalid_message_stream": "Enter a valid message stream ID.",
+    "invalid_host": "Enter the relay's server name.",
+    "invalid_port": "Enter a port between 1 and 65535.",
+    "invalid_tls": "Choose an encryption setting.",
+    "invalid_credentials_pair": "Enter both a user name and a password, or neither.",
+    "relay_check_failed": "The relay refused these settings: {{detail}}",
+    "relay_does_not_send": "This relay only receives mail.",
+    "already_suppressed": "That address is already on the list.",
+    "invalid_limit": "Enter a number from 1 to 1,000,000, or leave it empty.",
+    "limit_set_by_plan": "The daily limit comes with your plan.",
+    "sender_not_allowed": "You cannot send from that address.",
+    "invalid_sender": "Enter the address to send from.",
+    "domain_not_ready": "That domain cannot send yet. Check its DNS records.",
+    "no_sending_relay": "Add a relay that sends mail first.",
+    "no_recipients": "Add at least one recipient.",
+    "invalid_recipient": "One of the recipients is not a valid address.",
+    "too_many_recipients": "A message can have at most 50 recipients.",
+    "all_recipients_suppressed": "Every recipient is on the suppression list.",
+    "daily_send_limit_reached": "The workspace has reached its daily sending limit. Try again after midnight UTC.",
+    "message_too_large": "The message is too large. The limit is 25 MB including attachments.",
+    "subject_too_long": "The subject is too long.",
+    "invalid_in_reply_to": "The message you are replying to no longer exists."
   }
 }

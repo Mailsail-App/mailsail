@@ -112,6 +112,8 @@ func TestLoadInvalidValues(t *testing.T) {
 		{"trusted proxies", "MAILSAIL_TRUSTED_PROXIES", "10.0.0.0/8, not-an-ip", "comma-separated list of IP addresses"},
 		{"smtp addr", "MAILSAIL_SMTP_ADDR", "2525", "must be host:port"},
 		{"smtp tls half", "MAILSAIL_SMTP_TLS_CERT_FILE", "/tls/cert.pem", "set both the certificate and the key file"},
+		{"daily limit", "MAILSAIL_SEND_DAILY_LIMIT", "lots", "whole number of recipients"},
+		{"negative daily limit", "MAILSAIL_SEND_DAILY_LIMIT", "-5", "whole number of recipients"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -288,5 +290,24 @@ func TestLoadSMTP(t *testing.T) {
 	}
 	if cfg.SMTP.Addr != "" || cfg.SMTP.Hostname != "mx1.example.com" || cfg.SMTP.TLSKeyFile != "/tls/key.pem" {
 		t.Errorf("overrides: %+v", cfg.SMTP)
+	}
+}
+
+func TestLoadSendDailyLimit(t *testing.T) {
+	env := minimalEnv()
+	cfg, err := Load(envOf(env), "")
+	if err != nil || cfg.SendDailyLimit != 0 {
+		t.Fatalf("default: %d %v", cfg.SendDailyLimit, err)
+	}
+	env["MAILSAIL_SEND_DAILY_LIMIT"] = "2000"
+	if cfg, err = Load(envOf(env), ""); err != nil || cfg.SendDailyLimit != 2000 {
+		t.Fatalf("env: %d %v", cfg.SendDailyLimit, err)
+	}
+	path := filepath.Join(t.TempDir(), "mailsail.yaml")
+	if err := os.WriteFile(path, []byte("send:\n  daily_limit: 300\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err = Load(envOf(minimalEnv()), path); err != nil || cfg.SendDailyLimit != 300 {
+		t.Fatalf("file: %d %v", cfg.SendDailyLimit, err)
 	}
 }

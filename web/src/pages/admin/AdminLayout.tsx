@@ -7,7 +7,8 @@ const items = [
   ["members", "admin.nav.members"],
   ["domains", "admin.nav.domains"],
   ["mailboxes", "admin.nav.mailboxes"],
-  ["receiving", "admin.nav.receiving"],
+  ["relays", "admin.nav.relays"],
+  ["sending", "admin.nav.sending"],
   ["audit-log", "admin.nav.auditLog"],
 ] as const;
 

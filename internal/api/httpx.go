@@ -169,8 +169,7 @@ func (a *app) sameOrigin(next http.Handler) http.Handler {
 				return
 			}
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r) // each route limits its own body size
 	})
 }
 

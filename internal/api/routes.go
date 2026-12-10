@@ -5,12 +5,15 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/google/uuid"
 
 	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/tenant"
@@ -37,7 +40,9 @@ type Route struct {
 	// OpenAPI document; nil means no body.
 	Request  any
 	Response any
-	Handle   func(w http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error)
+	// MaxBody overrides the default request body limit (1 MiB).
+	MaxBody int64
+	Handle  func(w http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error)
 }
 
 // app holds the dependencies the handlers use.
@@ -47,7 +52,12 @@ type app struct {
 
 // handler adapts a Route to net/http, enforcing its access level.
 func (a *app) handler(rt Route) http.HandlerFunc {
+	limit := int64(maxBodyBytes)
+	if rt.MaxBody > 0 {
+		limit = rt.MaxBody
+	}
 	return func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		var id *auth.Identity
 		if rt.Access != Public {
 			var err error
@@ -482,12 +492,12 @@ func (a *app) routes() []Route {
 				return tn.ListAuditLogs(r.Context(), id, before, limit)
 			}},
 
-		// Admin: relays (third-party services that receive mail for us).
+		// Admin: relays (third-party services that receive and send mail).
 		{Method: "GET", Path: "/admin/relays", Summary: "List relays and their webhook URLs", Access: Admin, Response: []relay.View{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				return a.d.Relays.List(r.Context(), id)
 			}},
-		{Method: "POST", Path: "/admin/relays", Summary: "Add a relay (Amazon SES or Resend) for receiving", Access: Admin, Request: relay.CreateInput{}, Response: relay.View{},
+		{Method: "POST", Path: "/admin/relays", Summary: "Add a relay (SMTP, Amazon SES, Resend or Postmark). Its settings are tested first; nothing is saved if the relay refuses them", Access: Admin, Request: relay.CreateInput{}, Response: relay.View{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				var in relay.CreateInput
 				if err := decode(r, &in); err != nil {
@@ -502,6 +512,44 @@ func (a *app) routes() []Route {
 					return nil, err
 				}
 				return nil, a.d.Relays.Delete(r.Context(), id, relayID, a.meta(r))
+			}},
+		{Method: "POST", Path: "/admin/relays/{id}/default", Summary: "Send the workspace's mail through this relay", Access: Admin, Response: relay.View{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				relayID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Relays.SetDefault(r.Context(), id, relayID, a.meta(r))
+			}},
+
+		// Admin: sending limits and the suppression list.
+		{Method: "GET", Path: "/admin/sending", Summary: "Daily sending limit and today's use", Access: Admin, Response: outbound.SendingSettings{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return a.d.Sender.Settings(r.Context(), id)
+			}},
+		{Method: "PUT", Path: "/admin/sending", Summary: "Change the daily sending limit (null: installation default)", Access: Admin, Request: outbound.SettingsInput{}, Response: outbound.SendingSettings{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in outbound.SettingsInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Sender.UpdateSettings(r.Context(), id, in, a.meta(r))
+			}},
+		{Method: "GET", Path: "/admin/suppressions", Summary: "Addresses the workspace does not send to (?q= filters)", Access: Admin, Response: []outbound.Suppression{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return a.d.Sender.ListSuppressions(r.Context(), id, r.URL.Query().Get("q"))
+			}},
+		{Method: "POST", Path: "/admin/suppressions", Summary: "Stop sending to an address", Access: Admin, Request: outbound.SuppressionInput{}, Response: outbound.Suppression{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in outbound.SuppressionInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Sender.AddSuppression(r.Context(), id, in, a.meta(r))
+			}},
+		{Method: "DELETE", Path: "/admin/suppressions/{address}", Summary: "Send to an address again", Access: Admin,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return nil, a.d.Sender.RemoveSuppression(r.Context(), id, chi.URLParam(r, "address"), a.meta(r))
 			}},
 
 		// Mail (read-only until JMAP).
@@ -528,6 +576,23 @@ func (a *app) routes() []Route {
 					return nil, err
 				}
 				return a.d.Reader.Get(r.Context(), id, messageID)
+			}},
+		{Method: "GET", Path: "/mail/messages/{id}/delivery", Summary: "Sending status of a sent message, per recipient", Access: Authenticated, Response: []outbound.Delivery{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				messageID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Sender.DeliveryStatus(r.Context(), id, messageID)
+			}},
+		{Method: "POST", Path: "/mail/send", Summary: "Send a message through the workspace's relay. Recipients on the suppression list are left out and listed in the answer", Access: Authenticated,
+			Request: outbound.SendInput{}, Response: outbound.SendResult{}, MaxBody: 40 << 20,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in outbound.SendInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Sender.Send(r.Context(), id, in)
 			}},
 	}
 }

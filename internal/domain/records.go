@@ -7,6 +7,10 @@ import (
 	"errors"
 	"net"
 	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/mailsail-app/mailsail/internal/mail/outbound/provider"
 )
 
 // Record types, in display order.
@@ -38,14 +42,39 @@ type Record struct {
 	Required bool `json:"required"`
 }
 
-// ExpectedRecords lists the records for a domain. Until a sending relay is
-// configured (M3) SPF authorises the domain's own MX and DKIM uses the key
-// Mailsail generated for the domain.
-func ExpectedRecords(name, mailHost, dkimSelector, dkimPublicKey string) []Record {
+// Sending is the workspace's default sending relay, as far as a domain's
+// DNS is concerned. The zero value means no relay yet.
+type Sending struct {
+	ProviderID uuid.UUID
+	Kind       string
+}
+
+// spf is the SPF record for the relay. Amazon SES needs its include;
+// Resend and Postmark send with their own bounce domain, so the domain's
+// own SPF only covers mail from its MX. An SMTP relay's servers are added
+// by hand: extra mechanisms are allowed.
+func (s Sending) spf() string {
+	if s.Kind == provider.KindSES {
+		return "v=spf1 mx include:amazonses.com ~all"
+	}
+	return "v=spf1 mx ~all"
+}
+
+// OwnDKIM reports whether mail is signed with the domain's Mailsail key.
+// Resend and Postmark sign with their own key, which is set up at the
+// relay instead.
+func (s Sending) OwnDKIM() bool {
+	return s.Kind != provider.KindResend && s.Kind != provider.KindPostmark
+}
+
+// ExpectedRecords lists the records for a domain. SPF depends on the
+// sending relay; the Mailsail DKIM key is required unless the relay signs
+// with its own.
+func ExpectedRecords(name, mailHost, dkimSelector, dkimPublicKey string, snd Sending) []Record {
 	return []Record{
 		{Type: TypeMX, DNSType: "MX", Host: name, Expected: "10 " + mailHost, Required: true},
-		{Type: TypeSPF, DNSType: "TXT", Host: name, Expected: "v=spf1 mx ~all", Required: true},
-		{Type: TypeDKIM, DNSType: "TXT", Host: dkimSelector + "._domainkey." + name, Expected: "v=DKIM1; k=rsa; p=" + dkimPublicKey, Required: true},
+		{Type: TypeSPF, DNSType: "TXT", Host: name, Expected: snd.spf(), Required: true},
+		{Type: TypeDKIM, DNSType: "TXT", Host: dkimSelector + "._domainkey." + name, Expected: "v=DKIM1; k=rsa; p=" + dkimPublicKey, Required: snd.OwnDKIM()},
 		{Type: TypeDMARC, DNSType: "TXT", Host: "_dmarc." + name, Expected: "v=DMARC1; p=none", Required: false},
 	}
 }

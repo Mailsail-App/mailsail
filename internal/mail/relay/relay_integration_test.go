@@ -146,6 +146,14 @@ func newEnv(t *testing.T) *env {
 				"id": id, "raw": map[string]string{"download_url": srv.URL + "/raw/" + id},
 				"authentication": map[string]string{"spf": "fail", "dkim": "fail", "dmarc": "fail"},
 			})
+		case r.URL.Path == "/domains":
+			// Saving a Resend relay first checks the key against the API.
+			if r.Header.Get("Authorization") != "Bearer re_test_key_1234" {
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = io.WriteString(w, `{"name":"validation_error","message":"API key is invalid"}`)
+				return
+			}
+			_, _ = io.WriteString(w, `{"data":[]}`)
 		case strings.HasPrefix(r.URL.Path, "/raw/"):
 			_, _ = io.WriteString(w, e.emails[strings.TrimPrefix(r.URL.Path, "/raw/")])
 		default:
@@ -193,11 +201,11 @@ func (e *env) seed() {
 	e.admin = &auth.Identity{TenantID: tA, UserID: user, Role: "owner"}
 
 	var err error
-	e.resend, err = e.svc.Create(e.ctx, e.admin, CreateInput{Kind: KindResend, Name: "Resend", APIKey: "re_test_key_1234", WebhookSecret: testSecret}, auth.Meta{})
+	e.resend, err = e.svc.Create(e.ctx, e.admin, CreateInput{Kind: KindResend, Name: "Resend", Receive: true, APIKey: "re_test_key_1234", WebhookSecret: testSecret}, auth.Meta{})
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	e.ses, err = e.svc.Create(e.ctx, e.admin, CreateInput{Kind: KindSES, Name: "SES", TopicARN: topic}, auth.Meta{})
+	e.ses, err = e.svc.Create(e.ctx, e.admin, CreateInput{Kind: KindSES, Name: "SES", Receive: true, TopicARN: topic}, auth.Meta{})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -463,11 +471,14 @@ func TestProviderAdmin(t *testing.T) {
 	}
 
 	bad := []CreateInput{
-		{Kind: "postmark", Name: "x"},
-		{Kind: KindSES, Name: "", TopicARN: topic},
-		{Kind: KindSES, Name: "x", TopicARN: "not-an-arn"},
-		{Kind: KindResend, Name: "x", APIKey: "sk_live", WebhookSecret: testSecret},
-		{Kind: KindResend, Name: "x", APIKey: "re_x", WebhookSecret: "secret"},
+		{Kind: "mailgun", Name: "x", Receive: true},
+		{Kind: KindPostmark, Name: "x", Receive: true, ServerToken: "t"},
+		{Kind: KindSES, Name: "x", TopicARN: topic},
+		{Kind: KindSES, Name: "", Receive: true, TopicARN: topic},
+		{Kind: KindSES, Name: "x", Receive: true, TopicARN: "not-an-arn"},
+		{Kind: KindResend, Name: "x", Receive: true, APIKey: "sk_live", WebhookSecret: testSecret},
+		{Kind: KindResend, Name: "x", Receive: true, APIKey: "re_x", WebhookSecret: "secret"},
+		{Kind: KindResend, Name: "x", Receive: true, APIKey: "re_wrong_key_999", WebhookSecret: testSecret},
 	}
 	for _, in := range bad {
 		if _, err := e.svc.Create(e.ctx, e.admin, in, auth.Meta{}); err == nil {

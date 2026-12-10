@@ -31,6 +31,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/inbound"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
+	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/queue"
@@ -59,6 +60,9 @@ type env struct {
 	dns     *domaintest.Resolver
 	routes  []Route
 	inbound *inbound.Service
+	sender  *outbound.Service
+	// relay is a local SMTP relay that accepts everything.
+	relay *testRelay
 
 	mu  sync.Mutex
 	now time.Time
@@ -96,11 +100,16 @@ func newEnv(t *testing.T) *env {
 	}
 	metrics := inbound.NewMetrics(reg)
 	e.inbound = inbound.New(e.store, blobs, msgauth.New(e.dns), metrics, logger)
-	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register}})
+	relays := relay.New(e.store, box, e.inbound, metrics, publicURL, logger)
+	e.sender = outbound.New(e.store, blobs, box, relays, outbound.NewMetrics(reg), logger, outbound.Options{})
+	relays.SetEventSink(e.sender)
+	e.relay = startTestRelay(t)
+	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.inbound.SetQueue(q)
+	e.sender.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +130,8 @@ func newEnv(t *testing.T) *env {
 		Domains:        e.domains,
 		Directory:      directory.New(e.store),
 		Reader:         reader.New(e.store, blobs),
-		Relays:         relay.New(e.store, box, e.inbound, metrics, publicURL, logger),
+		Relays:         relays,
+		Sender:         e.sender,
 	}
 	e.routes = (&app{d: deps}).routes()
 	e.srv = httptest.NewServer(NewRouter(deps))

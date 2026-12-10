@@ -9,7 +9,8 @@ import { DomainDetail } from "./pages/admin/DomainDetail";
 import { Domains } from "./pages/admin/Domains";
 import { Mailboxes } from "./pages/admin/Mailboxes";
 import { Members } from "./pages/admin/Members";
-import { Receiving } from "./pages/admin/Receiving";
+import { Relays } from "./pages/admin/Relays";
+import { Sending } from "./pages/admin/Sending";
 import { Setup } from "./pages/Setup";
 import { Shell } from "./pages/Shell";
 import { SignIn } from "./pages/SignIn";
@@ -52,7 +53,9 @@ export function App() {
             <Route path="domains" element={<Domains />} />
             <Route path="domains/:id" element={<DomainDetail />} />
             <Route path="mailboxes" element={<Mailboxes />} />
-            <Route path="receiving" element={<Receiving />} />
+            <Route path="relays" element={<Relays />} />
+            <Route path="receiving" element={<Navigate to="/admin/relays" replace />} />
+            <Route path="sending" element={<Sending />} />
             <Route path="audit-log" element={<AuditLog />} />
           </Route>
         )}

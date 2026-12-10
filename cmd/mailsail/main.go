@@ -32,6 +32,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/inbound"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
+	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/obs"
@@ -172,10 +173,16 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	inboundMetrics := inbound.NewMetrics(reg)
 	receiver := inbound.New(dbStore, store, msgauth.New(net.DefaultResolver), inboundMetrics, logger)
 	relays := relay.New(dbStore, box, receiver, inboundMetrics, cfg.PublicURL, logger)
+	relays.SetHELO(cfg.SMTP.Hostname)
+	domains.SetRelays(relays)
+	sender := outbound.New(dbStore, store, box, relays, outbound.NewMetrics(reg), logger,
+		outbound.Options{DefaultDailyLimit: cfg.SendDailyLimit, MultiTenant: cfg.MultiTenant})
+	relays.SetEventSink(sender)
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){
 			func(w *river.Workers) { river.AddWorker(w, &domain.Worker{Service: domains}) },
 			receiver.Register,
+			sender.Register,
 		},
 		Periodic: []*river.PeriodicJob{domain.Periodic()},
 	})
@@ -183,6 +190,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		return err
 	}
 	receiver.SetQueue(q)
+	sender.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
 		return fmt.Errorf("start queue: %w", err)
 	}
@@ -226,6 +234,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Directory:      mailboxes,
 		Reader:         reader.New(dbStore, store),
 		Relays:         relays,
+		Sender:         sender,
 	}
 	if web, ok := webui.FS(); ok {
 		deps.Web = web

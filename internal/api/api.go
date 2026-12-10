@@ -22,6 +22,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/obs"
@@ -53,6 +54,7 @@ type Deps struct {
 	Directory      *directory.Service
 	Reader         *reader.Service
 	Relays         *relay.Service
+	Sender         *outbound.Service
 }
 
 const readyTimeout = 3 * time.Second

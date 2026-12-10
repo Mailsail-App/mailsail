@@ -31,6 +31,57 @@ function RecordNote({ record }: { record: DnsRecord }) {
   return <p className="mt-1.5 break-words text-[13px] text-text2">{text}</p>;
 }
 
+/** Resend and Postmark sign with their own key: the domain is verified there. */
+function relaySigns(d: Domain) {
+  return d.sending_relay === "resend" || d.sending_relay === "postmark";
+}
+
+function RelayRecords({ domain: d }: { domain: Domain }) {
+  const { t } = useTranslation();
+  const date = useDateFormat();
+  const relay = t(`relays.kinds.${d.sending_relay}`);
+  if (!d.relay) {
+    return (
+      <div className="mt-4">
+        <Alert tone="info">{t("domains.relay.unknown", { relay, name: d.name })}</Alert>
+      </div>
+    );
+  }
+  return (
+    <Card className="mt-4 overflow-x-auto">
+      <table className="w-full min-w-[760px] text-left text-sm">
+        <caption className="border-b border-line px-5 py-4 text-left">
+          <span className="flex items-center gap-3 text-[17px] font-bold">
+            {t("domains.relay.title", { relay })}
+            <Chip tone={d.relay.verified ? "pass" : "missing"}>{d.relay.verified ? t("domains.relay.verified") : t("domains.relay.notVerified")}</Chip>
+          </span>
+          <span className="mt-1 block text-[13px] text-text2">{t("domains.relay.hint", { relay, when: date(d.relay.checked_at) })}</span>
+        </caption>
+        <tbody>
+          {d.relay.records.map((r) => (
+            <tr key={`${r.type}:${r.host}`} className="border-b border-line align-top last:border-0">
+              <td className="px-5 py-4">
+                <Chip tone={r.verified ? "pass" : "missing"}>{r.verified ? t("domains.recordStatuses.pass") : t("domains.relay.pending")}</Chip>
+              </td>
+              <td className="px-3 py-4 font-semibold">{r.type}</td>
+              <td className="break-all px-3 py-4 font-mono text-[13px]">{r.host}</td>
+              <td className="max-w-[360px] px-3 py-4">
+                <code className="block max-h-24 overflow-y-auto break-all rounded-field bg-ground px-2.5 py-2 font-mono text-[13px]">
+                  {r.priority ? `${r.priority} ` : ""}
+                  {r.value}
+                </code>
+              </td>
+              <td className="px-5 py-4 text-right">
+                <CopyButton value={r.value} label={t("domains.copyValue", { type: r.type })} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
+  );
+}
+
 export function DomainDetail() {
   const { t } = useTranslation();
   const date = useDateFormat();
@@ -94,7 +145,11 @@ export function DomainDetail() {
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t("domains.stats.status")} value={t(`domains.statuses.${d.status}`)} />
         <Stat label={t("domains.stats.receiving")} value={yesNo(d.receiving)} note={t("domains.stats.receivingNote")} />
-        <Stat label={t("domains.stats.sending")} value={yesNo(d.sending)} note={t("domains.stats.sendingNote")} />
+        <Stat
+          label={t("domains.stats.sending")}
+          value={yesNo(d.sending)}
+          note={relaySigns(d) ? t("domains.stats.sendingNoteRelay", { relay: t(`relays.kinds.${d.sending_relay}`) }) : t("domains.stats.sendingNote")}
+        />
         <Stat label={t("domains.stats.lastChecked")} value={date(d.last_checked_at)} />
       </div>
 
@@ -139,6 +194,7 @@ export function DomainDetail() {
           </tbody>
         </table>
       </Card>
+      {relaySigns(d) && <RelayRecords domain={d} />}
       <div className="mt-4">
         <Alert tone="info">{t("domains.propagation")}</Alert>
       </div>

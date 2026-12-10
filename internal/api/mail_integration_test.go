@@ -104,20 +104,39 @@ func TestMailReadAPI(t *testing.T) {
 func TestRelayAdminAPI(t *testing.T) {
 	e := newEnv(t)
 	owner := e.setup()
-	var v relay.View
-	owner.post("/admin/relays", map[string]string{"kind": "resend", "name": "Resend", "api_key": "re_live_abcdefgh", "webhook_secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"}).want(200).decode(&v)
-	if v.WebhookURL != testOrigin+"/hooks/provider/resend/"+v.ID.String() || v.APIKeyHint != "…efgh" {
-		t.Errorf("view %+v", v)
+	var ses, smtpRelay relay.View
+	owner.post("/admin/relays", map[string]any{"kind": "ses", "name": "SES", "receive": true, "topic_arn": "arn:aws:sns:us-east-1:123456789012:mail"}).want(200).decode(&ses)
+	if ses.WebhookURL != testOrigin+"/hooks/provider/ses/"+ses.ID.String() || ses.Outbound {
+		t.Errorf("view %+v", ses)
+	}
+	// The test relay offers no AUTH, so credentials are refused at the check.
+	in := e.smtpRelay("Relay")
+	in["username"], in["password"] = "relay-user", "relay-pass-secret"
+	owner.post("/admin/relays", in).wantError(400, "relay_check_failed")
+	owner.post("/admin/relays", e.smtpRelay("Relay")).want(200).decode(&smtpRelay)
+	if !smtpRelay.IsDefault || smtpRelay.Host != "127.0.0.1" {
+		t.Errorf("view %+v", smtpRelay)
 	}
 	res := owner.get("/admin/relays").want(200)
-	if bytes.Contains(res.Body, []byte("re_live_abcdefgh")) || bytes.Contains(res.Body, []byte("whsec_")) {
-		t.Errorf("secrets in list: %s", res.Body)
+	if bytes.Contains(res.Body, []byte("relay-pass-secret")) || bytes.Count(res.Body, []byte(`"id"`)) != 2 {
+		t.Errorf("list: %s", res.Body)
 	}
-	owner.post("/admin/relays", map[string]string{"kind": "ses", "name": "x", "topic_arn": "nope"}).wantError(400, "invalid_topic_arn")
+	owner.post("/admin/relays", map[string]any{"kind": "ses", "name": "x", "receive": true, "topic_arn": "nope"}).wantError(400, "invalid_topic_arn")
+	owner.post("/admin/relays", map[string]any{"kind": "ses", "name": "x"}).wantError(400, "invalid_direction")
+	// A relay that cannot be reached is not saved, and the error says why.
+	bad := e.smtpRelay("Unreachable")
+	bad["port"] = 1
+	r := owner.post("/admin/relays", bad)
+	r.wantError(400, "relay_check_failed")
+	if !bytes.Contains(r.Body, []byte("refused")) {
+		t.Errorf("check error does not show the relay's answer: %s", r.Body)
+	}
+	owner.post("/admin/relays/"+ses.ID.String()+"/default", nil).wantError(400, "relay_does_not_send")
+	owner.post("/admin/relays/"+smtpRelay.ID.String()+"/default", nil).want(200)
 
 	// The webhook is reachable without a session or same-origin headers,
 	// and refuses unsigned requests.
-	req, _ := http.NewRequest(http.MethodPost, e.srv.URL+"/hooks/provider/resend/"+v.ID.String(), strings.NewReader(`{"type":"email.received","data":{"email_id":"x"}}`))
+	req, _ := http.NewRequest(http.MethodPost, e.srv.URL+"/hooks/provider/ses/"+ses.ID.String(), strings.NewReader(`{"Type":"Notification"}`))
 	req.Header.Set("Origin", "https://evil.example")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -128,6 +147,6 @@ func TestRelayAdminAPI(t *testing.T) {
 		t.Errorf("unsigned webhook: %d", resp.StatusCode)
 	}
 
-	owner.do("DELETE", "/admin/relays/"+v.ID.String(), nil).want(204)
-	owner.do("DELETE", "/admin/relays/"+v.ID.String(), nil).wantError(404, "not_found")
+	owner.do("DELETE", "/admin/relays/"+ses.ID.String(), nil).want(204)
+	owner.do("DELETE", "/admin/relays/"+ses.ID.String(), nil).wantError(404, "not_found")
 }

@@ -19,7 +19,8 @@
     "copy": "复制",
     "copied": "已复制",
     "on": "已开启",
-    "off": "未开启"
+    "off": "未开启",
+    "save": "保存"
   },
   "nav": {
     "apps": "应用",
@@ -67,7 +68,8 @@
       "domains": "域名",
       "mailboxes": "邮箱与别名",
       "auditLog": "审计日志",
-      "receiving": "收信"
+      "relays": "中继",
+      "sending": "发信"
     }
   },
   "members": {
@@ -110,6 +112,7 @@
       "receivingNote": "需要 MX",
       "sending": "发信",
       "sendingNote": "需要 SPF 和 DKIM",
+      "sendingNoteRelay": "需要 SPF，并在 {{relay}} 完成域名验证",
       "lastChecked": "上次检测"
     },
     "records": "DNS 记录",
@@ -127,7 +130,15 @@
     },
     "propagation": "DNS 修改需要几分钟到几小时才能生效。新域名在添加后的 24 小时内每 5 分钟自动检测一次，之后每小时一次。",
     "deleteTitle": "删除此域名？",
-    "deleteBody": "{{name}} 将不再通过此工作区收发邮件。"
+    "deleteBody": "{{name}} 将不再通过此工作区收发邮件。",
+    "relay": {
+      "title": "{{relay}} 要求的记录",
+      "hint": "{{relay}} 会用自己的密钥为此域名的邮件签名，请一并添加这些记录。{{relay}} 最近一次报告于 {{when}}。",
+      "verified": "已验证",
+      "notVerified": "未验证",
+      "pending": "等待中",
+      "unknown": "{{relay}} 会用自己的密钥为此域名的邮件签名。请在 {{relay}} 添加 {{name}} 并发布它给出的记录。使用 Postmark 时，为中继填写账户令牌，Mailsail 才能在这里检测这些记录。"
+    }
   },
   "mailboxes": {
     "title": "邮箱与别名",
@@ -161,32 +172,113 @@
     "deleteTitle": "删除此邮箱？",
     "deleteBody": "{{address}} 及其别名将被移除。此操作无法撤销。"
   },
-  "receiving": {
-    "title": "收信",
-    "description": "邮件如何到达本工作区：直接通过 SMTP 接收，或经由中继服务转发过来。",
-    "smtpTitle": "直接 SMTP",
-    "smtpBody": "已验证域名的 MX 记录指向本服务器、且 25 端口可以访问时，邮件会直接投递到这里。可在“域名”页面检查各域名的 MX 记录。",
-    "relaysTitle": "中继",
-    "empty": "还没有中继。如果服务器无法在 25 端口收信，或者你已经在用 Amazon SES 或 Resend 收信，可以添加一个。",
+  "relays": {
+    "title": "中继",
+    "description": "为此工作区发送邮件、也可以把收到的邮件转交过来的服务。",
     "add": "添加中继",
+    "empty": "还没有中继。添加一个才能发信；如果本服务器无法在 25 端口收信，也可以通过 Amazon SES 或 Resend 收信。",
+    "noSender": "添加一个可发信的中继后才能发送邮件。",
     "kind": "服务",
-    "kinds": { "ses": "Amazon SES", "resend": "Resend" },
-    "addedAt": "添加于 {{when}}",
-    "webhookUrl": "Webhook 地址",
-    "copyWebhook": "复制 Webhook 地址",
-    "webhookHint": {
-      "ses": "在 SES 收信规则使用的 SNS 主题中订阅这个地址（HTTPS），订阅会自动确认。请使用 SNS 动作并选择 Base64 编码；暂不支持超过 150 KB 的邮件。",
-      "resend": "在 Resend 中把这个地址添加为 webhook 端点，订阅 email.received 事件。"
+    "kinds": {
+      "smtp": "SMTP 中继",
+      "ses": "Amazon SES",
+      "resend": "Resend",
+      "postmark": "Postmark"
     },
-    "apiKeyHint": "API 密钥末尾为 {{hint}}",
-    "topicArn": "SNS 主题 ARN",
-    "topicArnHint": "SES 收信规则发布到的主题。来自其他主题的通知会被拒绝。",
-    "apiKey": "API 密钥",
-    "apiKeyHelp": "用于下载收到的邮件。加密保存，之后无法再次查看。",
-    "webhookSecret": "Webhook 签名密钥",
-    "webhookSecretHint": "在 Resend 创建 webhook 时显示，以 whsec_ 开头。",
+    "receives": "收信",
+    "sends": "发信",
+    "defaultSender": "发送本工作区的邮件",
+    "useForSending": "用于发信",
+    "addedAt": "添加于 {{when}}",
+    "use": "用途",
+    "useSend": "发送邮件",
+    "useReceive": "接收邮件",
+    "sendOnly": "此服务只能发信。",
+    "checkedFirst": "保存前 Mailsail 会先用这些设置连接该服务。若服务拒绝，则不会保存任何内容。",
+    "checking": "正在检测…",
+    "webhookUrl": "Webhook 地址",
+    "copyWebhook": "复制 webhook 地址",
+    "webhookHint": {
+      "ses": "把此地址（HTTPS）订阅到 SNS 主题：收信规则的主题用于接收邮件，配置集的事件主题用于退信和投诉。订阅会自动确认。暂不支持超过 150 KB 的来信。",
+      "resend": "在 Resend 中把此地址添加为 webhook 端点，勾选 email.received，以及 email.bounced、email.complained 和 email.delivered。",
+      "postmark": "在 Postmark 服务器中把此地址添加为 webhook，勾选退信、垃圾邮件投诉和送达事件。地址中的密码用来确认请求来自 Postmark。"
+    },
+    "smtpTitle": "直接通过 SMTP 收信",
+    "smtpBody": "已验证域名的 MX 记录指向本服务器且 25 端口可达时，邮件会直接投递到这里。可以在“域名”页面检查各域名的 MX 记录。",
+    "fields": {
+      "server": "服务器",
+      "host": "服务器",
+      "port": "端口",
+      "tls": "加密方式",
+      "username": "用户名",
+      "password": "密码",
+      "region": "区域",
+      "accessKeyId": "访问密钥 ID",
+      "secretAccessKey": "私有访问密钥",
+      "configurationSet": "配置集",
+      "topicArn": "收信 SNS 主题",
+      "eventsTopicArn": "事件 SNS 主题",
+      "apiKey": "API 密钥",
+      "webhookSecret": "Webhook 签名密钥",
+      "serverToken": "服务器 API 令牌",
+      "accountToken": "账户 API 令牌",
+      "messageStream": "消息流",
+      "keyEnding": "密钥末尾"
+    },
+    "tlsModes": {
+      "starttls": "STARTTLS（通常为 587 端口）",
+      "tls": "TLS（通常为 465 端口）",
+      "none": "不加密（仅限本地中继）"
+    },
+    "hints": {
+      "credentials": "如果中继不需要登录，两项都留空。加密保存。",
+      "sesKey": "需要一个拥有 ses:SendRawEmail 和 ses:GetAccount 权限的 IAM 用户。加密保存。",
+      "configurationSet": "可选。接收退信和投诉事件时需要。",
+      "eventsTopicArn": "可选。配置集发布退信和投诉事件的 SNS 主题。",
+      "topicArn": "SES 收信规则发布到的主题。来自其他主题的通知会被拒绝。",
+      "resendKey": "需要完全访问权限，以便 Mailsail 检查你的域名。加密保存，之后无法再查看。",
+      "webhookSecret": "在 Resend 创建 webhook 时显示，以 whsec_ 开头。不填写则不会记录退信。",
+      "accountToken": "可选。填写后 Mailsail 可以显示域名在 Postmark 的验证状态。",
+      "messageStream": "可选。留空则使用默认的事务消息流。"
+    },
     "deleteTitle": "删除中继？",
-    "deleteBody": "此后 {{name}} 转发的邮件将被拒收。"
+    "deleteBody": "之后不再使用 {{name}}，对它 webhook 的调用也会被拒绝。",
+    "deleteDefaultBody": "{{name}} 正在发送本工作区的邮件。删除后，在选定其他发信中继之前将无法发信。"
+  },
+  "sending": {
+    "title": "发信",
+    "description": "外发邮件的限额，以及本工作区不再发送的地址。",
+    "limitTitle": "每日限额",
+    "unlimited": "不限",
+    "perDay_one": "每天 {{n}} 位收件人",
+    "perDay_other": "每天 {{n}} 位收件人",
+    "usedToday": "今天（UTC）已发送 {{n}} 位",
+    "fromDefault": "服务器默认值",
+    "setByPlan": "限额由你的套餐决定。",
+    "change": "修改",
+    "limitLabel": "每天的收件人数",
+    "limitHintNone": "留空表示不限。每封邮件的每位收件人计一次，UTC 零点重新计数。",
+    "limitHintDefault": "留空则使用服务器默认值 {{n}}。每封邮件的每位收件人计一次，UTC 零点重新计数。",
+    "suppressionsTitle": "抑制名单",
+    "suppressionsHint": "永久退信或把邮件举报为垃圾邮件的地址。发信时会去掉这些地址并告知发件人。",
+    "search": "搜索地址",
+    "addSuppression": "添加地址",
+    "note": "备注（可选）",
+    "empty": "没有被抑制的地址。",
+    "noMatches": "没有匹配的地址。",
+    "columns": {
+      "address": "地址",
+      "reason": "原因",
+      "since": "加入时间"
+    },
+    "reasons": {
+      "hard_bounce": "退信",
+      "complaint": "垃圾邮件举报",
+      "manual": "管理员添加"
+    },
+    "removeTitle": "恢复向此地址发信？",
+    "removeBody": "{{address}} 将重新收到本工作区的邮件。如果仍然退信，会再次被加入名单。",
+    "removeComplaint": "{{address}} 曾把本工作区的邮件举报为垃圾邮件。除非对方要求，否则不要恢复：反复被投诉会影响整个工作区的送达率。"
   },
   "audit": {
     "title": "审计日志",
@@ -224,7 +316,11 @@
       "alias_create": "创建别名",
       "alias_delete": "删除别名",
       "relay_create": "添加中继",
-      "relay_delete": "删除中继"
+      "relay_delete": "删除中继",
+      "relay_default": "更换发信中继",
+      "suppression_add": "抑制地址",
+      "suppression_remove": "取消抑制地址",
+      "sending_limit": "修改每日限额"
     }
   },
   "security": {
@@ -318,9 +414,37 @@
     "invalid_cursor": "无法继续加载列表，请刷新页面。",
     "body_too_large": "一次发送的数据太多。",
     "unsupported_media_type": "请求无法识别，请刷新页面后重试。",
-    "invalid_kind": "请选择 Amazon SES 或 Resend。",
+    "invalid_kind": "请选择中继服务。",
     "invalid_topic_arn": "请输入 SNS 主题 ARN，例如 arn:aws:sns:us-east-1:123456789012:mailsail-inbound。",
     "invalid_api_key": "请输入 Resend API 密钥（以 re_ 开头）。",
-    "invalid_webhook_secret": "请输入 webhook 签名密钥（以 whsec_ 开头）。"
+    "invalid_webhook_secret": "请输入 webhook 签名密钥（以 whsec_ 开头）。",
+    "invalid_direction": "请选择中继用于发信、收信，或两者都用。",
+    "receive_unsupported": "此服务只能发信。",
+    "invalid_region": "请输入 AWS 区域，例如 us-east-1。",
+    "invalid_access_key": "请输入访问密钥 ID 和私有访问密钥。",
+    "invalid_configuration_set": "请输入有效的配置集名称。",
+    "invalid_server_token": "请输入 Postmark 服务器 API 令牌。",
+    "invalid_message_stream": "请输入有效的消息流 ID。",
+    "invalid_host": "请输入中继服务器地址。",
+    "invalid_port": "请输入 1 到 65535 之间的端口。",
+    "invalid_tls": "请选择加密方式。",
+    "invalid_credentials_pair": "用户名和密码要么都填，要么都不填。",
+    "relay_check_failed": "中继拒绝了这些设置：{{detail}}",
+    "relay_does_not_send": "此中继只用于收信。",
+    "already_suppressed": "该地址已在名单中。",
+    "invalid_limit": "请输入 1 到 1,000,000 之间的数字，或留空。",
+    "limit_set_by_plan": "每日限额由你的套餐决定。",
+    "sender_not_allowed": "你不能用这个地址发信。",
+    "invalid_sender": "请输入发件地址。",
+    "domain_not_ready": "该域名还不能发信，请检查它的 DNS 记录。",
+    "no_sending_relay": "请先添加一个可发信的中继。",
+    "no_recipients": "请至少添加一位收件人。",
+    "invalid_recipient": "有收件人的地址无效。",
+    "too_many_recipients": "一封邮件最多 50 位收件人。",
+    "all_recipients_suppressed": "所有收件人都在抑制名单中。",
+    "daily_send_limit_reached": "本工作区已达到每日发信限额，请在 UTC 零点后再试。",
+    "message_too_large": "邮件太大。包括附件在内上限为 25 MB。",
+    "subject_too_long": "主题太长。",
+    "invalid_in_reply_to": "你回复的邮件已不存在。"
   }
 }

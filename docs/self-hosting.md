@@ -4,9 +4,10 @@ Mailsail runs anywhere Docker does: one stateless app container, PostgreSQL,
 and a place to keep blobs (a local volume by default, or any S3-compatible
 store).
 
-> Mailsail is in early development (milestone M2). It receives mail, over
-> SMTP or through a relay; sending, the web mail client, calendar and
-> contacts arrive with later milestones.
+> Mailsail is in early development (milestone M3). It receives mail, over
+> SMTP or through a relay, and sends through a relay service via the REST
+> API; the web mail client, calendar and contacts arrive with later
+> milestones.
 
 ## Requirements
 
@@ -96,8 +97,9 @@ must name `MAILSAIL_SMTP_HOSTNAME`.
 ### Through a relay (Amazon SES or Resend)
 
 If port 25 is not an option, let a relay service receive the mail and
-forward it to Mailsail over HTTPS. Under **Admin → Receiving** click **Add
-relay**; the page then shows the webhook URL to give the relay.
+forward it to Mailsail over HTTPS. Under **Admin → Relays** click **Add
+relay**, tick **Receive mail**; the page then shows the webhook URL to give
+the relay.
 
 - **Amazon SES**: create a receipt rule for your domain with an **SNS**
   action, encoding **Base64**, publishing to a topic. Enter that topic's ARN
@@ -125,6 +127,96 @@ that fail DMARC where the sender's policy is `reject` or `quarantine`, and
 messages that look like spam (failed checks, missing standard headers, a
 relay's spam or virus verdict), go to the **Junk** folder rather than being
 refused. Unreachable DNS never counts against a message.
+
+## Sending mail
+
+Mailsail does not deliver to the internet itself: it hands every message to
+a relay service, which keeps your mail off IP blocklists and handles
+delivery. Under **Admin → Relays** click **Add relay** and pick one:
+
+| Service | What to enter | Who signs (DKIM) | Bounces and complaints |
+| --- | --- | --- | --- |
+| **SMTP relay** (your provider's smarthost, Mailgun/SendGrid SMTP, …) | Server, port, encryption (STARTTLS, TLS or none), optional user name and password | Mailsail, with the domain's `ms1` key | Not reported (SMTP has no callback) |
+| **Amazon SES** | Region, an access key allowed `ses:SendRawEmail` and `ses:GetAccount`, optional configuration set and its events SNS topic | Mailsail, with the domain's `ms1` key | Through the configuration set's SNS topic |
+| **Resend** | A full-access API key, and the webhook signing secret | Resend, with its own key | Through the Resend webhook |
+| **Postmark** | The server API token; optionally the account token and message stream | Postmark, with its own key | Through the Postmark webhook |
+
+Before a relay is saved, Mailsail connects to it with the settings given
+(an SMTP login, or a call to the service's API). If the relay refuses,
+nothing is saved and its own error is shown.
+
+The first relay that sends becomes the workspace's sending relay; **Use for
+sending** switches to another one.
+
+### DNS for sending
+
+The domain page lists what each domain needs for the sending relay in use:
+
+- **SPF**: `v=spf1 mx ~all`, plus `include:amazonses.com` for SES. With an
+  SMTP relay, add your provider's own include as well (extra mechanisms are
+  fine).
+- **DKIM**: with an SMTP relay or SES, publish the `ms1._domainkey` record
+  Mailsail generated; messages are signed with it before they leave.
+  Resend and Postmark sign with their own keys instead: add the domain in
+  their dashboard and publish the records they show. Mailsail asks them
+  and lists those records, and whether they are verified, on the domain
+  page (for Postmark this needs the account token).
+- **SES** also needs the domain (or address) verified as an identity in
+  the SES console, and the account out of the sandbox to send to anyone.
+
+A domain can send once its required records pass.
+
+### Bounce and complaint webhooks
+
+For SES, Resend and Postmark the relay's webhook URL (shown on the Relays
+page) receives delivery events:
+
+- **SES**: create a configuration set with an SNS event destination for
+  Bounce, Complaint, Delivery and DeliveryDelay, enter the configuration
+  set and its topic ARN in Mailsail, and subscribe the webhook URL to that
+  topic.
+- **Resend**: in the webhook that points at Mailsail, also tick
+  `email.bounced`, `email.complained`, `email.delivered` and
+  `email.delivery_delayed`.
+- **Postmark**: add the webhook URL (it carries a password Mailsail
+  generated) to your server's webhooks for Bounce, Spam complaint and
+  Delivery.
+
+A hard bounce or a spam complaint puts the address on the **suppression
+list** (**Admin → Sending**). Later messages leave it out, and the send
+response lists what was left out and why. Admins can remove an address or
+add one by hand.
+
+### Retries and failures
+
+A relay that answers with a temporary error (SMTP 4xx, HTTP 429 or 5xx, a
+timeout) is tried again after 1, 2, 4, … minutes, then hourly, for up to
+72 hours. A permanent error (SMTP 5xx, a rejected message), or 72 hours
+without success, marks the message failed and puts an "Undelivered" notice
+in the sender's inbox. A message is never handed to the relay twice by
+Mailsail; if the server dies in the moment between the relay accepting a
+message and Mailsail recording it, the next attempt sends it again with the
+same idempotency key, which Resend uses to drop the copy (other relays may
+deliver it twice).
+
+### Daily limit
+
+Self-hosted installs have no daily limit unless you set one. Set a default
+for every workspace with `MAILSAIL_SEND_DAILY_LIMIT`, or per workspace
+under **Admin → Sending**. Each recipient counts once; the count restarts
+at midnight UTC. Over the limit the API answers `429
+daily_send_limit_reached`.
+
+### Sending through the API
+
+`POST /api/v1/mail/send` with `from` (one of your mailboxes or their
+aliases you may write to), `to`, `cc`, `bcc` (at most 50 recipients in
+all), `subject`, `text` and/or `html`, optional `attachments`
+(`filename`, `content_type`, base64 `content`) and `in_reply_to` (a message
+ID, to keep the thread). The message is saved in **Sent** and queued; `GET
+/api/v1/mail/messages/{id}/delivery` shows its progress per recipient. The
+API authenticates with the web session for now; API keys arrive with a
+later milestone. [testing-m3.md](testing-m3.md) shows a curl example.
 
 ## Blobs in S3 / MinIO
 
@@ -168,5 +260,10 @@ Mail-related metrics:
 | --- | --- |
 | `mailsail_inbound_messages_total{source,result}` | Messages received over `smtp`, `ses` or `resend`, by result: `accepted`, `rejected` or `deferred` at the door, then `delivered` or `junk` once filed |
 | `mailsail_inbound_filing_seconds{source}` | Time from acceptance to the message being visible in its mailbox |
-| `mailsail_relay_webhooks_total{kind,result}` | Relay webhook calls, including signature failures |
+| `mailsail_relay_webhooks_total{kind,result}` | Relay webhook calls (received mail and delivery events), including signature failures |
 | `mailsail_queue_jobs{state}` | Background jobs by state; a growing `available` count means a backlog |
+| `mailsail_outbound_submitted_total{result}` | Messages submitted for sending: `queued` or `over_limit` |
+| `mailsail_outbound_messages_total{relay,result}` | Messages a relay accepted (`sent`) or that were given up (`failed`) |
+| `mailsail_relay_errors_total{relay,kind}` | Failed send attempts, `temporary` or `permanent` |
+| `mailsail_relay_send_seconds{relay}` | Time a relay took to answer a send |
+| `mailsail_delivery_events_total{type}` | Bounces, complaints and deliveries reported by relays |

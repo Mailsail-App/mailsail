@@ -6,12 +6,15 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"log/slog"
 	"net"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"golang.org/x/net/idna"
 
 	"github.com/mailsail-app/mailsail/internal/apperr"
@@ -19,6 +22,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/mail/outbound/provider"
 	"github.com/mailsail-app/mailsail/internal/secretbox"
 )
 
@@ -39,6 +43,36 @@ type Service struct {
 	mailHost string
 	logger   *slog.Logger
 	dkimBits int
+	relays   RelayDomains
+}
+
+// RelayDomains asks a sending relay about a domain (the relay package).
+type RelayDomains interface {
+	RelayDomain(ctx context.Context, p dbgen.SenderProvider, name string) (*provider.DomainStatus, error)
+}
+
+// SetRelays lets domain checks ask the sending relay about its own records.
+func (s *Service) SetRelays(r RelayDomains) { s.relays = r }
+
+// RelayStatus is what the sending relay last said about the domain.
+type RelayStatus struct {
+	ProviderID uuid.UUID               `json:"provider_id"`
+	Kind       string                  `json:"kind"`
+	Verified   bool                    `json:"verified"`
+	Records    []provider.DomainRecord `json:"records"`
+	CheckedAt  time.Time               `json:"checked_at"`
+}
+
+// sendingOf returns the workspace's default sending relay.
+func sendingOf(ctx context.Context, q *dbgen.Queries) (Sending, *dbgen.SenderProvider, error) {
+	p, err := q.DefaultSender(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Sending{}, nil, nil
+	}
+	if err != nil {
+		return Sending{}, nil, err
+	}
+	return Sending{ProviderID: p.ID, Kind: p.Kind}, &p, nil
 }
 
 // New creates the service. mailHost is where the domains' MX records must
@@ -66,21 +100,35 @@ type View struct {
 	Receiving     bool         `json:"receiving"`
 	Sending       bool         `json:"sending"`
 	Records       []RecordView `json:"records"`
+	// SendingRelay is the kind of the workspace's sending relay ("" if none).
+	SendingRelay string `json:"sending_relay"`
+	// Relay is what a relay that signs with its own key (Resend, Postmark)
+	// last said about the domain; nil when it has not been asked or keeps
+	// no such list.
+	Relay *RelayStatus `json:"relay"`
 }
 
-func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck) View {
+func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sending) View {
 	byType := map[string]dbgen.DomainDnsCheck{}
 	for _, c := range checks {
 		byType[c.RecordType] = c
 	}
 	v := View{
 		ID: d.ID, Name: d.Name, Status: d.Status, VerifiedAt: d.VerifiedAt,
-		LastCheckedAt: d.LastCheckedAt, CreatedAt: d.CreatedAt,
+		LastCheckedAt: d.LastCheckedAt, CreatedAt: d.CreatedAt, SendingRelay: snd.Kind,
+	}
+	if len(d.RelayStatus) > 0 && !snd.OwnDKIM() {
+		var rs RelayStatus
+		// A status from an earlier relay says nothing about this one.
+		if json.Unmarshal(d.RelayStatus, &rs) == nil && rs.ProviderID == snd.ProviderID {
+			v.Relay = &rs
+		}
 	}
 	pass := map[string]bool{}
-	for _, rec := range ExpectedRecords(d.Name, s.mailHost, d.DkimSelector, d.DkimPublicKey) {
+	for _, rec := range ExpectedRecords(d.Name, s.mailHost, d.DkimSelector, d.DkimPublicKey, snd) {
 		rv := RecordView{Record: rec, Status: StatusMissing}
-		if c, ok := byType[rec.Type]; ok {
+		// A check made against another relay's expectation is stale.
+		if c, ok := byType[rec.Type]; ok && c.Expected == rec.Expected {
 			checkedAt := c.CheckedAt
 			rv.Status, rv.Observed, rv.CheckedAt = c.Status, c.Observed, &checkedAt
 		}
@@ -88,7 +136,7 @@ func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck) View {
 		v.Records = append(v.Records, rv)
 	}
 	v.Receiving = pass[TypeMX]
-	v.Sending = pass[TypeSPF] && pass[TypeDKIM]
+	v.Sending = pass[TypeSPF] && (pass[TypeDKIM] || !snd.OwnDKIM()) && (v.Relay == nil || v.Relay.Verified)
 	return v
 }
 
@@ -179,7 +227,7 @@ func (s *Service) Add(ctx context.Context, id *auth.Identity, name string, m aut
 	if v, err := s.Check(ctx, id.TenantID, d.ID); err == nil {
 		return v, nil
 	}
-	return s.view(d, nil), nil
+	return s.view(d, nil, Sending{}), nil
 }
 
 // List returns the workspace's domains with their record status.
@@ -190,12 +238,16 @@ func (s *Service) List(ctx context.Context, id *auth.Identity) ([]View, error) {
 		if err != nil {
 			return err
 		}
+		snd, _, err := sendingOf(ctx, q)
+		if err != nil {
+			return err
+		}
 		for _, d := range domains {
 			checks, err := q.ListDomainDNSChecks(ctx, d.ID)
 			if err != nil {
 				return err
 			}
-			out = append(out, s.view(d, checks))
+			out = append(out, s.view(d, checks, snd))
 		}
 		return nil
 	})
@@ -210,8 +262,12 @@ func (s *Service) Get(ctx context.Context, id *auth.Identity, domainID uuid.UUID
 		if err != nil {
 			return apperr.From(err)
 		}
+		snd, _, err := sendingOf(ctx, q)
+		if err != nil {
+			return err
+		}
 		checks, err := q.ListDomainDNSChecks(ctx, d.ID)
-		v = s.view(d, checks)
+		v = s.view(d, checks, snd)
 		return err
 	})
 	return v, err
@@ -243,18 +299,25 @@ func (s *Service) Delete(ctx context.Context, id *auth.Identity, domainID uuid.U
 // Check looks up the domain's records now, stores the results and updates
 // the domain's status.
 func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View, error) {
-	var d dbgen.Domain
+	var (
+		d     dbgen.Domain
+		snd   Sending
+		relay *dbgen.SenderProvider
+	)
 	if err := s.store.Tenant(ctx, tenantID, func(q *dbgen.Queries) (err error) {
-		d, err = q.GetDomain(ctx, domainID)
-		return apperr.From(err)
+		if d, err = q.GetDomain(ctx, domainID); err != nil {
+			return apperr.From(err)
+		}
+		snd, relay, err = sendingOf(ctx, q)
+		return err
 	}); err != nil {
 		return View{}, err
 	}
 
-	// DNS lookups happen outside any transaction.
+	// DNS lookups and relay calls happen outside any transaction.
 	lookupCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	records := ExpectedRecords(d.Name, s.mailHost, d.DkimSelector, d.DkimPublicKey)
+	records := ExpectedRecords(d.Name, s.mailHost, d.DkimSelector, d.DkimPublicKey, snd)
 	results := make([]Result, len(records))
 	requiredPass, lookupError := true, false
 	for i, rec := range records {
@@ -262,6 +325,21 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 		if rec.Required {
 			requiredPass = requiredPass && results[i].Status == StatusPass
 			lookupError = lookupError || results[i].Status == StatusError
+		}
+	}
+	// A relay that signs with its own key must have verified the domain
+	// before mail from it passes DKIM and DMARC.
+	var relayStatus []byte
+	if relay != nil && !snd.OwnDKIM() && s.relays != nil {
+		st, err := s.relays.RelayDomain(lookupCtx, *relay, d.Name)
+		switch {
+		case err != nil:
+			s.logger.WarnContext(ctx, "domain check: ask the relay", "domain_id", d.ID, "relay", snd.Kind, "error", err)
+			requiredPass, lookupError = false, true
+			relayStatus = d.RelayStatus
+		case st != nil:
+			requiredPass = requiredPass && st.Verified
+			relayStatus, _ = json.Marshal(RelayStatus{ProviderID: relay.ID, Kind: relay.Kind, Verified: st.Verified, Records: st.Records, CheckedAt: time.Now().UTC()})
 		}
 	}
 
@@ -304,6 +382,9 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 		if err := q.SetDomainStatus(ctx, dbgen.SetDomainStatusParams{ID: cur.ID, Status: status, Verified: verify}); err != nil {
 			return err
 		}
+		if err := q.SetDomainRelayStatus(ctx, dbgen.SetDomainRelayStatusParams{ID: cur.ID, RelayStatus: relayStatus}); err != nil {
+			return err
+		}
 		if verify && cur.VerifiedAt == nil {
 			if err := audit.Record(ctx, q, audit.Entry{TenantID: tenantID, Action: audit.DomainVerified, Target: cur.Name}); err != nil {
 				return err
@@ -314,7 +395,7 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 			return err
 		}
 		checks, err := q.ListDomainDNSChecks(ctx, cur.ID)
-		v = s.view(updated, checks)
+		v = s.view(updated, checks, snd)
 		return err
 	})
 	if apperr.IsUniqueViolation(err, "domains_verified_name_key") {

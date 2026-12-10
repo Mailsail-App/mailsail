@@ -70,14 +70,20 @@ func verifySvix(secret string, h http.Header, body []byte, now time.Time) error 
 
 // resendEvent is a Resend webhook payload.
 type resendEvent struct {
-	Type string `json:"type"`
-	Data struct {
+	Type      string `json:"type"`
+	CreatedAt string `json:"created_at"`
+	Data      struct {
 		EmailID     string   `json:"email_id"`
 		From        string   `json:"from"`
 		To          []string `json:"to"`
 		Cc          []string `json:"cc"`
 		Bcc         []string `json:"bcc"`
 		ReceivedFor []string `json:"received_for"`
+		Bounce      *struct {
+			Type    string `json:"type"`
+			SubType string `json:"subType"`
+			Message string `json:"message"`
+		} `json:"bounce"`
 	} `json:"data"`
 }
 

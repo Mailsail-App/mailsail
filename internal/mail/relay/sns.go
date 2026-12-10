@@ -181,7 +181,14 @@ func (s *Service) confirmSubscription(ctx context.Context, m *snsMessage) error 
 
 // sesNotification is the SES receipt notification inside an SNS message.
 type sesNotification struct {
-	NotificationType string `json:"notificationType"`
+	// NotificationType is set on identity notifications and receipts,
+	// EventType on configuration-set events.
+	NotificationType string            `json:"notificationType"`
+	EventType        string            `json:"eventType"`
+	Bounce           *sesBounce        `json:"bounce"`
+	Complaint        *sesComplaint     `json:"complaint"`
+	Delivery         *sesDelivery      `json:"delivery"`
+	DeliveryDelay    *sesDeliveryDelay `json:"deliveryDelay"`
 	Mail             struct {
 		Source      string   `json:"source"`
 		MessageID   string   `json:"messageId"`

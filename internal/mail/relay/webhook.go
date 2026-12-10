@@ -2,6 +2,7 @@ package relay
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
@@ -38,7 +39,7 @@ func (s *Service) HandleWebhook(w http.ResponseWriter, r *http.Request, kind, ra
 	s.limiter.Add(clientIP)
 
 	id, err := uuid.Parse(rawID)
-	if err != nil || (kind != KindSES && kind != KindResend) {
+	if err != nil || (kind != KindSES && kind != KindResend && kind != KindPostmark) {
 		result = "invalid"
 		reply(w, http.StatusNotFound, "not_found")
 		return
@@ -58,7 +59,7 @@ func (s *Service) HandleWebhook(w http.ResponseWriter, r *http.Request, kind, ra
 		p, err = q.GetProviderAnyTenant(ctx, dbgen.GetProviderAnyTenantParams{ID: id, Kind: kind})
 		return err
 	})
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (!p.Inbound || p.Status != "active")) {
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && p.Status != "active") {
 		result = "invalid"
 		reply(w, http.StatusNotFound, "not_found")
 		return
@@ -81,6 +82,8 @@ func (s *Service) HandleWebhook(w http.ResponseWriter, r *http.Request, kind, ra
 		status, result = s.handleSES(ctx, p, cfg, body)
 	case KindResend:
 		status, result = s.handleResend(ctx, p, cfg, r.Header, body)
+	case KindPostmark:
+		status, result = s.handlePostmark(ctx, p, cfg, r, body)
 	}
 	reply(w, status, result)
 }
@@ -90,7 +93,11 @@ func (s *Service) handleSES(ctx context.Context, p dbgen.SenderProvider, cfg Con
 	if err != nil {
 		return http.StatusUnauthorized, "unauthorized" // unsigned or not SNS
 	}
-	if m.TopicArn != cfg.TopicARN {
+	// Received mail comes from the receipt rule's topic, delivery events
+	// from the configuration set's; anything else is not for this relay.
+	receiving := p.Inbound && cfg.TopicARN != "" && m.TopicArn == cfg.TopicARN
+	events := p.Outbound && cfg.EventsTopicARN != "" && m.TopicArn == cfg.EventsTopicARN
+	if !receiving && !events {
 		return http.StatusUnauthorized, "unauthorized"
 	}
 	if err := s.verifySNS(ctx, m); err != nil {
@@ -112,8 +119,17 @@ func (s *Service) handleSES(ctx context.Context, p dbgen.SenderProvider, cfg Con
 		return http.StatusOK, "ok"
 	}
 	var n sesNotification
-	if err := json.Unmarshal([]byte(m.Message), &n); err != nil || n.NotificationType != "Received" {
-		return http.StatusOK, "ignored" // other SES notifications are not for us
+	if err := json.Unmarshal([]byte(m.Message), &n); err != nil {
+		return http.StatusOK, "ignored"
+	}
+	if t := n.kind(); t != "Received" {
+		if !events {
+			return http.StatusOK, "ignored"
+		}
+		return s.recordEvents(ctx, p, sesEvents(&n, m.MessageID))
+	}
+	if !receiving {
+		return http.StatusOK, "ignored"
 	}
 	raw, err := sesContent(&n)
 	if err != nil {
@@ -138,6 +154,12 @@ func (s *Service) handleResend(ctx context.Context, p dbgen.SenderProvider, cfg 
 		return http.StatusBadRequest, "invalid"
 	}
 	if ev.Type != "email.received" {
+		if !p.Outbound {
+			return http.StatusOK, "ignored"
+		}
+		return s.recordEvents(ctx, p, resendEvents(&ev, h.Get("svix-id")))
+	}
+	if !p.Inbound {
 		return http.StatusOK, "ignored"
 	}
 	if ev.Data.EmailID == "" {
@@ -159,6 +181,35 @@ func (s *Service) handleResend(ctx context.Context, p dbgen.SenderProvider, cfg 
 	verdicts := &inbound.RelayVerdicts{Auth: msgauth.FromRelay(inbound.SourceResend, "",
 		email.Authentication.SPF, email.Authentication.DKIM, email.Authentication.DMARC, "")}
 	return s.deliver(ctx, p, inbound.SourceResend, ev.Data.EmailID, ev.Data.From, rcpts, verdicts, raw)
+}
+
+// handlePostmark records Postmark's delivery events. Postmark cannot sign
+// webhooks; it sends the basic-auth credentials in the webhook URL.
+func (s *Service) handlePostmark(ctx context.Context, p dbgen.SenderProvider, cfg Config, r *http.Request, body []byte) (int, string) {
+	user, pass, ok := r.BasicAuth()
+	if !ok || cfg.HookPassword == "" ||
+		subtle.ConstantTimeCompare([]byte(user), []byte(postmarkHookUser)) != 1 ||
+		subtle.ConstantTimeCompare([]byte(pass), []byte(cfg.HookPassword)) != 1 {
+		return http.StatusUnauthorized, "unauthorized"
+	}
+	var ev postmarkEvent
+	if err := json.Unmarshal(body, &ev); err != nil {
+		return http.StatusBadRequest, "invalid"
+	}
+	return s.recordEvents(ctx, p, postmarkEvents(&ev))
+}
+
+// recordEvents passes delivery events on. A failure makes the relay
+// retry (503).
+func (s *Service) recordEvents(ctx context.Context, p dbgen.SenderProvider, evs []DeliveryEvent) (int, string) {
+	if len(evs) == 0 || s.events == nil {
+		return http.StatusOK, "ignored"
+	}
+	if err := s.events.RecordEvents(ctx, p, evs); err != nil {
+		s.logger.ErrorContext(ctx, "relay webhook: record delivery events", "provider_id", p.ID, "error", err)
+		return http.StatusServiceUnavailable, "error"
+	}
+	return http.StatusOK, "ok"
 }
 
 func (s *Service) maxMessageBytes() int64 { return inbound.DefaultMaxMessageBytes }
@@ -213,7 +264,7 @@ func extractAddress(v string) string {
 }
 
 func metricKind(kind string) string {
-	if kind == KindSES || kind == KindResend {
+	if kind == KindSES || kind == KindResend || kind == KindPostmark {
 		return kind
 	}
 	return "unknown"

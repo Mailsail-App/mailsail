@@ -35,7 +35,12 @@ export async function api<T = void>(method: string, path: string, body?: unknown
 
 /** A translated message for any thrown value, falling back to the server's own text. */
 export function errorText(t: TFunction, err: unknown): string {
-  if (err instanceof ApiError) return t(`errors.${err.code}`, { defaultValue: err.message });
+  // detail is the part after "…: " in the server's message, such as the
+  // relay's own answer in relay_check_failed.
+  if (err instanceof ApiError) {
+    const cut = err.message.indexOf(": ");
+    return t(`errors.${err.code}`, { defaultValue: err.message, detail: cut < 0 ? err.message : err.message.slice(cut + 2) });
+  }
   return t("errors.unknown");
 }
 
@@ -90,6 +95,16 @@ export interface Domain {
   receiving: boolean;
   sending: boolean;
   records: DnsRecord[];
+  sending_relay: "" | RelayKind;
+  relay: RelayDomainStatus | null;
+}
+
+export interface RelayDomainStatus {
+  provider_id: string;
+  kind: RelayKind;
+  verified: boolean;
+  records: { type: string; host: string; value: string; priority?: number; verified: boolean }[];
+  checked_at: string;
 }
 
 export type Permission = "owner" | "write" | "read";
@@ -114,18 +129,45 @@ export interface Mailbox {
   aliases: Alias[];
 }
 
-export type RelayKind = "ses" | "resend";
+export type RelayKind = "smtp" | "ses" | "resend" | "postmark";
 
 export interface Relay {
   id: string;
   kind: RelayKind;
   name: string;
   inbound: boolean;
+  outbound: boolean;
+  is_default: boolean;
   status: "active" | "disabled";
   created_at: string;
-  webhook_url: string;
+  webhook_url?: string;
   topic_arn?: string;
+  events_topic_arn?: string;
+  region?: string;
+  access_key_id?: string;
+  configuration_set?: string;
+  message_stream?: string;
+  host?: string;
+  port?: number;
+  tls?: string;
+  username?: string;
   api_key_hint?: string;
+}
+
+export interface SendingSettings {
+  daily_limit: number | null;
+  default_limit: number | null;
+  effective_limit: number | null;
+  used_today: number;
+  editable: boolean;
+}
+
+export interface Suppression {
+  address: string;
+  reason: "hard_bounce" | "complaint" | "manual";
+  source: string;
+  detail: string;
+  created_at: string;
 }
 
 export interface AuditEntry {

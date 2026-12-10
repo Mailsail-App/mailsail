@@ -69,6 +69,18 @@ type Credential struct {
 	CreatedAt  time.Time
 }
 
+type DeliveryEvent struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	OutboundJobID uuid.UUID
+	Recipient     string
+	Type          string
+	Detail        string
+	ExternalID    *string
+	OccurredAt    time.Time
+	CreatedAt     time.Time
+}
+
 type Domain struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
@@ -80,6 +92,7 @@ type Domain struct {
 	DkimPublicKey     string
 	LastCheckedAt     *time.Time
 	CreatedAt         time.Time
+	RelayStatus       []byte
 }
 
 type DomainDnsCheck struct {
@@ -173,6 +186,29 @@ type Message struct {
 	CreatedAt     time.Time
 }
 
+type OutboundJob struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	MailboxID     uuid.UUID
+	MessageID     *uuid.UUID
+	ProviderID    *uuid.UUID
+	UserID        *uuid.UUID
+	MailFrom      string
+	Recipients    []string
+	RawBlobID     uuid.UUID
+	MessageIDHdr  string
+	Status        string
+	Attempts      int32
+	NextAttemptAt *time.Time
+	LeaseUntil    *time.Time
+	ProviderMsgID *string
+	LastError     string
+	TraceID       string
+	CreatedAt     time.Time
+	SentAt        *time.Time
+	FinishedAt    *time.Time
+}
+
 type SenderProvider struct {
 	ID        uuid.UUID
 	TenantID  uuid.UUID
@@ -183,6 +219,7 @@ type SenderProvider struct {
 	IsDefault bool
 	Status    string
 	CreatedAt time.Time
+	Outbound  bool
 }
 
 type Session struct {
@@ -197,6 +234,15 @@ type Session struct {
 	LastSeenAt time.Time
 }
 
+type Suppression struct {
+	TenantID  uuid.UUID
+	Address   string
+	Reason    string
+	Source    string
+	Detail    string
+	CreatedAt time.Time
+}
+
 type Tenant struct {
 	ID                uuid.UUID
 	Name              string
@@ -205,6 +251,7 @@ type Tenant struct {
 	QuotaUsers        *int32
 	QuotaStorageBytes *int64
 	CreatedAt         time.Time
+	DailySendLimit    *int32
 }
 
 type Thread struct {

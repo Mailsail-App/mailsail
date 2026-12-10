@@ -37,6 +37,16 @@ never overwrites an existing key file.
 Fixed limits: 25 MB per message, 100 recipients per message, 60
 connections per minute per client IP (`451` beyond that).
 
+## Sending
+
+| Environment variable | YAML key | Default | Description |
+| --- | --- | --- | --- |
+| `MAILSAIL_SEND_DAILY_LIMIT` | `send.daily_limit` | `0` (no limit) | Recipients each workspace may send to per UTC day, unless an admin sets the workspace's own limit under **Admin → Sending**. On a multi-tenant install the plan sets it and admins cannot change it |
+
+Relays themselves are configured in the admin UI, not here; their
+credentials are stored encrypted with the master key. Fixed limits: 50
+recipients and 25 MB per message.
+
 ## Object storage
 
 | Environment variable | YAML key | Default | Description |
@@ -71,6 +81,8 @@ smtp:
   hostname: mx.example.com
   tls_cert_file: /etc/mailsail/tls/fullchain.pem
   tls_key_file: /etc/mailsail/tls/privkey.pem
+send:
+  daily_limit: 2000
 log:
   level: info
   format: json

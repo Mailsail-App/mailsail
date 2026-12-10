@@ -11,10 +11,19 @@ import (
 	"github.com/google/uuid"
 )
 
+const clearDefaultSender = `-- name: ClearDefaultSender :exec
+UPDATE sender_providers SET is_default = false WHERE is_default
+`
+
+func (q *Queries) ClearDefaultSender(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearDefaultSender)
+	return err
+}
+
 const createProvider = `-- name: CreateProvider :one
-INSERT INTO sender_providers (id, tenant_id, kind, name, config_enc, inbound)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at
+INSERT INTO sender_providers (id, tenant_id, kind, name, config_enc, inbound, outbound)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound
 `
 
 type CreateProviderParams struct {
@@ -24,6 +33,7 @@ type CreateProviderParams struct {
 	Name      string
 	ConfigEnc []byte
 	Inbound   bool
+	Outbound  bool
 }
 
 func (q *Queries) CreateProvider(ctx context.Context, arg CreateProviderParams) (SenderProvider, error) {
@@ -34,6 +44,7 @@ func (q *Queries) CreateProvider(ctx context.Context, arg CreateProviderParams) 
 		arg.Name,
 		arg.ConfigEnc,
 		arg.Inbound,
+		arg.Outbound,
 	)
 	var i SenderProvider
 	err := row.Scan(
@@ -46,6 +57,29 @@ func (q *Queries) CreateProvider(ctx context.Context, arg CreateProviderParams) 
 		&i.IsDefault,
 		&i.Status,
 		&i.CreatedAt,
+		&i.Outbound,
+	)
+	return i, err
+}
+
+const defaultSender = `-- name: DefaultSender :one
+SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound FROM sender_providers WHERE is_default AND outbound AND status = 'active'
+`
+
+func (q *Queries) DefaultSender(ctx context.Context) (SenderProvider, error) {
+	row := q.db.QueryRow(ctx, defaultSender)
+	var i SenderProvider
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Kind,
+		&i.Name,
+		&i.ConfigEnc,
+		&i.Inbound,
+		&i.IsDefault,
+		&i.Status,
+		&i.CreatedAt,
+		&i.Outbound,
 	)
 	return i, err
 }
@@ -63,7 +97,7 @@ func (q *Queries) DeleteProvider(ctx context.Context, id uuid.UUID) (int64, erro
 }
 
 const getProvider = `-- name: GetProvider :one
-SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at FROM sender_providers WHERE id = $1
+SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound FROM sender_providers WHERE id = $1
 `
 
 func (q *Queries) GetProvider(ctx context.Context, id uuid.UUID) (SenderProvider, error) {
@@ -79,12 +113,13 @@ func (q *Queries) GetProvider(ctx context.Context, id uuid.UUID) (SenderProvider
 		&i.IsDefault,
 		&i.Status,
 		&i.CreatedAt,
+		&i.Outbound,
 	)
 	return i, err
 }
 
 const getProviderAnyTenant = `-- name: GetProviderAnyTenant :one
-SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at FROM sender_providers WHERE id = $1 AND kind = $2
+SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound FROM sender_providers WHERE id = $1 AND kind = $2
 `
 
 type GetProviderAnyTenantParams struct {
@@ -106,12 +141,13 @@ func (q *Queries) GetProviderAnyTenant(ctx context.Context, arg GetProviderAnyTe
 		&i.IsDefault,
 		&i.Status,
 		&i.CreatedAt,
+		&i.Outbound,
 	)
 	return i, err
 }
 
 const listProviders = `-- name: ListProviders :many
-SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at FROM sender_providers ORDER BY created_at
+SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound FROM sender_providers ORDER BY created_at
 `
 
 func (q *Queries) ListProviders(ctx context.Context) ([]SenderProvider, error) {
@@ -133,6 +169,7 @@ func (q *Queries) ListProviders(ctx context.Context) ([]SenderProvider, error) {
 			&i.IsDefault,
 			&i.Status,
 			&i.CreatedAt,
+			&i.Outbound,
 		); err != nil {
 			return nil, err
 		}
@@ -142,4 +179,30 @@ func (q *Queries) ListProviders(ctx context.Context) ([]SenderProvider, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const setDefaultSender = `-- name: SetDefaultSender :execrows
+UPDATE sender_providers SET is_default = true WHERE id = $1 AND outbound
+`
+
+func (q *Queries) SetDefaultSender(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, setDefaultSender, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateProviderConfig = `-- name: UpdateProviderConfig :exec
+UPDATE sender_providers SET config_enc = $2 WHERE id = $1
+`
+
+type UpdateProviderConfigParams struct {
+	ID        uuid.UUID
+	ConfigEnc []byte
+}
+
+func (q *Queries) UpdateProviderConfig(ctx context.Context, arg UpdateProviderConfigParams) error {
+	_, err := q.db.Exec(ctx, updateProviderConfig, arg.ID, arg.ConfigEnc)
+	return err
 }

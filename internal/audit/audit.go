@@ -38,6 +38,10 @@ const (
 	AliasDelete       = "alias.delete"
 	RelayCreate       = "relay.create"
 	RelayDelete       = "relay.delete"
+	RelayDefault      = "relay.default"
+	SuppressionAdd    = "suppression.add"
+	SuppressionRemove = "suppression.remove"
+	SendingLimit      = "sending.limit"
 )
 
 // Entry is one audit record. Detail must never hold secrets.

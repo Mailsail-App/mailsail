@@ -63,7 +63,7 @@ func correctDNS() *fakeResolver {
 
 func check(r Resolver) map[string]Result {
 	out := map[string]Result{}
-	for _, rec := range ExpectedRecords(testDomain, testMailHost, "ms1", testKey) {
+	for _, rec := range ExpectedRecords(testDomain, testMailHost, "ms1", testKey, Sending{}) {
 		out[rec.Type] = CheckRecord(context.Background(), r, rec, testMailHost)
 	}
 	return out
@@ -126,7 +126,7 @@ func TestCheckRecordStates(t *testing.T) {
 func TestCheckRecordDetails(t *testing.T) {
 	ctx := context.Background()
 	recs := map[string]Record{}
-	for _, r := range ExpectedRecords(testDomain, testMailHost, "ms1", testKey) {
+	for _, r := range ExpectedRecords(testDomain, testMailHost, "ms1", testKey, Sending{}) {
 		recs[r.Type] = r
 	}
 	spf := func(values ...string) string {
@@ -176,7 +176,7 @@ func TestCheckRecordDetails(t *testing.T) {
 }
 
 func TestExpectedRecords(t *testing.T) {
-	recs := ExpectedRecords(testDomain, testMailHost, "ms1", testKey)
+	recs := ExpectedRecords(testDomain, testMailHost, "ms1", testKey, Sending{})
 	want := []Record{
 		{TypeMX, "MX", "northquay.co", "10 mx.mailsail.example", true},
 		{TypeSPF, "TXT", "northquay.co", "v=spf1 mx ~all", true},
@@ -208,5 +208,35 @@ func TestNormalizeName(t *testing.T) {
 		if got, err := NormalizeName(bad); err == nil {
 			t.Errorf("NormalizeName(%q) = %q, want an error", bad, got)
 		}
+	}
+}
+
+func TestRecordsFollowTheRelay(t *testing.T) {
+	byType := func(snd Sending) map[string]Record {
+		out := map[string]Record{}
+		for _, r := range ExpectedRecords(testDomain, testMailHost, "ms1", testKey, snd) {
+			out[r.Type] = r
+		}
+		return out
+	}
+	ses := byType(Sending{Kind: "ses"})
+	if ses[TypeSPF].Expected != "v=spf1 mx include:amazonses.com ~all" || !ses[TypeDKIM].Required {
+		t.Errorf("SES: %+v", ses)
+	}
+	for _, kind := range []string{"resend", "postmark"} {
+		r := byType(Sending{Kind: kind})
+		if r[TypeSPF].Expected != "v=spf1 mx ~all" || r[TypeDKIM].Required {
+			t.Errorf("%s: %+v", kind, r)
+		}
+	}
+	if r := byType(Sending{Kind: "smtp"}); !r[TypeDKIM].Required {
+		t.Errorf("smtp: %+v", r)
+	}
+	// An SPF record with more than asked for still covers it.
+	if !spfCovers("v=spf1 mx include:amazonses.com include:_spf.example.net -all", "v=spf1 mx include:amazonses.com ~all") {
+		t.Error("extra mechanisms refused")
+	}
+	if spfCovers("v=spf1 mx ~all", "v=spf1 mx include:amazonses.com ~all") {
+		t.Error("missing include accepted")
 	}
 }

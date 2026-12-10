@@ -14,6 +14,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 )
@@ -28,7 +29,10 @@ type world struct {
 	alias    directory.AliasView
 	appPW    appPasswordCreated
 	relay    relay.View
+	sending  relay.View
 	message  uuid.UUID
+	sent     outbound.SendResult
+	blocked  string // an address on the suppression list
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
@@ -40,7 +44,23 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	owner.post("/admin/aliases", map[string]any{"mailbox_id": w.mailbox.ID, "address": "hello@" + domainName}).want(200).decode(&w.alias)
 	owner.do("PUT", "/admin/mailboxes/"+w.mailbox.ID.String()+"/members/"+w.member.ID.String(), map[string]string{"permission": "read"}).want(204)
 	owner.post("/account/app-passwords", map[string]string{"name": "phone"}).want(200).decode(&w.appPW)
-	owner.post("/admin/relays", map[string]string{"kind": "ses", "name": "SES", "topic_arn": "arn:aws:sns:us-east-1:123456789012:" + strings.ReplaceAll(domainName, ".", "-")}).want(200).decode(&w.relay)
+	owner.post("/admin/relays", map[string]any{"kind": "ses", "name": "SES", "receive": true, "topic_arn": "arn:aws:sns:us-east-1:123456789012:" + strings.ReplaceAll(domainName, ".", "-")}).want(200).decode(&w.relay)
+	owner.post("/admin/relays", e.smtpRelay("Relay")).want(200).decode(&w.sending)
+	var ownerID uuid.UUID
+	if err := e.store.Pool().QueryRow(context.Background(), `SELECT id FROM users WHERE tenant_id = $1 AND role = 'owner'`, tenantID).Scan(&ownerID); err != nil {
+		e.t.Fatal(err)
+	}
+	owner.do("PUT", "/admin/mailboxes/"+w.mailbox.ID.String()+"/members/"+ownerID.String(), map[string]string{"permission": "write"}).want(204)
+	w.blocked = "blocked@" + domainName + ".example"
+	owner.post("/admin/suppressions", map[string]string{"address": w.blocked}).want(200)
+	owner.post("/mail/send", map[string]any{"from": "team@" + domainName, "to": []string{"partner@" + domainName + ".example"}, "subject": "plans of " + domainName, "text": "x"}).
+		want(200).decode(&w.sent)
+	e.waitSent(w.sent.JobID)
+	// A bounce report for the sent message.
+	if _, err := e.store.Pool().Exec(context.Background(), `INSERT INTO delivery_events (id, tenant_id, outbound_job_id, recipient, type, occurred_at)
+		VALUES ($1, $2, $3, $4, 'delivered', now())`, uuid.Must(uuid.NewV7()), tenantID, w.sent.JobID, "partner@"+domainName+".example"); err != nil {
+		e.t.Fatal(err)
+	}
 	e.deliver("From: x@sender.example\r\nSubject: secret plans of "+domainName+"\r\nMessage-ID: <m@"+domainName+">\r\n"+
 		"Content-Type: multipart/mixed; boundary=B\r\n\r\n--B\r\nContent-Type: text/plain\r\n\r\nconfidential\r\n"+
 		"--B\r\nContent-Type: application/pdf; name=plans.pdf\r\n\r\n%PDF-"+domainName+"\r\n--B--\r\n", "team@"+domainName)
@@ -84,7 +104,9 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		case strings.HasPrefix(path, "/mail/mailboxes"):
 			return map[string]string{"id": b.mailbox.ID.String()}
 		case strings.HasPrefix(path, "/mail/messages"):
-			return map[string]string{"id": b.message.String()}
+			return map[string]string{"id": b.sent.MessageID.String()}
+		case strings.HasPrefix(path, "/admin/suppressions"):
+			return map[string]string{"address": b.blocked}
 		}
 		return nil
 	}
@@ -120,7 +142,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	a.owner.post("/admin/aliases", map[string]any{"mailbox_id": a.mailbox.ID, "address": "spy@rival.example"}).wantError(400, "unknown_domain")
 
 	// Lists contain nothing of B's.
-	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/passkeys", "/session", "/admin/relays", "/mail/mailboxes"} {
+	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/passkeys", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending"} {
 		body := string(a.owner.get(path).want(200).Body)
 		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String()} {
 			if strings.Contains(strings.ToLower(body), secret) {
@@ -134,10 +156,21 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	b.owner.get("/admin/members").want(200).decode(&members)
 	var boxes []directory.MailboxView
 	b.owner.get("/admin/mailboxes").want(200).decode(&boxes)
-	if len(members) != 2 || members[1].Role != "member" || len(boxes) != 1 || boxes[0].DisplayName == "pwned" || len(boxes[0].Members) != 1 || boxes[0].Members[0].Permission != "read" || len(boxes[0].Aliases) != 1 {
+	if len(members) != 2 || members[1].Role != "member" || len(boxes) != 1 || boxes[0].DisplayName == "pwned" || len(boxes[0].Members) != 2 || boxes[0].Members[1].Permission != "read" || len(boxes[0].Aliases) != 1 {
 		t.Fatalf("tenant B was modified: members=%+v mailboxes=%+v", members, boxes)
 	}
 	b.owner.get("/admin/domains/" + b.domain.ID.String()).want(200)
+	b.owner.get("/mail/messages/" + b.sent.MessageID.String() + "/delivery").want(200)
+	if sup := string(b.owner.get("/admin/suppressions").want(200).Body); !strings.Contains(sup, b.blocked) {
+		t.Fatalf("tenant B's suppression was removed: %s", sup)
+	}
+	var relays []relay.View
+	b.owner.get("/admin/relays").want(200).decode(&relays)
+	for _, v := range relays {
+		if v.ID == b.sending.ID && !v.IsDefault {
+			t.Fatal("tenant B's default relay was changed")
+		}
+	}
 	if _, err := e.auth.VerifyAppPassword(context.Background(), "owner@rival.example", b.appPW.Secret, auth.Meta{}); err != nil {
 		t.Fatalf("tenant B's app password was revoked: %v", err)
 	}
