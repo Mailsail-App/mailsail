@@ -21,6 +21,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
+	"github.com/mailsail-app/mailsail/internal/mail/rules"
 	"github.com/mailsail-app/mailsail/internal/mail/store"
 )
 
@@ -93,7 +94,7 @@ func (s *Service) process(ctx context.Context, job *river.Job[ProcessArgs]) erro
 	var filed []uuid.UUID
 	err = s.store.TenantTx(ctx, args.TenantID, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
-		filed, err = s.file(ctx, q, p)
+		filed, err = s.file(ctx, tx, p)
 		if err != nil {
 			return err
 		}
@@ -122,6 +123,9 @@ func (s *Service) process(ctx context.Context, job *river.Job[ProcessArgs]) erro
 	}
 	if crashHook != nil {
 		crashHook("after-commit")
+	}
+	if !p.verdict.Junk && s.replier != nil {
+		s.autoReply(ctx, p, filed)
 	}
 
 	result := "delivered"
@@ -188,7 +192,8 @@ func (s *Service) prepare(ctx context.Context, d dbgen.InboundDelivery, blob dbg
 
 // file writes one message per recipient mailbox and returns the mailboxes
 // that got a new message.
-func (s *Service) file(ctx context.Context, q *dbgen.Queries, p *prepared) ([]uuid.UUID, error) {
+func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID, error) {
+	q := dbgen.New(tx)
 	var rcpts []Recipient
 	if err := json.Unmarshal(p.delivery.Recipients, &rcpts); err != nil {
 		return nil, fmt.Errorf("recipients: %w", err)
@@ -209,13 +214,29 @@ func (s *Service) file(ctx context.Context, q *dbgen.Queries, p *prepared) ([]uu
 	deliveryID := p.delivery.ID
 	var filed []uuid.UUID
 	for _, mailboxID := range mailboxes {
-		_, err := store.File(ctx, q, store.Message{
+		msg := store.Message{
 			TenantID: p.delivery.TenantID, MailboxID: mailboxID, Role: role, Keywords: keywords,
 			Parsed: p.msg, RawBlobID: p.delivery.RawBlobID, RawSize: int64(len(p.raw)), Attachments: p.attachments,
 			DeliveryID: &deliveryID, ReceivedAt: p.delivery.ReceivedAt,
 			Auth: store.Auth{SPF: p.auth.SPF, DKIM: p.auth.DKIM, DMARC: p.auth.DMARC, DMARCPolicy: p.auth.DMARCPolicy,
 				SpamScore: float32(p.verdict.Score), Details: details},
-		})
+		}
+		if !p.verdict.Junk {
+			// The mailbox's own rules file mail that is not junk.
+			list, err := rules.ForMailbox(ctx, tx, mailboxID)
+			if err != nil {
+				return nil, err
+			}
+			if out := rules.Evaluate(list, p.msg); len(out.Matched) > 0 {
+				if out.FolderID != nil {
+					msg.FolderID = *out.FolderID
+				}
+				msg.Keywords = append(slices.Clone(keywords), out.Keywords...)
+				slices.Sort(msg.Keywords)
+				msg.Keywords = slices.Compact(msg.Keywords)
+			}
+		}
+		_, err := store.File(ctx, q, msg)
 		if errors.Is(err, store.ErrAlreadyFiled) {
 			continue
 		}

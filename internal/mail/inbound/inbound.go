@@ -87,6 +87,7 @@ type Service struct {
 	logger  *slog.Logger
 	queue   *queue.Client
 	now     func() time.Time
+	replier AutoReplier
 }
 
 // New creates the service. Call SetQueue before accepting mail.

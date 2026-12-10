@@ -28,6 +28,8 @@ type world struct {
 	mailbox  directory.MailboxView
 	alias    directory.AliasView
 	appPW    appPasswordCreated
+	apiKey   appPasswordCreated
+	rule     string
 	relay    relay.View
 	sending  relay.View
 	message  uuid.UUID
@@ -67,6 +69,23 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	if err := e.store.Pool().QueryRow(context.Background(), `SELECT m.id FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id WHERE b.address = $1`, "team@"+domainName).Scan(&w.message); err != nil {
 		e.t.Fatal(err)
 	}
+
+	// M4: an API key, a rule, an identity signature, an upload and an
+	// auto-reply that has answered someone.
+	owner.post("/account/api-keys", map[string]string{"name": "sync", "scope": "mail"}).want(200).decode(&w.apiKey)
+	acct := w.mailbox.ID.String()
+	var rule map[string]any
+	owner.post("/mail/mailboxes/"+acct+"/rules", map[string]any{"name": "Invoices", "enabled": true,
+		"conditions": []any{map[string]any{"field": "subject", "op": "contains", "value": "invoice"}},
+		"actions":    []any{map[string]any{"type": "mark_read"}}}).want(200).decode(&rule)
+	w.rule = rule["id"].(string)
+	idents := owner.call("Identity/get", map[string]any{"accountId": acct})["list"].([]any)
+	owner.call("Identity/set", map[string]any{"accountId": acct, "update": map[string]any{
+		idents[0].(map[string]any)["id"].(string): map[string]any{"textSignature": "-- " + domainName}}})
+	owner.upload(acct, "text/plain", []byte("draft attachment of "+domainName))
+	owner.call("VacationResponse/set", map[string]any{"accountId": acct, "update": map[string]any{"singleton": map[string]any{
+		"isEnabled": true, "textBody": "Away"}}})
+	e.deliverFrom("From: someone@"+domainName+".example\r\nSubject: hello\r\n\r\nhi\r\n", "someone@"+domainName+".example", "team@"+domainName)
 	return w
 }
 
@@ -97,12 +116,14 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"id": b.alias.ID.String()}
 		case strings.HasPrefix(path, "/account/app-passwords"):
 			return map[string]string{"id": b.appPW.ID.String()}
+		case strings.HasPrefix(path, "/account/api-keys"):
+			return map[string]string{"id": b.apiKey.ID.String()}
 		case strings.HasPrefix(path, "/account/passkeys"):
 			return map[string]string{"id": b.appPW.ID.String()}
 		case strings.HasPrefix(path, "/admin/relays"):
 			return map[string]string{"id": b.relay.ID.String()}
 		case strings.HasPrefix(path, "/mail/mailboxes"):
-			return map[string]string{"id": b.mailbox.ID.String()}
+			return map[string]string{"id": b.mailbox.ID.String(), "rule": b.rule}
 		case strings.HasPrefix(path, "/mail/messages"):
 			return map[string]string{"id": b.sent.MessageID.String()}
 		case strings.HasPrefix(path, "/admin/suppressions"):
@@ -114,6 +135,11 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		"PATCH /admin/members/{id}":                   map[string]string{"role": "admin"},
 		"PATCH /admin/mailboxes/{id}":                 map[string]string{"display_name": "pwned"},
 		"PUT /admin/mailboxes/{id}/members/{user_id}": map[string]string{"permission": "owner"},
+		"POST /mail/mailboxes/{id}/rules": map[string]any{"name": "x", "conditions": []any{map[string]any{"field": "from", "op": "contains", "value": "x"}},
+			"actions": []any{map[string]any{"type": "mark_read"}}},
+		"PUT /mail/mailboxes/{id}/rules/{rule}": map[string]any{"name": "x", "conditions": []any{map[string]any{"field": "from", "op": "contains", "value": "x"}},
+			"actions": []any{map[string]any{"type": "mark_read"}}},
+		"PUT /mail/mailboxes/{id}/rules-order": map[string]any{"ids": []string{b.rule}},
 	}
 	tried := 0
 	for _, rt := range e.routes {
@@ -142,9 +168,9 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	a.owner.post("/admin/aliases", map[string]any{"mailbox_id": a.mailbox.ID, "address": "spy@rival.example"}).wantError(400, "unknown_domain")
 
 	// Lists contain nothing of B's.
-	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/passkeys", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending"} {
+	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String()} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}

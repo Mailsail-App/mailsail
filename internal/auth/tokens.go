@@ -12,6 +12,9 @@ import (
 // and by secret scanners.
 const AppPasswordPrefix = "msap_"
 
+// APIKeyPrefix marks API keys.
+const APIKeyPrefix = "msak_"
+
 // newSessionToken returns a 256-bit random token for the session cookie.
 func newSessionToken() (string, error) {
 	raw := make([]byte, 32)
@@ -35,4 +38,13 @@ func newAppPassword() (string, error) {
 func hashToken(token string) []byte {
 	sum := sha256.Sum256([]byte(token))
 	return sum[:]
+}
+
+// newAPIKey returns a 256-bit random API key.
+func newAPIKey() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return APIKeyPrefix + base64.RawURLEncoding.EncodeToString(raw), nil
 }

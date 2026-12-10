@@ -89,12 +89,12 @@ INSERT INTO messages (
   id, tenant_id, mailbox_id, folder_id, thread_id, delivery_id,
   message_id_hdr, in_reply_to, references_hdr, from_addr, from_name, to_addrs, cc_addrs, reply_to,
   subject, preview, size, has_attachment, keywords, sent_at, received_at, raw_blob_id,
-  spf, dkim, dmarc, dmarc_policy, spam_score, auth_details, search_tsv
+  spf, dkim, dmarc, dmarc_policy, spam_score, auth_details, search_tsv, bcc_addrs
 ) VALUES (
   $1, $2, $3, $4, $5, $6,
   $7, $8, $9, $10, $11, $12, $13, $14,
   $15, $16, $17, $18, $19, $20, $21, $22,
-  $23, $24, $25, $26, $27, $28, to_tsvector('simple', @search_text::text)
+  $23, $24, $25, $26, $27, $28, to_tsvector('simple', @search_text::text), @bcc_addrs
 )
 ON CONFLICT (mailbox_id, delivery_id) DO NOTHING
 RETURNING id;

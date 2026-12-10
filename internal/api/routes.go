@@ -16,6 +16,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
+	"github.com/mailsail-app/mailsail/internal/mail/rules"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 )
 
@@ -138,6 +139,14 @@ type (
 	}
 	nameBody struct {
 		Name string `json:"name"`
+	}
+	apiKeyRequest struct {
+		Name string `json:"name"`
+		// Scope is "mail" (read and send) or "mail:read".
+		Scope string `json:"scope"`
+	}
+	ruleOrder struct {
+		IDs []uuid.UUID `json:"ids"`
 	}
 	permissionRequest struct {
 		Permission string `json:"permission"`
@@ -325,6 +334,43 @@ func (a *app) routes() []Route {
 					return nil, err
 				}
 				return nil, au.DeleteCredential(r.Context(), id, auth.KindAppPassword, credID, a.meta(r))
+			}},
+
+		{Method: "GET", Path: "/account/api-keys", Summary: "List your API keys", Access: Authenticated, Response: []auth.CredentialInfo{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return au.ListCredentials(r.Context(), id, auth.KindAPIKey)
+			}},
+		{Method: "POST", Path: "/account/api-keys", Summary: "Create an API key for JMAP clients (Authorization: Bearer); the key is returned once", Access: Authenticated, Request: apiKeyRequest{}, Response: appPasswordCreated{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in apiKeyRequest
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				secret, info, err := au.CreateAPIKey(r.Context(), id, in.Name, []string{in.Scope}, a.meta(r))
+				if err != nil {
+					return nil, err
+				}
+				return appPasswordCreated{CredentialInfo: info, Secret: secret}, nil
+			}},
+		{Method: "DELETE", Path: "/account/api-keys/{id}", Summary: "Revoke an API key", Access: Authenticated,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				credID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return nil, au.DeleteCredential(r.Context(), id, auth.KindAPIKey, credID, a.meta(r))
+			}},
+		{Method: "GET", Path: "/account/preferences", Summary: "Your personal settings", Access: Authenticated, Response: auth.Preferences{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return au.GetPreferences(r.Context(), id)
+			}},
+		{Method: "PUT", Path: "/account/preferences", Summary: "Change your personal settings", Access: Authenticated, Request: auth.Preferences{}, Response: auth.Preferences{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in auth.Preferences
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return au.SetPreferences(r.Context(), id, in)
 			}},
 
 		// Admin: members.
@@ -576,6 +622,66 @@ func (a *app) routes() []Route {
 					return nil, err
 				}
 				return a.d.Reader.Get(r.Context(), id, messageID)
+			}},
+		{Method: "GET", Path: "/mail/mailboxes/{id}/rules", Summary: "A mailbox's incoming-mail rules, in order", Access: Authenticated, Response: []rules.Rule{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Rules.List(r.Context(), id, mb)
+			}},
+		{Method: "POST", Path: "/mail/mailboxes/{id}/rules", Summary: "Add a rule at the end", Access: Authenticated, Request: rules.Input{}, Response: rules.Rule{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				var in rules.Input
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Rules.Create(r.Context(), id, mb, in)
+			}},
+		{Method: "PUT", Path: "/mail/mailboxes/{id}/rules/{rule}", Summary: "Change a rule", Access: Authenticated, Request: rules.Input{}, Response: rules.Rule{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				rid, err := pathID(r, "rule")
+				if err != nil {
+					return nil, err
+				}
+				var in rules.Input
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Rules.Update(r.Context(), id, mb, rid, in)
+			}},
+		{Method: "DELETE", Path: "/mail/mailboxes/{id}/rules/{rule}", Summary: "Delete a rule", Access: Authenticated,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				rid, err := pathID(r, "rule")
+				if err != nil {
+					return nil, err
+				}
+				return nil, a.d.Rules.Delete(r.Context(), id, mb, rid)
+			}},
+		{Method: "PUT", Path: "/mail/mailboxes/{id}/rules-order", Summary: "Set the order of a mailbox's rules", Access: Authenticated, Request: ruleOrder{}, Response: []rules.Rule{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				var in ruleOrder
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Rules.Reorder(r.Context(), id, mb, in.IDs)
 			}},
 		{Method: "GET", Path: "/mail/messages/{id}/delivery", Summary: "Sending status of a sent message, per recipient", Access: Authenticated, Response: []outbound.Delivery{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {

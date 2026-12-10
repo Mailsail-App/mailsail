@@ -80,8 +80,10 @@ type Auth struct {
 type Message struct {
 	TenantID  uuid.UUID
 	MailboxID uuid.UUID
-	// Role is the folder (inbox, junk, sent, …).
+	// Role is the folder (inbox, junk, sent, …); FolderID, when set,
+	// names the folder instead.
 	Role     string
+	FolderID uuid.UUID
 	Keywords []string
 	Parsed   *mailmime.Message
 	// RawBlobID is the stored raw message (its blobs row), RawSize its size.
@@ -114,10 +116,23 @@ func File(ctx context.Context, q *dbgen.Queries, m Message) (uuid.UUID, error) {
 	if err := folders.Ensure(ctx, q, m.TenantID, m.MailboxID); err != nil {
 		return uuid.Nil, err
 	}
-	role := m.Role
-	folder, err := q.FolderByRole(ctx, dbgen.FolderByRoleParams{MailboxID: m.MailboxID, Role: &role})
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("folder %s: %w", role, err)
+	var folder dbgen.Folder
+	if m.FolderID != uuid.Nil {
+		f, err := q.GetFolder(ctx, m.FolderID)
+		if err == nil && f.MailboxID != m.MailboxID {
+			err = pgx.ErrNoRows
+		}
+		if err != nil {
+			return uuid.Nil, fmt.Errorf("folder %s: %w", m.FolderID, err)
+		}
+		folder = f
+	} else {
+		role := m.Role
+		f, err := q.FolderByRole(ctx, dbgen.FolderByRoleParams{MailboxID: m.MailboxID, Role: &role})
+		if err != nil {
+			return uuid.Nil, fmt.Errorf("folder %s: %w", role, err)
+		}
+		folder = f
 	}
 	if err := q.LockMailbox(ctx, m.MailboxID.String()); err != nil {
 		return uuid.Nil, err
@@ -166,7 +181,7 @@ func File(ctx context.Context, q *dbgen.Queries, m Message) (uuid.UUID, error) {
 		HasAttachment: hasAttachment, Keywords: nonNil(m.Keywords), SentAt: sentAt, ReceivedAt: m.ReceivedAt,
 		RawBlobID: m.RawBlobID,
 		Spf:       spf, Dkim: dkim, Dmarc: dmarc, DmarcPolicy: m.Auth.DMARCPolicy,
-		SpamScore: m.Auth.SpamScore, AuthDetails: details, SearchText: searchText,
+		SpamScore: m.Auth.SpamScore, AuthDetails: details, SearchText: searchText, BccAddrs: addrJSON(p.Bcc),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, ErrAlreadyFiled // filed concurrently

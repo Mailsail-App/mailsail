@@ -1,6 +1,12 @@
 -- name: CreateOutboundJob :one
-INSERT INTO outbound_jobs (id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, trace_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO outbound_jobs (id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, trace_id, identity_id, send_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, sqlc.narg(identity_id), sqlc.narg(send_at))
+RETURNING *;
+
+-- name: CancelOutboundJob :one
+-- Undo send: a job whose send time has not come yet is cancelled.
+UPDATE outbound_jobs SET status = 'cancelled', finished_at = now(), next_attempt_at = NULL
+WHERE id = $1 AND status = 'queued' AND send_at > now()
 RETURNING *;
 
 -- name: GetOutboundJob :one
@@ -13,6 +19,7 @@ UPDATE outbound_jobs
 SET status = 'sending', attempts = attempts + 1, lease_until = @lease_until
 WHERE id = @id
   AND (status = 'queued' OR (status = 'sending' AND lease_until < now()))
+  AND (send_at IS NULL OR send_at <= now())
 RETURNING *;
 
 -- name: MarkOutboundSent :exec

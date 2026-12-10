@@ -118,6 +118,18 @@ type Folder struct {
 	CreatedAt time.Time
 }
 
+type IdentitySetting struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	MailboxID     uuid.UUID
+	Name          string
+	ReplyTo       []byte
+	Bcc           []byte
+	TextSignature string
+	HtmlSignature string
+	UpdatedAt     time.Time
+}
+
 type InboundDelivery struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID
@@ -133,6 +145,52 @@ type InboundDelivery struct {
 	TraceID       string
 	ReceivedAt    time.Time
 	ProcessedAt   *time.Time
+}
+
+type JmapChange struct {
+	MailboxID  uuid.UUID
+	Modseq     int64
+	TenantID   uuid.UUID
+	Type       string
+	ObjectID   uuid.UUID
+	Change     string
+	CountsOnly bool
+	CreatedAt  time.Time
+}
+
+type JmapState struct {
+	MailboxID       uuid.UUID
+	TenantID        uuid.UUID
+	Modseq          int64
+	MinModseq       int64
+	MailboxState    int64
+	EmailState      int64
+	ThreadState     int64
+	IdentityState   int64
+	SubmissionState int64
+	VacationState   int64
+}
+
+type JmapUpload struct {
+	BlobID    uuid.UUID
+	MailboxID uuid.UUID
+	TenantID  uuid.UUID
+	Type      string
+	CreatedAt time.Time
+}
+
+type MailRule struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	MailboxID  uuid.UUID
+	Name       string
+	Position   int32
+	Enabled    bool
+	MatchAll   bool
+	Conditions []byte
+	Actions    []byte
+	Stop       bool
+	CreatedAt  time.Time
 }
 
 type Mailbox struct {
@@ -184,6 +242,7 @@ type Message struct {
 	AuthDetails   []byte
 	SearchTsv     interface{}
 	CreatedAt     time.Time
+	BccAddrs      []byte
 }
 
 type OutboundJob struct {
@@ -207,6 +266,8 @@ type OutboundJob struct {
 	CreatedAt     time.Time
 	SentAt        *time.Time
 	FinishedAt    *time.Time
+	IdentityID    *uuid.UUID
+	SendAt        *time.Time
 }
 
 type SenderProvider struct {
@@ -275,4 +336,24 @@ type User struct {
 	Status          string
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	Preferences     []byte
+}
+
+type VacationReply struct {
+	MailboxID uuid.UUID
+	Address   string
+	TenantID  uuid.UUID
+	SentAt    time.Time
+}
+
+type VacationResponse struct {
+	MailboxID uuid.UUID
+	TenantID  uuid.UUID
+	IsEnabled bool
+	FromDate  *time.Time
+	ToDate    *time.Time
+	Subject   *string
+	TextBody  *string
+	HtmlBody  *string
+	UpdatedAt time.Time
 }

@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"encoding/base64"
 	"errors"
@@ -29,12 +30,14 @@ import (
 	"github.com/mailsail-app/mailsail/internal/config"
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/domain"
+	"github.com/mailsail-app/mailsail/internal/jmap"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/inbound"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
+	"github.com/mailsail-app/mailsail/internal/mail/rules"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/queue"
 	"github.com/mailsail-app/mailsail/internal/secretbox"
@@ -178,6 +181,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	sender := outbound.New(dbStore, store, box, relays, outbound.NewMetrics(reg), logger,
 		outbound.Options{DefaultDailyLimit: cfg.SendDailyLimit, MultiTenant: cfg.MultiTenant})
 	relays.SetEventSink(sender)
+	receiver.SetAutoReplier(sender)
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){
 			func(w *river.Workers) { river.AddWorker(w, &domain.Worker{Service: domains}) },
@@ -219,6 +223,12 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	}
 	go purgeSessions(ctx, authSvc, logger)
 
+	mail := jmap.New(dbStore, store, sender, cfg.PublicURL, logger)
+	imageKey := sha256.Sum256(append([]byte("mailsail image proxy\x00"), cfg.MasterKey...))
+	mail.SetImageKey(imageKey[:])
+	go mail.Hub().Run(ctx)
+	go mail.Maintain(ctx)
+
 	deps := api.Deps{
 		Logger:   logger,
 		Registry: reg,
@@ -235,6 +245,8 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Reader:         reader.New(dbStore, store),
 		Relays:         relays,
 		Sender:         sender,
+		JMAP:           mail,
+		Rules:          rules.New(dbStore),
 	}
 	if web, ok := webui.FS(); ok {
 		deps.Web = web

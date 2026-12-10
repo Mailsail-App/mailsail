@@ -26,6 +26,8 @@ type draft struct {
 	References  []string
 	Date        time.Time
 	Attachments []AttachmentInput
+	// Extra header fields, e.g. Auto-Submitted.
+	Extra [][2]string
 }
 
 // build renders the draft as MIME with CRLF line endings: text only, text
@@ -49,6 +51,9 @@ func (d *draft) build() ([]byte, error) {
 		h.SetMsgIDList("References", d.References)
 	}
 	h.Set("MIME-Version", "1.0")
+	for _, f := range d.Extra {
+		h.Set(f[0], f[1])
+	}
 
 	text := normalizeNewlines(d.Text)
 	html := normalizeNewlines(d.HTML)

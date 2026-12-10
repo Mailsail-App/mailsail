@@ -19,6 +19,22 @@ type testRelay struct {
 	port int
 	mu   sync.Mutex
 	n    int
+	// got holds every message received, in order.
+	got []relayed
+}
+
+// relayed is one message a relay received.
+type relayed struct {
+	From string
+	To   []string
+	Raw  []byte
+}
+
+// messages returns what the relay has received.
+func (r *testRelay) messages() []relayed {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]relayed(nil), r.got...)
 }
 
 func startTestRelay(t *testing.T) *testRelay {
@@ -42,23 +58,32 @@ func (r *testRelay) count() int {
 	return r.n
 }
 
-func (r *testRelay) NewSession(*smtp.Conn) (smtp.Session, error) { return relaySession{r}, nil }
+func (r *testRelay) NewSession(*smtp.Conn) (smtp.Session, error) { return &relaySession{r: r}, nil }
 
-type relaySession struct{ r *testRelay }
+type relaySession struct {
+	r    *testRelay
+	from string
+	to   []string
+}
 
-func (relaySession) Mail(string, *smtp.MailOptions) error { return nil }
-func (relaySession) Rcpt(string, *smtp.RcptOptions) error { return nil }
-func (s relaySession) Data(r io.Reader) error {
-	if _, err := io.Copy(io.Discard, r); err != nil {
+func (s *relaySession) Mail(from string, _ *smtp.MailOptions) error { s.from = from; return nil }
+func (s *relaySession) Rcpt(to string, _ *smtp.RcptOptions) error {
+	s.to = append(s.to, to)
+	return nil
+}
+func (s *relaySession) Data(r io.Reader) error {
+	raw, err := io.ReadAll(r)
+	if err != nil {
 		return err
 	}
 	s.r.mu.Lock()
 	s.r.n++
+	s.r.got = append(s.r.got, relayed{From: s.from, To: s.to, Raw: raw})
 	s.r.mu.Unlock()
 	return nil
 }
-func (relaySession) Reset()        {}
-func (relaySession) Logout() error { return nil }
+func (s *relaySession) Reset()        { s.from, s.to = "", nil }
+func (s *relaySession) Logout() error { return nil }
 
 // smtpRelay is the request body that adds the test relay for sending.
 func (e *env) smtpRelay(name string) map[string]any {

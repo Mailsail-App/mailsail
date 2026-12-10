@@ -41,12 +41,50 @@ func (q *Queries) AddSuppression(ctx context.Context, arg AddSuppressionParams) 
 	return result.RowsAffected(), nil
 }
 
+const cancelOutboundJob = `-- name: CancelOutboundJob :one
+UPDATE outbound_jobs SET status = 'cancelled', finished_at = now(), next_attempt_at = NULL
+WHERE id = $1 AND status = 'queued' AND send_at > now()
+RETURNING id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, status, attempts, next_attempt_at, lease_until, provider_msg_id, last_error, trace_id, created_at, sent_at, finished_at, identity_id, send_at
+`
+
+// Undo send: a job whose send time has not come yet is cancelled.
+func (q *Queries) CancelOutboundJob(ctx context.Context, id uuid.UUID) (OutboundJob, error) {
+	row := q.db.QueryRow(ctx, cancelOutboundJob, id)
+	var i OutboundJob
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.MailboxID,
+		&i.MessageID,
+		&i.ProviderID,
+		&i.UserID,
+		&i.MailFrom,
+		&i.Recipients,
+		&i.RawBlobID,
+		&i.MessageIDHdr,
+		&i.Status,
+		&i.Attempts,
+		&i.NextAttemptAt,
+		&i.LeaseUntil,
+		&i.ProviderMsgID,
+		&i.LastError,
+		&i.TraceID,
+		&i.CreatedAt,
+		&i.SentAt,
+		&i.FinishedAt,
+		&i.IdentityID,
+		&i.SendAt,
+	)
+	return i, err
+}
+
 const claimOutboundJob = `-- name: ClaimOutboundJob :one
 UPDATE outbound_jobs
 SET status = 'sending', attempts = attempts + 1, lease_until = $1
 WHERE id = $2
   AND (status = 'queued' OR (status = 'sending' AND lease_until < now()))
-RETURNING id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, status, attempts, next_attempt_at, lease_until, provider_msg_id, last_error, trace_id, created_at, sent_at, finished_at
+  AND (send_at IS NULL OR send_at <= now())
+RETURNING id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, status, attempts, next_attempt_at, lease_until, provider_msg_id, last_error, trace_id, created_at, sent_at, finished_at, identity_id, send_at
 `
 
 type ClaimOutboundJobParams struct {
@@ -80,14 +118,16 @@ func (q *Queries) ClaimOutboundJob(ctx context.Context, arg ClaimOutboundJobPara
 		&i.CreatedAt,
 		&i.SentAt,
 		&i.FinishedAt,
+		&i.IdentityID,
+		&i.SendAt,
 	)
 	return i, err
 }
 
 const createOutboundJob = `-- name: CreateOutboundJob :one
-INSERT INTO outbound_jobs (id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, trace_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-RETURNING id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, status, attempts, next_attempt_at, lease_until, provider_msg_id, last_error, trace_id, created_at, sent_at, finished_at
+INSERT INTO outbound_jobs (id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, trace_id, identity_id, send_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+RETURNING id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, status, attempts, next_attempt_at, lease_until, provider_msg_id, last_error, trace_id, created_at, sent_at, finished_at, identity_id, send_at
 `
 
 type CreateOutboundJobParams struct {
@@ -102,6 +142,8 @@ type CreateOutboundJobParams struct {
 	RawBlobID    uuid.UUID
 	MessageIDHdr string
 	TraceID      string
+	IdentityID   *uuid.UUID
+	SendAt       *time.Time
 }
 
 func (q *Queries) CreateOutboundJob(ctx context.Context, arg CreateOutboundJobParams) (OutboundJob, error) {
@@ -117,6 +159,8 @@ func (q *Queries) CreateOutboundJob(ctx context.Context, arg CreateOutboundJobPa
 		arg.RawBlobID,
 		arg.MessageIDHdr,
 		arg.TraceID,
+		arg.IdentityID,
+		arg.SendAt,
 	)
 	var i OutboundJob
 	err := row.Scan(
@@ -140,6 +184,8 @@ func (q *Queries) CreateOutboundJob(ctx context.Context, arg CreateOutboundJobPa
 		&i.CreatedAt,
 		&i.SentAt,
 		&i.FinishedAt,
+		&i.IdentityID,
+		&i.SendAt,
 	)
 	return i, err
 }
@@ -214,7 +260,7 @@ func (q *Queries) DomainByName(ctx context.Context, name string) (Domain, error)
 }
 
 const findOutboundByProviderMsg = `-- name: FindOutboundByProviderMsg :one
-SELECT id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, status, attempts, next_attempt_at, lease_until, provider_msg_id, last_error, trace_id, created_at, sent_at, finished_at FROM outbound_jobs WHERE provider_id = $1 AND provider_msg_id = $2
+SELECT id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, status, attempts, next_attempt_at, lease_until, provider_msg_id, last_error, trace_id, created_at, sent_at, finished_at, identity_id, send_at FROM outbound_jobs WHERE provider_id = $1 AND provider_msg_id = $2
 `
 
 type FindOutboundByProviderMsgParams struct {
@@ -247,12 +293,14 @@ func (q *Queries) FindOutboundByProviderMsg(ctx context.Context, arg FindOutboun
 		&i.CreatedAt,
 		&i.SentAt,
 		&i.FinishedAt,
+		&i.IdentityID,
+		&i.SendAt,
 	)
 	return i, err
 }
 
 const getOutboundJob = `-- name: GetOutboundJob :one
-SELECT id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, status, attempts, next_attempt_at, lease_until, provider_msg_id, last_error, trace_id, created_at, sent_at, finished_at FROM outbound_jobs WHERE id = $1
+SELECT id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, status, attempts, next_attempt_at, lease_until, provider_msg_id, last_error, trace_id, created_at, sent_at, finished_at, identity_id, send_at FROM outbound_jobs WHERE id = $1
 `
 
 func (q *Queries) GetOutboundJob(ctx context.Context, id uuid.UUID) (OutboundJob, error) {
@@ -279,6 +327,8 @@ func (q *Queries) GetOutboundJob(ctx context.Context, id uuid.UUID) (OutboundJob
 		&i.CreatedAt,
 		&i.SentAt,
 		&i.FinishedAt,
+		&i.IdentityID,
+		&i.SendAt,
 	)
 	return i, err
 }
@@ -417,7 +467,7 @@ func (q *Queries) MarkOutboundSent(ctx context.Context, arg MarkOutboundSentPara
 }
 
 const outboundJobsForMessage = `-- name: OutboundJobsForMessage :many
-SELECT id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, status, attempts, next_attempt_at, lease_until, provider_msg_id, last_error, trace_id, created_at, sent_at, finished_at FROM outbound_jobs WHERE message_id = $1 ORDER BY created_at
+SELECT id, tenant_id, mailbox_id, message_id, provider_id, user_id, mail_from, recipients, raw_blob_id, message_id_hdr, status, attempts, next_attempt_at, lease_until, provider_msg_id, last_error, trace_id, created_at, sent_at, finished_at, identity_id, send_at FROM outbound_jobs WHERE message_id = $1 ORDER BY created_at
 `
 
 func (q *Queries) OutboundJobsForMessage(ctx context.Context, messageID *uuid.UUID) ([]OutboundJob, error) {
@@ -450,6 +500,8 @@ func (q *Queries) OutboundJobsForMessage(ctx context.Context, messageID *uuid.UU
 			&i.CreatedAt,
 			&i.SentAt,
 			&i.FinishedAt,
+			&i.IdentityID,
+			&i.SendAt,
 		); err != nil {
 			return nil, err
 		}

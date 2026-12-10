@@ -26,6 +26,8 @@ const (
 	PasskeyDelete     = "auth.passkey_delete"
 	AppPasswordCreate = "auth.app_password_create"
 	AppPasswordDelete = "auth.app_password_delete"
+	APIKeyCreate      = "auth.api_key_create"
+	APIKeyDelete      = "auth.api_key_delete"
 	DomainAdd         = "domain.add"
 	DomainDelete      = "domain.delete"
 	DomainVerified    = "domain.verified"

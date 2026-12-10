@@ -82,6 +82,10 @@ func (s *Service) attempt(ctx context.Context, tenantID, jobID uuid.UUID) error 
 			if gerr != nil {
 				return gerr
 			}
+			if current.Status == "queued" && current.SendAt != nil && current.SendAt.After(s.now()) {
+				// Held for undo send.
+				return river.JobSnooze(time.Until(*current.SendAt) + time.Second)
+			}
 			if current.Status == "sending" && current.LeaseUntil != nil {
 				// Another attempt is in progress; look again when its
 				// lease runs out.

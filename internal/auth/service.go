@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -62,7 +63,25 @@ type Identity struct {
 	Role        string
 	TOTPEnabled bool
 	TenantName  string
+	// Scopes is set when the caller authenticated with an API key: what
+	// the key may do (ScopeMail or ScopeMailRead). Empty for sessions and
+	// app passwords, which may do everything the user can.
+	Scopes []string
 }
+
+// API key scopes.
+const (
+	ScopeMail     = "mail"
+	ScopeMailRead = "mail:read"
+)
+
+// ReadOnly is true for API keys that may only read.
+func (i *Identity) ReadOnly() bool {
+	return len(i.Scopes) > 0 && !slices.Contains(i.Scopes, ScopeMail)
+}
+
+// ViaKey is true when the caller used an API key, not a session.
+func (i *Identity) ViaKey() bool { return len(i.Scopes) > 0 }
 
 // IsAdmin reports whether the caller may use the admin API.
 func (i *Identity) IsAdmin() bool { return i.Role == RoleOwner || i.Role == RoleAdmin }
@@ -396,6 +415,7 @@ func (s *Service) DisableTOTP(ctx context.Context, id *Identity, password string
 type CredentialInfo struct {
 	ID         uuid.UUID  `json:"id"`
 	Name       string     `json:"name"`
+	Scopes     []string   `json:"scopes,omitempty"`
 	CreatedAt  time.Time  `json:"created_at"`
 	LastUsedAt *time.Time `json:"last_used_at"`
 }
@@ -403,7 +423,7 @@ type CredentialInfo struct {
 func credentialInfos(rows []dbgen.Credential) []CredentialInfo {
 	out := make([]CredentialInfo, 0, len(rows))
 	for _, c := range rows {
-		out = append(out, CredentialInfo{ID: c.ID, Name: c.Name, CreatedAt: c.CreatedAt, LastUsedAt: c.LastUsedAt})
+		out = append(out, CredentialInfo{ID: c.ID, Name: c.Name, Scopes: c.Scopes, CreatedAt: c.CreatedAt, LastUsedAt: c.LastUsedAt})
 	}
 	return out
 }
@@ -432,8 +452,11 @@ func (s *Service) ListCredentials(ctx context.Context, id *Identity, kind string
 // DeleteCredential removes one of the caller's own credentials.
 func (s *Service) DeleteCredential(ctx context.Context, id *Identity, kind string, credID uuid.UUID, m Meta) error {
 	action := audit.AppPasswordDelete
-	if kind == KindPasskey {
+	switch kind {
+	case KindPasskey:
 		action = audit.PasskeyDelete
+	case KindAPIKey:
+		action = audit.APIKeyDelete
 	}
 	return s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
 		n, err := q.DeleteUserCredential(ctx, dbgen.DeleteUserCredentialParams{ID: credID, UserID: id.UserID, Kind: kind})
@@ -514,6 +537,91 @@ func (s *Service) VerifyAppPassword(ctx context.Context, email, secret string, m
 			Role: user.Role, TOTPEnabled: user.TotpEnabledAt != nil, TenantName: tenant.Name,
 		}
 		return q.TouchCredential(ctx, cred.ID)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		s.failures.Add(m.IP)
+		return nil, ErrInvalidCredentials
+	}
+	if err != nil {
+		return nil, err
+	}
+	return id, nil
+}
+
+// CreateAPIKey makes an API key for the caller with the given scopes
+// (ScopeMail or ScopeMailRead). The returned secret is shown once.
+func (s *Service) CreateAPIKey(ctx context.Context, id *Identity, name string, scopes []string, m Meta) (secret string, info CredentialInfo, err error) {
+	name, err = cleanName(name, "API key")
+	if err != nil {
+		return "", info, err
+	}
+	if len(scopes) != 1 || (scopes[0] != ScopeMail && scopes[0] != ScopeMailRead) {
+		return "", info, apperr.Invalid("invalid_scope", "Choose what the key may do: read mail, or read and send mail.")
+	}
+	if id.ViaKey() {
+		return "", info, apperr.ErrForbidden
+	}
+	secret, err = newAPIKey()
+	if err != nil {
+		return "", info, err
+	}
+	err = s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
+		row, err := q.CreateCredential(ctx, dbgen.CreateCredentialParams{
+			ID: uuid.Must(uuid.NewV7()), TenantID: id.TenantID, UserID: id.UserID,
+			Kind: KindAPIKey, Name: name, SecretHash: hashToken(secret), Scopes: scopes,
+		})
+		if err != nil {
+			return err
+		}
+		info = credentialInfos([]dbgen.Credential{row})[0]
+		return audit.Record(ctx, q, audit.Entry{
+			TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.APIKeyCreate,
+			Target: row.ID.String(), Detail: map[string]any{"name": name, "scopes": scopes}, IP: m.IP,
+		})
+	})
+	if err != nil {
+		return "", CredentialInfo{}, err
+	}
+	return secret, info, nil
+}
+
+// VerifyAPIKey authenticates a client by API key (a Bearer token).
+func (s *Service) VerifyAPIKey(ctx context.Context, secret string, m Meta) (*Identity, error) {
+	if s.failures.Exceeded(m.IP) {
+		return nil, ErrRateLimited
+	}
+	var id *Identity
+	err := s.store.System(ctx, func(q *dbgen.Queries) error {
+		if !strings.HasPrefix(secret, APIKeyPrefix) {
+			return pgx.ErrNoRows
+		}
+		cred, err := q.GetCredentialBySecretHash(ctx, hashToken(secret))
+		if err != nil {
+			return err
+		}
+		if cred.Kind != KindAPIKey || len(cred.Scopes) == 0 {
+			return pgx.ErrNoRows
+		}
+		user, err := q.GetUser(ctx, cred.UserID)
+		if err != nil {
+			return err
+		}
+		tenant, err := q.GetTenant(ctx, user.TenantID)
+		if err != nil {
+			return err
+		}
+		if user.Status != "active" || tenant.Status == "suspended" {
+			return pgx.ErrNoRows
+		}
+		id = &Identity{
+			UserID: user.ID, TenantID: user.TenantID, Email: user.Email, DisplayName: user.DisplayName,
+			Role: user.Role, TOTPEnabled: user.TotpEnabledAt != nil, TenantName: tenant.Name, Scopes: cred.Scopes,
+		}
+		// Written at most once a minute.
+		if cred.LastUsedAt == nil || s.now().Sub(*cred.LastUsedAt) > time.Minute {
+			return q.TouchCredential(ctx, cred.ID)
+		}
+		return nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		s.failures.Add(m.IP)

@@ -21,10 +21,12 @@ import (
 	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/domain"
+	"github.com/mailsail-app/mailsail/internal/jmap"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
+	"github.com/mailsail-app/mailsail/internal/mail/rules"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/version"
@@ -55,6 +57,9 @@ type Deps struct {
 	Reader         *reader.Service
 	Relays         *relay.Service
 	Sender         *outbound.Service
+	Rules          *rules.Service
+	// JMAP is mounted at /.well-known/jmap and /jmap/ when set.
+	JMAP *jmap.Server
 }
 
 const readyTimeout = 3 * time.Second
@@ -87,6 +92,12 @@ func NewRouter(d Deps) http.Handler {
 		// Relay webhooks authenticate by signature, not session or origin.
 		r.Post("/hooks/provider/{kind}/{id}", func(w http.ResponseWriter, req *http.Request) {
 			d.Relays.HandleWebhook(w, req, chi.URLParam(req, "kind"), chi.URLParam(req, "id"), clientIP(req, d.TrustedProxies))
+		})
+	}
+	if d.JMAP != nil && d.Auth != nil {
+		d.JMAP.Mount(r, jmap.HTTPOptions{
+			Auth: d.Auth, SessionCookie: sessionCookie,
+			ClientIP: func(req *http.Request) string { return clientIP(req, d.TrustedProxies) },
 		})
 	}
 	r.HandleFunc("/api/*", func(w http.ResponseWriter, req *http.Request) {
