@@ -24,6 +24,9 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/calendar"
+	"github.com/mailsail-app/mailsail/internal/contacts"
+	"github.com/mailsail-app/mailsail/internal/dav"
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
 	"github.com/mailsail-app/mailsail/internal/domain"
@@ -67,6 +70,8 @@ type env struct {
 	sender  *outbound.Service
 	jmap    *jmap.Server
 	imports *importer.Service
+	cals    *calendar.Service
+	cards   *contacts.Service
 	// relay is a local SMTP relay that accepts everything.
 	relay *testRelay
 	// deps are the router's dependencies; origin is the public URL.
@@ -133,6 +138,8 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 	e.relay = startTestRelay(t)
 	e.jmap = jmap.New(e.store, blobs, e.sender, publicURL, logger)
 	e.imports = importer.New(e.store, blobs, box, logger)
+	e.cals = calendar.New(e.store, logger)
+	e.cards = contacts.New(e.store)
 	hubCtx, stopHub := context.WithCancel(context.Background())
 	t.Cleanup(stopHub)
 	go e.jmap.Hub().Run(hubCtx)
@@ -168,6 +175,9 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 		JMAP:           e.jmap,
 		Rules:          rules.New(e.store),
 		Imports:        e.imports,
+		DAV:            dav.New(e.store, e.cals, e.cards, logger),
+		Calendars:      e.cals,
+		Contacts:       e.cards,
 	}
 	e.deps = deps
 	e.routes = (&app{d: deps}).routes()

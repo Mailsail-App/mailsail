@@ -20,6 +20,9 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/calendar"
+	"github.com/mailsail-app/mailsail/internal/contacts"
+	"github.com/mailsail-app/mailsail/internal/dav"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/jmap"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
@@ -62,6 +65,11 @@ type Deps struct {
 	Imports        *importer.Service
 	// JMAP is mounted at /.well-known/jmap and /jmap/ when set.
 	JMAP *jmap.Server
+	// DAV (CalDAV/CardDAV) is mounted at /dav/ and the well-known
+	// addresses when set; Calendars and Contacts back the REST routes.
+	DAV       *dav.Handler
+	Calendars *calendar.Service
+	Contacts  *contacts.Service
 }
 
 const readyTimeout = 3 * time.Second
@@ -101,6 +109,9 @@ func NewRouter(d Deps) http.Handler {
 			Auth: d.Auth, SessionCookie: sessionCookie,
 			ClientIP: func(req *http.Request) string { return clientIP(req, d.TrustedProxies) },
 		})
+	}
+	if d.DAV != nil && d.Auth != nil {
+		d.DAV.Mount(r, dav.Options{Auth: d.Auth, ClientIP: func(req *http.Request) string { return clientIP(req, d.TrustedProxies) }})
 	}
 	r.HandleFunc("/api/*", func(w http.ResponseWriter, req *http.Request) {
 		a.writeError(w, req, apperr.ErrNotFound)

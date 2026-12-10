@@ -31,6 +31,7 @@ type world struct {
 	apiKey   appPasswordCreated
 	rule     string
 	imp      string
+	calendar string
 	relay    relay.View
 	sending  relay.View
 	message  uuid.UUID
@@ -94,6 +95,25 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	owner.post("/mail/imports/mbox", map[string]any{"mailbox_id": acct, "filename": "takeout.mbox", "size": len(mbox) * 2}).want(200).decode(&imp)
 	w.imp = imp["id"].(string)
 	owner.do("PUT", "/mail/imports/"+w.imp+"/parts/0", append(mbox, mbox...)).want(200)
+
+	// M5: a calendar shared with the member, an event and a contact over
+	// DAV (which also log changes).
+	var cals []struct {
+		ID string `json:"id"`
+	}
+	owner.get("/calendars").want(200).decode(&cals)
+	w.calendar = cals[0].ID
+	owner.do("PUT", "/calendars/"+w.calendar+"/shares/"+w.member.ID.String(), map[string]string{"access": "read"}).want(204)
+	var me struct {
+		User struct {
+			Email string `json:"email"`
+		} `json:"user"`
+	}
+	owner.get("/session").want(200).decode(&me)
+	dav := e.davFor(owner, me.User.Email, "isolation")
+	dav.put("/dav/calendars/"+dav.id.String()+"/default/plans.ics", "text/calendar",
+		vevent("UID:plans@"+domainName+"\nDTSTART:20250601T100000Z\nSUMMARY:Secret plans of "+domainName), nil).want(201)
+	dav.put("/dav/addressbooks/"+dav.id.String()+"/default/c.vcf", "text/vcard", vcardText("c@"+domainName, "Contact of "+domainName, "c@"+domainName), nil).want(201)
 	return w
 }
 
@@ -134,6 +154,8 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"id": b.mailbox.ID.String(), "rule": b.rule}
 		case strings.HasPrefix(path, "/mail/messages"):
 			return map[string]string{"id": b.sent.MessageID.String()}
+		case strings.HasPrefix(path, "/calendars"):
+			return map[string]string{"id": b.calendar, "user_id": b.member.ID.String()}
 		case strings.HasPrefix(path, "/mail/imports"):
 			return map[string]string{"id": b.imp, "n": "0"}
 		case strings.HasPrefix(path, "/admin/suppressions"):
@@ -150,6 +172,8 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		"PUT /mail/mailboxes/{id}/rules/{rule}": map[string]any{"name": "x", "conditions": []any{map[string]any{"field": "from", "op": "contains", "value": "x"}},
 			"actions": []any{map[string]any{"type": "mark_read"}}},
 		"PUT /mail/mailboxes/{id}/rules-order": map[string]any{"ids": []string{b.rule}},
+		"PATCH /calendars/{id}":                map[string]any{"name": "pwned"},
+		"PUT /calendars/{id}/shares/{user_id}": map[string]any{"access": "write"},
 	}
 	tried := 0
 	for _, rt := range e.routes {
@@ -181,9 +205,9 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	a.owner.post("/mail/imports/imap", map[string]any{"mailbox_id": b.mailbox.ID, "host": "imap.example.org", "username": "x", "password": "y"}).wantError(404, "not_found")
 
 	// Lists contain nothing of B's.
-	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/mail/imports"} {
+	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}

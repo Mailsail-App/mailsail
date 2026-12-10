@@ -27,7 +27,10 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/api"
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/config"
+	"github.com/mailsail-app/mailsail/internal/contacts"
+	"github.com/mailsail-app/mailsail/internal/dav"
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/jmap"
@@ -184,6 +187,9 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	relays.SetEventSink(sender)
 	receiver.SetAutoReplier(sender)
 	imports := importer.New(dbStore, store, box, logger)
+	cals := calendar.New(dbStore, logger)
+	cards := contacts.New(dbStore)
+	davHandler := dav.New(dbStore, cals, cards, logger)
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){
 			func(w *river.Workers) { river.AddWorker(w, &domain.Worker{Service: domains}) },
@@ -252,6 +258,9 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		JMAP:           mail,
 		Rules:          rules.New(dbStore),
 		Imports:        imports,
+		DAV:            davHandler,
+		Calendars:      cals,
+		Contacts:       cards,
 	}
 	if web, ok := webui.FS(); ok {
 		deps.Web = web

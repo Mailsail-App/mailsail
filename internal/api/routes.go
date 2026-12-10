@@ -178,6 +178,14 @@ func (a *app) signedIn(w http.ResponseWriter, r *http.Request, token string) (an
 }
 
 func (a *app) routes() []Route {
+	list := a.coreRoutes()
+	if a.d.Calendars != nil && a.d.Contacts != nil {
+		list = append(list, a.calendarRoutes()...)
+	}
+	return list
+}
+
+func (a *app) coreRoutes() []Route {
 	au, tn, dm, dir := a.d.Auth, a.d.Tenants, a.d.Domains, a.d.Directory
 	return []Route{
 		// Session and first-run setup.
