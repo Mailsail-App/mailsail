@@ -53,3 +53,7 @@ pnpm --dir web dev
 - [Self-hosting guide](docs/self-hosting.md)
 - [Configuration reference](docs/configuration.md)
 - [Troubleshooting](docs/troubleshooting.md)
+
+## License
+
+[AGPL-3.0](LICENSE). The Mailsail name and logo are not licensed with the code.
