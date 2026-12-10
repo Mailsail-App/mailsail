@@ -423,6 +423,27 @@
       },
       "createdTitle": "Your new API key",
       "createdBody": "Copy it now: it is shown only once. Anyone with this key can use your mail."
+    },
+    "devices": {
+      "title": "Phones and computers",
+      "description": "The Mailsail apps signed in to your account. Signing one out stops it at once: it deletes the mail it stored and stops getting notifications.",
+      "add": "Sign in an app",
+      "empty": "No apps are signed in.",
+      "push": "Notifications",
+      "version": "version {{version}}",
+      "signOut": "Sign out",
+      "confirmSignOut": "Sign out {{name}}? It will delete the mail it stored.",
+      "platforms": {
+        "ios": "iPhone / iPad",
+        "android": "Android",
+        "macos": "Mac"
+      },
+      "pairTitle": "Sign in an app",
+      "pairBody": "Open the Mailsail app and choose Scan QR code, then point the camera at this code. It works once, for five minutes. You can also sign in with your email and password.",
+      "qr": "QR code that signs an app in",
+      "expired": "This code has expired.",
+      "expiresIn": "Expires in {{time}}",
+      "newCode": "New code"
     }
   },
   "errors": {
@@ -538,7 +559,9 @@
     "precondition_failed": "Someone changed this in the meantime. Reload and try again.",
     "file_too_large": "The file is too large.",
     "invitation_cancelled": "This event was cancelled.",
-    "not_invited": "You are not on the guest list."
+    "not_invited": "You are not on the guest list.",
+    "invalid_pairing_code": "This code has expired or was already used. Show a new one in the web app.",
+    "device_signed_out": "This device was signed out. Sign in again."
   },
   "mail": {
     "folders": "Folders",

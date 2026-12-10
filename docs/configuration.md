@@ -42,6 +42,7 @@ connections per minute per client IP (`451` beyond that).
 | Environment variable | YAML key | Default | Description |
 | --- | --- | --- | --- |
 | `MAILSAIL_SEND_DAILY_LIMIT` | `send.daily_limit` | `0` (no limit) | Recipients each workspace may send to per UTC day, unless an admin sets the workspace's own limit under **Admin → Sending**. On a multi-tenant install the plan sets it and admins cannot change it |
+| `MAILSAIL_PUSH_RELAYS` | `push.relays` | `https://push.mailsail.app` | Push relays the apps may register with, comma-separated `https://` addresses, or `off`. The official relay delivers to the official apps; the server needs no Apple or Google keys and sends it only encrypted previews |
 
 Relays themselves are configured in the admin UI, not here; their
 credentials are stored encrypted with the master key. Fixed limits: 50
@@ -83,6 +84,8 @@ smtp:
   tls_key_file: /etc/mailsail/tls/privkey.pem
 send:
   daily_limit: 2000
+push:
+  relays: https://push.mailsail.app
 log:
   level: info
   format: json

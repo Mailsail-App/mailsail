@@ -63,7 +63,11 @@ func (a *app) handler(rt Route) http.HandlerFunc {
 		var id *auth.Identity
 		if rt.Access != Public {
 			var err error
-			if id, err = a.identify(r); err != nil {
+			identify := a.identify
+			if rt.Access == Device {
+				identify = a.identifyDevice
+			}
+			if id, err = identify(r); err != nil {
 				a.writeError(w, r, err)
 				return
 			}
@@ -178,7 +182,7 @@ func (a *app) signedIn(w http.ResponseWriter, r *http.Request, token string) (an
 }
 
 func (a *app) routes() []Route {
-	list := a.coreRoutes()
+	list := append(a.coreRoutes(), a.deviceRoutes()...)
 	if a.d.Calendars != nil && a.d.Contacts != nil {
 		list = append(list, a.calendarRoutes()...)
 		list = append(list, a.eventRoutes()...)

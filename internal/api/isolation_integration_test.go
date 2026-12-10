@@ -39,6 +39,7 @@ type world struct {
 	message  uuid.UUID
 	sent     outbound.SendResult
 	blocked  string // an address on the suppression list
+	device   *testDevice
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
@@ -57,6 +58,11 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 		e.t.Fatal(err)
 	}
 	owner.do("PUT", "/admin/mailboxes/"+w.mailbox.ID.String()+"/members/"+ownerID.String(), map[string]string{"permission": "write"}).want(204)
+	var ownerEmail string
+	_ = e.store.Pool().QueryRow(context.Background(), `SELECT email FROM users WHERE id = $1`, ownerID).Scan(&ownerEmail)
+	w.device = e.signInDevice(ownerEmail, "phone")
+	w.device.registerPush("handle-" + domainName)
+	owner.post("/account/devices/pairing", nil).want(200) // left unused
 	w.blocked = "blocked@" + domainName + ".example"
 	owner.post("/admin/suppressions", map[string]string{"address": w.blocked}).want(200)
 	owner.post("/mail/send", map[string]any{"from": "team@" + domainName, "to": []string{"partner@" + domainName + ".example"}, "subject": "plans of " + domainName, "text": "x"}).
@@ -157,6 +163,8 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"id": b.alias.ID.String()}
 		case strings.HasPrefix(path, "/account/app-passwords"):
 			return map[string]string{"id": b.appPW.ID.String()}
+		case strings.HasPrefix(path, "/account/devices"):
+			return map[string]string{"id": b.device.ID}
 		case strings.HasPrefix(path, "/account/api-keys"):
 			return map[string]string{"id": b.apiKey.ID.String()}
 		case strings.HasPrefix(path, "/account/passkeys"):
@@ -227,10 +235,10 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	a.owner.post("/mail/imports/imap", map[string]any{"mailbox_id": b.mailbox.ID, "host": "imap.example.org", "username": "x", "password": "y"}).wantError(404, "not_found")
 
 	// Lists contain nothing of B's.
-	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
+	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
 		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}

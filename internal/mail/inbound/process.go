@@ -62,7 +62,11 @@ type prepared struct {
 	attachments []store.Attachment
 	// blocked are the mailboxes that block the sender.
 	blocked map[uuid.UUID]bool
+	// pushes are the new inbox messages apps should hear about.
+	pushes []pushItem
 }
+
+type pushItem struct{ mailboxID, messageID uuid.UUID }
 
 func (s *Service) process(ctx context.Context, job *river.Job[ProcessArgs]) error {
 	args := job.Args
@@ -116,6 +120,13 @@ func (s *Service) process(ctx context.Context, job *river.Job[ProcessArgs]) erro
 		}
 		if _, err := tx.Exec(ctx, "RESET ROLE"); err != nil {
 			return err
+		}
+		if s.pusher != nil {
+			for _, it := range p.pushes {
+				if err := s.pusher.EnqueueTx(ctx, tx, d.TenantID, it.mailboxID, it.messageID, d.TraceID); err != nil {
+					return err
+				}
+			}
 		}
 		// Completing the job in the same transaction means a crash either
 		// loses both (the job runs again) or keeps both (it does not).
@@ -261,7 +272,7 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 				msg.Keywords = slices.Compact(msg.Keywords)
 			}
 		}
-		_, err := store.File(ctx, q, msg)
+		msgID, err := store.File(ctx, q, msg)
 		if errors.Is(err, store.ErrAlreadyFiled) {
 			continue
 		}
@@ -269,6 +280,9 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 			return nil, err
 		}
 		filed = append(filed, mailboxID)
+		if msg.Role == folders.Inbox && msg.FolderID == uuid.Nil {
+			p.pushes = append(p.pushes, pushItem{mailboxID: mailboxID, messageID: msgID})
+		}
 	}
 	return filed, nil
 }

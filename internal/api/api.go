@@ -34,6 +34,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
 	"github.com/mailsail-app/mailsail/internal/obs"
+	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/version"
 )
@@ -74,6 +75,8 @@ type Deps struct {
 	Scheduler *itip.Scheduler
 	Blocklist *blocklist.Service
 	Contacts  *contacts.Service
+	// Push sends notifications to the apps; nil turns push off.
+	Push *push.Service
 }
 
 const readyTimeout = 3 * time.Second
@@ -93,13 +96,22 @@ func NewRouter(d Deps) http.Handler {
 	a := &app{d: d}
 	if d.Auth != nil {
 		routes := a.routes()
-		spec := openAPI(routes, version.Version)
+		spec := openAPI(routes, version.Version, "/api/v1")
 		r.Route("/api/v1", func(api chi.Router) {
 			api.Use(a.sameOrigin)
 			for _, rt := range routes {
 				api.Method(rt.Method, rt.Path, a.handler(rt))
 			}
 			api.Get("/openapi.json", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, spec) })
+		})
+		// The apps' API: device keys only, so no cookie and no origin check.
+		mobile := a.mobileRoutes()
+		mobileSpec := openAPI(mobile, version.Version, MobilePrefix)
+		r.Route(MobilePrefix, func(api chi.Router) {
+			for _, rt := range mobile {
+				api.Method(rt.Method, rt.Path, a.handler(rt))
+			}
+			api.Get("/openapi.json", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, mobileSpec) })
 		})
 	}
 	if d.Relays != nil {

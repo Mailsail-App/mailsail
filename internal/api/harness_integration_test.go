@@ -43,6 +43,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
 	"github.com/mailsail-app/mailsail/internal/obs"
+	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/queue"
 	"github.com/mailsail-app/mailsail/internal/secretbox"
 	"github.com/mailsail-app/mailsail/internal/storage"
@@ -75,6 +76,8 @@ type env struct {
 	cals    *calendar.Service
 	cards   *contacts.Service
 	sched   *itip.Scheduler
+	push    *push.Service
+	relayer *fakePushRelay
 	// relay is a local SMTP relay that accepts everything.
 	relay *testRelay
 	// deps are the router's dependencies; origin is the public URL.
@@ -147,16 +150,20 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 	e.sched = itip.New(e.cals, e.sender, logger)
 	e.sched.SetMessages(mailReader)
 	e.inbound.SetScheduling(e.sched)
+	e.relayer = startFakePushRelay(t)
+	e.push = push.New(e.store, []string{e.relayer.URL()}, logger, reg)
+	e.inbound.SetPusher(e.push)
 	hubCtx, stopHub := context.WithCancel(context.Background())
 	t.Cleanup(stopHub)
 	go e.jmap.Hub().Run(hubCtx)
-	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register, e.cals.Register}})
+	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register, e.cals.Register, e.push.RegisterWorkers}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.inbound.SetQueue(q)
 	e.sender.SetQueue(q)
 	e.imports.SetQueue(q)
+	e.push.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -187,6 +194,7 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 		Scheduler:      e.sched,
 		Blocklist:      blocklist.New(e.store),
 		Contacts:       e.cards,
+		Push:           e.push,
 	}
 	e.deps = deps
 	e.routes = (&app{d: deps}).routes()
@@ -214,6 +222,8 @@ type client struct {
 	cookies map[string]string
 	ip      string
 	origin  string
+	// bearer, when set, is sent as Authorization: Bearer (device keys).
+	bearer string
 }
 
 func (e *env) client() *client {
@@ -286,6 +296,9 @@ func (c *client) do(method, path string, body any) *response {
 		req.Header.Set("Origin", c.origin)
 	}
 	req.Header.Set("X-Forwarded-For", c.ip)
+	if c.bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+c.bearer)
+	}
 	for k, v := range c.cookies {
 		req.AddCookie(&http.Cookie{Name: k, Value: v})
 	}

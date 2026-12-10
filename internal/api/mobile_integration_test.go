@@ -1,0 +1,233 @@
+//go:build integration
+
+package api
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mailsail-app/mailsail/internal/auth"
+)
+
+func newMail(from, to, subject, body string) string {
+	return fmt.Sprintf("From: Pat Doe <%s>\r\nTo: %s\r\nSubject: %s\r\nMessage-ID: <%d@example.org>\r\nDate: Mon, 01 Dec 2025 10:00:00 +0000\r\n\r\n%s\r\n",
+		from, to, subject, time.Now().UnixNano(), body)
+}
+
+// M6: an app signs in with a password (and TOTP) or a QR code, uses only
+// JMAP and /api/mobile, and is locked out at once when signed out from the
+// web.
+func TestMobileSignIn(t *testing.T) {
+	w := newJMAPWorld(t)
+	e := w.e
+	anon := e.client()
+
+	var info mobileInfo
+	anon.get(MobilePrefix + "/info").want(200).decode(&info)
+	if !strings.HasSuffix(info.JMAPURL, "/.well-known/jmap") || !slices.Equal(info.PushRelays, []string{e.relayer.URL()}) {
+		t.Fatalf("info: %+v", info)
+	}
+	dev := map[string]string{"platform": "android", "model": "Pixel 9"}
+	anon.post(MobilePrefix+"/login", map[string]any{"email": "owner@northquay.co", "password": "wrong", "device": dev}).wantError(401, "invalid_credentials")
+	anon.post(MobilePrefix+"/login", map[string]any{"email": "owner@northquay.co", "password": testPassword, "device": map[string]string{"platform": "symbian"}}).wantError(400, "invalid_platform")
+
+	d := e.signInDevice("owner@northquay.co", "Harriet's iPhone")
+	if !strings.HasPrefix(d.Token, auth.DeviceKeyPrefix) {
+		t.Fatalf("token %q", d.Token)
+	}
+	var me mobileMe
+	d.get(MobilePrefix + "/me").want(200).decode(&me)
+	if me.User.Email != "owner@northquay.co" || me.DeviceID != d.ID {
+		t.Fatalf("me: %+v", me)
+	}
+	// The device key works for JMAP and DAV, not for the web API.
+	d.get("!/.well-known/jmap").want(200)
+	req, _ := http.NewRequest("PROPFIND", e.srv.URL+"/dav/", nil)
+	req.Header.Set("Authorization", "Bearer "+d.Token)
+	req.Header.Set("Depth", "0")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 207 {
+		t.Fatalf("DAV with a device key: %d", res.StatusCode)
+	}
+	d.get("/session").want(200) // signed out is a valid answer: no user
+	d.get("/account/devices").wantError(401, "unauthorized")
+	// Sessions and API keys do not reach the mobile API.
+	w.owner.get(MobilePrefix+"/me").wantError(401, "unauthorized")
+	var key appPasswordCreated
+	w.owner.post("/account/api-keys", map[string]string{"name": "script", "scope": "mail"}).want(200).decode(&key)
+	k := e.client()
+	k.bearer = key.Secret
+	k.get(MobilePrefix+"/me").wantError(401, "unauthorized") // an API key is not a device key
+
+	// QR pairing: one code, once, for five minutes.
+	var pairing pairingView
+	var u *url.URL
+	w.owner.post("/account/devices/pairing", nil).want(200).decode(&pairing)
+	u, err = url.Parse(pairing.URL)
+	if err != nil || u.Scheme != "mailsail" || u.Query().Get("code") != pairing.Code || u.Query().Get("server") != strings.TrimRight(e.deps.PublicURL.String(), "/") {
+		t.Fatalf("pairing URL %q", pairing.URL)
+	}
+	var paired mobileSignedIn
+	anon.post(MobilePrefix+"/pair", map[string]any{"code": pairing.Code, "device": dev}).want(200).decode(&paired)
+	if paired.User.Email != "owner@northquay.co" || paired.Device.Name != "Pixel 9" {
+		t.Fatalf("paired: %+v", paired)
+	}
+	anon.post(MobilePrefix+"/pair", map[string]any{"code": pairing.Code, "device": dev}).wantError(401, "invalid_pairing_code")
+	w.owner.post("/account/devices/pairing", nil).want(200).decode(&pairing)
+	e.advance(auth.PairingTTL + time.Second)
+	anon.post(MobilePrefix+"/pair", map[string]any{"code": pairing.Code, "device": dev}).wantError(401, "invalid_pairing_code")
+	// A device cannot make pairing codes for more devices.
+	d.post("/account/devices/pairing", nil).wantError(401, "unauthorized")
+
+	// The web lists both devices; signing one out locks it out at once and
+	// drops its push registration.
+	d.registerPush("handle-revoke")
+	var devices []auth.Device
+	w.owner.get("/account/devices").want(200).decode(&devices)
+	if len(devices) != 2 || devices[1].ID.String() != d.ID || !devices[1].Push || devices[1].Platform != "ios" {
+		t.Fatalf("devices: %+v", devices)
+	}
+	w.owner.do("DELETE", "/account/devices/"+d.ID, nil).want(204)
+	d.get(MobilePrefix+"/me").wantError(401, "device_signed_out")
+	if d.get("!/.well-known/jmap").Status != 401 {
+		t.Fatal("JMAP still accepts a revoked device")
+	}
+	var n int
+	_ = e.store.Pool().QueryRow(context.Background(), `SELECT count(*) FROM push_registrations`).Scan(&n)
+	if n != 0 {
+		t.Fatalf("%d push registrations left after revoking", n)
+	}
+	w.owner.do("DELETE", "/account/devices/"+d.ID, nil).wantError(404, "not_found")
+
+	// An app can sign itself out.
+	p := e.deviceFor(paired)
+	p.do("DELETE", MobilePrefix+"/device", nil).want(204)
+	p.get(MobilePrefix+"/me").wantError(401, "device_signed_out")
+}
+
+func TestMobileSignInWithTOTP(t *testing.T) {
+	w := newJMAPWorld(t)
+	e := w.e
+	var begin totpBeginResponse
+	w.owner.post("/account/totp/begin", nil).want(200).decode(&begin)
+	code := func() string {
+		c, err := auth.TOTPCode(begin.Secret, auth.TOTPCounter(e.clock()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	w.owner.post("/account/totp/confirm", map[string]string{"code": code()}).want(204)
+	e.advance(30 * time.Second)
+	body := map[string]any{"email": "owner@northquay.co", "password": testPassword, "device": map[string]string{"platform": "ios"}}
+	e.client().post(MobilePrefix+"/login", body).wantError(401, "totp_required")
+	body["totp_code"] = code()
+	e.client().post(MobilePrefix+"/login", body).want(200)
+	// The same code does not sign in twice.
+	e.client().post(MobilePrefix+"/login", body).wantError(401, "invalid_credentials")
+}
+
+// M6: new mail reaches the relay within seconds, sealed to the device; the
+// relay only sees ciphertext. Gone devices are dropped, failures retried.
+func TestMobilePush(t *testing.T) {
+	w := newJMAPWorld(t)
+	e := w.e
+	d := e.signInDevice("owner@northquay.co", "iPhone")
+
+	// Registration is checked.
+	reg := map[string]any{"platform": "apns", "token": "h", "relay_url": "https://evil.example", "public_key": "AAAA"}
+	d.do("PUT", MobilePrefix+"/push", reg).wantError(400, "relay_not_allowed")
+	reg["relay_url"] = e.relayer.URL() + "/"
+	d.do("PUT", MobilePrefix+"/push", reg).wantError(400, "invalid_public_key")
+	w.owner.do("PUT", MobilePrefix+"/push", reg).wantError(401, "unauthorized")
+	d.registerPush("handle-1")
+	d.registerPush("handle-1") // registering again replaces the key
+
+	// A gone device is dropped; a failing one is retried.
+	gone := e.signInDevice("owner@northquay.co", "Old iPad")
+	gone.registerPush("handle-gone")
+	e.relayer.mu.Lock()
+	e.relayer.gone["handle-gone"] = true
+	e.relayer.fail["handle-flaky"] = 1
+	e.relayer.mu.Unlock()
+	flaky := e.signInDevice("owner@northquay.co", "Pixel")
+	flaky.registerPush("handle-flaky")
+
+	const n = 20
+	sent := map[string]time.Time{}
+	for i := range n {
+		subject := fmt.Sprintf("Quarterly numbers %d", i)
+		sent[subject] = time.Now()
+		e.deliver(newMail("pat@example.org", w.address, subject, "Secret figures inside, please review."), w.address)
+	}
+	eventually(t, "pushes for every message", func() bool { return len(e.relayer.received("handle-1")) == n })
+
+	var lat []time.Duration
+	for _, p := range e.relayer.received("handle-1") {
+		if strings.Contains(p.Payload, "Quarterly") || strings.Contains(p.Payload, "Secret") {
+			t.Fatal("the relay can read the preview")
+		}
+		v := d.open(p.Payload)
+		if v.FromEmail != "pat@example.org" || v.FromName != "Pat Doe" || !strings.HasPrefix(v.Preview, "Secret figures") || v.Version != 1 || p.CollapseID != v.EmailID.String() {
+			t.Fatalf("preview: %+v", v)
+		}
+		lat = append(lat, p.At.Sub(sent[v.Subject]))
+	}
+	slices.Sort(lat)
+	if p95 := lat[n*95/100-1]; p95 > 10*time.Second {
+		t.Fatalf("p95 push latency %v", p95)
+	} else {
+		t.Logf("push latency p50 %v, p95 %v", lat[n/2], p95)
+	}
+	eventually(t, "retried pushes", func() bool { return len(e.relayer.received("handle-flaky")) == n })
+	var left int
+	_ = e.store.Pool().QueryRow(context.Background(), `SELECT count(*) FROM push_registrations WHERE token = 'handle-gone'`).Scan(&left)
+	if left != 0 {
+		t.Fatal("a gone device was not dropped")
+	}
+
+	// Junk and mail from blocked senders do not notify.
+	w.owner.post("/mail/mailboxes/"+w.account+"/blocked", map[string]string{"address": "spam@example.org"}).want(200)
+	e.deliver(newMail("spam@example.org", w.address, "Blocked", "x"), w.address)
+	d.do("DELETE", MobilePrefix+"/push", nil).want(204)
+	e.deliver(newMail("pat@example.org", w.address, "After unregistering", "x"), w.address)
+	time.Sleep(2 * time.Second)
+	for _, p := range e.relayer.received("handle-1") {
+		if s := d.open(p.Payload).Subject; s == "Blocked" || s == "After unregistering" {
+			t.Fatalf("pushed %q", s)
+		}
+	}
+}
+
+// Store requirement: an account can be deleted from the app.
+func TestMobileDeleteAccount(t *testing.T) {
+	w := newJMAPWorld(t)
+	e := w.e
+	_, ana := e.member(w.owner, "ana@northquay.co", "member")
+	w.owner.post("/admin/mailboxes", map[string]any{"address": "ana@northquay.co", "type": "personal", "user_id": ana.ID}).want(200)
+	d := e.signInDevice("ana@northquay.co", "Ana's phone")
+	d.post(MobilePrefix+"/account/delete", map[string]string{"password": "nope"}).wantError(403, "wrong_password")
+	d.post(MobilePrefix+"/account/delete", map[string]string{"password": testPassword}).want(204)
+	d.get(MobilePrefix+"/me").wantError(401, "device_signed_out")
+	var users, boxes int
+	ctx := context.Background()
+	_ = e.store.Pool().QueryRow(ctx, `SELECT count(*) FROM users WHERE email = 'ana@northquay.co'`).Scan(&users)
+	_ = e.store.Pool().QueryRow(ctx, `SELECT count(*) FROM mailboxes WHERE address = 'ana@northquay.co'`).Scan(&boxes)
+	if users != 0 || boxes != 0 {
+		t.Fatalf("left behind: %d users, %d mailboxes", users, boxes)
+	}
+	// The only owner cannot leave this way, and keeps everything.
+	o := e.signInDevice("owner@northquay.co", "phone")
+	o.post(MobilePrefix+"/account/delete", map[string]string{"password": testPassword}).wantError(409, "last_owner")
+	o.get(MobilePrefix + "/me").want(200)
+}

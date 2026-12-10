@@ -55,7 +55,14 @@ type Config struct {
 	// SendDailyLimit is the default number of recipients a workspace may
 	// send to per UTC day; 0 means no limit.
 	SendDailyLimit int
+	// PushRelays are the push relays devices may register with; previews
+	// are only ever posted to these. Empty turns mobile push off.
+	PushRelays []string
 }
+
+// DefaultPushRelay is the official push relay, which delivers to the
+// official apps without the server holding any Apple or Google keys.
+const DefaultPushRelay = "https://push.mailsail.app"
 
 // SMTP configures the receiving SMTP server.
 type SMTP struct {
@@ -106,6 +113,9 @@ type file struct {
 	Send struct {
 		DailyLimit string `yaml:"daily_limit"`
 	} `yaml:"send"`
+	Push struct {
+		Relays string `yaml:"relays"`
+	} `yaml:"push"`
 	Database struct {
 		URL string `yaml:"url"`
 	} `yaml:"database"`
@@ -223,6 +233,19 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 			l.fail("MAILSAIL_SEND_DAILY_LIMIT", "send.daily_limit", "must be a whole number of recipients per day (0 for no limit)")
 		}
 		cfg.SendDailyLimit = n
+	}
+	switch v := strings.TrimSpace(l.str("MAILSAIL_PUSH_RELAYS", "push.relays", f.Push.Relays, DefaultPushRelay)); strings.ToLower(v) {
+	case "off", "none", "disabled", "false", "":
+	default:
+		for _, r := range strings.Split(v, ",") {
+			r = strings.TrimRight(strings.TrimSpace(r), "/")
+			u, err := url.Parse(r)
+			if err != nil || u.Host == "" || (u.Scheme != "https" && !(u.Scheme == "http" && isLoopback(u.Hostname()))) || u.RawQuery != "" {
+				l.fail("MAILSAIL_PUSH_RELAYS", "push.relays", "must be a comma-separated list of https:// addresses, or off")
+				break
+			}
+			cfg.PushRelays = append(cfg.PushRelays, r)
+		}
 	}
 	if (cfg.SMTP.TLSCertFile == "") != (cfg.SMTP.TLSKeyFile == "") {
 		l.fail("MAILSAIL_SMTP_TLS_CERT_FILE", "smtp.tls_cert_file", "set both the certificate and the key file, or neither")
@@ -345,4 +368,14 @@ func (l *loader) masterKey(f file) []byte {
 		return nil
 	}
 	return raw
+}
+
+// isLoopback allows plain http for a push relay on this machine (tests and
+// development only).
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.IsLoopback()
 }

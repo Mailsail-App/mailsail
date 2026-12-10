@@ -12,7 +12,7 @@ import (
 
 // openAPI builds the OpenAPI 3.1 document from the route list, so the
 // document cannot drift from what the server actually serves.
-func openAPI(routes []Route, version string) map[string]any {
+func openAPI(routes []Route, version, base string) map[string]any {
 	paths := map[string]any{}
 	param := regexp.MustCompile(`\{(\w+)\}`)
 	for _, rt := range routes {
@@ -22,7 +22,11 @@ func openAPI(routes []Route, version string) map[string]any {
 			"tags":        []string{strings.SplitN(strings.TrimPrefix(rt.Path, "/"), "/", 2)[0]},
 			"x-access":    string(rt.Access),
 		}
-		if rt.Access != Public {
+		switch rt.Access {
+		case Public:
+		case Device:
+			op["security"] = []any{map[string]any{"device": []string{}}}
+		default:
 			op["security"] = []any{map[string]any{"session": []string{}}}
 		}
 		var params []any
@@ -48,7 +52,7 @@ func openAPI(routes []Route, version string) map[string]any {
 		}
 		op["responses"] = responses
 
-		path := "/api/v1" + rt.Path
+		path := base + rt.Path
 		item, _ := paths[path].(map[string]any)
 		if item == nil {
 			item = map[string]any{}
@@ -68,6 +72,7 @@ func openAPI(routes []Route, version string) map[string]any {
 		"components": map[string]any{
 			"securitySchemes": map[string]any{
 				"session": map[string]any{"type": "apiKey", "in": "cookie", "name": sessionCookie},
+				"device":  map[string]any{"type": "http", "scheme": "bearer", "description": "A device key (msdk_…) from /api/mobile/v1/login or /pair"},
 			},
 		},
 	}

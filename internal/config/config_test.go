@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -309,5 +310,36 @@ func TestLoadSendDailyLimit(t *testing.T) {
 	}
 	if cfg, err = Load(envOf(minimalEnv()), path); err != nil || cfg.SendDailyLimit != 300 {
 		t.Fatalf("file: %d %v", cfg.SendDailyLimit, err)
+	}
+}
+
+func TestLoadPushRelays(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  []string
+		fails bool
+	}{
+		{"", []string{DefaultPushRelay}, false},
+		{"off", nil, false},
+		{"https://push.example.com/, http://127.0.0.1:9000", []string{"https://push.example.com", "http://127.0.0.1:9000"}, false},
+		{"http://push.example.com", nil, true},
+		{"https://push.example.com/?x=1", nil, true},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			env := minimalEnv()
+			if tc.value != "" {
+				env["MAILSAIL_PUSH_RELAYS"] = tc.value
+			}
+			cfg, err := Load(envOf(env), "")
+			if tc.fails {
+				if err == nil || !strings.Contains(err.Error(), "push.relays") {
+					t.Fatalf("want a push.relays error, got %v", err)
+				}
+				return
+			}
+			if err != nil || !slices.Equal(cfg.PushRelays, tc.want) {
+				t.Fatalf("relays %v, %v", cfg.PushRelays, err)
+			}
+		})
 	}
 }

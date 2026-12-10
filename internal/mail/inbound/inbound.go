@@ -90,6 +90,7 @@ type Service struct {
 	now     func() time.Time
 	replier AutoReplier
 	sched   Scheduling
+	pusher  Pusher
 }
 
 // Scheduling applies calendar invitations, replies and cancellations that
@@ -97,6 +98,14 @@ type Service struct {
 type Scheduling interface {
 	Received(ctx context.Context, tenantID uuid.UUID, rcpts []string, from string, msg *mailmime.Message)
 }
+
+// Pusher queues notifications for phone and desktop apps.
+type Pusher interface {
+	EnqueueTx(ctx context.Context, tx pgx.Tx, tenantID, mailboxID, messageID uuid.UUID, traceID string) error
+}
+
+// SetPusher enables push notifications for new inbox mail.
+func (s *Service) SetPusher(p Pusher) { s.pusher = p }
 
 // SetScheduling enables applying calendar scheduling messages.
 func (s *Service) SetScheduling(sc Scheduling) { s.sched = sc }

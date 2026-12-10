@@ -422,6 +422,27 @@
       },
       "createdTitle": "新的 API 密钥",
       "createdBody": "请立即复制：它只显示这一次。任何拿到这个密钥的人都能使用你的邮件。"
+    },
+    "devices": {
+      "title": "手机和电脑",
+      "description": "登录到你账户的 Mailsail App。退出某台设备会立即生效：它会删除本地保存的邮件，并不再收到通知。",
+      "add": "登录 App",
+      "empty": "还没有登录的 App。",
+      "push": "通知",
+      "version": "版本 {{version}}",
+      "signOut": "退出登录",
+      "confirmSignOut": "让 {{name}} 退出登录？它会删除本地保存的邮件。",
+      "platforms": {
+        "ios": "iPhone / iPad",
+        "android": "Android",
+        "macos": "Mac"
+      },
+      "pairTitle": "登录 App",
+      "pairBody": "打开 Mailsail App，选择“扫描二维码”，然后用相机对准这个二维码。二维码只能使用一次，五分钟内有效。你也可以用邮箱和密码登录。",
+      "qr": "用于登录 App 的二维码",
+      "expired": "二维码已过期。",
+      "expiresIn": "{{time}} 后过期",
+      "newCode": "新二维码"
     }
   },
   "errors": {
@@ -537,7 +558,9 @@
     "precondition_failed": "内容已被他人修改，请刷新后重试。",
     "file_too_large": "文件太大。",
     "invitation_cancelled": "此日程已取消。",
-    "not_invited": "你不在参与者名单中。"
+    "not_invited": "你不在参与者名单中。",
+    "invalid_pairing_code": "二维码已过期或已被使用，请在网页版中生成新的二维码。",
+    "device_signed_out": "此设备已退出登录，请重新登录。"
   },
   "mail": {
     "folders": "文件夹",

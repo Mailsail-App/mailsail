@@ -67,6 +67,9 @@ type Identity struct {
 	// the key may do (ScopeMail or ScopeMailRead). Empty for sessions and
 	// app passwords, which may do everything the user can.
 	Scopes []string
+	// DeviceID is the device key the caller signed in with (a phone or
+	// desktop app); zero for sessions, app passwords and API keys.
+	DeviceID uuid.UUID
 }
 
 // API key scopes.
@@ -139,61 +142,14 @@ func NormalizeEmail(email string) string { return strings.ToLower(strings.TrimSp
 // Login checks a password (and TOTP code, when the account uses one) and
 // returns a new session token.
 func (s *Service) Login(ctx context.Context, email, password, code string, m Meta) (string, error) {
-	if s.failures.Exceeded(m.IP) {
-		return "", ErrRateLimited
-	}
-	var user dbgen.User
-	err := s.store.System(ctx, func(q *dbgen.Queries) (err error) {
-		user, err = q.GetUserByEmail(ctx, NormalizeEmail(email))
-		return err
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		_, _ = VerifyPassword(s.dummyHash, password)
-		s.failures.Add(m.IP)
-		return "", ErrInvalidCredentials
-	}
+	user, counter, err := s.checkLogin(ctx, email, password, code, m)
 	if err != nil {
 		return "", err
 	}
-
-	ok, err := VerifyPassword(user.PasswordHash, password)
-	if err != nil {
-		return "", err
-	}
-	if !ok {
-		return "", s.loginFailed(ctx, user, m, "wrong_password")
-	}
-	if user.Status != "active" {
-		return "", ErrSuspended
-	}
-
-	var counter int64
-	if user.TotpEnabledAt != nil {
-		if strings.TrimSpace(code) == "" {
-			// Not a failure: the client now asks for the code.
-			return "", ErrTOTPRequired
-		}
-		secret, err := s.box.Open(user.TotpSecretEnc, totpPurpose(user.ID))
-		if err != nil {
-			return "", err
-		}
-		c, ok := VerifyTOTP(string(secret), code, s.now())
-		if !ok {
-			return "", s.loginFailed(ctx, user, m, "wrong_totp")
-		}
-		counter = c
-	}
-
 	var token string
 	err = s.store.Tenant(ctx, user.TenantID, func(q *dbgen.Queries) error {
-		if counter != 0 {
-			n, err := q.AdvanceUserTOTPCounter(ctx, dbgen.AdvanceUserTOTPCounterParams{ID: user.ID, TotpLastCounter: counter})
-			if err != nil {
-				return err
-			}
-			if n == 0 {
-				return errTOTPReplay
-			}
+		if err := advanceTOTP(ctx, q, user.ID, counter); err != nil {
+			return err
 		}
 		var err error
 		token, err = s.createSession(ctx, q, user.TenantID, user.ID, m, "password")
@@ -203,6 +159,73 @@ func (s *Service) Login(ctx context.Context, email, password, code string, m Met
 		return "", s.loginFailed(ctx, user, m, "totp_replay")
 	}
 	return token, err
+}
+
+// checkLogin verifies an email, password and (when the account uses one)
+// TOTP code. counter is the TOTP step used, 0 without TOTP; the caller
+// must advance it with advanceTOTP in the transaction that signs in.
+func (s *Service) checkLogin(ctx context.Context, email, password, code string, m Meta) (dbgen.User, int64, error) {
+	if s.failures.Exceeded(m.IP) {
+		return dbgen.User{}, 0, ErrRateLimited
+	}
+	var user dbgen.User
+	err := s.store.System(ctx, func(q *dbgen.Queries) (err error) {
+		user, err = q.GetUserByEmail(ctx, NormalizeEmail(email))
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		_, _ = VerifyPassword(s.dummyHash, password)
+		s.failures.Add(m.IP)
+		return dbgen.User{}, 0, ErrInvalidCredentials
+	}
+	if err != nil {
+		return dbgen.User{}, 0, err
+	}
+
+	ok, err := VerifyPassword(user.PasswordHash, password)
+	if err != nil {
+		return dbgen.User{}, 0, err
+	}
+	if !ok {
+		return dbgen.User{}, 0, s.loginFailed(ctx, user, m, "wrong_password")
+	}
+	if user.Status != "active" {
+		return dbgen.User{}, 0, ErrSuspended
+	}
+
+	var counter int64
+	if user.TotpEnabledAt != nil {
+		if strings.TrimSpace(code) == "" {
+			// Not a failure: the client now asks for the code.
+			return dbgen.User{}, 0, ErrTOTPRequired
+		}
+		secret, err := s.box.Open(user.TotpSecretEnc, totpPurpose(user.ID))
+		if err != nil {
+			return dbgen.User{}, 0, err
+		}
+		c, ok := VerifyTOTP(string(secret), code, s.now())
+		if !ok {
+			return dbgen.User{}, 0, s.loginFailed(ctx, user, m, "wrong_totp")
+		}
+		counter = c
+	}
+	return user, counter, nil
+}
+
+// advanceTOTP records the TOTP step a sign-in used, so the same code cannot
+// sign in twice.
+func advanceTOTP(ctx context.Context, q *dbgen.Queries, userID uuid.UUID, counter int64) error {
+	if counter == 0 {
+		return nil
+	}
+	n, err := q.AdvanceUserTOTPCounter(ctx, dbgen.AdvanceUserTOTPCounterParams{ID: userID, TotpLastCounter: counter})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return errTOTPReplay
+	}
+	return nil
 }
 
 var errTOTPReplay = errors.New("auth: TOTP code already used")
@@ -585,21 +608,23 @@ func (s *Service) CreateAPIKey(ctx context.Context, id *Identity, name string, s
 	return secret, info, nil
 }
 
-// VerifyAPIKey authenticates a client by API key (a Bearer token).
+// VerifyAPIKey authenticates a client by a Bearer token: an API key, or the
+// device key of a phone or desktop app.
 func (s *Service) VerifyAPIKey(ctx context.Context, secret string, m Meta) (*Identity, error) {
 	if s.failures.Exceeded(m.IP) {
 		return nil, ErrRateLimited
 	}
 	var id *Identity
 	err := s.store.System(ctx, func(q *dbgen.Queries) error {
-		if !strings.HasPrefix(secret, APIKeyPrefix) {
+		device := strings.HasPrefix(secret, DeviceKeyPrefix)
+		if !device && !strings.HasPrefix(secret, APIKeyPrefix) {
 			return pgx.ErrNoRows
 		}
 		cred, err := q.GetCredentialBySecretHash(ctx, hashToken(secret))
 		if err != nil {
 			return err
 		}
-		if cred.Kind != KindAPIKey || len(cred.Scopes) == 0 {
+		if device != (cred.Kind == KindDeviceKey) || (!device && (cred.Kind != KindAPIKey || len(cred.Scopes) == 0)) {
 			return pgx.ErrNoRows
 		}
 		user, err := q.GetUser(ctx, cred.UserID)
@@ -616,6 +641,9 @@ func (s *Service) VerifyAPIKey(ctx context.Context, secret string, m Meta) (*Ide
 		id = &Identity{
 			UserID: user.ID, TenantID: user.TenantID, Email: user.Email, DisplayName: user.DisplayName,
 			Role: user.Role, TOTPEnabled: user.TotpEnabledAt != nil, TenantName: tenant.Name, Scopes: cred.Scopes,
+		}
+		if device {
+			id.Scopes, id.DeviceID = nil, cred.ID
 		}
 		// Written at most once a minute.
 		if cred.LastUsedAt == nil || s.now().Sub(*cred.LastUsedAt) > time.Minute {

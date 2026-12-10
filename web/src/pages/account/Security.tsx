@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, ApiError, errorText, type Credential, type User } from "../../api";
@@ -31,6 +31,7 @@ export function Security({ user, minLength }: { user: User; minLength: number })
       <Password minLength={minLength} />
       <TwoStep user={user} />
       <Passkeys />
+      <Devices />
       <AppPasswords />
       <ApiKeys />
     </main>
@@ -239,6 +240,124 @@ function Passkeys() {
         </div>
       )}
     </Section>
+  );
+}
+
+interface Device {
+  id: string;
+  name: string;
+  platform: string;
+  model: string;
+  app_version: string;
+  push: boolean;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+interface Pairing {
+  code: string;
+  url: string;
+  expires_at: string;
+}
+
+function Devices() {
+  const { t } = useTranslation();
+  const date = useDateFormat();
+  const client = useQueryClient();
+  const [pairing, setPairing] = useState(false);
+  const list = useQuery({ queryKey: ["devices"], queryFn: () => api<Device[]>("GET", "/account/devices") });
+  const refresh = () => client.invalidateQueries({ queryKey: ["devices"] });
+  const remove = useMutation({ mutationFn: (id: string) => api("DELETE", `/account/devices/${id}`), onSettled: refresh });
+  const devices = list.data;
+
+  return (
+    <Section
+      title={t("security.devices.title")}
+      description={t("security.devices.description")}
+      aside={<Button onClick={() => setPairing(true)}>{t("security.devices.add")}</Button>}
+    >
+      {devices && devices.length === 0 && <p className="text-sm text-text2">{t("security.devices.empty")}</p>}
+      {devices && devices.length > 0 && (
+        <ul className="divide-y divide-line rounded-field border border-line" aria-label={t("security.devices.title")}>
+          {devices.map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2 truncate text-sm font-semibold">
+                  {d.name}
+                  <Chip tone="neutral">{t(`security.devices.platforms.${d.platform}`, { defaultValue: d.platform })}</Chip>
+                  {d.push && <Chip tone="info">{t("security.devices.push")}</Chip>}
+                </p>
+                <p className="text-[13px] text-text2">
+                  {[d.model, d.app_version && t("security.devices.version", { version: d.app_version })].filter(Boolean).join(" · ")}
+                  {(d.model || d.app_version) && " · "}
+                  {t("security.created", { when: date(d.created_at) })} · {d.last_used_at ? t("security.lastUsed", { when: date(d.last_used_at) }) : t("security.neverUsed")}
+                </p>
+              </div>
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={remove.isPending}
+                onClick={() => window.confirm(t("security.devices.confirmSignOut", { name: d.name })) && remove.mutate(d.id)}
+              >
+                {t("security.devices.signOut")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {pairing && (
+        <PairDevice
+          onClose={() => {
+            setPairing(false);
+            void refresh();
+          }}
+        />
+      )}
+    </Section>
+  );
+}
+
+function PairDevice({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const pairing = useMutation({ mutationFn: () => api<Pairing>("POST", "/account/devices/pairing") });
+  const [now, setNow] = useState(() => Date.now());
+  const { mutate } = pairing;
+  useEffect(() => {
+    mutate();
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, [mutate]);
+  const left = pairing.data ? Math.max(0, Math.round((Date.parse(pairing.data.expires_at) - now) / 1000)) : 0;
+
+  return (
+    <Modal title={t("security.devices.pairTitle")} onClose={onClose}>
+      <p className="text-[15px] text-text2">{t("security.devices.pairBody")}</p>
+      {pairing.isError && (
+        <div className="mt-3">
+          <Alert>{errorText(t, pairing.error)}</Alert>
+        </div>
+      )}
+      {pairing.data && (
+        <div className="mt-5 flex flex-col items-center gap-3">
+          {left > 0 ? (
+            <div className="rounded-card bg-white p-3">
+              <QRCodeSVG value={pairing.data.url} size={208} title={t("security.devices.qr")} />
+            </div>
+          ) : (
+            <p className="py-10 text-sm text-text2">{t("security.devices.expired")}</p>
+          )}
+          <p className="text-[13px] text-text2" aria-live="polite">
+            {left > 0 ? t("security.devices.expiresIn", { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` }) : ""}
+          </p>
+        </div>
+      )}
+      <div className="mt-6 flex justify-end gap-2">
+        <Button variant="secondary" onClick={() => pairing.mutate()} disabled={pairing.isPending}>
+          {t("security.devices.newCode")}
+        </Button>
+        <Button onClick={onClose}>{t("common.done")}</Button>
+      </div>
+    </Modal>
   );
 }
 

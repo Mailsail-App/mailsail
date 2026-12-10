@@ -3,12 +3,14 @@ package tenant
 
 import (
 	"context"
+	"net/http"
 	"net/mail"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/audit"
@@ -313,6 +315,44 @@ func (s *Service) DeleteMember(ctx context.Context, id *auth.Identity, userID uu
 		}
 		return audit.Record(ctx, q, audit.Entry{
 			TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.UserDelete, Target: u.Email, IP: m.IP,
+		})
+	})
+}
+
+// DeleteOwnAccount deletes the caller's own user after checking their
+// password, with the personal mailboxes nobody else can open. The last
+// active owner of a workspace cannot leave it this way.
+func (s *Service) DeleteOwnAccount(ctx context.Context, id *auth.Identity, password string, m auth.Meta) error {
+	return s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
+		q := dbgen.New(tx)
+		u, err := q.GetUserForUpdate(ctx, id.UserID)
+		if err != nil {
+			return apperr.From(err)
+		}
+		ok, err := auth.VerifyPassword(u.PasswordHash, password)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return apperr.New(http.StatusForbidden, "wrong_password", "The password is wrong.")
+		}
+		if u.Role == auth.RoleOwner && u.Status == "active" {
+			if err := requireAnotherOwner(ctx, q); err != nil {
+				return apperr.Conflict("last_owner", "You are the workspace's only owner. Make someone else an owner, or delete the workspace, in the web app first.")
+			}
+		}
+		if _, err := tx.Exec(ctx, `
+			DELETE FROM mailboxes mb
+			WHERE mb.type = 'personal'
+			  AND EXISTS (SELECT 1 FROM mailbox_members mm WHERE mm.mailbox_id = mb.id AND mm.user_id = $1)
+			  AND NOT EXISTS (SELECT 1 FROM mailbox_members mm WHERE mm.mailbox_id = mb.id AND mm.user_id <> $1)`, u.ID); err != nil {
+			return err
+		}
+		if _, err := q.DeleteUser(ctx, u.ID); err != nil {
+			return err
+		}
+		return audit.Record(ctx, q, audit.Entry{
+			TenantID: id.TenantID, Action: audit.AccountDelete, Target: u.Email, IP: m.IP,
 		})
 	})
 }

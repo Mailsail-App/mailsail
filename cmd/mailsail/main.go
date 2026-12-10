@@ -45,6 +45,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
 	"github.com/mailsail-app/mailsail/internal/obs"
+	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/queue"
 	"github.com/mailsail-app/mailsail/internal/secretbox"
 	"github.com/mailsail-app/mailsail/internal/storage"
@@ -196,6 +197,8 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	sched := itip.New(cals, sender, logger)
 	sched.SetMessages(mailReader)
 	receiver.SetScheduling(sched)
+	pusher := push.New(dbStore, cfg.PushRelays, logger, reg)
+	receiver.SetPusher(pusher)
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){
 			func(w *river.Workers) { river.AddWorker(w, &domain.Worker{Service: domains}) },
@@ -203,6 +206,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 			sender.Register,
 			imports.Register,
 			cals.Register,
+			pusher.RegisterWorkers,
 		},
 		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic()}, cals.Periodic()...),
 	})
@@ -212,6 +216,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	receiver.SetQueue(q)
 	sender.SetQueue(q)
 	imports.SetQueue(q)
+	pusher.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
 		return fmt.Errorf("start queue: %w", err)
 	}
@@ -268,6 +273,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		DAV:            davHandler,
 		Calendars:      cals,
 		Scheduler:      sched,
+		Push:           pusher,
 		Blocklist:      blocklist.New(dbStore),
 		Contacts:       cards,
 	}
