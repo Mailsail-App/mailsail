@@ -116,3 +116,36 @@ jobs:
           docker compose stop postgres
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/readyz)" = 503
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz)" = 200
+
+  apple:
+    name: Apple apps (MailsailKit tests, iOS build)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: GRDB with SQLCipher
+        run: apps/scripts/grdb-sqlcipher.sh
+      # Unit tests; the server tests run locally with apps/scripts/with-test-server.sh.
+      - run: swift test --package-path apps/MailsailKit
+      - run: brew install xcodegen
+      - name: Build the iOS app and its UI tests for the simulator
+        working-directory: apps/ios
+        run: |
+          xcodegen --quiet
+          xcodebuild build-for-testing -project Mailsail.xcodeproj -scheme Mailsail \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+
+  android:
+    name: Android app (unit tests, debug and release builds)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      # The emulator tests run locally: apps/android/scripts/test.sh
+      - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease

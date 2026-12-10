@@ -1,0 +1,80 @@
+# Phone apps
+
+Mailsail has native apps for iPhone and iPad (`apps/ios`) and Android
+(`apps/android`). They work with any Mailsail server, self-hosted or not:
+the app asks for the server's address, the same one you open in a browser.
+
+## Signing in
+
+Two ways:
+
+- **Password.** Enter the server address, then your email and password,
+  and the code from your authenticator app if your account uses one.
+- **QR code.** In Mailsail on the web, open **Security → Phones and
+  computers → Sign in an app**. Scan the code with the app (or with the
+  phone's camera: it opens a `mailsail://pair` link). The code is good for
+  a few minutes and only once. No password is typed on the phone.
+
+Either way the app gets a **device key** of its own. Passkeys and the web
+session are not shared with it.
+
+## What the app keeps on the phone
+
+- The newest mail of the inbox at once, then the last 30 days of every
+  mailbox, with message bodies, so you can read it offline. Older mail is
+  fetched when you open it.
+- Mail you write while offline waits in the outbox and is sent when the
+  network returns. A retry never sends a message twice.
+- Everything is in an encrypted database (SQLCipher). Its key is random,
+  made on the phone, and kept by the system's key store (the iOS Keychain,
+  this device only; the Android Keystore). Backups do not include it.
+- Optionally, a Face ID / Touch ID (iOS) or fingerprint, face or screen
+  lock (Android) check when the app opens: Settings in the app.
+
+## Signing a phone out
+
+**Security → Phones and computers** in the web app lists every phone and
+computer signed in, with its last use. **Sign out** there makes the
+phone's next request fail; the app then erases everything it stored and
+returns to the sign-in screen, and its push registration is deleted.
+Signing out in the app does the same from the phone.
+
+## Deleting your account
+
+**Settings → Delete account** in the app (and **Security → Delete
+account** on the web) deletes your user and your personal mailboxes with
+all their mail, after asking for your password. Shared mailboxes stay for
+the people who share them. A workspace's only owner cannot delete their
+account; they make someone else an owner first, or delete the workspace.
+
+## Notifications
+
+New mail is announced with the sender, subject and first line. That
+preview is encrypted on your server **to the phone's own key** (HPKE,
+RFC 9180) before it leaves the server. The push relay, Apple and Google
+carry only ciphertext; the app decrypts it on the phone. The lock screen
+shows only "New mail" on Android and follows iOS's preview setting on
+iPhone.
+
+### Push relay
+
+Apple and Google deliver notifications only for the app's publisher, so
+pushes for the official apps go through the official relay at
+`https://push.mailsail.app`. **A self-hosted server needs no Apple or
+Google account or keys.** The relay sees an opaque handle (the device
+token, sealed with a key only the relay holds) and ciphertext; it stores
+nothing. Your server never sees a device token.
+
+To turn pushes off, or to use your own relay for apps you build and sign
+yourself, set `push.relays` (see [configuration.md](configuration.md));
+the relay's own setup is in [pushrelay/README.md](../pushrelay/README.md).
+
+Your server must be able to reach the relay over HTTPS (outbound port 443).
+New mail is pushed within seconds of arriving.
+
+## Privacy
+
+The apps talk only to your server (JMAP and `/api/mobile/v1`) and, for
+notifications, to the relay. They contain no analytics, advertising or
+crash-reporting SDKs. On Android, Firebase is used only to receive
+pushes, with data collection turned off.

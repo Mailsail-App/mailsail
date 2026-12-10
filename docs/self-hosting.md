@@ -227,6 +227,15 @@ through, with no response buffering for `/jmap/eventsource` and with
 WebSocket upgrades allowed for `/jmap/ws`, or push updates arrive late.
 See [jmap.md](jmap.md) for clients and API keys.
 
+## Phone apps and notifications
+
+The iPhone and Android apps connect to your server by its address and need
+nothing set up on the server. New-mail notifications go through the
+official push relay, which holds the Apple and Google keys, so your server
+needs none: it only needs outbound HTTPS to `push.mailsail.app`. Previews
+are encrypted to each phone before they leave your server. Set
+`push.relays: off` to turn notifications off. See [mobile.md](mobile.md).
+
 ## Calendar and contacts apps (CalDAV / CardDAV)
 
 Calendars and contacts are served at `/dav/`, with discovery at
