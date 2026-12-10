@@ -1,4 +1,4 @@
-.PHONY: build web test test-integration e2e cover lint vuln image image-size up down
+.PHONY: build web test test-integration e2e cover lint vuln image image-size up down pushrelay
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
@@ -35,6 +35,9 @@ lint:
 vuln:
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 	pnpm --dir web audit --audit-level high
+
+pushrelay: ## Build the push relay
+	go build -trimpath -o bin/pushrelay ./pushrelay/cmd/pushrelay
 
 image: ## Local single-arch image
 	docker build -t mailsail:local --build-arg VERSION=$(VERSION) .

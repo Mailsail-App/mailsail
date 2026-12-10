@@ -3,7 +3,9 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -13,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/pushrelay"
 )
 
 func newMail(from, to, subject, body string) string {
@@ -30,7 +33,7 @@ func TestMobileSignIn(t *testing.T) {
 
 	var info mobileInfo
 	anon.get(MobilePrefix + "/info").want(200).decode(&info)
-	if !strings.HasSuffix(info.JMAPURL, "/.well-known/jmap") || !slices.Equal(info.PushRelays, []string{e.relayer.URL()}) {
+	if !strings.HasSuffix(info.JMAPURL, "/.well-known/jmap") || !slices.Equal(info.PushRelays, []string{e.relayer.URL(), e.official.URL()}) {
 		t.Fatalf("info: %+v", info)
 	}
 	dev := map[string]string{"platform": "android", "model": "Pixel 9"}
@@ -230,4 +233,50 @@ func TestMobileDeleteAccount(t *testing.T) {
 	o := e.signInDevice("owner@northquay.co", "phone")
 	o.post(MobilePrefix+"/account/delete", map[string]string{"password": testPassword}).wantError(409, "last_owner")
 	o.get(MobilePrefix + "/me").want(200)
+}
+
+// M6: a server with no Apple or Google keys notifies the official app
+// through the official relay. The app registers with the relay, hands the
+// server the sealed handle, and decrypts what Apple delivers.
+func TestMobilePushThroughOfficialRelay(t *testing.T) {
+	w := newJMAPWorld(t)
+	e := w.e
+	const apnsToken = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"
+
+	// The app's side: register its APNs token with the relay.
+	raw, _ := json.Marshal(pushrelay.RegisterRequest{App: "ios", Token: apnsToken, Environment: "sandbox"})
+	res, err := http.Post(e.official.URL()+"/v1/register", "application/json", bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reg pushrelay.RegisterResponse
+	_ = json.NewDecoder(res.Body).Decode(&reg)
+	res.Body.Close()
+	if res.StatusCode != 200 || strings.Contains(reg.Handle, apnsToken) {
+		t.Fatalf("register: %d %+v", res.StatusCode, reg)
+	}
+
+	d := e.signInDevice("owner@northquay.co", "iPhone")
+	d.registerPushWith(e.official.URL(), reg.Handle)
+	var stored string
+	_ = e.store.Pool().QueryRow(context.Background(), `SELECT token FROM push_registrations`).Scan(&stored)
+	if strings.Contains(stored, apnsToken) {
+		t.Fatal("the server stored the raw APNs token")
+	}
+
+	e.deliver(newMail("pat@example.org", w.address, "Board meeting moved", "Thursday at 3 instead."), w.address)
+	eventually(t, "a push at Apple", func() bool { return len(e.official.deliveries()) == 1 })
+	got := e.official.deliveries()[0]
+	m, _ := got.Body["m"].(string)
+	aps, _ := got.Body["aps"].(map[string]any)
+	if got.Token != apnsToken || got.Topic != "app.mailsail.ios" || m == "" || aps["mutable-content"] != float64(1) {
+		t.Fatalf("APNs got %+v", got)
+	}
+	whole, _ := json.Marshal(got.Body)
+	if strings.Contains(string(whole), "Board") || strings.Contains(string(whole), "pat@example.org") {
+		t.Fatal("Apple can read the preview")
+	}
+	if p := d.open(m); p.Subject != "Board meeting moved" || p.Preview != "Thursday at 3 instead." {
+		t.Fatalf("decrypted %+v", p)
+	}
 }

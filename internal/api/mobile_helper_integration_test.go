@@ -3,18 +3,26 @@
 package api
 
 import (
+	"bytes"
 	"crypto/ecdh"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/hpke"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/push"
+	"github.com/mailsail-app/mailsail/pushrelay"
 )
 
 // fakePushRelay stands in for the official push relay: it records what
@@ -104,13 +112,19 @@ func (e *env) deviceFor(out mobileSignedIn) *testDevice {
 // handle, with a fresh key pair.
 func (d *testDevice) registerPush(handle string) {
 	d.e.t.Helper()
+	d.registerPushWith(d.e.relayer.URL(), handle)
+}
+
+// registerPushWith registers the device with a relay under a handle.
+func (d *testDevice) registerPushWith(relayURL, handle string) {
+	d.e.t.Helper()
 	k, err := hpke.DHKEM(ecdh.X25519()).GenerateKey()
 	if err != nil {
 		d.e.t.Fatal(err)
 	}
 	pub := k.PublicKey().Bytes()
 	d.key = k
-	d.do("PUT", MobilePrefix+"/push", push.Registration{Platform: "apns", Token: handle, RelayURL: d.e.relayer.URL(),
+	d.do("PUT", MobilePrefix+"/push", push.Registration{Platform: "apns", Token: handle, RelayURL: relayURL,
 		PublicKey: base64.StdEncoding.EncodeToString(pub), Environment: "sandbox"}).want(204)
 }
 
@@ -133,3 +147,54 @@ func (d *testDevice) open(payload string) push.Preview {
 }
 
 var _ = auth.DeviceKeyPrefix
+
+// officialRelay is the real push relay (package pushrelay) delivering to a
+// fake APNs, which records what Apple would get.
+type officialRelay struct {
+	relay *httptest.Server
+	apns  *httptest.Server
+	mu    sync.Mutex
+	got   []apnsDelivery
+}
+
+type apnsDelivery struct {
+	Token string
+	Topic string
+	Body  map[string]any
+}
+
+func startOfficialRelay(t *testing.T) *officialRelay {
+	o := &officialRelay{}
+	o.apns = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		o.mu.Lock()
+		o.got = append(o.got, apnsDelivery{Token: strings.TrimPrefix(r.URL.Path, "/3/device/"), Topic: r.Header.Get("apns-topic"), Body: body})
+		o.mu.Unlock()
+	}))
+	o.apns.EnableHTTP2 = true
+	o.apns.StartTLS()
+	t.Cleanup(o.apns.Close)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := pushrelay.New(pushrelay.Config{
+		HandleKey: bytes.Repeat([]byte{9}, 32),
+		APNs:      &pushrelay.APNs{TeamID: "T", KeyID: "K", Key: key, ProductionURL: o.apns.URL, SandboxURL: o.apns.URL, Client: o.apns.Client()},
+	}, slog.New(slog.DiscardHandler), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.relay = httptest.NewServer(r)
+	t.Cleanup(o.relay.Close)
+	return o
+}
+
+func (o *officialRelay) URL() string { return o.relay.URL }
+
+func (o *officialRelay) deliveries() []apnsDelivery {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return slices.Clone(o.got)
+}

@@ -78,6 +78,8 @@ type env struct {
 	sched   *itip.Scheduler
 	push    *push.Service
 	relayer *fakePushRelay
+	// official is a real push relay in front of a fake APNs.
+	official *officialRelay
 	// relay is a local SMTP relay that accepts everything.
 	relay *testRelay
 	// deps are the router's dependencies; origin is the public URL.
@@ -151,7 +153,8 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 	e.sched.SetMessages(mailReader)
 	e.inbound.SetScheduling(e.sched)
 	e.relayer = startFakePushRelay(t)
-	e.push = push.New(e.store, []string{e.relayer.URL()}, logger, reg)
+	e.official = startOfficialRelay(t)
+	e.push = push.New(e.store, []string{e.relayer.URL(), e.official.URL()}, logger, reg)
 	e.inbound.SetPusher(e.push)
 	hubCtx, stopHub := context.WithCancel(context.Background())
 	t.Cleanup(stopHub)
