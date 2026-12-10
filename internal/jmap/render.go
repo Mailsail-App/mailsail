@@ -12,14 +12,11 @@ import (
 	"html"
 	"io"
 	"mime"
-	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -30,6 +27,7 @@ import (
 	"golang.org/x/net/html/atom"
 
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
+	"github.com/mailsail-app/mailsail/internal/netguard"
 )
 
 // HTML mail is shown in a sandboxed frame (no scripts, no forms) loaded
@@ -296,21 +294,8 @@ const maxImageBytes = 10 << 20
 var imageClient = &http.Client{
 	Timeout: 15 * time.Second,
 	Transport: &http.Transport{
-		Proxy: nil,
-		DialContext: (&net.Dialer{
-			Timeout: 5 * time.Second,
-			Control: func(_, address string, _ syscall.RawConn) error {
-				host, _, err := net.SplitHostPort(address)
-				if err != nil {
-					return err
-				}
-				ip, err := netip.ParseAddr(host)
-				if err != nil || !publicAddr(ip) {
-					return errors.New("image proxy: address not allowed")
-				}
-				return nil
-			},
-		}).DialContext,
+		Proxy:                  nil,
+		DialContext:            netguard.Dialer(5 * time.Second).DialContext,
 		MaxResponseHeaderBytes: 64 << 10,
 		TLSHandshakeTimeout:    5 * time.Second,
 	},
@@ -320,31 +305,6 @@ var imageClient = &http.Client{
 		}
 		return nil
 	},
-}
-
-// publicAddr is true for addresses on the public internet.
-func publicAddr(ip netip.Addr) bool {
-	ip = ip.Unmap()
-	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-		ip.IsMulticast() || ip.IsUnspecified() || ip.IsInterfaceLocalMulticast() {
-		return false
-	}
-	for _, p := range blockedPrefixes {
-		if p.Contains(ip) {
-			return false
-		}
-	}
-	return true
-}
-
-var blockedPrefixes = []netip.Prefix{
-	netip.MustParsePrefix("100.64.0.0/10"), // carrier-grade NAT
-	netip.MustParsePrefix("192.0.0.0/24"),  // IETF protocol assignments
-	netip.MustParsePrefix("198.18.0.0/15"), // benchmarking
-	netip.MustParsePrefix("240.0.0.0/4"),   // reserved
-	netip.MustParsePrefix("64:ff9b::/96"),  // NAT64
-	netip.MustParsePrefix("2001:db8::/32"), // documentation
-	netip.MustParsePrefix("fc00::/7"),      // unique local
 }
 
 func (h *handler) image(w http.ResponseWriter, r *http.Request) {

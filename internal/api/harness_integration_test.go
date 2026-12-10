@@ -30,6 +30,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/domain/domaintest"
 	"github.com/mailsail-app/mailsail/internal/jmap"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/mail/importer"
 	"github.com/mailsail-app/mailsail/internal/mail/inbound"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
@@ -65,6 +66,7 @@ type env struct {
 	inbound *inbound.Service
 	sender  *outbound.Service
 	jmap    *jmap.Server
+	imports *importer.Service
 	// relay is a local SMTP relay that accepts everything.
 	relay *testRelay
 	// deps are the router's dependencies; origin is the public URL.
@@ -103,7 +105,17 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 		t.Fatal(err)
 	}
 	e.auth.SetClock(e.clock)
-	logger := obs.NewLogger(io.Discard, slog.LevelError, "json")
+	// MAILSAIL_TEST_LOG=1 shows the server's errors while debugging a test
+	// (=info for more).
+	var logOut io.Writer = io.Discard
+	level := slog.LevelError
+	if v := os.Getenv("MAILSAIL_TEST_LOG"); v != "" {
+		logOut = os.Stderr
+		if v == "info" {
+			level = slog.LevelInfo
+		}
+	}
+	logger := obs.NewLogger(logOut, level, "json")
 	e.domains = domain.New(e.store, box, e.dns, testMailHost, logger)
 	e.domains.SetDKIMKeyBits(1024) // fast; production uses 2048
 
@@ -120,15 +132,17 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 	e.inbound.SetAutoReplier(e.sender)
 	e.relay = startTestRelay(t)
 	e.jmap = jmap.New(e.store, blobs, e.sender, publicURL, logger)
+	e.imports = importer.New(e.store, blobs, box, logger)
 	hubCtx, stopHub := context.WithCancel(context.Background())
 	t.Cleanup(stopHub)
 	go e.jmap.Hub().Run(hubCtx)
-	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register}})
+	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.inbound.SetQueue(q)
 	e.sender.SetQueue(q)
+	e.imports.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -153,6 +167,7 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 		Sender:         e.sender,
 		JMAP:           e.jmap,
 		Rules:          rules.New(e.store),
+		Imports:        e.imports,
 	}
 	e.deps = deps
 	e.routes = (&app{d: deps}).routes()
@@ -225,7 +240,10 @@ func (r *response) wantError(status int, code string) {
 func (c *client) do(method, path string, body any) *response {
 	c.e.t.Helper()
 	var rd io.Reader
-	if body != nil {
+	contentType := "application/json"
+	if b, ok := body.([]byte); ok {
+		rd, contentType = bytes.NewReader(b), "application/octet-stream"
+	} else if body != nil {
 		raw, err := json.Marshal(body)
 		if err != nil {
 			c.e.t.Fatal(err)
@@ -243,7 +261,7 @@ func (c *client) do(method, path string, body any) *response {
 		c.e.t.Fatal(err)
 	}
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", contentType)
 	}
 	if c.origin != "" && method != http.MethodGet {
 		req.Header.Set("Origin", c.origin)

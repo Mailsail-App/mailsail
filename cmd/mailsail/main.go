@@ -32,6 +32,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/jmap"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/mail/importer"
 	"github.com/mailsail-app/mailsail/internal/mail/inbound"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
@@ -182,19 +183,22 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		outbound.Options{DefaultDailyLimit: cfg.SendDailyLimit, MultiTenant: cfg.MultiTenant})
 	relays.SetEventSink(sender)
 	receiver.SetAutoReplier(sender)
+	imports := importer.New(dbStore, store, box, logger)
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){
 			func(w *river.Workers) { river.AddWorker(w, &domain.Worker{Service: domains}) },
 			receiver.Register,
 			sender.Register,
+			imports.Register,
 		},
-		Periodic: []*river.PeriodicJob{domain.Periodic()},
+		Periodic: []*river.PeriodicJob{domain.Periodic(), importer.Periodic()},
 	})
 	if err != nil {
 		return err
 	}
 	receiver.SetQueue(q)
 	sender.SetQueue(q)
+	imports.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
 		return fmt.Errorf("start queue: %w", err)
 	}
@@ -247,6 +251,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Sender:         sender,
 		JMAP:           mail,
 		Rules:          rules.New(dbStore),
+		Imports:        imports,
 	}
 	if web, ok := webui.FS(); ok {
 		deps.Web = web

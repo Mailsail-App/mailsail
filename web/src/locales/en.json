@@ -506,7 +506,21 @@
     "invalid_scope": "Choose what the key may do.",
     "invalid_theme": "Choose a theme.",
     "invalid_time_zone": "That is not a time zone.",
-    "invalid_undo_send": "Choose how long to wait before sending."
+    "invalid_undo_send": "Choose how long to wait before sending.",
+    "imap_login_failed": "The server refused the user name or password. For Gmail, use an app password.",
+    "imap_connect_failed": "Could not connect to the IMAP server: {{detail}}",
+    "invalid_imap_host": "Enter the server name only, such as imap.example.com.",
+    "invalid_imap_port": "Enter a port between 1 and 65535.",
+    "invalid_imap_security": "Choose TLS or STARTTLS.",
+    "invalid_imap_credentials": "Enter the user name and password.",
+    "import_in_progress": "An import into this mailbox is already under way.",
+    "import_finished": "This import has already ended.",
+    "import_unfinished": "Cancel the import before removing it.",
+    "import_not_uploading": "This import is no longer taking uploads.",
+    "invalid_filename": "The file name is not allowed.",
+    "invalid_upload_size": "The file is empty or too large.",
+    "invalid_part": "A part of the upload was the wrong size. Choose the file again.",
+    "upload_incomplete": "The upload is not complete. Choose the same file again to carry on."
   },
   "mail": {
     "folders": "Folders",
@@ -715,6 +729,40 @@
         "star": "Star",
         "keyword": "Add a label"
       }
+    },
+    "import": {
+      "title": "Import mail",
+      "description": "Bring mail over from Gmail or any other provider. Mail already in the mailbox is skipped, so an import can be run again safely.",
+      "into": "Into",
+      "source": "From",
+      "takeout": "Google Takeout file (.mbox)",
+      "imap": "Another server (IMAP)",
+      "host": "IMAP server",
+      "port": "Port",
+      "security": "Security",
+      "username": "User name",
+      "password": "Password",
+      "imapNote": "All folders are copied once, with read and starred state and dates. For Gmail, turn on 2-Step Verification and use an app password. The password is kept encrypted only until the copy ends.",
+      "startImap": "Check and start",
+      "takeoutSteps": "At takeout.google.com, choose only Mail, export, and unzip the download. Then pick the .mbox file. Gmail labels become folders and tags.",
+      "choose": "Choose .mbox file",
+      "chooseAgain": "Choose the file again",
+      "resume": "{{name}} was {{percent}}% uploaded. Choose the same file to carry on, or another to start over.",
+      "uploading": "Uploading… {{percent}}%",
+      "keepOpen": "Keep this page open until the upload finishes. If it is interrupted, choose the same file again to carry on.",
+      "history": "Imports",
+      "uploaded": "{{percent}}% uploaded",
+      "counts": "{{imported, number}} imported, {{skipped, number}} skipped, {{failed, number}} failed",
+      "status": {
+        "uploading": "Uploading",
+        "queued": "Waiting",
+        "running": "Importing",
+        "done": "Done",
+        "failed": "Failed",
+        "canceled": "Canceled"
+      },
+      "tls": "TLS (port 993)",
+      "starttls": "STARTTLS (port 143)"
     }
   }
 }

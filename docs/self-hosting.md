@@ -227,6 +227,14 @@ through, with no response buffering for `/jmap/eventsource` and with
 WebSocket upgrades allowed for `/jmap/ws`, or push updates arrive late.
 See [jmap.md](jmap.md) for clients and API keys.
 
+## Importing mail
+
+Users import from Settings → Import mail; see [Importing mail](importing.md).
+IMAP imports make outbound connections to port 993 or 143 of the provider,
+so allow those through any egress firewall. Takeout uploads are stored as
+parts in blob storage until the import ends, so leave room for the largest
+mailbox you expect (a Gmail export can be tens of GB).
+
 ## Blobs in S3 / MinIO
 
 To use the bundled MinIO instead of the local volume, set

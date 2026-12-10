@@ -12,14 +12,16 @@ export class ApiError extends Error {
   }
 }
 
+/** Calls the REST API; a Blob body is sent as raw bytes, anything else as JSON. */
 export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
+  const raw = body instanceof Blob;
   try {
     res = await fetch(`/api/v1${path}`, {
       method,
       credentials: "same-origin",
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? undefined : { "Content-Type": raw ? "application/octet-stream" : "application/json" },
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "network", "Cannot reach the server.");

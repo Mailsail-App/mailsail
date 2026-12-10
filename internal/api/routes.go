@@ -13,6 +13,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/mail/importer"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
@@ -682,6 +683,73 @@ func (a *app) routes() []Route {
 					return nil, err
 				}
 				return a.d.Rules.Reorder(r.Context(), id, mb, in.IDs)
+			}},
+		{Method: "GET", Path: "/mail/imports", Summary: "Mail imports the caller may see, newest first", Access: Authenticated, Response: []importer.Import{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return a.d.Imports.List(r.Context(), id)
+			}},
+		{Method: "POST", Path: "/mail/imports/imap", Summary: "Copy all mail from an IMAP server into a mailbox. The server and password are checked first", Access: Authenticated,
+			Request: importer.IMAPInput{}, Response: importer.Import{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in importer.IMAPInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Imports.StartIMAP(r.Context(), id, in)
+			}},
+		{Method: "POST", Path: "/mail/imports/mbox", Summary: "Announce an mbox file (e.g. Google Takeout) to upload in parts", Access: Authenticated,
+			Request: importer.MboxInput{}, Response: importer.Import{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in importer.MboxInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Imports.StartMbox(r.Context(), id, in)
+			}},
+		{Method: "GET", Path: "/mail/imports/{id}", Summary: "One import and its progress", Access: Authenticated, Response: importer.Import{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				importID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Imports.Get(r.Context(), id, importID)
+			}},
+		{Method: "PUT", Path: "/mail/imports/{id}/parts/{n}", Summary: "Upload part n (from 0) of an mbox file as application/octet-stream; every part but the last is part_size bytes",
+			Access: Authenticated, Response: importer.Import{}, MaxBody: importer.PartSize + 1,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				importID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				n, err := strconv.Atoi(chi.URLParam(r, "n"))
+				if err != nil {
+					return nil, apperr.ErrNotFound
+				}
+				return a.d.Imports.UploadPart(r.Context(), id, importID, n, r.Body)
+			}},
+		{Method: "POST", Path: "/mail/imports/{id}/start", Summary: "Start importing an mbox file once every part is uploaded", Access: Authenticated, Response: importer.Import{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				importID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Imports.Finish(r.Context(), id, importID)
+			}},
+		{Method: "POST", Path: "/mail/imports/{id}/cancel", Summary: "Stop an import; mail copied so far stays", Access: Authenticated, Response: importer.Import{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				importID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Imports.Cancel(r.Context(), id, importID)
+			}},
+		{Method: "DELETE", Path: "/mail/imports/{id}", Summary: "Remove a finished import from the list", Access: Authenticated,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				importID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return nil, a.d.Imports.Delete(r.Context(), id, importID)
 			}},
 		{Method: "GET", Path: "/mail/messages/{id}/delivery", Summary: "Sending status of a sent message, per recipient", Access: Authenticated, Response: []outbound.Delivery{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {

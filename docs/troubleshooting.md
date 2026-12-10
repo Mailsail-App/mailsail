@@ -205,3 +205,27 @@ Changes are kept for 30 days. An app that has not synced for longer gets
 Images are fetched by the server through `/jmap/image`, which only fetches
 public `http`/`https` addresses on ports 80 and 443. Images on private
 networks or other ports stay blocked on purpose.
+
+## An IMAP import says the server refused the user name or password
+
+Gmail, Outlook.com, iCloud and Fastmail do not accept your normal password
+over IMAP when two-step verification is on: create an app password with the
+provider and use that. For Gmail, also check that IMAP is enabled in Gmail's
+settings.
+
+## An IMAP import cannot connect
+
+Check the server name and port (993 for TLS, 143 for STARTTLS) and that the
+Mailsail server can reach it. Addresses on private networks, including
+`localhost`, are refused on purpose.
+
+## A Takeout import fails with "not an mbox file"
+
+Unzip the Takeout archive first and choose the `.mbox` file inside
+`Takeout/Mail/`, not the `.zip` or `.tgz`.
+
+## An import seems stuck at "Waiting"
+
+Imports run on the background queue; see [Queue looks stuck](#queue-looks-stuck).
+A long import works in short runs and saves its place after each, so a restart
+carries on where it stopped.

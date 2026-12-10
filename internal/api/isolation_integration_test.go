@@ -30,6 +30,7 @@ type world struct {
 	appPW    appPasswordCreated
 	apiKey   appPasswordCreated
 	rule     string
+	imp      string
 	relay    relay.View
 	sending  relay.View
 	message  uuid.UUID
@@ -86,6 +87,13 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	owner.call("VacationResponse/set", map[string]any{"accountId": acct, "update": map[string]any{"singleton": map[string]any{
 		"isEnabled": true, "textBody": "Away"}}})
 	e.deliverFrom("From: someone@"+domainName+".example\r\nSubject: hello\r\n\r\nhi\r\n", "someone@"+domainName+".example", "team@"+domainName)
+
+	// M4.5: an mbox upload under way, one part in.
+	mbox := []byte("From a Tue Dec 01 09:00:00 2026\nSubject: archive of " + domainName + "\n\nold\n")
+	var imp map[string]any
+	owner.post("/mail/imports/mbox", map[string]any{"mailbox_id": acct, "filename": "takeout.mbox", "size": len(mbox) * 2}).want(200).decode(&imp)
+	w.imp = imp["id"].(string)
+	owner.do("PUT", "/mail/imports/"+w.imp+"/parts/0", append(mbox, mbox...)).want(200)
 	return w
 }
 
@@ -126,6 +134,8 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"id": b.mailbox.ID.String(), "rule": b.rule}
 		case strings.HasPrefix(path, "/mail/messages"):
 			return map[string]string{"id": b.sent.MessageID.String()}
+		case strings.HasPrefix(path, "/mail/imports"):
+			return map[string]string{"id": b.imp, "n": "0"}
 		case strings.HasPrefix(path, "/admin/suppressions"):
 			return map[string]string{"address": b.blocked}
 		}
@@ -166,11 +176,14 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	// B's domain is not A's to create addresses on.
 	a.owner.post("/admin/mailboxes", map[string]any{"address": "spy@rival.example", "type": "shared"}).wantError(400, "unknown_domain")
 	a.owner.post("/admin/aliases", map[string]any{"mailbox_id": a.mailbox.ID, "address": "spy@rival.example"}).wantError(400, "unknown_domain")
+	// No importing into B's mailbox.
+	a.owner.post("/mail/imports/mbox", map[string]any{"mailbox_id": b.mailbox.ID, "filename": "x.mbox", "size": 10}).wantError(404, "not_found")
+	a.owner.post("/mail/imports/imap", map[string]any{"mailbox_id": b.mailbox.ID, "host": "imap.example.org", "username": "x", "password": "y"}).wantError(404, "not_found")
 
 	// Lists contain nothing of B's.
-	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending"} {
+	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/mail/imports"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}

@@ -7,6 +7,7 @@ import { rolesOf, useAccounts, useMailboxes, usePreferences, type Preferences } 
 import { call, checkSet, type Vacation } from "../../mail/jmap";
 import { folderName } from "../../mail/Sidebar";
 import { Alert, Button, Card, Chip, Modal, PageHeader, SelectField, TextField } from "../../ui";
+import { Imports } from "./Import";
 
 function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
@@ -26,6 +27,7 @@ export function Settings() {
       <General />
       <AutoReply />
       <Rules />
+      <Imports />
     </main>
   );
 }

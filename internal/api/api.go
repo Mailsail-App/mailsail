@@ -23,6 +23,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/jmap"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
+	"github.com/mailsail-app/mailsail/internal/mail/importer"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
@@ -58,6 +59,7 @@ type Deps struct {
 	Relays         *relay.Service
 	Sender         *outbound.Service
 	Rules          *rules.Service
+	Imports        *importer.Service
 	// JMAP is mounted at /.well-known/jmap and /jmap/ when set.
 	JMAP *jmap.Server
 }

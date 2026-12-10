@@ -60,6 +60,7 @@ pnpm --dir web dev
 - [Configuration reference](docs/configuration.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [JMAP for mail apps and scripts](docs/jmap.md)
+- [Importing mail from Gmail and other providers](docs/importing.md)
 
 ## License
 
