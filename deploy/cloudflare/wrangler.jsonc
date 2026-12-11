@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mailsail",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  // One Mailsail server, in a container behind this Worker.
+  "containers": [
+    {
+      "class_name": "Mailsail",
+      "image": "./Dockerfile",
+      "instance_type": "basic",
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "MAILSAIL", "class_name": "Mailsail" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Mailsail"] }],
+  // Raw messages, attachments and files. Mailsail reaches the bucket
+  // through R2's S3 API, with the access key given as secrets.
+  "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "mailsail" }],
+  // Keeps the server awake so that sending, reminders and other
+  // background jobs keep running.
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    "MAILSAIL_STORAGE_S3_BUCKET": "mailsail"
+  }
+}

@@ -4,14 +4,12 @@ Open-source workspace for your own domain: mail, calendar, contacts, files and
 native mobile apps. One codebase runs as a one-command self-hosted install and
 as the hosted service.
 
-> **Status: early development.** Milestones M0–M3 are in place: the
-> engineering skeleton, workspaces, accounts, sign-in (passwords, two-step,
-> passkeys), domains with DNS checks, mailboxes, receiving mail over SMTP or
-> through Amazon SES / Resend (with SPF/DKIM/DMARC checks, junk filtering,
-> threading and search), and sending through an SMTP relay, Amazon SES,
-> Resend or Postmark, with retries, bounce handling, a suppression list and a
-> daily limit. Sending is available through the REST API; the mail client
-> comes next.
+> **Status: 0.0.1, an early release.** Mail (receiving over SMTP, Amazon
+> SES, Resend or Cloudflare Email Routing; sending through an SMTP relay,
+> SES, Resend or Postmark), the web client, JMAP, calendars and contacts
+> (CalDAV/CardDAV), files, imports from Gmail and IMAP, the iOS, Android and
+> Mac apps, backups and workspace export all work. Expect rough edges and
+> breaking changes before 1.0.
 
 ## Quick start
 
@@ -20,6 +18,20 @@ docker compose up -d
 ```
 
 Then open http://localhost:8080. See [docs/self-hosting.md](docs/self-hosting.md).
+
+### One-click deploy
+
+[![Deploy on Zenavo](https://zenavo.app/deploy-button.svg)](https://zenavo.app/deploy?image=ghcr.io/mailsail-app/mailsail:0.0.1)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Mailsail-App/mailsail/tree/main/deploy/cloudflare)
+
+Neither platform can receive mail on port 25, so mail comes in through
+Cloudflare Email Routing and goes out through a relay (Amazon SES, Resend or
+Postmark). Read [docs/zenavo.md](docs/zenavo.md) or
+[docs/cloudflare.md](docs/cloudflare.md) first: both need a few values
+(a PostgreSQL database, a master key) and a few steps after deploying.
+
+Other ways: the [Helm chart](deploy/helm/mailsail/README.md), or the binaries
+and image of each [release](https://github.com/Mailsail-App/mailsail/releases).
 
 ## Development
 
@@ -67,6 +79,7 @@ pnpm --dir web dev
 - [Running Mailsail as a hosted service (control-plane API)](docs/hosting.md)
 - [Phone and Mac apps, notifications](docs/mobile.md)
 - [Performance: targets, measurements, tuning](docs/performance.md)
+- [Deploying on Zenavo](docs/zenavo.md) and [on Cloudflare](docs/cloudflare.md)
 - [Kubernetes (Helm chart example)](deploy/helm/mailsail/README.md)
 
 ## License

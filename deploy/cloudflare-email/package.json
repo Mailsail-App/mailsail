@@ -1,0 +1,20 @@
+{
+  "name": "mailsail-cloudflare-email",
+  "private": true,
+  "description": "Cloudflare Email Worker that hands received mail to a Mailsail server over HTTPS",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261209.1",
+    "typescript": "^5.9.0",
+    "wrangler": "4.173.1"
+  },
+  "cloudflare": {
+    "bindings": {
+      "MAILSAIL_URL": { "description": "Your Mailsail's address, e.g. https://mail.example.com" },
+      "MAILSAIL_INBOUND_HTTP_SECRET": { "description": "The same value as MAILSAIL_INBOUND_HTTP_SECRET on the server." }
+    }
+  }
+}

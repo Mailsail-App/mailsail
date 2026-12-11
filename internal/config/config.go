@@ -99,6 +99,9 @@ type SMTP struct {
 	// TLSCertFile and TLSKeyFile enable STARTTLS when both are set.
 	TLSCertFile string
 	TLSKeyFile  string
+	// HTTPSecret, when set, turns on POST /hooks/inbound: mail handed over
+	// by HTTP (a Cloudflare Email Worker) where port 25 is out of reach.
+	HTTPSecret string
 }
 
 // Storage selects and configures the object storage backend.
@@ -135,6 +138,7 @@ type file struct {
 		Hostname    string `yaml:"hostname"`
 		TLSCertFile string `yaml:"tls_cert_file"`
 		TLSKeyFile  string `yaml:"tls_key_file"`
+		HTTPSecret  string `yaml:"http_secret"`
 	} `yaml:"smtp"`
 	Send struct {
 		DailyLimit         string `yaml:"daily_limit"`
@@ -264,6 +268,10 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 	cfg.SMTP.Hostname = strings.ToLower(l.str("MAILSAIL_SMTP_HOSTNAME", "smtp.hostname", f.SMTP.Hostname, cfg.MailHost))
 	cfg.SMTP.TLSCertFile = l.str("MAILSAIL_SMTP_TLS_CERT_FILE", "smtp.tls_cert_file", f.SMTP.TLSCertFile, "")
 	cfg.SMTP.TLSKeyFile = l.str("MAILSAIL_SMTP_TLS_KEY_FILE", "smtp.tls_key_file", f.SMTP.TLSKeyFile, "")
+	cfg.SMTP.HTTPSecret = l.str("MAILSAIL_INBOUND_HTTP_SECRET", "smtp.http_secret", f.SMTP.HTTPSecret, "")
+	if s := cfg.SMTP.HTTPSecret; s != "" && len(s) < 32 {
+		l.fail("MAILSAIL_INBOUND_HTTP_SECRET", "smtp.http_secret", "must be at least 32 characters (try: openssl rand -hex 32)")
+	}
 	if v := l.str("MAILSAIL_SEND_DAILY_LIMIT", "send.daily_limit", f.Send.DailyLimit, ""); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 {

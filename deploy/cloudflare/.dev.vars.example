@@ -1,0 +1,15 @@
+# The address people will use, e.g. https://mailsail.<your-subdomain>.workers.dev
+# or a custom domain routed to this Worker.
+MAILSAIL_PUBLIC_URL=
+# PostgreSQL 16 or later (e.g. Neon). The user must be able to create roles.
+MAILSAIL_DATABASE_URL=
+# 32 random bytes, base64: openssl rand -base64 32. Keep a copy: without it
+# stored secrets cannot be read back.
+MAILSAIL_MASTER_KEY=
+# At least 32 characters: openssl rand -hex 32. Shared with the email handler.
+MAILSAIL_INBOUND_HTTP_SECRET=
+# R2's S3 API: https://<ACCOUNT_ID>.r2.cloudflarestorage.com, and an R2 API
+# token with Object Read & Write on the mailsail bucket.
+MAILSAIL_STORAGE_S3_ENDPOINT=
+MAILSAIL_STORAGE_S3_ACCESS_KEY_ID=
+MAILSAIL_STORAGE_S3_SECRET_ACCESS_KEY=

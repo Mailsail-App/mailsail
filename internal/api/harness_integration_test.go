@@ -218,6 +218,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 		Directory:      directory.New(e.store),
 		Reader:         mailReader,
 		Relays:         relays,
+		InboundHTTP:    e.inbound.NewHTTPReceiver(testInboundSecret, "mx.test", 1<<20),
 		Sender:         e.sender,
 		JMAP:           e.jmap,
 		Rules:          rules.New(e.store),

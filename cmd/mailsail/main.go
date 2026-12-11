@@ -247,6 +247,11 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		return fmt.Errorf("start queue: %w", err)
 	}
 
+	// A nil *HTTPReceiver in the interface would not be nil.
+	var inboundHTTP http.Handler
+	if h := receiver.NewHTTPReceiver(cfg.SMTP.HTTPSecret, cfg.SMTP.Hostname, 0); h != nil {
+		inboundHTTP = h
+	}
 	var smtpSrv *smtp.Server
 	if cfg.SMTP.Addr != "" {
 		smtpCfg := inbound.SMTPConfig{Addr: cfg.SMTP.Addr, Hostname: cfg.SMTP.Hostname}
@@ -292,6 +297,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Directory:      mailboxes,
 		Reader:         mailReader,
 		Relays:         relays,
+		InboundHTTP:    inboundHTTP,
 		Sender:         sender,
 		JMAP:           mail,
 		Rules:          rules.New(dbStore),

@@ -1,0 +1,4 @@
+# Your Mailsail's address, e.g. https://mail.example.com (no path).
+MAILSAIL_URL=
+# The same value as MAILSAIL_INBOUND_HTTP_SECRET on the server.
+MAILSAIL_INBOUND_HTTP_SECRET=

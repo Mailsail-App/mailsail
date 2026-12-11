@@ -4,14 +4,14 @@ An example of running Mailsail on Kubernetes. It is a starting point, not
 a supported product: read it, and adapt it to your cluster.
 
 ```bash
-helm install mailsail deploy/helm/mailsail \
-  --set image.repository=registry.example.com/mailsail --set image.tag=v1 \
+helm install mailsail oci://ghcr.io/mailsail-app/charts/mailsail --version 0.0.1 \
   --set publicURL=https://mail.example.com \
   --set ingress.enabled=true --set ingress.host=mail.example.com
 ```
 
-No image is published yet: build one with `docker build` in the repository
-and push it to a registry your cluster can pull from.
+Each release publishes the chart there and the image to
+`ghcr.io/mailsail-app/mailsail` (the chart's `appVersion` is its tag). From a
+checkout, `helm install mailsail deploy/helm/mailsail` works the same way.
 
 What it creates:
 

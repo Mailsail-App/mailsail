@@ -72,7 +72,7 @@ Serve Mailsail over HTTPS for anything but local testing.
 
 ## Receiving mail
 
-Mail reaches Mailsail in one of two ways. You can use both at once.
+Mail reaches Mailsail in one of three ways. You can use several at once.
 
 ### Directly over SMTP
 
@@ -119,6 +119,18 @@ keys and secrets are stored encrypted with the master key.
 
 The relay's own SPF/DKIM/DMARC and spam verdicts are used for messages that
 arrive this way, since the relay saw the original connection.
+
+### Through Cloudflare Email Routing
+
+Cloudflare can be your domain's mail server and hand each message to
+Mailsail over HTTPS, for any number of domains, with nothing to configure
+per workspace. Set `MAILSAIL_INBOUND_HTTP_SECRET` on the server and deploy
+the small Email Worker in `deploy/cloudflare-email`; see
+[cloudflare.md](cloudflare.md#mail-for-a-mailsail-running-elsewhere). The
+Worker refuses mail for unknown addresses and messages over 25 MB (the
+sender gets a bounce) and makes the sender retry while Mailsail is
+unreachable. SPF cannot be checked on this path (the sender's address is
+not passed on); DKIM and DMARC are.
 
 ### Authentication and junk mail
 

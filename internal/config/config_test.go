@@ -114,6 +114,7 @@ func TestLoadInvalidValues(t *testing.T) {
 		{"public URL path", "MAILSAIL_PUBLIC_URL", "https://example.com/mail", "without a path"},
 		{"trusted proxies", "MAILSAIL_TRUSTED_PROXIES", "10.0.0.0/8, not-an-ip", "comma-separated list of IP addresses"},
 		{"smtp addr", "MAILSAIL_SMTP_ADDR", "2525", "must be host:port"},
+		{"short inbound secret", "MAILSAIL_INBOUND_HTTP_SECRET", "too-short", "at least 32 characters"},
 		{"smtp tls half", "MAILSAIL_SMTP_TLS_CERT_FILE", "/tls/cert.pem", "set both the certificate and the key file"},
 		{"daily limit", "MAILSAIL_SEND_DAILY_LIMIT", "lots", "whole number of recipients"},
 		{"negative daily limit", "MAILSAIL_SEND_DAILY_LIMIT", "-5", "whole number of recipients"},
@@ -294,8 +295,12 @@ func TestLoadSMTP(t *testing.T) {
 	env["MAILSAIL_SMTP_HOSTNAME"] = "MX1.Example.com"
 	env["MAILSAIL_SMTP_TLS_CERT_FILE"] = "/tls/cert.pem"
 	env["MAILSAIL_SMTP_TLS_KEY_FILE"] = "/tls/key.pem"
+	env["MAILSAIL_INBOUND_HTTP_SECRET"] = strings.Repeat("s", 32)
 	if cfg, err = Load(envOf(env), ""); err != nil {
 		t.Fatal(err)
+	}
+	if cfg.SMTP.HTTPSecret != strings.Repeat("s", 32) {
+		t.Errorf("inbound secret %q", cfg.SMTP.HTTPSecret)
 	}
 	if cfg.SMTP.Addr != "" || cfg.SMTP.Hostname != "mx1.example.com" || cfg.SMTP.TLSKeyFile != "/tls/key.pem" {
 		t.Errorf("overrides: %+v", cfg.SMTP)

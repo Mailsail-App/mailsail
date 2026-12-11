@@ -35,6 +35,7 @@ never overwrites an existing key file.
 | `MAILSAIL_SMTP_HOSTNAME` | `smtp.hostname` | the mail host | Name used in the greeting and in `Received:` headers |
 | `MAILSAIL_SMTP_TLS_CERT_FILE` | `smtp.tls_cert_file` | – | PEM certificate (with chain) for STARTTLS. Set both or neither |
 | `MAILSAIL_SMTP_TLS_KEY_FILE` | `smtp.tls_key_file` | – | PEM private key for STARTTLS |
+| `MAILSAIL_INBOUND_HTTP_SECRET` | `smtp.http_secret` | – | At least 32 characters. Turns on `POST /hooks/inbound`, which takes mail received elsewhere (a Cloudflare Email Worker) where port 25 cannot be reached. See [docs/cloudflare.md](cloudflare.md) |
 
 Fixed limits: 25 MB per message, 100 recipients per message, 60
 connections per minute per client IP (`451` beyond that).

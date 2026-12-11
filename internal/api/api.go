@@ -66,9 +66,11 @@ type Deps struct {
 	Directory      *directory.Service
 	Reader         *reader.Service
 	Relays         *relay.Service
-	Sender         *outbound.Service
-	Rules          *rules.Service
-	Imports        *importer.Service
+	// InboundHTTP receives mail handed over by HTTP (nil when off).
+	InboundHTTP http.Handler
+	Sender      *outbound.Service
+	Rules       *rules.Service
+	Imports     *importer.Service
 	// JMAP is mounted at /.well-known/jmap and /jmap/ when set.
 	JMAP *jmap.Server
 	// DAV (CalDAV/CardDAV) is mounted at /dav/ and the well-known
@@ -128,6 +130,10 @@ func NewRouter(d Deps) http.Handler {
 		r.Post("/hooks/provider/{kind}/{id}", func(w http.ResponseWriter, req *http.Request) {
 			d.Relays.HandleWebhook(w, req, chi.URLParam(req, "kind"), chi.URLParam(req, "id"), clientIP(req, d.TrustedProxies))
 		})
+	}
+	if d.InboundHTTP != nil {
+		// Authenticated by the shared secret, not session or origin.
+		r.Post("/hooks/inbound", d.InboundHTTP.ServeHTTP)
 	}
 	if d.Control != nil {
 		d.Control.Mount(r)

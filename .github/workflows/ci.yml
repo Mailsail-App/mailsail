@@ -123,6 +123,23 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/readyz)" = 503
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz)" = 200
 
+
+  cloudflare:
+    name: Cloudflare Workers (typecheck, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Full deployment (Worker + Container)
+        working-directory: deploy/cloudflare
+        run: npm ci --ignore-scripts && npx tsc --noEmit
+      - name: Email Worker
+        working-directory: deploy/cloudflare-email
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: npm ci && npx tsc --noEmit && npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/email"
   helm:
     name: Helm chart (lint, render, schema)
     runs-on: ubuntu-latest

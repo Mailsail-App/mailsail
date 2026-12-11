@@ -1,6 +1,5 @@
-# Mailsail example chart. No image is published yet: build one
-# (`docker build -t registry.example.com/mailsail:v1 .` in the repository)
-# and push it to a registry your cluster can pull from.
+# Mailsail example chart. Releases publish the image to
+# ghcr.io/mailsail-app/mailsail (linux/amd64 and linux/arm64).
 image:
   repository: ghcr.io/mailsail-app/mailsail
   tag: ""            # default: the chart's appVersion
