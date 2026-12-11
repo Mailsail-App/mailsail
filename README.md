@@ -23,7 +23,7 @@
 ---
 
 > [!NOTE]
-> **0.0.3 is an early release.** Everything below works and is tested, but
+> **0.0.4 is an early release.** Everything below works and is tested, but
 > expect rough edges and breaking changes before 1.0.
 
 ## Features
@@ -68,7 +68,7 @@ git clone https://github.com/Mailsail-App/mailsail.git && cd mailsail
 Start Mailsail and PostgreSQL with the released image:
 
 ```bash
-MAILSAIL_IMAGE=ghcr.io/mailsail-app/mailsail:0.0.3 docker compose up -d
+MAILSAIL_IMAGE=ghcr.io/mailsail-app/mailsail:0.0.4 docker compose up -d
 ```
 
 Open http://localhost:8080. The setup wizard creates your workspace and the
@@ -83,8 +83,8 @@ Leave out `MAILSAIL_IMAGE=…` to build the image from source instead.
 | Where | How |
 | --- | --- |
 | Your own server | Docker Compose, as above: [self-hosting guide](docs/self-hosting.md) |
-| Kubernetes | `helm install mailsail oci://ghcr.io/mailsail-app/charts/mailsail --version 0.0.3`: [chart README](deploy/helm/mailsail/README.md) |
-| Zenavo | [![Deploy on Zenavo](https://zenavo.app/deploy-button.svg)](https://zenavo.app/deploy?image=ghcr.io/mailsail-app/mailsail:0.0.3) [guide](docs/zenavo.md) |
+| Kubernetes | `helm install mailsail oci://ghcr.io/mailsail-app/charts/mailsail --version 0.0.4`: [chart README](deploy/helm/mailsail/README.md) |
+| Zenavo | [![Deploy on Zenavo](https://zenavo.app/deploy-button.svg)](https://zenavo.app/deploy?image=ghcr.io/mailsail-app/mailsail:0.0.4) [guide](docs/zenavo.md) |
 | Cloudflare | [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Mailsail-App/mailsail/tree/main/deploy/cloudflare) [guide](docs/cloudflare.md) |
 | Anything else | Binaries for Linux and macOS, and the image `ghcr.io/mailsail-app/mailsail` (amd64, arm64), on the [releases page](https://github.com/Mailsail-App/mailsail/releases) |
 
