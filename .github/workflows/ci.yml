@@ -93,7 +93,17 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm --dir web install --frozen-lockfile
       - run: pnpm --dir web build
-      - run: pnpm --dir web exec playwright install --with-deps chromium
+      # The browser is cached; the runner image already has Chrome's system
+      # libraries, so the slow apt install runs only when the cache misses.
+      - id: pw
+        run: echo "version=$(pnpm --dir web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --dir web exec playwright install --with-deps chromium
       # Starts TestE2EServer (PostgreSQL through testcontainers) and runs web/e2e.
       - run: pnpm --dir web e2e
       - if: failure()
