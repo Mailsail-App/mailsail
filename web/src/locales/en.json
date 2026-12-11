@@ -74,7 +74,12 @@
     "passkey": "Use a passkey",
     "passkeyFailed": "The passkey did not work. Try again or use your password.",
     "forgotLink": "Forgot your password?",
-    "forgotHint": "We send a reset link to your confirmed recovery email."
+    "forgotHint": "We send a reset link to your confirmed recovery email.",
+    "addTitle": "Add another account",
+    "addSubtitle": "Sign in to another account. You can switch between accounts from the account menu.",
+    "cancel": "Cancel",
+    "chooseTitle": "Choose an account",
+    "chooseHint": "Or sign in to another account below."
   },
   "admin": {
     "groups": {
@@ -187,6 +192,22 @@
       "notVerified": "Not verified",
       "pending": "Waiting",
       "unknown": "{{relay}} signs this domain's mail with its own key. Add {{name}} at {{relay}} and publish the records it shows. With Postmark, add an account token to the relay so Mailsail can check them here."
+    },
+    "cloudflare": {
+      "title": "Add the records on Cloudflare",
+      "body": "{{name}} uses Cloudflare for DNS. Let Mailsail add the missing records for you: you approve it on Cloudflare and come straight back. Records already there are never changed.",
+      "button": "Set up with Cloudflare",
+      "done": "Cloudflare: {{added}} added, {{present}} already in place.",
+      "kept": "{{count}} record has a different value on Cloudflare and was left alone; check it below.",
+      "failed": "{{count}} record could not be added; add it by hand below.",
+      "errors": {
+        "cloudflare_denied": "Cloudflare access was not granted, so nothing was changed.",
+        "cloudflare_expired": "That took too long. Start again.",
+        "cloudflare_state": "That link was not valid. Start again.",
+        "cloudflare_no_zone": "This domain isn't in a Cloudflare account you allowed. Choose the account that holds it.",
+        "cloudflare_forbidden": "Cloudflare did not allow editing this domain's DNS. Allow DNS editing for it.",
+        "cloudflare_error": "Cloudflare could not be reached or refused the request. Try again, or add the records by hand."
+      }
     }
   },
   "mailboxes": {
@@ -1131,7 +1152,11 @@
     "sharedInbox": "Shared mailbox",
     "dnsMissing": "DNS isn't set up for {{name}} yet. Mail to it won't arrive until the records are in place.",
     "reviewDns": "Review DNS",
-    "readOnly": "This workspace is read-only. You can read and export everything, but nothing can be changed until the subscription is paid."
+    "readOnly": "This workspace is read-only. You can read and export everything, but nothing can be changed until the subscription is paid.",
+    "otherAccounts": "Other accounts",
+    "addAccount": "Add another account",
+    "newWorkspace": "Create a workspace",
+    "signOutAll": "Sign out of all accounts"
   },
   "workspace": {
     "title": "Workspace",

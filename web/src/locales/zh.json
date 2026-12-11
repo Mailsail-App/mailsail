@@ -74,7 +74,12 @@
     "passkey": "使用通行密钥",
     "passkeyFailed": "通行密钥验证未成功，请重试或改用密码登录。",
     "forgotLink": "忘记密码？",
-    "forgotHint": "重置链接会发到你已确认的找回邮箱。"
+    "forgotHint": "重置链接会发到你已确认的找回邮箱。",
+    "addTitle": "添加其他账号",
+    "addSubtitle": "登录另一个账号。之后可在账号菜单里切换。",
+    "cancel": "取消",
+    "chooseTitle": "选择账号",
+    "chooseHint": "或在下方登录其他账号。"
   },
   "admin": {
     "groups": {
@@ -186,6 +191,22 @@
       "notVerified": "未验证",
       "pending": "等待中",
       "unknown": "{{relay}} 会用自己的密钥为此域名的邮件签名。请在 {{relay}} 添加 {{name}} 并发布它给出的记录。使用 Postmark 时，为中继填写账户令牌，Mailsail 才能在这里检测这些记录。"
+    },
+    "cloudflare": {
+      "title": "在 Cloudflare 上添加记录",
+      "body": "{{name}} 的 DNS 托管在 Cloudflare。授权后 Mailsail 会自动补上缺少的记录:在 Cloudflare 确认后会直接回到这里。已有的记录不会被修改。",
+      "button": "一键在 Cloudflare 配置",
+      "done": "Cloudflare:已添加 {{added}} 条,{{present}} 条已存在。",
+      "kept": "有 {{count}} 条记录在 Cloudflare 上已有不同的值,未做改动,请在下方核对。",
+      "failed": "有 {{count}} 条记录未能添加,请在下方手动添加。",
+      "errors": {
+        "cloudflare_denied": "未获得 Cloudflare 授权,没有做任何改动。",
+        "cloudflare_expired": "操作超时,请重新开始。",
+        "cloudflare_state": "链接无效,请重新开始。",
+        "cloudflare_no_zone": "授权的 Cloudflare 账号里没有这个域名,请选择包含它的账号。",
+        "cloudflare_forbidden": "Cloudflare 不允许修改该域名的 DNS,请授权 DNS 编辑权限。",
+        "cloudflare_error": "无法连接 Cloudflare 或请求被拒绝。请重试,或在下方手动添加记录。"
+      }
     }
   },
   "mailboxes": {
@@ -1130,7 +1151,11 @@
     "sharedInbox": "共享邮箱",
     "dnsMissing": "{{name}} 的 DNS 还没有配置好，在记录生效之前，发到这个域名的邮件收不到。",
     "reviewDns": "查看 DNS",
-    "readOnly": "本工作区为只读状态。可以查看和导出全部数据，但在订阅付款之前不能做任何修改。"
+    "readOnly": "本工作区为只读状态。可以查看和导出全部数据，但在订阅付款之前不能做任何修改。",
+    "otherAccounts": "其他账号",
+    "addAccount": "添加其他账号",
+    "newWorkspace": "新建工作区",
+    "signOutAll": "退出所有账号"
   },
   "workspace": {
     "title": "工作区",

@@ -2,11 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { api, errorText, type DnsRecord, type Domain, type RecordStatus } from "../../api";
 import { Alert, Button, Card, Chip, CopyButton, cx, Empty, Loading, Modal, useDateFormat, type ChipTone } from "../../ui";
-import { attention, domainTone } from "./Domains";
+import { attention, domainTone, primaryDomainId } from "./Domains";
 
 const recordTone: Record<RecordStatus, ChipTone> = { pass: "pass", mismatch: "mismatch", missing: "missing", error: "neutral" };
 
@@ -104,6 +104,59 @@ function RelayRecords({ domain: d }: { domain: Domain }) {
   );
 }
 
+/** Adds the missing records on Cloudflare after the admin approves it there. */
+function CloudflareSetup({ domain: d }: { domain: Domain }) {
+  const { t } = useTranslation();
+  const start = useMutation({
+    mutationFn: () => api<{ url: string }>("POST", `/admin/domains/${d.id}/cloudflare`),
+    onSuccess: (r) => window.location.assign(r.url),
+  });
+  return (
+    <Card className="mb-6 flex flex-col gap-4 rounded-3xl p-5 sm:flex-row sm:items-center sm:p-6">
+      <div className="min-w-0 flex-1">
+        <h2 className="text-base font-semibold text-ink">{t("domains.cloudflare.title")}</h2>
+        <p className="mt-1 text-sm text-text2">{t("domains.cloudflare.body", { name: d.name })}</p>
+        {start.isError && (
+          <div className="mt-3">
+            <Alert>{errorText(t, start.error)}</Alert>
+          </div>
+        )}
+      </div>
+      <Button busy={start.isPending} onClick={() => start.mutate()}>
+        {t("domains.cloudflare.button")}
+      </Button>
+    </Card>
+  );
+}
+
+/** What came back from Cloudflare, read from the address once. */
+function CloudflareResult() {
+  const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const error = params.get("cloudflare_error");
+  if (!error && params.get("cloudflare") !== "done") return null;
+  const n = (k: string) => Number(params.get(k) ?? 0);
+  const dismiss = () => setParams({}, { replace: true });
+  return (
+    <div className="mb-6">
+      {error ? (
+        <Alert>
+          {t(`domains.cloudflare.errors.${error}`, { defaultValue: t("domains.cloudflare.errors.cloudflare_error") })}{" "}
+          <button type="button" className="underline" onClick={dismiss}>
+            {t("common.dismiss")}
+          </button>
+        </Alert>
+      ) : (
+        <Alert tone={n("kept") || n("failed") ? "warning" : "success"}>
+          <p>{t("domains.cloudflare.done", { added: n("added"), present: n("present") })}</p>
+          {n("kept") > 0 && <p className="mt-1">{t("domains.cloudflare.kept", { count: n("kept") })}</p>}
+          {n("failed") > 0 && <p className="mt-1">{t("domains.cloudflare.failed", { count: n("failed") })}</p>}
+        </Alert>
+      )}
+    </div>
+  );
+}
+
 export function DomainDetail() {
   const { t } = useTranslation();
   const date = useDateFormat();
@@ -119,6 +172,7 @@ export function DomainDetail() {
     // The server re-checks young domains every 5 minutes; pick the result up.
     refetchInterval: (q) => (q.state.data?.status === "active" ? false : 60_000),
   });
+  const allDomains = useQuery({ queryKey: ["domains"], queryFn: () => api<Domain[]>("GET", "/admin/domains") });
   const check = useMutation({
     mutationFn: () => api<Domain>("POST", `/admin/domains/${id}/check`),
     onSuccess: (d) => {
@@ -148,6 +202,9 @@ export function DomainDetail() {
       </Link>
       <header className="mb-6 mt-2 flex flex-wrap items-center gap-x-4 gap-y-3">
         <h1 className="min-w-0 break-all text-[32px] font-bold leading-tight tracking-tight">{d.name}</h1>
+        {d.id === primaryDomainId(allDomains.data) && (
+          <span className="rounded-full bg-sail-tint px-2.5 py-0.5 text-xs font-medium text-sail-deep">{t("domains.primary")}</span>
+        )}
         <Chip tone={pending === 0 ? "pass" : domainTone[d.status]}>{pending === 0 ? t("domains.allGood") : t("domains.attention", { count: pending })}</Chip>
         <div className="ml-auto flex gap-2">
           <Button variant="danger" onClick={() => setDeleting(true)}>
@@ -163,6 +220,9 @@ export function DomainDetail() {
           <Alert>{errorText(t, check.error)}</Alert>
         </div>
       )}
+
+      <CloudflareResult />
+      {d.dns_host === "cloudflare" && pending > 0 && <CloudflareSetup domain={d} />}
 
       {d.mail_elsewhere.length > 0 && (
         <div className="mb-6">

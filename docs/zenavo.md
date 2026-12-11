@@ -3,7 +3,7 @@
 [Zenavo](https://zenavo.app) runs Docker images on your own servers (or its
 shared cluster) and manages them for you.
 
-[![Deploy on Zenavo](https://zenavo.app/deploy-button.svg)](https://zenavo.app/deploy?image=ghcr.io/mailsail-app/mailsail:0.0.6)
+[![Deploy on Zenavo](https://zenavo.app/deploy-button.svg)](https://zenavo.app/deploy?image=ghcr.io/mailsail-app/mailsail:0.0.7)
 
 The button creates a project with the Mailsail image as its first service.
 Then:

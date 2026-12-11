@@ -62,6 +62,9 @@ export function App() {
     return location.pathname === "/sign-in" ? <SignIn /> : <Navigate to="/sign-in" replace />;
   }
 
+  // Signed in, adding another account to switch between.
+  if (location.pathname === "/sign-in" && new URLSearchParams(location.search).has("add")) return <SignIn />;
+
   const isAdmin = user.role !== "member";
   const hosted = !!session.data.workspace?.hosted;
   return (

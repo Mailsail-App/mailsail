@@ -15,6 +15,7 @@ type Resolver struct {
 	txt map[string][]string
 	ip  map[string][]net.IPAddr
 	ptr map[string][]string
+	ns  map[string][]string
 	Err error
 	// Hang makes every lookup block until its context ends, like an
 	// unreachable DNS server.
@@ -25,7 +26,7 @@ type Resolver struct {
 
 // New returns an empty resolver.
 func New() *Resolver {
-	return &Resolver{mx: map[string][]string{}, txt: map[string][]string{}, ip: map[string][]net.IPAddr{}, ptr: map[string][]string{}, Lookups: map[string]int{}}
+	return &Resolver{mx: map[string][]string{}, txt: map[string][]string{}, ip: map[string][]net.IPAddr{}, ptr: map[string][]string{}, ns: map[string][]string{}, Lookups: map[string]int{}}
 }
 
 // SetMX replaces the MX hosts of name; none removes the record.
@@ -174,4 +175,37 @@ func (r *Resolver) hang(ctx context.Context) error {
 	}
 	<-ctx.Done()
 	return &net.DNSError{Err: "i/o timeout", IsTimeout: true, IsTemporary: true}
+}
+
+// SetNS replaces the nameservers of name; none removes them.
+func (r *Resolver) SetNS(name string, hosts ...string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(hosts) == 0 {
+		delete(r.ns, name)
+		return
+	}
+	r.ns[name] = hosts
+}
+
+// LookupNS implements domain.NSResolver.
+func (r *Resolver) LookupNS(ctx context.Context, name string) ([]*net.NS, error) {
+	if err := r.hang(ctx); err != nil {
+		return nil, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.Lookups["NS "+name]++
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	hosts, ok := r.ns[trimDot(name)]
+	if !ok {
+		return nil, notFound(name)
+	}
+	out := make([]*net.NS, len(hosts))
+	for i, h := range hosts {
+		out[i] = &net.NS{Host: h}
+	}
+	return out, nil
 }

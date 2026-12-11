@@ -24,6 +24,10 @@ every problem by name.
 | `MAILSAIL_BILLING_URL` | `control.billing_url` | unset | Hosted service's billing page; owners get a signed link to it ([hosting.md](hosting.md#billing-links)) |
 | `MAILSAIL_SYSTEM_MAIL_FROM` | `system_mail.from` | unset | From address for Mailsail's own messages (recovery and password reset links), such as `Mailsail <no-reply@example.com>`. Set it with the key below; otherwise they go through each workspace's relay |
 | `MAILSAIL_SYSTEM_MAIL_RESEND_KEY` / `MAILSAIL_SYSTEM_MAIL_RESEND_KEY_FILE` | `system_mail.resend_key` / `system_mail.resend_key_file` | unset | Resend API key for those messages; a sending-only key on the From address's verified domain is enough |
+| `MAILSAIL_CLOUDFLARE_CLIENT_ID` | `cloudflare.client_id` | unset (off) | A Cloudflare OAuth client. Turns on **Set up with Cloudflare** on a domain whose DNS is on Cloudflare: the admin approves on Cloudflare and Mailsail adds the missing records, never changing existing ones. Register the redirect URI `<public URL>/api/v1/cloudflare/callback` |
+| `MAILSAIL_CLOUDFLARE_CLIENT_SECRET` / `MAILSAIL_CLOUDFLARE_CLIENT_SECRET_FILE` | `cloudflare.client_secret` / `cloudflare.client_secret_file` | unset | That client's secret |
+| `MAILSAIL_CLOUDFLARE_SCOPES` | `cloudflare.scopes` | unset | Space-separated scopes to ask for, when the client needs them named (DNS edit on zones) |
+| `MAILSAIL_CLOUDFLARE_AUTH_URL` / `MAILSAIL_CLOUDFLARE_TOKEN_URL` | `cloudflare.auth_url` / `cloudflare.token_url` | `https://dash.cloudflare.com/oauth2/auth` / `…/oauth2/token` | Cloudflare's OAuth endpoints, if they differ |
 | `MAILSAIL_LOG_LEVEL` | `log.level` | `info` | `debug`, `info`, `warn` or `error` |
 | `MAILSAIL_LOG_FORMAT` | `log.format` | `json` | `json` or `text` |
 

@@ -1,9 +1,9 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
-import { api, ApiError, errorText, type Session } from "../api";
+import { api, ApiError, errorText, switchAccount, type Session, type SignedInAccount } from "../api";
 import { passkeysSupported, signInWithPasskey } from "../passkey";
 import { useAcceptSession, useSession } from "../session";
 import { Alert, Button, LanguageSwitch, Logo, TextField } from "../ui";
@@ -13,6 +13,10 @@ export function SignIn() {
   const accept = useAcceptSession();
   const session = useSession();
   const hostWorkspace = session.data?.host_workspace;
+  // Signed in already, adding another account to switch between.
+  const adding = !!session.data?.user;
+  // Accounts still signed in on this browser, to go back to in one click.
+  const signedIn = useQuery({ queryKey: ["auth-accounts"], enabled: !adding, queryFn: () => api<SignedInAccount[]>("GET", "/auth/accounts") });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -20,12 +24,13 @@ export function SignIn() {
 
   const login = useMutation({
     mutationFn: () => api<Session>("POST", "/auth/login", { email, password, totp_code: needsCode ? code : undefined }),
-    onSuccess: accept,
+    // A new account starts from a clean page, so nothing of the other stays.
+    onSuccess: (s) => (adding ? window.location.assign("/mail") : accept(s)),
     onError: (err) => {
       if (err instanceof ApiError && err.code === "totp_required") setNeedsCode(true);
     },
   });
-  const passkey = useMutation({ mutationFn: signInWithPasskey, onSuccess: accept });
+  const passkey = useMutation({ mutationFn: signInWithPasskey, onSuccess: (s) => (adding ? window.location.assign("/mail") : accept(s)) });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -39,8 +44,41 @@ export function SignIn() {
 
   return (
     <AuthLayout>
-      <h1 className="text-[28px] font-bold tracking-tight">{t("signIn.title")}</h1>
-      <p className="mt-1.5 text-[15px] text-text2">{hostWorkspace ? t("signIn.subtitleWorkspace", { name: hostWorkspace }) : t("signIn.subtitle")}</p>
+      <h1 className="text-[28px] font-bold tracking-tight">{adding ? t("signIn.addTitle") : t("signIn.title")}</h1>
+      <p className="mt-1.5 text-[15px] text-text2">
+        {adding ? t("signIn.addSubtitle") : hostWorkspace ? t("signIn.subtitleWorkspace", { name: hostWorkspace }) : t("signIn.subtitle")}
+      </p>
+      {adding && (
+        <a href="/mail" className="mt-2 inline-block text-[13px] font-semibold text-sail-deep hover:underline">
+          ← {t("signIn.cancel")}
+        </a>
+      )}
+      {!adding && (signedIn.data?.length ?? 0) > 0 && (
+        <div className="mt-6">
+          <p className="mb-2 text-sm font-semibold text-ink">{t("signIn.chooseTitle")}</p>
+          <div className="flex flex-col gap-1.5">
+            {signedIn.data!.map((a) => (
+              <button
+                key={a.user_id}
+                type="button"
+                onClick={() => void switchAccount(a.user_id)}
+                className="flex w-full items-center gap-3 rounded-xl border border-line px-3.5 py-2.5 text-left transition-colors hover:bg-sail-tint/60"
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sail-tint text-sm font-semibold text-sail-deep" aria-hidden="true">
+                  {([...(a.display_name || a.email)][0] ?? "?").toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-ink">{a.display_name || a.email}</span>
+                  <span className="block truncate text-xs text-text2">
+                    {a.email} · {a.workspace}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-4 text-xs text-text2">{t("signIn.chooseHint")}</p>
+        </div>
+      )}
 
       <form onSubmit={submit} className="mt-7 flex flex-col gap-4">
         <TextField label={t("common.email")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus autoComplete="username webauthn" />
