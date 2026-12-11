@@ -4,7 +4,7 @@ An example of running Mailsail on Kubernetes. It is a starting point, not
 a supported product: read it, and adapt it to your cluster.
 
 ```bash
-helm install mailsail oci://ghcr.io/mailsail-app/charts/mailsail --version 0.0.7 \
+helm install mailsail oci://ghcr.io/mailsail-app/charts/mailsail --version 0.0.8 \
   --set publicURL=https://mail.example.com \
   --set ingress.enabled=true --set ingress.host=mail.example.com
 ```
