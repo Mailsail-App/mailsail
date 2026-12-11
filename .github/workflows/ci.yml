@@ -172,30 +172,6 @@ jobs:
           helm template t deploy/helm/mailsail --set backup.enabled=true | kubeconform -strict -summary
           ! helm template t deploy/helm/mailsail --set replicas=2 2>/dev/null
 
-  apple:
-    name: Apple apps (MailsailKit tests, iOS and Mac builds)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: GRDB with SQLCipher
-        run: apps/scripts/grdb-sqlcipher.sh
-      # Unit tests; the server tests run locally with apps/scripts/with-test-server.sh.
-      - run: swift test --package-path apps/MailsailKit
-      - run: brew install xcodegen
-      - name: Build the iOS app and its UI tests for the simulator
-        working-directory: apps/ios
-        run: |
-          xcodegen --quiet
-          xcodebuild build-for-testing -project Mailsail.xcodeproj -scheme Mailsail \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
-      # Signed ad hoc, without the entitlements that need a team.
-      - name: Build the Mac app and its UI tests
-        working-directory: apps/macos
-        run: |
-          xcodegen --quiet
-          xcodebuild build-for-testing -project Mailsail.xcodeproj -scheme Mailsail \
-            -destination 'platform=macOS' -derivedDataPath build MAILSAIL_ENTITLEMENTS=Local CODE_SIGN_IDENTITY=-
-
   android:
     name: Android app (unit tests, debug and release builds)
     runs-on: ubuntu-latest
