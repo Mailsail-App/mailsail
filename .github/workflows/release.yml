@@ -1,8 +1,16 @@
-# A tag vX.Y.Z publishes a release: the multi-arch image on GitHub's
-# container registry, binaries for Linux and macOS, and the Helm chart.
+# Releases follow CI. After CI passes on a push:
+#   dev  -> the image tagged edge and dev-<sha>, nothing else;
+#   main -> if VERSION names a version without a tag yet, tag vVERSION and
+#           publish it: the multi-arch image, binaries and the Helm chart,
+#           with docs/releases/vVERSION.md as the notes.
+# Pushing a tag vX.Y.Z by hand publishes that version too.
 name: Release
 
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main, dev]
   push:
     tags: ["v*.*.*"]
 
@@ -10,12 +18,53 @@ permissions:
   contents: write
   packages: write
 
+concurrency:
+  group: release-${{ github.event.workflow_run.head_branch || github.ref }}
+
 jobs:
+  plan:
+    name: What to publish
+    if: github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      kind: ${{ steps.plan.outputs.kind }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      - id: plan
+        env:
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "kind=release" >> "$GITHUB_OUTPUT"; echo "version=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$BRANCH" = dev ]; then
+            echo "kind=edge" >> "$GITHUB_OUTPUT"; echo "version=dev-${sha::7}" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          v="v$(tr -d ' \n' < VERSION)"
+          if git rev-parse -q --verify "refs/tags/$v" >/dev/null; then
+            echo "$v is already released; nothing to publish."; echo "kind=none" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          [ -f "docs/releases/$v.md" ] || { echo "::error::docs/releases/$v.md is missing"; exit 1; }
+          git tag -a "$v" -m "Mailsail $v" "$sha"
+          git push origin "$v"
+          echo "kind=release" >> "$GITHUB_OUTPUT"; echo "version=$v" >> "$GITHUB_OUTPUT"
+
   image:
     name: Container image
+    needs: plan
+    if: needs.plan.outputs.kind != 'none'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -27,9 +76,11 @@ jobs:
         with:
           images: ghcr.io/mailsail-app/mailsail
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+            type=semver,pattern={{version}},value=${{ needs.plan.outputs.version }},enable=${{ needs.plan.outputs.kind == 'release' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.plan.outputs.version }},enable=${{ needs.plan.outputs.kind == 'release' }}
+            type=raw,value=latest,enable=${{ needs.plan.outputs.kind == 'release' }}
+            type=raw,value=edge,enable=${{ needs.plan.outputs.kind == 'edge' }}
+            type=raw,value=${{ needs.plan.outputs.version }},enable=${{ needs.plan.outputs.kind == 'edge' }}
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -37,15 +88,19 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: VERSION=${{ github.ref_name }}
+          build-args: VERSION=${{ needs.plan.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   binaries:
     name: Binaries and Helm chart
+    needs: plan
+    if: needs.plan.outputs.kind == 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -61,7 +116,7 @@ jobs:
         run: pnpm --dir web install --frozen-lockfile && pnpm --dir web build
       - name: Build binaries
         env:
-          VERSION: ${{ github.ref_name }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           mkdir -p dist
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
@@ -75,7 +130,7 @@ jobs:
           done
       - name: Package the Helm chart
         env:
-          VERSION: ${{ github.ref_name }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           go install helm.sh/helm/v3/cmd/helm@latest
           v=${VERSION#v}
@@ -88,7 +143,7 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ github.ref_name }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           notes="docs/releases/$VERSION.md"
           [ -f "$notes" ] || notes=/dev/null
