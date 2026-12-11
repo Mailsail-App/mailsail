@@ -6,10 +6,11 @@ import { api, errorText } from "../../api";
 import { rolesOf, useAccounts, useMailboxes, usePreferences, type Preferences } from "../../mail/hooks";
 import { call, checkSet, type Vacation } from "../../mail/jmap";
 import { folderName } from "../../mail/Sidebar";
-import { Alert, Button, Card, Chip, Modal, PageHeader, SelectField, TextField, textareaClass } from "../../ui";
+import { Alert, Button, Card, Chip, cx, inputClass, LanguageSwitch, Modal, PageHeader, Select, SelectField, SettingRow, TextField, textareaClass } from "../../ui";
 import { Imports } from "./Import";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
 function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
@@ -38,7 +39,7 @@ export function Settings() {
 
 const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
 
-function General() {
+export function General() {
   const prefs = usePreferences();
   return prefs.data ? <GeneralForm initial={prefs.data} /> : null;
 }
@@ -58,33 +59,53 @@ function GeneralForm({ initial }: { initial: Preferences }) {
   };
   return (
     <Section title={t("settings.general.title")} description={t("settings.general.description")}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField label={t("settings.general.theme")} value={p.theme} onChange={(e) => change({ theme: e.target.value as Preferences["theme"] })}>
-          {(["system", "light", "dark"] as const).map((v) => (
-            <option key={v} value={v}>
-              {t(`settings.general.themes.${v}`)}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField label={t("settings.general.timeZone")} value={p.time_zone} onChange={(e) => change({ time_zone: e.target.value })}>
-          <option value="">{t("settings.general.browserZone", { zone: Intl.DateTimeFormat().resolvedOptions().timeZone })}</option>
-          {zones.map((z) => (
-            <option key={z} value={z}>
-              {z}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField label={t("settings.general.undoSend")} hint={t("settings.general.undoSendHint")} value={p.undo_send_seconds} onChange={(e) => change({ undo_send_seconds: Number(e.target.value) })}>
-          {[0, 5, 10, 20, 30].map((s) => (
-            <option key={s} value={s}>
-              {s === 0 ? t("settings.general.undoOff") : t("settings.general.seconds", { count: s })}
-            </option>
-          ))}
-        </SelectField>
-      </div>
-      <div className="mt-5 flex flex-col gap-3">
-        <Toggle checked={p.conversation_view} onChange={(v) => change({ conversation_view: v })} label={t("settings.general.conversationView")} />
-        <Toggle checked={p.keyboard_shortcuts} onChange={(v) => change({ keyboard_shortcuts: v })} label={t("settings.general.shortcuts")} hint={t("settings.general.shortcutsHint")} />
+      <div className="divide-y divide-line-subtle">
+        <SettingRow label={t("settings.general.theme")}>
+          <div role="group" aria-label={t("settings.general.theme")} className="inline-flex rounded-full bg-surface-muted p-0.5">
+            {(["system", "light", "dark"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={p.theme === v}
+                onClick={() => change({ theme: v })}
+                className={cx(
+                  "rounded-full px-3 py-1 text-xs font-semibold transition-all",
+                  p.theme === v ? "bg-surface text-ink shadow-2xs" : "text-text2 hover:text-ink",
+                )}
+              >
+                {t(`settings.general.themes.${v}`)}
+              </button>
+            ))}
+          </div>
+        </SettingRow>
+        <SettingRow label={t("language.label")}>
+          <LanguageSwitch className="h-9" />
+        </SettingRow>
+        <SettingRow label={t("settings.general.timeZone")}>
+          <Select aria-label={t("settings.general.timeZone")} value={p.time_zone} onChange={(e) => change({ time_zone: e.target.value })} className="h-9 max-w-[260px]">
+            <option value="">{t("settings.general.browserZone", { zone: Intl.DateTimeFormat().resolvedOptions().timeZone })}</option>
+            {zones.map((z) => (
+              <option key={z} value={z}>
+                {z}
+              </option>
+            ))}
+          </Select>
+        </SettingRow>
+        <SettingRow label={t("settings.general.undoSend")} hint={t("settings.general.undoSendHint")}>
+          <Select aria-label={t("settings.general.undoSend")} value={p.undo_send_seconds} onChange={(e) => change({ undo_send_seconds: Number(e.target.value) })} className="h-9">
+            {[0, 5, 10, 20, 30].map((s) => (
+              <option key={s} value={s}>
+                {s === 0 ? t("settings.general.undoOff") : t("settings.general.seconds", { count: s })}
+              </option>
+            ))}
+          </Select>
+        </SettingRow>
+        <SettingRow label={t("settings.general.conversationView")}>
+          <Switch checked={p.conversation_view} onCheckedChange={(v) => change({ conversation_view: v })} aria-label={t("settings.general.conversationView")} />
+        </SettingRow>
+        <SettingRow label={t("settings.general.shortcuts")} hint={t("settings.general.shortcutsHint")}>
+          <Switch checked={p.keyboard_shortcuts} onCheckedChange={(v) => change({ keyboard_shortcuts: v })} aria-label={t("settings.general.shortcuts")} />
+        </SettingRow>
       </div>
       {save.isError && (
         <div className="mt-3">
@@ -133,7 +154,7 @@ function AccountPicker({ value, onChange }: { value: string; onChange: (id: stri
 const toLocal = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(0, 10) : "");
 const fromLocal = (day: string) => (day ? `${day}T00:00:00Z` : null);
 
-function AutoReply() {
+export function AutoReply() {
   const { t } = useTranslation();
   const writable = useWritable();
   const [account, setAccount] = useState("");
@@ -223,7 +244,7 @@ interface BlockedEntry {
   created_at: string;
 }
 
-function Blocked() {
+export function Blocked() {
   const { t } = useTranslation();
   const client = useQueryClient();
   const writable = useWritable();
@@ -276,7 +297,7 @@ function Blocked() {
   );
 }
 
-function Rules() {
+export function Rules() {
   const { t } = useTranslation();
   const client = useQueryClient();
   const writable = useWritable();
@@ -371,7 +392,6 @@ function RuleDialog({ accountId, rule, folders, defaultFolder, onClose, onSaved 
     },
     onSuccess: onSaved,
   });
-  const select = "h-10 rounded-field border border-slate-300 bg-white px-2 text-sm";
   const setCond = (i: number, patch: Partial<Condition>) => setR({ ...r, conditions: r.conditions.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
   const setAct = (i: number, patch: Partial<Action>) => setR({ ...r, actions: r.actions.map((a, j) => (j === i ? { ...a, ...patch } : a)) });
   return (
@@ -386,30 +406,30 @@ function RuleDialog({ accountId, rule, folders, defaultFolder, onClose, onSaved 
         <TextField label={t("settings.rules.name")} value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} required maxLength={100} />
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-semibold">
-            <select className={select} value={r.match_all ? "all" : "any"} onChange={(e) => setR({ ...r, match_all: e.target.value === "all" })} aria-label={t("settings.rules.matchLabel")}>
+            <Select className="h-9" value={r.match_all ? "all" : "any"} onChange={(e) => setR({ ...r, match_all: e.target.value === "all" })} aria-label={t("settings.rules.matchLabel")}>
               <option value="all">{t("settings.rules.matchAll")}</option>
               <option value="any">{t("settings.rules.matchAny")}</option>
-            </select>
+            </Select>
           </legend>
           {r.conditions.map((c, i) => (
-            <div key={i} className="flex flex-wrap gap-2">
-              <select className={select} value={c.field} onChange={(e) => setCond(i, { field: e.target.value })} aria-label={t("settings.rules.field")}>
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <Select className="h-9" value={c.field} onChange={(e) => setCond(i, { field: e.target.value })} aria-label={t("settings.rules.field")}>
                 {fields.map((f) => (
                   <option key={f} value={f}>
                     {t(`settings.rules.fields.${f}`)}
                   </option>
                 ))}
-              </select>
+              </Select>
               {c.field !== "has_attachment" && (
                 <>
-                  <select className={select} value={c.op} onChange={(e) => setCond(i, { op: e.target.value })} aria-label={t("settings.rules.op")}>
+                  <Select className="h-9" value={c.op} onChange={(e) => setCond(i, { op: e.target.value })} aria-label={t("settings.rules.op")}>
                     {ops.map((o) => (
                       <option key={o} value={o}>
                         {t(`settings.rules.ops.${o}`)}
                       </option>
                     ))}
-                  </select>
-                  <Input className={`${select} min-w-0 flex-1 md:text-sm`} value={c.value} required onChange={(e) => setCond(i, { value: e.target.value })} aria-label={t("settings.rules.value")} />
+                  </Select>
+                  <Input className={cx(inputClass, "h-9 min-w-0 flex-1")} value={c.value} required onChange={(e) => setCond(i, { value: e.target.value })} aria-label={t("settings.rules.value")} />
                 </>
               )}
               {r.conditions.length > 1 && (
@@ -426,24 +446,24 @@ function RuleDialog({ accountId, rule, folders, defaultFolder, onClose, onSaved 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-semibold">{t("settings.rules.then")}</legend>
           {r.actions.map((a, i) => (
-            <div key={i} className="flex flex-wrap gap-2">
-              <select className={select} value={a.type} onChange={(e) => setAct(i, { type: e.target.value, folder_id: e.target.value === "move" ? defaultFolder : undefined, keyword: undefined })} aria-label={t("settings.rules.action")}>
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <Select className="h-9" value={a.type} onChange={(e) => setAct(i, { type: e.target.value, folder_id: e.target.value === "move" ? defaultFolder : undefined, keyword: undefined })} aria-label={t("settings.rules.action")}>
                 {actionTypes.map((x) => (
                   <option key={x} value={x}>
                     {t(`settings.rules.actions.${x}`)}
                   </option>
                 ))}
-              </select>
+              </Select>
               {a.type === "move" && (
-                <select className={select} value={a.folder_id} onChange={(e) => setAct(i, { folder_id: e.target.value })} aria-label={t("settings.rules.folder")}>
+                <Select className="h-9" value={a.folder_id} onChange={(e) => setAct(i, { folder_id: e.target.value })} aria-label={t("settings.rules.folder")}>
                   {folders.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
-              {a.type === "keyword" && <Input className={`${select} min-w-0 flex-1 md:text-sm`} required value={a.keyword ?? ""} onChange={(e) => setAct(i, { keyword: e.target.value })} aria-label={t("settings.rules.keyword")} />}
+              {a.type === "keyword" && <Input className={cx(inputClass, "h-9 min-w-0 flex-1")} required value={a.keyword ?? ""} onChange={(e) => setAct(i, { keyword: e.target.value })} aria-label={t("settings.rules.keyword")} />}
               {r.actions.length > 1 && (
                 <Button variant="ghost" size="sm" aria-label={t("common.remove")} onClick={() => setR({ ...r, actions: r.actions.filter((_, j) => j !== i) })}>
                   ×

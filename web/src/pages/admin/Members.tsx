@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Input } from "@/components/ui/input";
 import { api, errorText, type Member, type Role, type User } from "../../api";
-import { Alert, Button, Card, Chip, Empty, Loading, Modal, PageHeader, Select, SelectField, TextField, useDateFormat } from "../../ui";
+import { Avatar } from "../../mail/MessageList";
+import { Alert, Button, Card, Chip, cx, Empty, IconButton, inputClass, Loading, Modal, PageHeader, Select, SelectField, TextField, useDateFormat } from "../../ui";
 
 const roles: Role[] = ["owner", "admin", "member"];
 
@@ -12,6 +15,7 @@ export function Members({ me, minLength }: { me: User; minLength: number }) {
   const date = useDateFormat();
   const client = useQueryClient();
   const members = useQuery({ queryKey: ["members"], queryFn: () => api<Member[]>("GET", "/admin/members") });
+  const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Member | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: ["members"] });
@@ -28,82 +32,141 @@ export function Members({ me, minLength }: { me: User; minLength: number }) {
   // Only owners may touch owners; nobody edits their own role or status here.
   const canEdit = (m: Member) => m.id !== me.id && (me.role === "owner" || m.role !== "owner");
 
+  const q = query.trim().toLowerCase();
+  const filtered = (members.data ?? []).filter((m) => !q || m.email.toLowerCase().includes(q) || m.display_name.toLowerCase().includes(q));
+
   return (
     <>
-      <PageHeader title={t("members.title")} description={t("members.description")} action={<Button onClick={() => setAdding(true)}>{t("members.add")}</Button>} />
+      <PageHeader
+        title={t("members.title")}
+        description={t("members.description")}
+        action={
+          <Button onClick={() => setAdding(true)}>
+            <Plus className="size-4" aria-hidden="true" />
+            {t("members.add")}
+          </Button>
+        }
+      />
       {update.isError && (
         <div className="mb-4">
           <Alert>{errorText(t, update.error)}</Alert>
         </div>
       )}
-      <Card className="overflow-x-auto">
+      <Card className="rounded-3xl p-4 sm:p-5">
         {members.isPending ? (
           <Loading />
         ) : members.isError ? (
           <Empty>{errorText(t, members.error)}</Empty>
         ) : (
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="border-b border-line text-xs uppercase tracking-wider text-text2">
-              <tr>
-                <th className="px-5 py-3 font-semibold">{t("members.member")}</th>
-                <th className="px-3 py-3 font-semibold">{t("members.role")}</th>
-                <th className="px-3 py-3 font-semibold">{t("members.status")}</th>
-                <th className="px-3 py-3 font-semibold">{t("members.twoStep")}</th>
-                <th className="px-3 py-3 font-semibold">{t("members.added")}</th>
-                <th className="px-5 py-3" />
-              </tr>
-            </thead>
-            <tbody>
-              {members.data.map((m) => (
-                <tr key={m.id} className="border-b border-line last:border-0">
-                  <td className="px-5 py-3.5">
-                    <div className="font-semibold">
-                      {m.display_name || m.email}
-                      {m.id === me.id && <span className="ml-2 text-xs font-medium text-text2">{t("members.you")}</span>}
-                    </div>
-                    {m.display_name && <div className="text-[13px] text-text2">{m.email}</div>}
-                  </td>
-                  <td className="px-3 py-3.5">
-                    {canEdit(m) ? (
-                      <Select aria-label={t("members.roleOf", { email: m.email })} value={m.role} onChange={(e) => update.mutate({ id: m.id, role: e.target.value as Role })}>
-                        {roles.filter((r) => r !== "owner" || me.role === "owner").map((r) => (
-                          <option key={r} value={r}>
-                            {t(`roles.${r}`)}
-                          </option>
-                        ))}
-                      </Select>
-                    ) : (
-                      t(`roles.${m.role}`)
-                    )}
-                  </td>
-                  <td className="px-3 py-3.5">
-                    <Chip tone={m.status === "active" ? "pass" : "neutral"}>{t(`members.statuses.${m.status}`)}</Chip>
-                  </td>
-                  <td className="px-3 py-3.5 text-text2">{m.totp_enabled ? t("common.on") : t("common.off")}</td>
-                  <td className="whitespace-nowrap px-3 py-3.5 text-text2">{date(m.created_at)}</td>
-                  <td className="px-5 py-3.5">
-                    {canEdit(m) && (
-                      <div className="flex justify-end gap-2">
-                        <Button variant="secondary" size="sm" onClick={() => update.mutate({ id: m.id, status: m.status === "active" ? "suspended" : "active" })}>
-                          {m.status === "active" ? t("members.suspend") : t("members.activate")}
-                        </Button>
-                        <Button variant="danger" size="sm" onClick={() => setRemoving(m)}>
-                          {t("common.delete")}
-                        </Button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text2" aria-hidden="true" />
+                <Input
+                  type="search"
+                  aria-label={t("members.search")}
+                  placeholder={t("members.search")}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className={cx(inputClass, "h-9 pl-9 pr-8")}
+                />
+                {query && (
+                  <button
+                    type="button"
+                    aria-label={t("common.close")}
+                    onClick={() => setQuery("")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-text2 hover:bg-surface-muted hover:text-ink"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <span className="text-xs font-medium text-text2">{t("members.count", { count: filtered.length })}</span>
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-line-subtle">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-line-subtle bg-surface-subtle/80 text-[11px] font-semibold uppercase tracking-wider text-text2">
+                  <tr>
+                    <th className="px-4 py-2.5">{t("members.member")}</th>
+                    <th className="px-3 py-2.5">{t("members.role")}</th>
+                    <th className="px-3 py-2.5">{t("members.status")}</th>
+                    <th className="hidden px-3 py-2.5 sm:table-cell">{t("members.twoStep")}</th>
+                    <th className="hidden px-3 py-2.5 lg:table-cell">{t("members.added")}</th>
+                    <th className="px-4 py-2.5" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line-subtle">
+                  {filtered.map((m) => (
+                    <tr key={m.id} className="transition-colors hover:bg-surface-subtle/60">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={m.display_name || m.email} email={m.email} size={36} />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 font-semibold text-ink">
+                              <span className="truncate">{m.display_name || m.email}</span>
+                              {m.id === me.id && (
+                                <span className="rounded-full bg-sail-tint px-2 py-px text-[11px] font-medium text-sail-deep">{t("members.you")}</span>
+                              )}
+                            </div>
+                            {m.display_name && <div className="truncate text-xs text-text2">{m.email}</div>}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        {canEdit(m) ? (
+                          <Select aria-label={t("members.roleOf", { email: m.email })} value={m.role} onChange={(e) => update.mutate({ id: m.id, role: e.target.value as Role })}>
+                            {roles.filter((r) => r !== "owner" || me.role === "owner").map((r) => (
+                              <option key={r} value={r}>
+                                {t(`roles.${r}`)}
+                              </option>
+                            ))}
+                          </Select>
+                        ) : (
+                          <span className="inline-flex rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-ink">
+                            {t(`roles.${m.role}`)}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3">
+                        <Chip tone={m.status === "active" ? "pass" : "neutral"}>{t(`members.statuses.${m.status}`)}</Chip>
+                      </td>
+                      <td className="hidden px-3 py-3 sm:table-cell">
+                        {m.totp_enabled ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-success">
+                            <ShieldCheck className="size-3.5" aria-hidden="true" />
+                            {t("common.on")}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-text2">{t("common.off")}</span>
+                        )}
+                      </td>
+                      <td className="hidden whitespace-nowrap px-3 py-3 text-xs text-text2 lg:table-cell">{date(m.created_at)}</td>
+                      <td className="px-4 py-3">
+                        {canEdit(m) && (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button variant="secondary" size="sm" onClick={() => update.mutate({ id: m.id, status: m.status === "active" ? "suspended" : "active" })}>
+                              {m.status === "active" ? t("members.suspend") : t("members.activate")}
+                            </Button>
+                            <IconButton aria-label={t("common.delete")} className="hover:text-danger" onClick={() => setRemoving(m)}>
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </IconButton>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
 
       {adding && <AddMember me={me} minLength={minLength} onClose={() => setAdding(false)} onDone={() => void refresh()} />}
       {removing && (
         <Modal title={t("members.deleteTitle")} onClose={() => setRemoving(null)}>
-          <p className="text-[15px] text-text2">{t("members.deleteBody", { email: removing.email })}</p>
+          <p className="text-sm text-text2">{t("members.deleteBody", { email: removing.email })}</p>
           {remove.isError && (
             <div className="mt-4">
               <Alert>{errorText(t, remove.error)}</Alert>

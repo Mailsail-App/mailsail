@@ -58,7 +58,7 @@ export function InvitationCard({ emailId, timeZone }: { emailId: string; timeZon
   const current = answer.data?.status ?? v.status;
 
   return (
-    <section aria-label={t("invitation.label")} className={cx("flex flex-col gap-3 rounded-card border px-5 py-4", v.cancelled ? "border-red-200 bg-red-50/60" : "border-blue-200 bg-sail-tint")}>
+    <section aria-label={t("invitation.label")} className={cx("flex flex-col gap-3 rounded-card border px-5 py-4", v.cancelled ? "border-red-200 bg-red-50/60 dark:border-red-500/30 dark:bg-red-500/10" : "border-blue-200 bg-sail-tint dark:border-blue-400/25 dark:bg-blue-500/10")}>
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex size-11 shrink-0 flex-col items-center justify-center rounded-button bg-white text-sail-deep shadow-sm" aria-hidden="true">
           <span className="text-[10px] font-bold uppercase leading-none">

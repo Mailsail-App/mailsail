@@ -1,19 +1,40 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { Archive, FileText, Folder, Inbox, MoreHorizontal, Pencil, Plus, Send, ShieldAlert, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useNavigate } from "react-router";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useConfirm } from "../confirm";
 import { useShell } from "../layout";
-import { Alert, Button, cx, Modal, TextField } from "../ui";
+import { Alert, Button, cx, Modal, SelectField, TextField } from "../ui";
 import { useCompose } from "./Compose";
 import { invalidateAccount, useAccounts, useMailboxes } from "./hooks";
-import { Icon, icons, roleIcon } from "./icons";
 import { call, checkSet, JmapError, type Mailbox } from "./jmap";
 import { folderSlug, mailPath } from "./paths";
 
 export function folderName(t: (k: string) => string, m: Mailbox) {
   return m.role ? t(`mail.roles.${m.role}`) : m.name;
+}
+
+function RoleIcon({ role, active }: { role: string | null; active?: boolean }) {
+  const cls = cx("size-[17px] shrink-0", active ? "text-sail-deep" : "text-text2");
+  switch (role) {
+    case "inbox":
+      return <Inbox className={cls} aria-hidden="true" />;
+    case "drafts":
+      return <FileText className={cls} aria-hidden="true" />;
+    case "sent":
+      return <Send className={cls} aria-hidden="true" />;
+    case "archive":
+      return <Archive className={cls} aria-hidden="true" />;
+    case "junk":
+      return <ShieldAlert className={cls} aria-hidden="true" />;
+    case "trash":
+      return <Trash2 className={cls} aria-hidden="true" />;
+    default:
+      return <Folder className={cls} aria-hidden="true" />;
+  }
 }
 
 /** Folders as a tree: each folder followed by its children, with depth. */
@@ -43,103 +64,134 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
   const standard = list.filter((m) => m.role);
 
   if (!navOpen) {
-    // Icons only: compose and the standard folders, with an unread dot.
     const rail = (active: boolean) =>
-      cx("relative flex size-10 items-center justify-center rounded-xl transition-colors", active ? "bg-sail-soft text-sail-deep" : "text-text2 hover:bg-white/70 hover:text-ink dark:hover:bg-white/10");
+      cx(
+        "relative flex size-10 items-center justify-center rounded-full transition-colors",
+        active ? "bg-sail-soft text-sail-deep" : "text-text2 hover:bg-canvas-hover hover:text-ink",
+      );
     return (
-      <aside className="flex w-16 shrink-0 flex-col items-center gap-1 overflow-y-auto pb-3" aria-label={t("mail.folders")}>
-        <button
-          type="button"
-          disabled={!account || account.isReadOnly}
-          onClick={() => compose.open({ accountId })}
-          title={t("mail.compose.new")}
-          aria-label={t("mail.compose.new")}
-          className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-sail-soft text-blue-900 shadow-sm transition-colors hover:bg-blue-200 disabled:opacity-50"
-        >
-          <Icon d={icons.compose} />
-        </button>
+      <aside className="flex w-16 shrink-0 flex-col items-center gap-1 overflow-y-auto overscroll-contain pb-3 pt-1" aria-label={t("mail.folders")}>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                disabled={!account || account.isReadOnly}
+                onClick={() => compose.open({ accountId })}
+                aria-label={t("mail.compose.new")}
+                className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-sail-soft text-blue-950 shadow-xs transition-colors hover:bg-blue-200 disabled:opacity-50"
+              />
+            }
+          >
+            <Pencil className="size-[18px]" aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent side="right">{t("mail.compose.new")}</TooltipContent>
+        </Tooltip>
         {standard.map((m) => (
-          <NavLink key={m.id} to={mailPath(accountId, defaultId, folderSlug(m))} title={folderName(t, m)} aria-label={folderName(t, m)} className={() => rail(folder === m.id)}>
-            <Icon d={roleIcon(m.role)} />
-            {m.role !== "sent" && m.role !== "trash" && m.role !== "drafts" && m.unreadEmails > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-sail ring-2 ring-rail" />}
-          </NavLink>
+          <Tooltip key={m.id}>
+            <TooltipTrigger
+              render={
+                <NavLink to={mailPath(accountId, defaultId, folderSlug(m))} aria-label={folderName(t, m)} className={() => rail(folder === m.id)} />
+              }
+            >
+              <RoleIcon role={m.role} active={folder === m.id} />
+              {m.role !== "sent" && m.role !== "trash" && m.role !== "drafts" && m.unreadEmails > 0 && (
+                <span className="absolute right-2 top-2 size-2 rounded-full bg-sail ring-2 ring-rail" />
+              )}
+            </TooltipTrigger>
+            <TooltipContent side="right">{folderName(t, m)}</TooltipContent>
+          </Tooltip>
         ))}
-        <NavLink to={mailPath(accountId, defaultId, "starred")} title={t("mail.starred")} aria-label={t("mail.starred")} className={() => rail(folder === "starred")}>
-          <Icon d={icons.star} />
-        </NavLink>
+        <Tooltip>
+          <TooltipTrigger
+            render={<NavLink to={mailPath(accountId, defaultId, "starred")} aria-label={t("mail.starred")} className={() => rail(folder === "starred")} />}
+          >
+            <Star className={cx("size-[17px]", folder === "starred" ? "fill-sail-deep text-sail-deep" : "text-text2")} aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent side="right">{t("mail.starred")}</TooltipContent>
+        </Tooltip>
       </aside>
     );
   }
 
   const item = (active: boolean) =>
     cx(
-      "flex h-9 items-center gap-2.5 rounded-field px-2.5 text-sm transition-colors",
-      active ? "bg-sail-soft font-semibold text-sail-deep" : "text-ink hover:bg-white/70",
+      "flex h-8 items-center gap-3.5 rounded-r-full pl-6 pr-3 text-[13.5px] transition-colors",
+      active ? "bg-sail-soft font-semibold text-sail-deep" : "text-ink/85 hover:bg-canvas-hover",
     );
 
   const custom = tree(list.filter((m) => !m.role));
 
   return (
-    <aside className="flex w-[232px] shrink-0 flex-col gap-4 overflow-y-auto px-3 pb-4" aria-label={t("mail.folders")}>
-      <button
-        type="button"
-        disabled={!account || account.isReadOnly}
-        onClick={() => compose.open({ accountId })}
-        className="flex h-12 items-center gap-2.5 rounded-card bg-sail-soft px-[18px] font-semibold text-blue-900 transition-colors hover:bg-blue-200 disabled:opacity-50"
-      >
-        <Icon d={icons.compose} />
-        {t("mail.compose.new")}
-      </button>
-      <nav className="flex flex-col gap-0.5" aria-label={t("mail.folders")}>
-        {standard.map((m) => (
-          <NavLink key={m.id} to={mailPath(accountId, defaultId, folderSlug(m))} className={() => item(folder === m.id)}>
-            <Icon d={roleIcon(m.role)} />
-            <span className="flex-1 truncate">{folderName(t, m)}</span>
-            <Count m={m} active={folder === m.id} />
-          </NavLink>
-        ))}
-        <NavLink to={mailPath(accountId, defaultId, "starred")} className={() => item(folder === "starred")}>
-          <Icon d={icons.star} />
-          <span className="flex-1">{t("mail.starred")}</span>
-        </NavLink>
-        {custom.map(({ m, depth }) => (
-          <div key={m.id} className="group relative">
-            <NavLink to={mailPath(accountId, defaultId, folderSlug(m))} className={() => item(folder === m.id)} style={{ paddingLeft: 10 + depth * 14 }}>
-              <Icon d={icons.folder} />
-              <span className="flex-1 truncate">{m.name}</span>
+    <aside className="flex w-[240px] shrink-0 flex-col pb-3 pr-3 pt-1" aria-label={t("mail.folders")}>
+      <div className="mb-3 pl-3">
+        <button
+          type="button"
+          disabled={!account || account.isReadOnly}
+          onClick={() => compose.open({ accountId })}
+          className="flex h-12 w-fit items-center gap-3 rounded-2xl bg-sail-soft px-5 text-sm font-semibold text-blue-950 shadow-xs transition-all hover:bg-blue-200 hover:shadow-sm disabled:opacity-50"
+        >
+          <Pencil className="size-[17px]" aria-hidden="true" />
+          {t("mail.compose.new")}
+        </button>
+      </div>
+      <div className="sidebar-scroll-fade flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain py-2">
+        <nav className="flex flex-col gap-0.5" aria-label={t("mail.folders")}>
+          {standard.map((m) => (
+            <NavLink key={m.id} to={mailPath(accountId, defaultId, folderSlug(m))} className={() => item(folder === m.id)}>
+              <RoleIcon role={m.role} active={folder === m.id} />
+              <span className="flex-1 truncate">{folderName(t, m)}</span>
               <Count m={m} active={folder === m.id} />
             </NavLink>
-            {!account?.isReadOnly && (
-              <button
-                type="button"
-                aria-label={t("mail.folder.edit", { name: m.name })}
-                className="absolute right-1 top-1.5 hidden h-6 rounded px-1.5 text-xs text-text2 hover:bg-white group-hover:block focus:block"
-                onClick={() => setEditing(m)}
-              >
-                ···
-              </button>
-            )}
-          </div>
-        ))}
-        {!account?.isReadOnly && (
-          <button type="button" className={cx(item(false), "text-text2")} onClick={() => setEditing("new")}>
-            <Icon d={icons.plus} />
-            {t("mail.folder.new")}
-          </button>
-        )}
-      </nav>
-      {accounts.length > 1 && (
-        <div className="flex flex-col gap-0.5">
-          <div className="px-2.5 pb-1 text-xs font-semibold text-text2">{t("mail.mailboxes")}</div>
-          {accounts.map((a, i) => (
-            <NavLink key={a.id} to={mailPath(a.id, defaultId)} className={() => item(a.id === accountId)}>
-              <span className={cx("size-2 shrink-0 rounded-full", i === 0 ? "bg-sail" : "bg-amber-600")} />
-              <span className="min-w-0 flex-1 truncate">{a.name}</span>
-              {!a.isPersonal && <span className="rounded-md bg-line px-1.5 py-px text-[11px] text-slate-700">{t("mail.shared")}</span>}
-            </NavLink>
           ))}
-        </div>
-      )}
+          <NavLink to={mailPath(accountId, defaultId, "starred")} className={() => item(folder === "starred")}>
+            <Star className={cx("size-[17px] shrink-0", folder === "starred" ? "fill-sail-deep text-sail-deep" : "text-text2")} aria-hidden="true" />
+            <span className="flex-1">{t("mail.starred")}</span>
+          </NavLink>
+        </nav>
+
+        {(custom.length > 0 || !account?.isReadOnly) && (
+          <div className="flex flex-col gap-0.5">
+            <div className="mb-0.5 flex items-center justify-between pl-6 pr-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text2">{t("mail.folders")}</span>
+              {!account?.isReadOnly && (
+                <button
+                  type="button"
+                  onClick={() => setEditing("new")}
+                  aria-label={t("mail.folder.new")}
+                  title={t("mail.folder.new")}
+                  className="flex size-6 items-center justify-center rounded-full text-text2 transition-colors hover:bg-canvas-hover hover:text-ink"
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {custom.map(({ m, depth }) => (
+              <div key={m.id} className="group relative">
+                <NavLink
+                  to={mailPath(accountId, defaultId, folderSlug(m))}
+                  className={() => item(folder === m.id)}
+                  style={{ paddingLeft: 24 + depth * 14 }}
+                >
+                  <Folder className={cx("size-[17px] shrink-0", folder === m.id ? "text-sail-deep" : "text-text2")} aria-hidden="true" />
+                  <span className="flex-1 truncate">{m.name}</span>
+                  <Count m={m} active={folder === m.id} />
+                </NavLink>
+                {!account?.isReadOnly && (
+                  <button
+                    type="button"
+                    aria-label={t("mail.folder.edit", { name: m.name })}
+                    className="absolute right-1.5 top-1 hidden size-6 items-center justify-center rounded-full text-text2 hover:bg-surface hover:text-ink group-hover:flex focus:flex"
+                    onClick={() => setEditing(m)}
+                  >
+                    <MoreHorizontal className="size-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
       {editing && <FolderDialog accountId={accountId} folder={editing === "new" ? null : editing} folders={list} onClose={() => setEditing(null)} />}
     </aside>
   );
@@ -149,7 +201,11 @@ function Count({ m, active }: { m: Mailbox; active: boolean }) {
   // Drafts show how many there are; other folders how many are unread.
   const n = m.role === "drafts" ? m.totalEmails : m.role === "sent" || m.role === "trash" ? 0 : m.unreadEmails;
   if (!n) return null;
-  return <span className={cx("rounded-full px-2 py-px text-xs font-semibold text-blue-900", active ? "bg-white" : "bg-sail-soft")}>{n > 9999 ? "9999+" : n}</span>;
+  return (
+    <span className={cx("text-xs tabular-nums", active ? "font-semibold text-sail-deep" : "font-medium text-text2")}>
+      {n > 999 ? "999+" : n}
+    </span>
+  );
 }
 
 function FolderDialog({ accountId, folder, folders, onClose }: { accountId: string; folder: Mailbox | null; folders: Mailbox[]; onClose: () => void }) {
@@ -197,19 +253,16 @@ function FolderDialog({ accountId, folder, folders, onClose }: { accountId: stri
         }}
       >
         <TextField label={t("mail.folder.name")} value={name} onChange={(e) => setName(e.target.value)} required maxLength={255} autoFocus />
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t("mail.folder.parent")}
-          <select value={parent} onChange={(e) => setParent(e.target.value)} className="h-[46px] rounded-field border border-slate-300 bg-white px-3 text-[15px] font-normal">
-            <option value="">{t("mail.folder.noParent")}</option>
-            {folders
-              .filter((m) => !m.role && m.id !== folder?.id)
-              .map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-          </select>
-        </label>
+        <SelectField label={t("mail.folder.parent")} value={parent} onChange={(e) => setParent(e.target.value)}>
+          <option value="">{t("mail.folder.noParent")}</option>
+          {folders
+            .filter((m) => !m.role && m.id !== folder?.id)
+            .map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+        </SelectField>
         {error && <Alert>{error}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           {folder && (

@@ -1,18 +1,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Archive, ArrowLeft, Ban, Check, ChevronDown, FileText, Forward, HardDriveDownload, ImageOff, Mail, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from "lucide-react";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, errorText } from "../api";
 import { useConfirm } from "../confirm";
-import { Button, cx, IconButton } from "../ui";
+import { Button, cx, IconButton, Skeleton } from "../ui";
 import { destroy, inFolder, move, setKeyword } from "./actions";
 import { formatSize, useCompose } from "./Compose";
 import { replyDraft, type Draft } from "./compose-model";
 import { invalidateAccount, rolesOf, useAccounts, useIdentities, useMailboxes, useThread } from "./hooks";
-import { Icon, icons } from "./icons";
-import { addressText, call, downloadUrl, renderUrl, type Email } from "./jmap";
 import { hasCalendarPart, InvitationCard } from "./Invitation";
+import { addressText, call, downloadUrl, renderUrl, type Email } from "./jmap";
 import { Avatar } from "./MessageList";
+import { folderName } from "./Sidebar";
 
 export type ReaderAction = "archive" | "trash" | "junk" | "block" | "star" | "unread" | "reply" | "replyAll" | "forward";
 
@@ -43,6 +46,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
   const { accounts } = useAccounts();
   const readOnly = accounts.find((a) => a.id === accountId)?.isReadOnly ?? true;
   const roles = rolesOf(mailboxes.data);
+  const currentMailbox = mailboxes.data?.find((m) => m.id === mailboxId);
   const [error, setError] = useState<string | null>(null);
   const emails = thread.data ?? [];
   const latest = emails[emails.length - 1];
@@ -114,70 +118,130 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
 
   useImperativeHandle(handle, () => ({ run: (a) => void run(a) }));
 
-  if (thread.isPending) return <p className="p-8 text-sm text-text2">{t("common.loading")}</p>;
+  if (thread.isPending)
+    return (
+      <div className="flex flex-col gap-5 p-8">
+        <Skeleton className="h-7 w-2/3" />
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-10 rounded-full" />
+          <div className="flex flex-col gap-1.5">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-56" />
+          </div>
+        </div>
+        <div className="flex flex-col gap-2 pt-2">
+          <Skeleton className="h-3.5 w-full" />
+          <Skeleton className="h-3.5 w-5/6" />
+          <Skeleton className="h-3.5 w-2/3" />
+        </div>
+      </div>
+    );
   if (thread.isError || !latest) return <p className="p-8 text-sm text-danger">{t("mail.loadFailed")}</p>;
 
   const starred = emails.some((e) => e.keywords.$flagged);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-1 border-b border-line px-6 py-2.5">
-        <IconButton aria-label={t("mail.actions.back")} title={t("mail.actions.back")} className="lg:hidden" onClick={onClose}>
-          <Icon d={icons.back} />
-        </IconButton>
+      <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line-subtle px-4">
+        <Tooltip>
+          <TooltipTrigger render={<IconButton aria-label={t("mail.actions.back")} className="lg:hidden" onClick={onClose} />}>
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent>{t("mail.actions.back")}</TooltipContent>
+        </Tooltip>
         {!readOnly && (
           <>
             {mailboxId !== roles.archive && (
-              <IconButton aria-label={t("mail.actions.archive")} title={`${t("mail.actions.archive")} (e)`} onClick={() => void run("archive")}>
-                <Icon d={icons.archive} />
-              </IconButton>
+              <Tooltip>
+                <TooltipTrigger render={<IconButton aria-label={t("mail.actions.archive")} onClick={() => void run("archive")} />}>
+                  <Archive className="size-4" aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent>{`${t("mail.actions.archive")} (e)`}</TooltipContent>
+              </Tooltip>
             )}
-            <IconButton aria-label={mailboxId === roles.trash ? t("mail.actions.deleteForever") : t("mail.actions.trash")} title={`${t("mail.actions.trash")} (#)`} onClick={() => void run("trash")}>
-              <Icon d={icons.trash} />
-            </IconButton>
-            <IconButton aria-label={mailboxId === roles.junk ? t("mail.actions.notJunk") : t("mail.actions.junk")} title={mailboxId === roles.junk ? t("mail.actions.notJunk") : t("mail.actions.junk")} onClick={() => void run("junk")}>
-              <Icon d={icons.junk} />
-            </IconButton>
-            <IconButton aria-label={t("mail.actions.block")} title={t("mail.actions.block")} onClick={() => void run("block")}>
-              <Icon d={icons.block} />
-            </IconButton>
-            <IconButton aria-pressed={starred} aria-label={starred ? t("mail.actions.unstar") : t("mail.actions.star")} title={`${t("mail.actions.star")} (s)`} onClick={() => void run("star")}>
-              <Icon d={icons.star} className={cx(starred && "fill-amber-400 text-amber-500")} />
-            </IconButton>
-            <IconButton aria-label={t("mail.actions.markUnread")} title={t("mail.actions.markUnread")} onClick={() => void run("unread")}>
-              <Icon d={icons.unread} />
-            </IconButton>
+            <Tooltip>
+              <TooltipTrigger
+                render={<IconButton aria-label={mailboxId === roles.junk ? t("mail.actions.notJunk") : t("mail.actions.junk")} onClick={() => void run("junk")} />}
+              >
+                <ShieldAlert className="size-4" aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>{mailboxId === roles.junk ? t("mail.actions.notJunk") : t("mail.actions.junk")}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <IconButton
+                    aria-label={mailboxId === roles.trash ? t("mail.actions.deleteForever") : t("mail.actions.trash")}
+                    onClick={() => void run("trash")}
+                    className="hover:text-danger"
+                  />
+                }
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>{`${mailboxId === roles.trash ? t("mail.actions.deleteForever") : t("mail.actions.trash")} (#)`}</TooltipContent>
+            </Tooltip>
+            <span className="mx-1.5 h-4 w-px bg-line" aria-hidden="true" />
+            <Tooltip>
+              <TooltipTrigger render={<IconButton aria-label={t("mail.actions.markUnread")} onClick={() => void run("unread")} />}>
+                <Mail className="size-4" aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>{t("mail.actions.markUnread")}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger
+                render={<IconButton aria-pressed={starred} aria-label={starred ? t("mail.actions.unstar") : t("mail.actions.star")} onClick={() => void run("star")} />}
+              >
+                <Star className={cx("size-4", starred && "fill-amber-400 text-amber-500")} aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>{`${starred ? t("mail.actions.unstar") : t("mail.actions.star")} (s)`}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger render={<IconButton aria-label={t("mail.actions.block")} onClick={() => void run("block")} />}>
+                <Ban className="size-4" aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>{t("mail.actions.block")}</TooltipContent>
+            </Tooltip>
           </>
         )}
-        <span className="ml-auto text-[13px] text-text2">{emails.length > 1 && t("mail.inConversation", { count: emails.length })}</span>
+        <span className="ml-auto text-xs text-text2">{emails.length > 1 && t("mail.inConversation", { count: emails.length })}</span>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <article className="flex max-w-[860px] flex-col gap-5 px-8 py-7">
-          <h2 className="text-2xl font-bold leading-tight tracking-tight">{latest.subject || t("mail.noSubject")}</h2>
-          {error && <p className="text-sm text-danger">{error}</p>}
-          {emails.map((e, i) => (
-            <Message
-              key={e.id}
-              accountId={accountId}
-              email={e}
-              expanded={i === emails.length - 1 || !e.keywords.$seen}
-              date={fmt.format(new Date(e.receivedAt))}
-              timeZone={timeZone}
-              onEditDraft={readOnly ? undefined : () => void loadBody(accountId, e).then((full) => compose.open(draftFrom(full, accountId, identities.data?.[0]?.id ?? "")))}
-            />
-          ))}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <article className="mx-auto flex max-w-[860px] flex-col gap-5 px-6 py-6 sm:px-8">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="min-w-0 text-xl font-semibold leading-snug tracking-tight text-ink sm:text-[22px]">{latest.subject || t("mail.noSubject")}</h2>
+            {currentMailbox && (
+              <span className="inline-flex items-center rounded-md bg-surface-muted px-2 py-0.5 text-xs font-medium text-text2">
+                {folderName(t, currentMailbox)}
+              </span>
+            )}
+          </div>
+          {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-danger">{error}</p>}
+          <div className="divide-y divide-line-subtle">
+            {emails.map((e, i) => (
+              <Message
+                key={e.id}
+                accountId={accountId}
+                email={e}
+                expanded={i === emails.length - 1 || !e.keywords.$seen}
+                date={fmt.format(new Date(e.receivedAt))}
+                timeZone={timeZone}
+                onEditDraft={readOnly ? undefined : () => void loadBody(accountId, e).then((full) => compose.open(draftFrom(full, accountId, identities.data?.[0]?.id ?? "")))}
+              />
+            ))}
+          </div>
           {!readOnly && (
-            <div className="flex flex-wrap gap-2.5 pt-2">
-              <Button onClick={() => void run("reply")} className="px-[18px]">
-                <Icon d={icons.reply} />
+            <div className="flex flex-wrap gap-2 pt-2">
+              <Button variant="secondary" size="sm" onClick={() => void run("reply")} className="h-9 rounded-full px-4">
+                <Reply className="size-4" aria-hidden="true" />
                 {t("mail.actions.reply")}
               </Button>
-              <Button variant="secondary" onClick={() => void run("replyAll")} className="px-[18px] font-medium">
-                <Icon d={icons.replyAll} />
+              <Button variant="secondary" size="sm" onClick={() => void run("replyAll")} className="h-9 rounded-full px-4">
+                <ReplyAll className="size-4" aria-hidden="true" />
                 {t("mail.actions.replyAll")}
               </Button>
-              <Button variant="secondary" onClick={() => void run("forward")} className="px-[18px] font-medium">
-                <Icon d={icons.forward} />
+              <Button variant="secondary" size="sm" onClick={() => void run("forward")} className="h-9 rounded-full px-4">
+                <Forward className="size-4" aria-hidden="true" />
                 {t("mail.actions.forward")}
               </Button>
             </div>
@@ -228,49 +292,108 @@ function Message({ accountId, email, expanded: initial, date, timeZone, onEditDr
 
   if (!expanded) {
     return (
-      <button type="button" className="flex items-center gap-3 rounded-button border border-line px-4 py-3 text-left hover:bg-slate-50" onClick={() => setExpanded(true)}>
+      <button
+        type="button"
+        className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left transition-colors hover:bg-surface-subtle"
+        onClick={() => setExpanded(true)}
+      >
         <Avatar name={from?.name ?? ""} email={from?.email ?? "?"} size={32} />
-        <span className="w-40 shrink-0 truncate font-semibold">{addressText(email.from)}</span>
-        <span className="min-w-0 flex-1 truncate text-sm text-text2">{email.preview}</span>
-        <span className="shrink-0 text-xs text-text2">{date}</span>
+        <span className="w-36 shrink-0 truncate text-sm font-semibold text-ink">{addressText(email.from)}</span>
+        <span className="min-w-0 flex-1 truncate text-[13px] text-text2">{email.preview}</span>
+        <span className="shrink-0 text-xs tabular-nums text-text2">{date}</span>
       </button>
     );
   }
   return (
-    <section className="flex flex-col gap-4" aria-label={t("mail.messageFrom", { name: addressText(email.from) })}>
-      <div className="flex flex-wrap items-center gap-3">
-        <Avatar name={from?.name ?? ""} email={from?.email ?? "?"} size={40} />
+    <section className="flex flex-col gap-4 py-4 first:pt-0" aria-label={t("mail.messageFrom", { name: addressText(email.from) })}>
+      <div className="flex flex-wrap items-start gap-3">
+        <Avatar name={from?.name ?? ""} email={from?.email ?? "?"} size={38} />
         <div className="min-w-0 flex-1">
-          <div className="font-semibold">
-            {from?.name || from?.email}
-            {from?.name && <span className="ml-1.5 text-[13px] font-normal text-text2">&lt;{from.email}&gt;</span>}
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-sm font-semibold text-ink">{from?.name || from?.email}</span>
+            {from?.name && <span className="text-xs font-normal text-text2">&lt;{from.email}&gt;</span>}
           </div>
-          <div className="truncate text-[13px] text-text2">
-            {recipients.length > 0 && t("mail.toList", { names: addressText(recipients) })}
-            {email.bcc?.length ? ` · ${t("mail.bccList", { names: addressText(email.bcc) })}` : ""} · {date}
+          <div className="mt-0.5 flex items-center gap-1 text-xs text-text2">
+            <span className="truncate">
+              {recipients.length > 0 && t("mail.toList", { names: addressText(recipients) })}
+              {email.bcc?.length ? ` · ${t("mail.bccList", { names: addressText(email.bcc) })}` : ""}
+            </span>
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={t("mail.details")}
+                    title={t("mail.details")}
+                    className="inline-flex size-4 shrink-0 items-center justify-center rounded text-text2 transition-colors hover:bg-surface-muted hover:text-ink"
+                  />
+                }
+              >
+                <ChevronDown className="size-3" aria-hidden="true" />
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-[min(28rem,calc(100vw-2rem))] rounded-xl border-line/80 p-4 text-xs shadow-lg">
+                <dl className="space-y-1.5">
+                  <div className="grid grid-cols-[68px_minmax(0,1fr)] gap-2">
+                    <dt className="text-right text-text2">{t("mail.compose.from")}:</dt>
+                    <dd className="break-words text-ink">
+                      {from?.name ? (
+                        <>
+                          <span className="font-medium">{from.name}</span> <span className="text-text2">&lt;{from.email}&gt;</span>
+                        </>
+                      ) : (
+                        from?.email || "—"
+                      )}
+                    </dd>
+                  </div>
+                  {email.to && email.to.length > 0 && (
+                    <div className="grid grid-cols-[68px_minmax(0,1fr)] gap-2">
+                      <dt className="text-right text-text2">{t("mail.compose.to")}:</dt>
+                      <dd className="break-words text-ink">{email.to.map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(", ")}</dd>
+                    </div>
+                  )}
+                  {email.cc && email.cc.length > 0 && (
+                    <div className="grid grid-cols-[68px_minmax(0,1fr)] gap-2">
+                      <dt className="text-right text-text2">{t("mail.compose.cc")}:</dt>
+                      <dd className="break-words text-ink">{email.cc.map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(", ")}</dd>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-[68px_minmax(0,1fr)] gap-2">
+                    <dt className="text-right text-text2">{t("mail.detailsDate")}:</dt>
+                    <dd className="text-ink">{date}</dd>
+                  </div>
+                  <div className="grid grid-cols-[68px_minmax(0,1fr)] gap-2">
+                    <dt className="text-right text-text2">{t("mail.compose.subject")}:</dt>
+                    <dd className="break-words text-ink">{email.subject || t("mail.noSubject")}</dd>
+                  </div>
+                </dl>
+              </PopoverContent>
+            </Popover>
           </div>
         </div>
-        {email.keywords.$draft && onEditDraft && (
-          <Button variant="secondary" size="sm" className="font-medium" onClick={onEditDraft}>
-            {t("mail.editDraft")}
-          </Button>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="text-xs tabular-nums text-text2">{date}</span>
+          {email.keywords.$draft && onEditDraft && (
+            <Button variant="secondary" size="sm" onClick={onEditDraft}>
+              {t("mail.editDraft")}
+            </Button>
+          )}
+        </div>
       </div>
       {invitation && <InvitationCard emailId={email.id} timeZone={timeZone} />}
       <Body accountId={accountId} emailId={email.id} images={images} onShowImages={() => setImages(true)} />
       {files.length > 0 && (
-        <ul className="flex flex-wrap gap-2.5">
+        <ul className="flex flex-wrap gap-2">
           {files.map((a) => (
-            <li key={a.partId ?? a.blobId} className="flex items-stretch overflow-hidden rounded-button border border-line bg-white">
+            <li key={a.partId ?? a.blobId} className="flex items-stretch overflow-hidden rounded-xl border border-line bg-surface-subtle/60 transition-colors hover:bg-surface-muted/60">
               <a
                 href={downloadUrl(accountId, a.blobId!, a.name ?? "attachment", a.type)}
                 download={a.name ?? "attachment"}
-                className="flex items-center gap-2.5 px-3.5 py-2.5 text-ink no-underline hover:bg-sail-tint"
+                className="flex items-center gap-2.5 px-3 py-2 text-ink no-underline"
               >
-                <Icon d={icons.file} className="text-sail" />
+                <FileText className="size-4 shrink-0 text-sail" aria-hidden="true" />
                 <span>
-                  <span className="block max-w-60 truncate font-medium">{a.name || t("mail.attachment")}</span>
-                  <span className="text-xs text-text2">{formatSize(a.size)}</span>
+                  <span className="block max-w-56 truncate text-[13px] font-medium">{a.name || t("mail.attachment")}</span>
+                  <span className="text-[11px] text-text2">{formatSize(a.size)}</span>
                 </span>
               </a>
               {!email.keywords.$draft && <SaveToDrive emailId={email.id} blobId={a.blobId!} name={a.name || ""} />}
@@ -286,21 +409,40 @@ function Message({ accountId, email, expanded: initial, date, timeZone, onEditDr
 function Body({ accountId, emailId, images, onShowImages }: { accountId: string; emailId: string; images: boolean; onShowImages: () => void }) {
   const { t } = useTranslation();
   const frame = useRef<HTMLIFrameElement>(null);
+  const observer = useRef<ResizeObserver | null>(null);
   const [height, setHeight] = useState(120);
   const [blocked, setBlocked] = useState(0);
+
+  useEffect(() => () => observer.current?.disconnect(), []);
+
   const measure = () => {
     const doc = frame.current?.contentDocument;
     if (!doc) return;
-    setHeight(Math.max(60, doc.documentElement.scrollHeight));
+    doc.documentElement.style.overflowY = "hidden";
+    if (doc.body) doc.body.style.overflowY = "hidden";
+    const h = Math.max(60, doc.body?.scrollHeight ?? 0, doc.documentElement.scrollHeight);
+    setHeight(h + 4);
     const meta = doc.querySelector('meta[name="mailsail-blocked-images"]');
     setBlocked(Number(meta?.getAttribute("content") ?? 0));
   };
+
+  const attachObserver = () => {
+    observer.current?.disconnect();
+    const doc = frame.current?.contentDocument;
+    if (!doc || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(doc.documentElement);
+    if (doc.body) ro.observe(doc.body);
+    observer.current = ro;
+  };
+
   return (
     <>
       {blocked > 0 && !images && (
-        <div className="flex flex-wrap items-center gap-3 rounded-button bg-sail-tint px-3.5 py-2.5 text-[13px] text-blue-900">
+        <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-blue-200/70 bg-sail-tint px-3.5 py-2 text-xs text-blue-900 dark:border-blue-400/25 dark:bg-blue-500/10 dark:text-blue-200">
+          <ImageOff className="size-4 shrink-0 text-sail" aria-hidden="true" />
           <span className="flex-1">{t("mail.imagesBlocked")}</span>
-          <button type="button" className="font-semibold text-sail-deep" onClick={onShowImages}>
+          <button type="button" className="font-semibold text-sail-deep hover:underline" onClick={onShowImages}>
             {t("mail.loadImages")}
           </button>
         </div>
@@ -311,10 +453,12 @@ function Body({ accountId, emailId, images, onShowImages }: { accountId: string;
         src={renderUrl(accountId, emailId, images)}
         sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
         referrerPolicy="no-referrer"
-        className="w-full rounded-field border-0 bg-white"
+        scrolling="no"
+        className="w-full overflow-hidden rounded-xl border-0 bg-white"
         style={{ height }}
         onLoad={() => {
           measure();
+          attachObserver();
           // Images and fonts can change the height after load.
           setTimeout(measure, 400);
         }}
@@ -335,9 +479,10 @@ function SaveToDrive({ emailId, blobId, name }: { emailId: string; blobId: strin
       aria-label={label}
       disabled={save.isPending || save.isSuccess}
       onClick={() => save.mutate()}
-      className={cx("border-l border-line px-2.5 text-xs font-semibold hover:bg-sail-tint disabled:cursor-default", save.isError ? "text-danger" : "text-sail-deep")}
+      className={cx("flex items-center gap-1 border-l border-line px-2.5 text-xs font-medium hover:bg-surface disabled:cursor-default", save.isError ? "text-danger" : "text-sail-deep")}
     >
-      {save.isSuccess ? "✓" : save.isError ? "!" : t("mail.toDrive")}
+      {save.isSuccess ? <Check className="size-3.5 text-success" aria-hidden="true" /> : save.isError ? "!" : <HardDriveDownload className="size-3.5" aria-hidden="true" />}
+      <span>{save.isSuccess ? "" : save.isError ? "" : t("mail.toDrive")}</span>
     </button>
   );
 }

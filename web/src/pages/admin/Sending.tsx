@@ -54,7 +54,7 @@ function Limit() {
   return (
     <>
     {s.paused_at && (
-      <Card className="mb-6 border-red-200">
+      <Card className="mb-6 border-red-200 dark:border-red-500/30">
         <div className="flex flex-wrap items-start gap-4 px-5 py-4">
           <div className="min-w-0 flex-1">
             <h2 className="text-[15px] font-semibold text-red-900">{t("sending.pausedTitle")}</h2>
@@ -76,8 +76,8 @@ function Limit() {
         </div>
       </Card>
     )}
-    <Card className="mb-6">
-      <div className="flex flex-wrap items-start gap-4 px-5 py-4">
+    <Card className="mb-6 rounded-3xl">
+      <div className="flex flex-wrap items-start gap-4 px-6 py-5">
         <div className="min-w-0 flex-1">
           <h2 className="text-[15px] font-semibold">{t("sending.limitTitle")}</h2>
           <p className="mt-1 text-[17px] font-bold">
@@ -168,7 +168,7 @@ function Suppressions() {
         />
         <Button onClick={() => setAdding(true)}>{t("sending.addSuppression")}</Button>
       </div>
-      <Card className="overflow-x-auto">
+      <Card className="overflow-hidden rounded-3xl">
         {list.isPending ? (
           <Loading />
         ) : list.isError ? (
@@ -176,26 +176,26 @@ function Suppressions() {
         ) : list.data.length === 0 ? (
           <Empty>{query ? t("sending.noMatches") : t("sending.empty")}</Empty>
         ) : (
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-line text-xs uppercase tracking-wider text-text2">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-line-subtle bg-surface-subtle/80 text-[11px] font-semibold uppercase tracking-wider text-text2">
               <tr>
-                <th className="px-5 py-3 font-semibold">{t("sending.columns.address")}</th>
-                <th className="px-3 py-3 font-semibold">{t("sending.columns.reason")}</th>
-                <th className="px-3 py-3 font-semibold">{t("sending.columns.since")}</th>
-                <th className="px-5 py-3" />
+                <th className="px-5 py-2.5">{t("sending.columns.address")}</th>
+                <th className="px-3 py-2.5">{t("sending.columns.reason")}</th>
+                <th className="hidden px-3 py-2.5 sm:table-cell">{t("sending.columns.since")}</th>
+                <th className="px-5 py-2.5" />
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-line-subtle">
               {list.data.map((s) => (
-                <tr key={s.address} className="border-b border-line align-top last:border-0">
-                  <td className="break-all px-5 py-3 font-mono text-[13px]">{s.address}</td>
+                <tr key={s.address} className="align-top transition-colors hover:bg-surface-subtle/60">
+                  <td className="break-all px-5 py-3 font-mono text-xs text-ink">{s.address}</td>
                   <td className="px-3 py-3">
                     <Chip tone={reasonTone[s.reason]}>{t(`sending.reasons.${s.reason}`)}</Chip>
-                    {s.detail && <p className="mt-1 max-w-[320px] break-words text-[13px] text-text2">{s.detail}</p>}
+                    {s.detail && <p className="mt-1 max-w-[320px] break-words text-xs text-text2">{s.detail}</p>}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-text2">{date(s.created_at)}</td>
+                  <td className="hidden whitespace-nowrap px-3 py-3 text-xs text-text2 sm:table-cell">{date(s.created_at)}</td>
                   <td className="px-5 py-3 text-right">
-                    <Button variant="secondary" onClick={() => setRemoving(s)}>
+                    <Button variant="secondary" size="sm" onClick={() => setRemoving(s)}>
                       {t("common.remove")}
                     </Button>
                   </td>

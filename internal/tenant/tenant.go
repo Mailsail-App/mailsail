@@ -46,6 +46,9 @@ func New(store *db.Store) *Service { return &Service{store: store} }
 // workspace outside sign-up and its limits.
 func (s *Service) SetHosted() { s.hosted = true }
 
+// IsHosted reports whether this server runs as a multi-tenant hosted (SaaS) service.
+func (s *Service) IsHosted() bool { return s.hosted }
+
 // ErrSetupClosed refuses the install wizard on a hosted install.
 var ErrSetupClosed = apperr.New(404, "setup_closed", "Workspaces on this server are created through sign-up.")
 

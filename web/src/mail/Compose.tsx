@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { ChevronUp, FileText, Maximize2, Minimize2, Minus, Paperclip, Send, Trash2, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, cx, IconButton } from "../ui";
+import { Alert, Button, cx, IconButton, Select } from "../ui";
 import { emptyDraft, toEmail, type Draft } from "./compose-model";
-import { defaultPreferences, invalidateAccount, rolesOf, useAccounts, useIdentities, useMailboxes, usePreferences } from "./hooks";
-import { Icon, icons } from "./icons";
+import { defaultPreferences, invalidateAccount, rolesOf, useAccounts, useAllIdentities, useIdentities, useMailboxes, usePreferences } from "./hooks";
 import { call, checkSet, JmapError, parseAddresses, request, result, upload, type Identity } from "./jmap";
 
 interface ComposeApi {
@@ -66,9 +66,9 @@ export function ComposeProvider({ children }: { children: ReactNode }) {
 function Toast({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   const { t } = useTranslation();
   return (
-    <div role="status" className="fixed bottom-6 left-24 z-50 flex items-center gap-4 rounded-button bg-ink px-4 py-3 text-sm text-white shadow-xl">
+    <div role="status" className="fixed bottom-6 left-6 z-50 flex items-center gap-4 rounded-xl bg-neutral-900 px-4 py-3 text-sm font-medium text-white shadow-xl">
       {children}
-      <button type="button" className="font-semibold text-blue-200 hover:text-white" onClick={onClose}>
+      <button type="button" className="rounded-md bg-white/15 px-2 py-0.5 text-xs font-semibold text-white hover:bg-white/25" onClick={onClose}>
         {t("common.close")}
       </button>
     </div>
@@ -107,10 +107,10 @@ function UndoToast({ pending, onDone, onUndone, onError }: { pending: Pending; o
   };
 
   return (
-    <div role="status" className="fixed bottom-6 left-24 z-50 flex items-center gap-4 rounded-button bg-ink px-4 py-3 text-sm text-white shadow-xl">
+    <div role="status" className="fixed bottom-6 left-6 z-50 flex items-center gap-4 rounded-xl bg-neutral-900 px-4 py-3 text-sm font-medium text-white shadow-xl">
       {left > 0 ? t("mail.undo.sending", { count: left }) : t("mail.undo.sent")}
       {left > 0 && (
-        <button type="button" disabled={busy} className="font-semibold text-blue-200 hover:text-white disabled:opacity-60" onClick={() => void undo()}>
+        <button type="button" disabled={busy} className="rounded-md bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white hover:bg-white/25 disabled:opacity-60" onClick={() => void undo()}>
           {t("mail.undo.undo")}
         </button>
       )}
@@ -123,6 +123,7 @@ function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accoun
   const client = useQueryClient();
   const { accounts } = useAccounts();
   const writable = accounts.filter((a) => !a.isReadOnly);
+  const allIdentities = useAllIdentities(writable.map((a) => a.id));
   const prefs = usePreferences().data ?? defaultPreferences;
   const [d, setD] = useState<Draft | null>("identityId" in initial ? initial : null);
   const accountId = d?.accountId ?? initial.accountId;
@@ -130,6 +131,8 @@ function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accoun
   const mailboxes = useMailboxes(accountId);
   const roles = rolesOf(mailboxes.data);
   const [showCc, setShowCc] = useState(!!(d?.cc || d?.bcc));
+  const [minimized, setMinimized] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [busy, setBusy] = useState(false);
@@ -259,15 +262,25 @@ function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accoun
     }
   };
 
-  const field = "min-w-0 flex-1 h-9 border-0 bg-transparent text-ink outline-none";
-  const row = "flex min-h-12 flex-wrap items-center gap-x-3 border-b border-slate-100 px-5";
-  const label = "w-16 text-text2";
+  const field = "min-w-0 flex-1 h-8 border-0 bg-transparent text-sm text-ink outline-none placeholder:text-text2/60";
+  const row = "flex min-h-10 flex-wrap items-center gap-x-2 border-b border-line-subtle px-4 py-1";
+  const label = "w-14 shrink-0 text-xs font-medium text-text2";
+
+  const frameClass = minimized
+    ? "fixed bottom-0 right-6 z-40 flex h-10 w-[min(280px,calc(100vw-2rem))] flex-col overflow-hidden rounded-t-xl border border-b-0 border-line bg-surface shadow-2xl"
+    : expanded
+      ? "fixed left-1/2 top-1/2 z-50 flex h-[84vh] w-[min(860px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+      : "fixed bottom-0 right-4 z-40 flex h-[min(560px,calc(100vh-84px))] w-[min(560px,calc(100vw-2rem))] flex-col overflow-hidden rounded-t-xl border border-b-0 border-line bg-surface shadow-2xl sm:right-8";
+
+  const headerBtn =
+    "flex size-6 items-center justify-center rounded text-neutral-300 transition-colors hover:bg-neutral-700 hover:text-white dark:text-text2 dark:hover:bg-white/10 dark:hover:text-ink";
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 flex justify-end p-4 sm:left-auto sm:right-4 sm:bottom-0 sm:w-[640px]">
+    <>
+      {expanded && !minimized && <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px]" aria-hidden="true" onClick={() => setExpanded(false)} />}
       <form
         aria-label={t("mail.compose.title")}
-        className="flex max-h-[85vh] w-full flex-col overflow-hidden rounded-card border border-line bg-white shadow-[0_16px_40px_rgba(15,23,42,0.16)]"
+        className={frameClass}
         onSubmit={(e) => {
           e.preventDefault();
           void send();
@@ -277,141 +290,168 @@ function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accoun
             e.preventDefault();
             void send();
           }
-          if (e.key === "Escape") void close();
+          if (e.key === "Escape") {
+            if (expanded) setExpanded(false);
+            else void close();
+          }
         }}
       >
-        <div className="flex items-center gap-3 border-b border-line bg-[#eef3fb] py-2 pl-5 pr-3">
-          <h2 className="flex-1 text-[15px] font-semibold">{d?.subject.trim() || t("mail.compose.title")}</h2>
-          {savedAt && <span className="text-[13px] text-text2">{t("mail.compose.saved", { time: savedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span>}
-          <IconButton aria-label={t("common.close")} className="hover:bg-white/70" onClick={() => void close()}>
-            <Icon d={icons.close} />
-          </IconButton>
-        </div>
-        {!d ? (
-          <p className="p-6 text-sm text-text2">{t("common.loading")}</p>
-        ) : (
-          <>
-            <div className={row}>
-              <label htmlFor="compose-from" className={label}>
-                {t("mail.compose.from")}
-              </label>
-              <select
-                id="compose-from"
-                className={field}
-                value={`${d.accountId}|${identity?.id ?? ""}`}
-                onChange={(e) => {
-                  const [acct, ident] = e.target.value.split("|");
-                  update({ accountId: acct!, identityId: ident!, draftId: acct === d.accountId ? d.draftId : null, attachments: acct === d.accountId ? d.attachments : [] });
-                }}
-              >
-                {writable.map((a) => (
-                  <IdentityOptions key={a.id} accountId={a.id} />
-                ))}
-              </select>
-            </div>
-            <div className={row}>
-              <label htmlFor="compose-to" className={label}>
-                {t("mail.compose.to")}
-              </label>
-              <input id="compose-to" className={field} value={d.to} onChange={(e) => update({ to: e.target.value })} placeholder="name@company.com" autoFocus={!d.to} />
-              {!showCc && (
-                <button type="button" className="px-1 py-2 text-text2 hover:text-ink" onClick={() => setShowCc(true)}>
-                  {t("mail.compose.ccBcc")}
-                </button>
-              )}
-            </div>
-            {showCc && (
-              <>
-                <div className={row}>
-                  <label htmlFor="compose-cc" className={label}>
-                    {t("mail.compose.cc")}
-                  </label>
-                  <input id="compose-cc" className={field} value={d.cc} onChange={(e) => update({ cc: e.target.value })} />
-                </div>
-                <div className={row}>
-                  <label htmlFor="compose-bcc" className={label}>
-                    {t("mail.compose.bcc")}
-                  </label>
-                  <input id="compose-bcc" className={field} value={d.bcc} onChange={(e) => update({ bcc: e.target.value })} />
-                </div>
-              </>
-            )}
-            <div className={row}>
-              <label htmlFor="compose-subject" className={label}>
-                {t("mail.compose.subject")}
-              </label>
-              <input id="compose-subject" className={cx(field, "font-semibold")} value={d.subject} onChange={(e) => update({ subject: e.target.value })} />
-            </div>
-            <textarea
-              aria-label={t("mail.compose.body")}
-              rows={12}
-              className="min-h-48 flex-1 resize-none border-0 p-5 text-[15px] leading-relaxed text-slate-800 outline-none"
-              value={d.body}
-              onChange={(e) => update({ body: e.target.value })}
-              autoFocus={!!d.to}
-              onFocus={(e) => {
-                // Replies start above the quote.
-                if (d.inReplyTo && !dirty.current) e.currentTarget.setSelectionRange(0, 0);
+        <div
+          onClick={
+            minimized
+              ? (e) => {
+                  if (!(e.target as HTMLElement).closest("button")) setMinimized(false);
+                }
+              : undefined
+          }
+          className={cx(
+            "flex h-10 shrink-0 items-center gap-2 bg-neutral-800 px-4 text-sm font-medium text-white dark:bg-[#35363a] dark:text-ink",
+            minimized && "cursor-pointer",
+          )}
+        >
+          <h2 className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{d?.subject.trim() || t("mail.compose.title")}</h2>
+          {savedAt && !minimized && <span className="hidden text-[11px] text-neutral-400 sm:inline dark:text-neutral-500">{t("mail.compose.saved", { time: savedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span>}
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              aria-label={minimized ? t("mail.compose.restore") : t("mail.compose.minimize")}
+              title={minimized ? t("mail.compose.restore") : t("mail.compose.minimize")}
+              onClick={() => setMinimized((v) => !v)}
+              className={headerBtn}
+            >
+              {minimized ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <Minus className="size-3.5" aria-hidden="true" />}
+            </button>
+            <button
+              type="button"
+              aria-label={expanded ? t("mail.compose.shrink") : t("mail.compose.expand")}
+              title={expanded ? t("mail.compose.shrink") : t("mail.compose.expand")}
+              onClick={() => {
+                if (minimized) setMinimized(false);
+                setExpanded((v) => !v);
               }}
-            />
-            {(d.attachments.length > 0 || uploading > 0) && (
-              <ul className="flex flex-wrap gap-2.5 px-5 pb-4">
-                {d.attachments.map((a, i) => (
-                  <li key={`${a.blobId}-${i}`} className="flex items-center gap-2.5 rounded-button border border-line py-2 pl-3 pr-1">
-                    <Icon d={icons.file} className="text-sail" />
-                    <span>
-                      <span className="block max-w-56 truncate font-medium">{a.name}</span>
-                      <span className="text-xs text-text2">{formatSize(a.size)}</span>
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={t("mail.compose.removeAttachment", { name: a.name })}
-                      className="flex size-8 items-center justify-center text-text2 hover:text-ink"
-                      onClick={() => update({ attachments: d.attachments.filter((_, j) => j !== i) })}
-                    >
-                      <Icon d={icons.close} />
-                    </button>
-                  </li>
-                ))}
-                {uploading > 0 && <li className="self-center text-sm text-text2">{t("mail.compose.uploading")}</li>}
-              </ul>
-            )}
-            {error && (
-              <div className="px-5 pb-3">
-                <Alert>{error}</Alert>
+              className={cx("hidden sm:flex", headerBtn)}
+            >
+              {expanded ? <Minimize2 className="size-3.5" aria-hidden="true" /> : <Maximize2 className="size-3.5" aria-hidden="true" />}
+            </button>
+            <button type="button" aria-label={t("common.close")} title={t("common.close")} onClick={() => void close()} className={headerBtn}>
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        <div className={cx("flex min-h-0 flex-1 flex-col", minimized && "hidden")}>
+          {!d ? (
+            <p className="p-6 text-sm text-text2">{t("common.loading")}</p>
+          ) : (
+            <>
+              <div className={row}>
+                <label htmlFor="compose-from" className={label}>
+                  {t("mail.compose.from")}
+                </label>
+                <Select
+                  id="compose-from"
+                  className="h-8 flex-1 border-0 bg-transparent px-0 text-sm hover:border-transparent focus-visible:ring-0"
+                  value={`${d.accountId}|${identity?.id ?? ""}`}
+                  onChange={(e) => {
+                    const [acct, ident] = e.target.value.split("|");
+                    update({ accountId: acct!, identityId: ident!, draftId: acct === d.accountId ? d.draftId : null, attachments: acct === d.accountId ? d.attachments : [] });
+                  }}
+                >
+                  {allIdentities.map(({ accountId: acctId, identity: ident }) => (
+                    <option key={`${acctId}|${ident.id}`} value={`${acctId}|${ident.id}`}>
+                      {ident.name ? `${ident.name} <${ident.email}>` : ident.email}
+                    </option>
+                  ))}
+                </Select>
               </div>
-            )}
-            <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3.5">
-              <Button type="submit" busy={busy} disabled={uploading > 0}>
-                <Icon d={icons.send} />
-                {t("mail.compose.send")}
-              </Button>
-              <input ref={fileInput} type="file" multiple hidden onChange={(e) => void attach(e.target.files).then(() => (e.target.value = ""))} />
-              <IconButton aria-label={t("mail.compose.attach")} title={t("mail.compose.attach")} onClick={() => fileInput.current?.click()}>
-                <Icon d={icons.attach} />
-              </IconButton>
-              <span className="flex-1" />
-              {prefs.undo_send_seconds > 0 && <span className="text-[13px] text-text2">{t("mail.compose.undoHint", { count: prefs.undo_send_seconds })}</span>}
-              <IconButton aria-label={t("mail.compose.discard")} title={t("mail.compose.discard")} className="hover:bg-red-50 hover:text-danger" onClick={() => void discard()}>
-                <Icon d={icons.trash} />
-              </IconButton>
-            </div>
-          </>
-        )}
+              <div className={row}>
+                <label htmlFor="compose-to" className={label}>
+                  {t("mail.compose.to")}
+                </label>
+                <input id="compose-to" className={field} value={d.to} onChange={(e) => update({ to: e.target.value })} placeholder="name@company.com" autoFocus={!d.to} />
+                {!showCc && (
+                  <button type="button" className="rounded px-1.5 py-0.5 text-xs text-text2 transition-colors hover:bg-surface-muted hover:text-ink" onClick={() => setShowCc(true)}>
+                    {t("mail.compose.ccBcc")}
+                  </button>
+                )}
+              </div>
+              {showCc && (
+                <>
+                  <div className={row}>
+                    <label htmlFor="compose-cc" className={label}>
+                      {t("mail.compose.cc")}
+                    </label>
+                    <input id="compose-cc" className={field} value={d.cc} onChange={(e) => update({ cc: e.target.value })} />
+                  </div>
+                  <div className={row}>
+                    <label htmlFor="compose-bcc" className={label}>
+                      {t("mail.compose.bcc")}
+                    </label>
+                    <input id="compose-bcc" className={field} value={d.bcc} onChange={(e) => update({ bcc: e.target.value })} />
+                  </div>
+                </>
+              )}
+              <div className={row}>
+                <label htmlFor="compose-subject" className={label}>
+                  {t("mail.compose.subject")}
+                </label>
+                <input id="compose-subject" className={cx(field, "font-medium")} value={d.subject} onChange={(e) => update({ subject: e.target.value })} />
+              </div>
+              <textarea
+                aria-label={t("mail.compose.body")}
+                rows={12}
+                className="min-h-40 flex-1 resize-none border-0 bg-transparent px-4 py-3.5 text-sm leading-relaxed text-ink outline-none"
+                value={d.body}
+                onChange={(e) => update({ body: e.target.value })}
+                autoFocus={!!d.to}
+                onFocus={(e) => {
+                  // Replies start above the quote.
+                  if (d.inReplyTo && !dirty.current) e.currentTarget.setSelectionRange(0, 0);
+                }}
+              />
+              {(d.attachments.length > 0 || uploading > 0) && (
+                <ul className="flex flex-wrap gap-1.5 px-4 pb-3">
+                  {d.attachments.map((a, i) => (
+                    <li key={`${a.blobId}-${i}`} className="flex items-center gap-1.5 rounded-lg bg-surface-muted py-1 pl-2.5 pr-1 text-xs">
+                      <FileText className="size-3.5 shrink-0 text-text2" aria-hidden="true" />
+                      <span className="max-w-44 truncate font-medium text-ink">{a.name}</span>
+                      <span className="text-text2">{formatSize(a.size)}</span>
+                      <button
+                        type="button"
+                        aria-label={t("mail.compose.removeAttachment", { name: a.name })}
+                        className="flex size-5 items-center justify-center rounded-full text-text2 hover:bg-surface hover:text-ink"
+                        onClick={() => update({ attachments: d.attachments.filter((_, j) => j !== i) })}
+                      >
+                        <X className="size-3" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                  {uploading > 0 && <li className="self-center text-xs text-text2">{t("mail.compose.uploading")}</li>}
+                </ul>
+              )}
+              {error && (
+                <div className="px-4 pb-2.5">
+                  <Alert>{error}</Alert>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-1.5 border-t border-line-subtle px-4 py-2.5">
+                <Button type="submit" size="sm" busy={busy} disabled={uploading > 0} className="h-9 rounded-full px-5">
+                  <Send className="size-3.5" aria-hidden="true" />
+                  {t("mail.compose.send")}
+                </Button>
+                <input ref={fileInput} type="file" multiple hidden onChange={(e) => void attach(e.target.files).then(() => (e.target.value = ""))} />
+                <IconButton aria-label={t("mail.compose.attach")} title={t("mail.compose.attach")} onClick={() => fileInput.current?.click()}>
+                  <Paperclip className="size-4" aria-hidden="true" />
+                </IconButton>
+                <span className="flex-1" />
+                {prefs.undo_send_seconds > 0 && <span className="hidden text-xs text-text2 sm:inline">{t("mail.compose.undoHint", { count: prefs.undo_send_seconds })}</span>}
+                <IconButton aria-label={t("mail.compose.discard")} title={t("mail.compose.discard")} className="hover:text-danger" onClick={() => void discard()}>
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </IconButton>
+              </div>
+            </>
+          )}
+        </div>
       </form>
-    </div>
-  );
-}
-
-function IdentityOptions({ accountId }: { accountId: string }) {
-  const identities = useIdentities(accountId);
-  return (
-    <>
-      {(identities.data ?? []).map((i) => (
-        <option key={i.id} value={`${accountId}|${i.id}`}>
-          {i.name ? `${i.name} <${i.email}>` : i.email}
-        </option>
-      ))}
     </>
   );
 }

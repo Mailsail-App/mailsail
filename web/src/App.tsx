@@ -63,6 +63,7 @@ export function App() {
   }
 
   const isAdmin = user.role !== "member";
+  const hosted = !!session.data.workspace?.hosted;
   return (
     <ComposeProvider>
       <Routes>
@@ -81,14 +82,14 @@ export function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/account/security" element={<Security user={user} minLength={session.data.password_min_length} />} />
         {isAdmin && (
-          <Route path="/admin" element={<AdminLayout />}>
+          <Route path="/admin" element={<AdminLayout hosted={hosted} />}>
             <Route index element={<Navigate to="domains" replace />} />
             <Route path="members" element={<Members me={user} minLength={session.data.password_min_length} />} />
             <Route path="domains" element={<Domains />} />
             <Route path="domains/:id" element={<DomainDetail />} />
             <Route path="mailboxes" element={<Mailboxes />} />
-            <Route path="relays" element={<Relays />} />
-            <Route path="receiving" element={<Navigate to="/admin/relays" replace />} />
+            <Route path="relays" element={hosted ? <Navigate to="/admin/domains" replace /> : <Relays />} />
+            <Route path="receiving" element={<Navigate to={hosted ? "/admin/domains" : "/admin/relays"} replace />} />
             <Route path="sending" element={<Sending />} />
             <Route path="workspace" element={<Workspace />} />
             <Route path="audit-log" element={<AuditLog />} />

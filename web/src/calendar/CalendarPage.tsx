@@ -1,14 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { api, errorText } from "../api";
+import { useShell } from "../layout";
 import { usePreferences } from "../mail/hooks";
-import { Alert, Button, cx, Modal, SelectField, TextField } from "../ui";
+import { Alert, Button, cx, IconButton, Modal, Select, SelectField, TextField } from "../ui";
 import { colorOf, refreshCalendar, useCalendars, useEvents, type CalEvent, type Calendar, type ImportResult, type Share } from "./api";
 import { EventDialog, type DialogState } from "./EventDialog";
 import { browserZone, dayOf, daysCovered, fromZoned, inAllDayRow, layoutDay, parseDay, rangeOf, step, viewDays, zoned, type View } from "./model";
-import { Checkbox } from "@/components/ui/checkbox";
 
 const hourHeight = 48;
 
@@ -69,26 +71,31 @@ export function CalendarPage() {
         const now = zoned(new Date(), tz);
         newAt(view === "month" || anchor !== today ? anchor : today, view === "month" && anchor !== today ? 9 * 60 : Math.min(23, now.hour + 1) * 60);
       }} />
-      <main className="flex min-w-0 flex-1 flex-col bg-white dark:bg-ground" aria-label={t("calendar.title")}>
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
-          <Button variant="secondary" size="sm" onClick={() => setAnchor(today)}>
+      <main className="mx-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface shadow-[0_1px_3px_rgba(15,23,42,0.05)] ring-1 ring-line/70 sm:mb-3 sm:ml-0 sm:mr-3 sm:rounded-3xl" aria-label={t("calendar.title")}>
+        <div className="flex flex-wrap items-center gap-2 border-b border-line-subtle px-5 py-3">
+          <Button variant="secondary" size="sm" className="rounded-full px-3.5" onClick={() => setAnchor(today)}>
             {t("calendar.today")}
           </Button>
-          <Button variant="ghost" size="sm" aria-label={t("calendar.previous")} onClick={() => setAnchor(step(view, anchor, -1))}>
-            ‹
-          </Button>
-          <Button variant="ghost" size="sm" aria-label={t("calendar.next")} onClick={() => setAnchor(step(view, anchor, 1))}>
-            ›
-          </Button>
-          <h1 className="ml-2 flex-1 text-xl font-bold">{title}</h1>
-          <div role="group" aria-label={t("calendar.viewLabel")} className="flex rounded-button border border-slate-300 bg-white p-0.5">
+          <div className="flex items-center gap-0.5">
+            <IconButton aria-label={t("calendar.previous")} onClick={() => setAnchor(step(view, anchor, -1))}>
+              <ChevronLeft className="size-4" aria-hidden="true" />
+            </IconButton>
+            <IconButton aria-label={t("calendar.next")} onClick={() => setAnchor(step(view, anchor, 1))}>
+              <ChevronRight className="size-4" aria-hidden="true" />
+            </IconButton>
+          </div>
+          <h1 className="ml-1 flex-1 text-lg font-semibold tracking-tight text-ink">{title}</h1>
+          <div role="group" aria-label={t("calendar.viewLabel")} className="flex rounded-full bg-surface-muted p-0.5">
             {(["day", "week", "month"] as const).map((v) => (
               <button
                 key={v}
                 type="button"
                 aria-pressed={view === v}
                 onClick={() => setView(v)}
-                className={cx("rounded-[6px] px-3 py-1.5 text-[13px] font-semibold", view === v ? "bg-sail text-white" : "text-text2 hover:bg-sail-tint")}
+                className={cx(
+                  "rounded-full px-3.5 py-1 text-xs font-semibold transition-all",
+                  view === v ? "bg-sail text-white shadow-2xs" : "text-text2 hover:text-ink",
+                )}
               >
                 {t(`calendar.view.${v}`)}
               </button>
@@ -264,7 +271,7 @@ function TimeGrid(props: {
           </div>
         ))}
       </div>
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="relative grid" style={{ ...cols, height: 24 * hourHeight }}>
           <div className="relative">
             {Array.from({ length: 23 }, (_, h) => (
@@ -288,7 +295,10 @@ function TimeGrid(props: {
                 <div key={h} className="border-b border-line/70" style={{ height: hourHeight }} />
               ))}
               {k === props.today && (
-                <div className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-danger" style={{ top: ((nowParts.hour * 60 + nowParts.minute) / 60) * hourHeight }} />
+                <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: ((nowParts.hour * 60 + nowParts.minute) / 60) * hourHeight }}>
+                  <span className="-ml-1.5 size-2.5 shrink-0 rounded-full bg-sail" />
+                  <span className="h-0.5 flex-1 bg-sail" />
+                </div>
               )}
               {layoutDay(timed.filter((e) => daysCovered(e, tz).includes(k)), k, tz).map((p) => {
                 const color = colorOf(props.byId.get(p.item.calendar_id));
@@ -300,13 +310,13 @@ function TimeGrid(props: {
                       ev.stopPropagation();
                       props.onOpen(p.item);
                     }}
-                    className={cx("absolute overflow-hidden rounded-[6px] border-l-[3px] px-1.5 py-0.5 text-left text-xs leading-tight hover:brightness-95", p.item.status === "CANCELLED" && "line-through opacity-60")}
+                    className={cx("absolute overflow-hidden rounded-lg border-l-[3px] px-2 py-1 text-left text-xs leading-tight shadow-2xs transition-[filter] hover:brightness-95", p.item.status === "CANCELLED" && "line-through opacity-60")}
                     style={{
                       top: (p.top / 60) * hourHeight,
-                      height: Math.max(18, (p.height / 60) * hourHeight - 2),
+                      height: Math.max(20, (p.height / 60) * hourHeight - 2),
                       left: `calc(${(p.column / p.columns) * 100}% + 2px)`,
                       width: `calc(${100 / p.columns}% - 4px)`,
-                      background: `${color}26`,
+                      background: `${color}20`,
                       borderColor: color,
                     }}
                   >
@@ -328,6 +338,7 @@ function TimeGrid(props: {
 
 function Sidebar({ calendars, hidden, onToggle, onNew }: { calendars: Calendar[]; hidden: Set<string>; onToggle: (id: string) => void; onNew: () => void }) {
   const { t } = useTranslation();
+  const { navOpen } = useShell();
   const client = useQueryClient();
   const [dialog, setDialog] = useState<null | "create" | "subscribe" | { share: Calendar } | { edit: Calendar }>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -357,9 +368,32 @@ function Sidebar({ calendars, hidden, onToggle, onNew }: { calendars: Calendar[]
     [t("calendar.shared"), calendars.filter((c) => c.access !== "owner")],
     [t("calendar.subscribed"), calendars.filter((c) => c.access === "owner" && !!c.source_url)],
   ];
+  if (!navOpen) {
+    return (
+      <aside className="flex w-16 shrink-0 flex-col items-center gap-2 pb-3 pt-1" aria-label={t("calendar.calendars")}>
+        <button
+          type="button"
+          onClick={onNew}
+          aria-label={t("calendar.newEvent")}
+          title={t("calendar.newEvent")}
+          className="flex size-11 items-center justify-center rounded-2xl bg-sail-soft text-blue-950 shadow-xs transition-colors hover:bg-blue-200"
+        >
+          <Plus className="size-5" aria-hidden="true" />
+        </button>
+      </aside>
+    );
+  }
+
   return (
-    <aside className="flex w-64 shrink-0 flex-col gap-5 overflow-y-auto border-r border-line px-4 py-4" aria-label={t("calendar.calendars")}>
-      <Button onClick={onNew}>{t("calendar.newEvent")}</Button>
+    <aside className="flex w-[240px] shrink-0 flex-col gap-5 overflow-y-auto overscroll-contain px-3 pb-4 pt-1" aria-label={t("calendar.calendars")}>
+      <button
+        type="button"
+        onClick={onNew}
+        className="flex h-11 w-fit items-center gap-2.5 rounded-2xl bg-sail-soft px-4 text-sm font-semibold text-blue-950 shadow-xs transition-all hover:bg-blue-200 hover:shadow-sm"
+      >
+        <Plus className="size-4" aria-hidden="true" />
+        {t("calendar.newEvent")}
+      </button>
       {groups.map(([label, list]) =>
         list.length === 0 ? null : (
           <section key={label} className="flex flex-col gap-1">
@@ -395,13 +429,13 @@ function Sidebar({ calendars, hidden, onToggle, onNew }: { calendars: Calendar[]
           {t("calendar.subscribe")}
         </Button>
         {writable.length > 1 && (
-          <select className="h-9 rounded-field border border-slate-300 bg-white px-2 text-[13px]" aria-label={t("calendar.importInto")} value={importTo} onChange={(e) => setImportTo(e.target.value)}>
+          <Select className="h-9 w-full" aria-label={t("calendar.importInto")} value={importTo} onChange={(e) => setImportTo(e.target.value)}>
             {writable.map((c) => (
               <option key={c.id} value={c.is_default && !importTo ? "" : c.id}>
                 {c.name}
               </option>
             ))}
-          </select>
+          </Select>
         )}
         <Button variant="secondary" size="sm" onClick={() => fileInput.current?.click()}>
           {t("calendar.import")}

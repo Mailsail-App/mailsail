@@ -77,6 +77,10 @@
     "forgotHint": "重置链接会发到你已确认的找回邮箱。"
   },
   "admin": {
+    "groups": {
+      "email": "邮件",
+      "administration": "管理"
+    },
     "nav": {
       "members": "成员",
       "domains": "域名",
@@ -108,7 +112,10 @@
     "initialPassword": "初始密码",
     "initialPasswordHint": "至少 {{count}} 个字符。请私下告知对方，并提醒其登录后修改。",
     "deleteTitle": "删除此成员？",
-    "deleteBody": "{{email}} 将被退出登录且无法再登录。此操作无法撤销。"
+    "deleteBody": "{{email}} 将被退出登录且无法再登录。此操作无法撤销。",
+    "search": "搜索成员…",
+    "count_one": "{{count}} 位成员",
+    "count_other": "{{count}} 位成员"
   },
   "domains": {
     "title": "域名",
@@ -218,7 +225,15 @@
     "catchAllOf": "Catch-all：发往 @{{domain}} 的其他所有邮件",
     "makeCatchAll": "设为 @{{domain}} 的 catch-all",
     "deleteTitle": "删除此邮箱？",
-    "deleteBody": "{{address}} 及其别名将被移除。此操作无法撤销。"
+    "deleteBody": "{{address}} 及其别名将被移除。此操作无法撤销。",
+    "search": "搜索邮箱…",
+    "manage": "管理",
+    "count_one": "{{count}} 个邮箱",
+    "count_other": "{{count}} 个邮箱",
+    "memberCount_one": "{{count}} 位成员",
+    "memberCount_other": "{{count}} 位成员",
+    "aliasCount_one": "{{count}} 个别名",
+    "aliasCount_other": "{{count}} 个别名"
   },
   "relays": {
     "title": "中继",
@@ -681,6 +696,7 @@
       "star": "加星标",
       "unstar": "取消星标",
       "markUnread": "标为未读",
+      "markRead": "标为已读",
       "reply": "回复",
       "replyAll": "全部回复",
       "forward": "转发",
@@ -725,7 +741,11 @@
       "noRecipients": "请至少添加一位收件人。",
       "sendFailed": "邮件发送失败。",
       "tooLarge": "{{name}} 太大，无法作为附件。",
-      "uploadFailed": "{{name}} 上传失败。"
+      "uploadFailed": "{{name}} 上传失败。",
+      "minimize": "最小化",
+      "restore": "还原",
+      "expand": "放大窗口",
+      "shrink": "退出放大"
     },
     "undo": {
       "sending_one": "{{count}} 秒后发送…",
@@ -746,11 +766,26 @@
     "confirmBlock": "屏蔽 {{address}}？以后来自该地址的邮件会直接进入垃圾邮件。",
     "saveToDrive": "保存到网盘",
     "savedToDrive": "已保存到网盘",
-    "toDrive": "存网盘"
+    "toDrive": "存网盘",
+    "refresh": "刷新",
+    "resizeList": "调整邮件列表宽度",
+    "totalCount_one": "{{count}} 封邮件",
+    "totalCount_other": "{{count}} 封邮件",
+    "details": "邮件详情",
+    "detailsDate": "日期"
   },
   "settings": {
     "title": "设置",
     "description": "按你的习惯调整邮件的外观和用法。",
+    "groups": {
+      "mail": "邮件",
+      "account": "账号"
+    },
+    "nav": {
+      "security": "密码与两步验证",
+      "devices": "设备与应用密码",
+      "apiKeys": "API 密钥"
+    },
     "mailbox": "邮箱",
     "saved": "已保存。",
     "general": {
@@ -1052,6 +1087,7 @@
     "deleted": "删除时间",
     "modified": "修改时间",
     "actions": "操作",
+    "moreActions": "更多操作",
     "shared": "已共享",
     "restore": "恢复",
     "deleteConfirm": "要永久删除“{{name}}”吗？此操作无法撤销。",
@@ -1090,6 +1126,8 @@
     "collapseMenu": "收起菜单",
     "expandMenu": "展开菜单",
     "accountSecurity": "账号与安全",
+    "inboxes": "收件箱 ({{count}})",
+    "sharedInbox": "共享邮箱",
     "dnsMissing": "{{name}} 的 DNS 还没有配置好，在记录生效之前，发到这个域名的邮件收不到。",
     "reviewDns": "查看 DNS",
     "readOnly": "本工作区为只读状态。可以查看和导出全部数据，但在订阅付款之前不能做任何修改。"

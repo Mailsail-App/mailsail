@@ -1,16 +1,18 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Search, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { api, errorText } from "../api";
+import { useConfirm } from "../confirm";
+import { TopSearch } from "../layout";
 import { useCompose } from "../mail/Compose";
 import { emptyDraft } from "../mail/compose-model";
 import { useAccounts, useIdentities } from "../mail/hooks";
 import { Avatar } from "../mail/MessageList";
-import { useConfirm } from "../confirm";
-import { Alert, Button, cx, Empty, inputClass, Loading, textareaClass, TextField } from "../ui";
-import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
+import { Alert, Button, cx, Empty, inputClass, Loading, Select, textareaClass, TextField } from "../ui";
 
 interface AddressBook {
   id: string;
@@ -81,37 +83,50 @@ export function ContactsPage() {
   };
 
   return (
-    <div className="flex h-full min-h-0">
-      <aside className="flex w-80 shrink-0 flex-col border-r border-line" aria-label={t("contacts.title")}>
-        <div className="flex flex-col gap-3 border-b border-line p-4">
-          <div className="flex items-center gap-2">
-            <h1 className="flex-1 text-xl font-bold">{t("contacts.title")}</h1>
-            <Button size="sm" onClick={() => setSelected("new")}>
-              {t("contacts.new")}
-            </Button>
-          </div>
-          {(books.data?.length ?? 0) > 1 && (
-            <select className="h-9 rounded-field border border-slate-300 bg-white px-2 text-[13px]" aria-label={t("contacts.addressBook")} value={book?.id} onChange={(e) => setBookId(e.target.value)}>
-              {books.data!.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <Input
+    <div className="flex h-full min-h-0 px-2 pb-2 sm:px-3 sm:pb-3">
+      <TopSearch>
+        <div className="flex h-11 items-center gap-2.5 rounded-full bg-accent-surface px-4 text-text2 transition-all focus-within:bg-surface focus-within:shadow-sm focus-within:ring-2 focus-within:ring-sail/25">
+          <Search className="size-[18px] shrink-0 text-text2" aria-hidden="true" />
+          <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("contacts.search")}
             aria-label={t("contacts.search")}
-            className={cx(inputClass, "h-9 w-auto")}
+            className="min-w-0 flex-1 border-0 bg-transparent text-sm text-ink outline-none placeholder:text-text2/80"
           />
+          {query && (
+            <button type="button" aria-label={t("common.close")} onClick={() => setQuery("")} className="flex size-6 items-center justify-center rounded-full text-text2 hover:bg-surface-muted hover:text-ink">
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </TopSearch>
+      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl bg-surface shadow-[0_1px_3px_rgba(15,23,42,0.05)] ring-1 ring-line/70 sm:rounded-3xl">
+      <aside className="flex w-80 shrink-0 flex-col border-r border-line-subtle" aria-label={t("contacts.title")}>
+        <div className="flex flex-col gap-3 border-b border-line-subtle p-4">
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => fileInput.current?.click()}>
+            <h1 className="flex-1 text-base font-semibold tracking-tight text-ink">{t("contacts.title")}</h1>
+            <Button size="sm" className="rounded-full" onClick={() => setSelected("new")}>
+              <Plus className="size-3.5" aria-hidden="true" />
+              {t("contacts.new")}
+            </Button>
+          </div>
+          {(books.data?.length ?? 0) > 1 && (
+            <Select className="h-9 w-full" aria-label={t("contacts.addressBook")} value={book?.id} onChange={(e) => setBookId(e.target.value)}>
+              {books.data!.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </Select>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-text2">{t("contacts.count", { count: contacts.data?.length ?? 0 })}</span>
+            <Button variant="ghost" size="sm" onClick={() => fileInput.current?.click()}>
+              <Upload className="size-3.5" aria-hidden="true" />
               {t("contacts.import")}
             </Button>
-            <span className="text-xs text-text2">{t("contacts.count", { count: contacts.data?.length ?? 0 })}</span>
           </div>
           <input
             ref={fileInput}
@@ -128,23 +143,23 @@ export function ContactsPage() {
           <Alert tone="success">{notice}</Alert>
           <Alert>{error}</Alert>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
           {contacts.isPending && book ? (
             <Loading />
           ) : list.length === 0 ? (
             <Empty>{q ? t("contacts.noMatches") : t("contacts.empty")}</Empty>
           ) : (
-            <ul aria-label={t("contacts.list")}>
+            <ul aria-label={t("contacts.list")} className="flex flex-col gap-0.5">
               {list.map((c) => (
                 <li key={c.name}>
                   <button
                     type="button"
                     onClick={() => setSelected(c.name)}
-                    className={cx("flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-sail-tint", selected === c.name && "bg-sail-tint")}
+                    className={cx("flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-surface-subtle", selected === c.name && "bg-sail-tint")}
                   >
-                    <Avatar name={c.full_name} email={c.emails[0]?.value ?? c.full_name} size={32} />
+                    <Avatar name={c.full_name} email={c.emails[0]?.value ?? c.full_name} size={34} />
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">{c.full_name || c.org}</span>
+                      <span className="block truncate text-sm font-medium text-ink">{c.full_name || c.org}</span>
                       <span className="block truncate text-xs text-text2">{c.emails[0]?.value ?? c.org}</span>
                     </span>
                   </button>
@@ -154,7 +169,7 @@ export function ContactsPage() {
           )}
         </div>
       </aside>
-      <main className="min-w-0 flex-1 overflow-y-auto bg-white dark:bg-ground">
+      <main className="min-w-0 flex-1 overflow-y-auto overscroll-contain bg-surface">
         {book && selected === "new" && (
           <ContactForm key="new" bookId={book.id} onSaved={(c) => {
             reload();
@@ -167,6 +182,7 @@ export function ContactsPage() {
         }} />}
         {!selected && <Empty>{t("contacts.pick")}</Empty>}
       </main>
+      </div>
     </div>
   );
 }
@@ -185,11 +201,11 @@ function ListEditor({ label, items, onChange, type, kinds }: { label: string; it
             onChange={(e) => onChange(items.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
             className={cx(inputClass, "h-10 flex-1")}
           />
-          <select
+          <Select
             value={it.type ?? ""}
             aria-label={t("contacts.kind")}
             onChange={(e) => onChange(items.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)))}
-            className="h-10 rounded-field border border-slate-300 bg-white px-2 text-sm"
+            className="h-10 shrink-0 px-3 text-sm"
           >
             <option value="">{t("contacts.kinds.other")}</option>
             {kinds.map((k) => (
@@ -198,7 +214,7 @@ function ListEditor({ label, items, onChange, type, kinds }: { label: string; it
               </option>
             ))}
             {it.type && !kinds.includes(it.type) && <option value={it.type}>{it.type}</option>}
-          </select>
+          </Select>
           <Button variant="ghost" size="sm" aria-label={t("common.remove")} onClick={() => onChange(items.filter((_, j) => j !== i))}>
             ×
           </Button>

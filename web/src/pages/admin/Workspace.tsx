@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Building2, Calendar, Download, HardDrive, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -42,42 +43,51 @@ export function Workspace() {
           <Alert>{t("workspace.readOnlyOn", { date: date(w.read_only_at) })}</Alert>
         </div>
       )}
-      <Card className="mb-6">
-        <dl className="grid gap-x-8 gap-y-4 px-5 py-4 sm:grid-cols-2">
-          <div>
-            <dt className="text-[13px] text-text2">{t("workspace.name")}</dt>
-            <dd className="text-[15px] font-semibold">{w.name}</dd>
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="p-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-text2">
+            <Building2 className="size-3.5" aria-hidden="true" />
+            {t("workspace.name")}
           </div>
-          {w.hosted && (
-            <>
-              <div>
-                <dt className="text-[13px] text-text2">{t("workspace.plan")}</dt>
-                <dd className="text-[15px] font-semibold">{w.plan}</dd>
-              </div>
-              <div>
-                <dt className="text-[13px] text-text2">{t("workspace.billingTitle")}</dt>
-                <dd className="text-[15px] font-semibold">
-                  {t(billingText[w.billing_status])}
-                  {w.billing_status === "trialing" && w.trial_ends_at && ` · ${t("workspace.trialEnds", { date: date(w.trial_ends_at) })}`}
-                </dd>
-              </div>
-            </>
-          )}
-          <div>
-            <dt className="text-[13px] text-text2">{t("workspace.users")}</dt>
-            <dd className="text-[15px] font-semibold">{users}</dd>
+          <p className="mt-2 truncate text-base font-semibold text-ink">{w.name}</p>
+          {w.hosted && <p className="mt-0.5 text-xs text-text2">{w.plan}</p>}
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-text2">
+            <Users className="size-3.5" aria-hidden="true" />
+            {t("workspace.users")}
           </div>
-          <div>
-            <dt className="text-[13px] text-text2">{t("workspace.storage")}</dt>
-            <dd className="text-[15px] font-semibold">{storage}</dd>
+          <p className="mt-2 text-base font-semibold text-ink">{users}</p>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-text2">
+            <HardDrive className="size-3.5" aria-hidden="true" />
+            {t("workspace.storage")}
           </div>
-          <div>
-            <dt className="text-[13px] text-text2">{t("workspace.created")}</dt>
-            <dd className="text-[15px] font-semibold">{date(w.created_at)}</dd>
+          <p className="mt-2 text-base font-semibold text-ink">{storage}</p>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-text2">
+            <Calendar className="size-3.5" aria-hidden="true" />
+            {w.hosted ? t("workspace.billingTitle") : t("workspace.created")}
           </div>
-        </dl>
-        {w.billing && <BillingButton status={w.billing_status} />}
-      </Card>
+          <p className="mt-2 text-base font-semibold text-ink">
+            {w.hosted ? (
+              <>
+                {t(billingText[w.billing_status])}
+                {w.billing_status === "trialing" && w.trial_ends_at && ` · ${t("workspace.trialEnds", { date: date(w.trial_ends_at) })}`}
+              </>
+            ) : (
+              date(w.created_at)
+            )}
+          </p>
+        </Card>
+      </div>
+      {w.billing && (
+        <Card className="mb-6 rounded-3xl">
+          <BillingButton status={w.billing_status} />
+        </Card>
+      )}
       <Exports />
       {w.can_delete && <DeleteWorkspace name={w.name} />}
     </>
@@ -107,32 +117,33 @@ function Exports() {
   const busy = list.data?.some((x) => x.status === "queued" || x.status === "running");
 
   return (
-    <Card className="mb-6">
-      <div className="flex flex-wrap items-start gap-4 px-5 py-4">
+    <Card className="mb-6 overflow-hidden rounded-3xl">
+      <div className="flex flex-wrap items-start gap-4 px-6 py-5">
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-semibold">{t("workspace.export.title")}</h2>
-          <p className="mt-1 text-[13px] text-text2">{t("workspace.export.hint")}</p>
+          <h2 className="text-base font-semibold text-ink">{t("workspace.export.title")}</h2>
+          <p className="mt-1 text-xs text-text2">{t("workspace.export.hint")}</p>
         </div>
         <Button variant="secondary" onClick={() => start.mutate()} busy={start.isPending} disabled={busy}>
+          <Download className="size-4" aria-hidden="true" />
           {t("workspace.export.start")}
         </Button>
       </div>
       {start.isError && (
-        <div className="px-5 pb-4">
+        <div className="px-6 pb-4">
           <Alert>{errorText(t, start.error)}</Alert>
         </div>
       )}
       {list.data && list.data.length > 0 && (
-        <ul className="border-t border-slate-200">
+        <ul className="divide-y divide-line-subtle border-t border-line-subtle">
           {list.data.map((x) => (
-            <li key={x.id} data-testid="export-row" className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3 text-sm last:border-b-0">
-              <span className="min-w-0 flex-1">
+            <li key={x.id} data-testid="export-row" className="flex flex-wrap items-center gap-3 px-6 py-3 text-sm">
+              <span className="min-w-0 flex-1 text-xs text-ink">
                 {date(x.created_at)} · {t(exportStatus[x.status])}
                 {x.status === "done" && ` · ${formatSize(x.size, i18n.language)}`}
                 {x.status === "done" && x.expires_at && ` · ${t("workspace.export.until", { date: date(x.expires_at) })}`}
               </span>
               {x.status === "done" && (
-                <a className="font-semibold text-sail-deep hover:underline" href={`/api/v1/admin/exports/${x.id}/download`} download>
+                <a className="text-xs font-semibold text-sail-deep hover:underline" href={`/api/v1/admin/exports/${x.id}/download`} download>
                   {t("workspace.export.download")}
                 </a>
               )}
@@ -159,11 +170,11 @@ function DeleteWorkspace({ name }: { name: string }) {
   };
 
   return (
-    <Card className="mb-6 border-red-200">
-      <div className="flex flex-wrap items-start gap-4 px-5 py-4">
+    <Card className="mb-6 rounded-3xl ring-red-200 dark:ring-red-500/30">
+      <div className="flex flex-wrap items-start gap-4 px-6 py-5">
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-semibold text-red-900">{t("workspace.delete.title")}</h2>
-          <p className="mt-1 text-[13px] text-text2">{t("workspace.delete.hint")}</p>
+          <h2 className="text-base font-semibold text-danger">{t("workspace.delete.title")}</h2>
+          <p className="mt-1 text-xs text-text2">{t("workspace.delete.hint")}</p>
         </div>
         <Button variant="danger" onClick={() => setOpen(true)}>
           {t("workspace.delete.button")}
@@ -200,7 +211,7 @@ function BillingButton({ status }: { status: WorkspaceInfo["billing_status"] }) 
     onSuccess: (link) => window.location.assign(link.url),
   });
   return (
-    <div className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-4">
+    <div className="flex flex-wrap items-center gap-3 px-6 py-4">
       <Button variant={subscribed ? "secondary" : "primary"} busy={open.isPending} onClick={() => open.mutate()}>
         {t(subscribed ? "workspace.manageSubscription" : "workspace.upgrade")}
       </Button>

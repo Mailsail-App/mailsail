@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronRight, Globe, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
@@ -33,8 +34,17 @@ export function Domains() {
 
   return (
     <>
-      <PageHeader title={t("domains.title")} description={t("domains.description")} action={<Button onClick={() => setAdding(true)}>{t("domains.add")}</Button>} />
-      <Card>
+      <PageHeader
+        title={t("domains.title")}
+        description={t("domains.description")}
+        action={
+          <Button onClick={() => setAdding(true)}>
+            <Plus className="size-4" aria-hidden="true" />
+            {t("domains.add")}
+          </Button>
+        }
+      />
+      <Card className="overflow-hidden rounded-3xl">
         {domains.isPending ? (
           <Loading />
         ) : domains.isError ? (
@@ -42,14 +52,20 @@ export function Domains() {
         ) : domains.data.length === 0 ? (
           <Empty>{t("domains.empty")}</Empty>
         ) : (
-          <ul>
+          <ul className="divide-y divide-line-subtle">
             {domains.data.map((d) => (
-              <li key={d.id} className="border-b border-line last:border-0">
-                <Link to={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 hover:bg-sail-tint focus-visible:outline-3 focus-visible:-outline-offset-2 focus-visible:outline-blue-300">
-                  <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{d.name}</span>
-                  {attention(d) > 0 && <span className="text-[13px] text-text2">{t("domains.attention", { count: attention(d) })}</span>}
+              <li key={d.id}>
+                <Link to={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sail">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-text2">
+                    <Globe className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold text-ink">{d.name}</span>
+                    {attention(d) > 0 && <span className="mt-0.5 block text-xs text-text2">{t("domains.attention", { count: attention(d) })}</span>}
+                  </span>
                   <Chip tone={domainTone[d.status]}>{t(`domains.statuses.${d.status}`)}</Chip>
-                  <span className="w-full text-[13px] text-text2 sm:w-44 sm:text-right">{t("domains.checkedAt", { when: date(d.last_checked_at) })}</span>
+                  <span className="w-full whitespace-nowrap text-xs text-text2 sm:w-auto sm:text-right">{t("domains.checkedAt", { when: date(d.last_checked_at) })}</span>
+                  <ChevronRight className="hidden size-4 shrink-0 text-text2/60 sm:block" aria-hidden="true" />
                 </Link>
               </li>
             ))}
