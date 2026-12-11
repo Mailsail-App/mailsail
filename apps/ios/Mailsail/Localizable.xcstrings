@@ -1,8 +1,22 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {
-
+    "" : {},
+    "%@ — this signs %@ out of this device." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — this signs %@ out of this device."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — 这会让 %2$@ 在此设备上退出登录。"
+          }
+        }
+      }
     },
     "(no sender)" : {
       "extractionState" : "stale",
@@ -34,22 +48,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "（无主题）"
-          }
-        }
-      }
-    },
-    "%@ — this signs %@ out of this device." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ — this signs %@ out of this device."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ — 这会让 %2$@ 在此设备上退出登录。"
           }
         }
       }
@@ -138,6 +136,22 @@
         }
       }
     },
+    "Change" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改"
+          }
+        }
+      }
+    },
     "Choose a mailbox" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -168,6 +182,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "身份验证器中的验证码"
+          }
+        }
+      }
+    },
+    "Compose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compose"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写邮件"
+          }
+        }
+      }
+    },
+    "Compose email" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compose email"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撰写邮件"
           }
         }
       }
@@ -218,6 +264,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法登录"
+          }
+        }
+      }
+    },
+    "Date" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期"
           }
         }
       }
@@ -358,6 +420,22 @@
         }
       }
     },
+    "From" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发件人"
+          }
+        }
+      }
+    },
     "Getting your mail…" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -473,23 +551,6 @@
         }
       }
     },
-    "mail.example.com" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mail.example.com"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mail.example.com"
-          }
-        }
-      }
-    },
     "Mailboxes" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -590,6 +651,22 @@
         }
       }
     },
+    "No matches" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matches"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有匹配的邮件"
+          }
+        }
+      }
+    },
     "No message selected" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -603,6 +680,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未选择邮件"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好"
           }
         }
       }
@@ -637,23 +731,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "离线。正在显示本设备上保存的邮件。"
-          }
-        }
-      }
-    },
-    "OK" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OK"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "好"
           }
         }
       }
@@ -756,6 +833,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "扫描网页版中的二维码"
+          }
+        }
+      }
+    },
+    "Search in mail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search in mail"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在邮件中搜索"
           }
         }
       }
@@ -1241,6 +1334,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的邮件，在你自己的服务器上。"
+          }
+        }
+      }
+    },
+    "mail.example.com" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mail.example.com"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mail.example.com"
+          }
+        }
+      }
+    },
+    "to me" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "to me"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发给我"
           }
         }
       }

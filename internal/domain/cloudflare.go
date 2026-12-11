@@ -108,6 +108,9 @@ type cfState struct {
 	Verifier string    `json:"v"`
 	Return   string    `json:"r"`
 	Expires  int64     `json:"e"`
+	// Replace removes records of the same kind with other values, such as
+	// another provider's MX, so that Mailsail's take their place.
+	Replace bool `json:"x,omitempty"`
 }
 
 const cfStatePurpose = "cloudflare-oauth-state"
@@ -117,7 +120,9 @@ var ErrCloudflareOff = apperr.New(http.StatusNotFound, "cloudflare_not_configure
 
 // CloudflareStart returns the address that asks the admin to let Mailsail
 // edit DNS on Cloudflare; returnTo is the page to come back to afterwards.
-func (s *Service) CloudflareStart(ctx context.Context, id *auth.Identity, domainID uuid.UUID, returnTo string) (string, error) {
+// With replace, records of the same kind with other values are removed for
+// Mailsail's, which moves the domain's mail to Mailsail.
+func (s *Service) CloudflareStart(ctx context.Context, id *auth.Identity, domainID uuid.UUID, returnTo string, replace bool) (string, error) {
 	// Another workspace's domain is not found, whatever is configured.
 	if _, err := s.Get(ctx, id, domainID); err != nil {
 		return "", err
@@ -131,7 +136,7 @@ func (s *Service) CloudflareStart(ctx context.Context, id *auth.Identity, domain
 	}
 	verifier := base64.RawURLEncoding.EncodeToString(b)
 	raw, _ := json.Marshal(cfState{Tenant: id.TenantID, User: id.UserID, Domain: domainID, Verifier: verifier,
-		Return: returnTo, Expires: time.Now().Add(15 * time.Minute).Unix()})
+		Return: returnTo, Expires: time.Now().Add(15 * time.Minute).Unix(), Replace: replace})
 	sealed, err := s.box.Seal(raw, cfStatePurpose)
 	if err != nil {
 		return "", err
@@ -157,7 +162,8 @@ type SetupItem struct {
 	Host    string `json:"host"`
 	Content string `json:"content"`
 	// Outcome is added, present (already right), kept (another value is
-	// there and was left alone) or failed.
+	// there and was left alone), replaced (another value was removed for
+	// it) or failed.
 	Outcome  string `json:"outcome"`
 	Existing string `json:"existing,omitempty"`
 	Error    string `json:"error,omitempty"`
@@ -237,12 +243,12 @@ func (s *Service) CloudflareFinish(ctx context.Context, state, code string, m au
 		return out, err
 	}
 	for _, want := range wantedRecords(v) {
-		out.Items = append(out.Items, s.cfEnsure(ctx, token, zone, want))
+		out.Items = append(out.Items, s.cfEnsure(ctx, token, zone, want, st.Replace))
 	}
 
 	if err := s.store.Tenant(ctx, st.Tenant, func(q *dbgen.Queries) error {
 		return audit.Record(ctx, q, audit.Entry{TenantID: st.Tenant, ActorID: &u.ID, Action: auditDNSSetup, Target: v.Name, IP: m.IP,
-			Detail: map[string]any{"host": DNSHostCloudflare, "added": out.Count("added"), "kept": out.Count("kept"), "failed": out.Count("failed")}})
+			Detail: map[string]any{"host": DNSHostCloudflare, "added": out.Count("added"), "kept": out.Count("kept"), "replaced": out.Count("replaced"), "failed": out.Count("failed")}})
 	}); err != nil {
 		s.logger.WarnContext(ctx, "domain: audit dns setup", "error", err)
 	}
@@ -434,8 +440,9 @@ func family(txt string) string {
 }
 
 // cfEnsure adds want unless it, or another record of its kind, is there.
-// Nothing is changed or removed.
-func (s *Service) cfEnsure(ctx context.Context, token, zone string, want cfRecord) SetupItem {
+// Records of its kind with other values are removed first with replace,
+// and otherwise left alone; nothing else is changed.
+func (s *Service) cfEnsure(ctx context.Context, token, zone string, want cfRecord, replace bool) SetupItem {
 	it := SetupItem{Type: want.Type, Host: want.Name, Content: want.Content}
 	if want.Priority != nil && want.Type == "MX" {
 		it.Content = fmt.Sprintf("%d %s", *want.Priority, want.Content)
@@ -452,16 +459,25 @@ func (s *Service) cfEnsure(ctx context.Context, token, zone string, want cfRecor
 			return it
 		}
 	}
+	var conflicts []cfRecord
 	for _, e := range existing {
-		conflict := false
 		switch want.Type {
 		case "MX", "CNAME":
-			conflict = true
+			conflicts = append(conflicts, e)
 		case "TXT":
-			conflict = family(want.Content) != "" && family(e.Content) == family(want.Content)
+			if family(want.Content) != "" && family(e.Content) == family(want.Content) {
+				conflicts = append(conflicts, e)
+			}
 		}
-		if conflict {
-			it.Outcome, it.Existing = "kept", unquote(e.Content)
+	}
+	if len(conflicts) > 0 {
+		var old []string
+		for _, e := range conflicts {
+			old = append(old, unquote(e.Content))
+		}
+		it.Existing = strings.Join(old, ", ")
+		if !replace {
+			it.Outcome = "kept"
 			return it
 		}
 	}
@@ -475,6 +491,14 @@ func (s *Service) cfEnsure(ctx context.Context, token, zone string, want cfRecor
 		return it
 	}
 	it.Outcome = "added"
+	// The old ones go once the new one is in, so mail always has a route.
+	for _, e := range conflicts {
+		if err := s.cfDo(ctx, token, http.MethodDelete, "/zones/"+url.PathEscape(zone)+"/dns_records/"+url.PathEscape(e.ID), nil, nil); err != nil {
+			it.Outcome, it.Error = "failed", errText(err)
+			return it
+		}
+		it.Outcome = "replaced"
+	}
 	return it
 }
 

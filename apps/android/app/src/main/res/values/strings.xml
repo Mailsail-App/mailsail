@@ -72,4 +72,12 @@
     <string name="delete_explain">This deletes your Mailsail account and your personal mailboxes with all their mail. Shared mailboxes stay for the people who share them. It cannot be undone.</string>
     <string name="delete_owner">If you are the workspace\'s only owner, make someone else an owner first, or delete the workspace on the web.</string>
     <string name="channel_mail">New mail</string>
+    <string name="search_in_mail">Search in mail</string>
+    <string name="compose">Compose</string>
+    <string name="compose_hint">Compose email</string>
+    <string name="from">From</string>
+    <string name="to_me">to me</string>
+    <string name="date">Date</string>
+    <string name="no_matches">No matches</string>
+    <string name="open_drawer">Open navigation drawer</string>
 </resources>

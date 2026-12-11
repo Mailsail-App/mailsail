@@ -1,9 +1,14 @@
 package app.mailsail.android.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -11,13 +16,16 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,10 +33,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import app.mailsail.android.MainActivity
@@ -45,32 +57,108 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
     val lock = activity.mailsail.lock
     val lockOn by lock.enabled.collectAsState()
     var confirmSignOut by remember { mutableStateOf(false) }
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.settings)) }, navigationIcon = { BackButton(nav) }) }) { pad ->
-        Column(Modifier.padding(pad).verticalScroll(rememberScrollState())) {
-            SectionTitle(R.string.account)
-            ListItem(headlineContent = { Text(account.user.email) }, supportingContent = { Text(account.user.displayName ?: "") })
-            ListItem(headlineContent = { Text(stringResource(R.string.server)) }, supportingContent = { Text(account.server.host) })
-            HorizontalDivider()
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.lock_title)) },
-                supportingContent = { Text(stringResource(R.string.lock_hint)) },
-                trailingContent = {
-                    Switch(lockOn, { lock.setEnabled(it) }, Modifier.testTag("lockToggle"), enabled = lockOn || activity.canLock)
-                },
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.settings), fontWeight = FontWeight.SemiBold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                navigationIcon = { BackButton(nav) },
             )
-            Text(
-                stringResource(R.string.offline_hint),
-                Modifier.padding(16.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            HorizontalDivider()
-            TextButton({ confirmSignOut = true }, Modifier.padding(horizontal = 8.dp).testTag("signOut")) { Text(stringResource(R.string.sign_out_device)) }
-            TextButton(
-                { nav.navigate("delete") },
-                Modifier.padding(horizontal = 8.dp).testTag("deleteAccount"),
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(stringResource(R.string.delete_account)) }
+        },
+    ) { pad ->
+        Column(
+            modifier = Modifier
+                .padding(pad)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    GmailAvatar(
+                        name = account.user.displayName ?: account.user.email,
+                        email = account.user.email,
+                        size = 50.dp,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            account.user.displayName?.takeIf { it.isNotBlank() } ?: account.user.email,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            account.user.email,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            account.server.host,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column {
+                    ListItem(
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        headlineContent = { Text(stringResource(R.string.lock_title), fontWeight = FontWeight.Medium) },
+                        supportingContent = { Text(stringResource(R.string.lock_hint)) },
+                        trailingContent = {
+                            Switch(lockOn, { lock.setEnabled(it) }, Modifier.testTag("lockToggle"), enabled = lockOn || activity.canLock)
+                        },
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text(
+                        stringResource(R.string.offline_hint),
+                        Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    TextButton(
+                        { confirmSignOut = true },
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("signOut"),
+                    ) {
+                        Text(stringResource(R.string.sign_out_device), Modifier.fillMaxWidth())
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    TextButton(
+                        { nav.navigate("delete") },
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("deleteAccount"),
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) {
+                        Text(stringResource(R.string.delete_account), Modifier.fillMaxWidth())
+                    }
+                }
+            }
         }
     }
     if (confirmSignOut) {
@@ -88,11 +176,6 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
     }
 }
 
-@Composable
-private fun SectionTitle(res: Int) {
-    Text(stringResource(res), Modifier.padding(start = 16.dp, top = 16.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-}
-
 /** The store-required in-app account deletion: asks for the password, then confirms. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,16 +185,27 @@ fun DeleteAccountScreen(model: AccountModel, nav: NavHostController) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.delete_account)) }, navigationIcon = { BackButton(nav) }) }) { pad ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.delete_account), fontWeight = FontWeight.SemiBold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                navigationIcon = { BackButton(nav) },
+            )
+        },
+    ) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState())) {
             Text(stringResource(R.string.delete_explain))
             Text(stringResource(R.string.delete_owner), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(
                 password, { password = it }, Modifier.fillMaxWidth().padding(top = 16.dp).testTag("deletePassword"),
+                shape = RoundedCornerShape(14.dp),
                 label = { Text(stringResource(R.string.password)) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
             )
             Button(
-                { confirm = true }, Modifier.fillMaxWidth().padding(top = 16.dp).testTag("deleteButton"),
+                { confirm = true }, Modifier.fillMaxWidth().padding(top = 16.dp).height(48.dp).testTag("deleteButton"),
+                shape = CircleShape,
                 enabled = password.isNotEmpty() && !busy,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
             ) { Text(stringResource(R.string.delete_account)) }

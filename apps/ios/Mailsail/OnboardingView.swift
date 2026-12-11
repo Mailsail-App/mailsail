@@ -20,107 +20,154 @@ struct OnboardingView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
+            ScrollView {
+                VStack(spacing: 24) {
                     VStack(spacing: 12) {
                         Image(systemName: "sailboat.fill")
-                            .font(.system(size: 44))
-                            .foregroundStyle(.tint)
+                            .font(.system(size: 36, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 72, height: 72)
+                            .background(GmailPalette.sailBlue.gradient, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .shadow(color: GmailPalette.sailBlue.opacity(0.28), radius: 14, y: 6)
                             .accessibilityHidden(true)
                         Text("Mailsail")
                             .font(.largeTitle.bold())
                         Text("Your mail, on your own server.")
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-                }
-                if let reason = model.signedOutReason {
-                    Section {
-                        Label(reason.message, systemImage: "info.circle")
-                    }
-                }
-                if let server {
-                    Section {
-                        LabeledContent("Server", value: server.host() ?? server.absoluteString)
-                        TextField("Email", text: $email)
-                            .textContentType(.username)
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .accessibilityIdentifier("email")
-                        SecureField("Password", text: $password)
-                            .textContentType(.password)
-                            .accessibilityIdentifier("password")
-                        if needsCode {
-                            TextField("Code from your authenticator app", text: $code)
-                                .textContentType(.oneTimeCode)
-                                .keyboardType(.numberPad)
-                                .accessibilityIdentifier("totp")
+                    .padding(.top, 28)
+
+                    if let reason = model.signedOutReason {
+                        HStack(spacing: 10) {
+                            Image(systemName: "info.circle.fill").foregroundStyle(GmailPalette.sailBlue)
+                            Text(reason.message).font(.footnote).foregroundStyle(.primary)
+                            Spacer()
                         }
-                    } header: {
-                        Text(serverName)
+                        .padding(14)
+                        .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
-                    Section {
-                        Button {
-                            Task { await signIn(server) }
-                        } label: {
+
+                    VStack(spacing: 16) {
+                        if let server {
                             HStack {
-                                Text("Sign in")
-                                if busy { Spacer(); ProgressView() }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(serverName.isEmpty ? (server.host() ?? "") : serverName)
+                                        .font(.headline)
+                                    Text(server.host() ?? server.absoluteString)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("Change") {
+                                    self.server = nil
+                                    self.needsCode = false
+                                    self.error = nil
+                                }
+                                .font(.footnote.weight(.semibold))
                             }
-                        }
-                        .disabled(busy || email.isEmpty || password.isEmpty)
-                        .accessibilityIdentifier("signIn")
-                        Button("Use another server", role: .cancel) {
-                            self.server = nil
-                            error = nil
-                        }
-                    }
-                } else {
-                    Section {
-                        TextField("mail.example.com", text: $address)
-                            .keyboardType(.URL)
-                            .textContentType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .onSubmit { Task { await connect() } }
-                            .accessibilityIdentifier("server")
-                    } header: {
-                        Text("Server address")
-                    } footer: {
-                        Text("The address you open Mailsail at in a browser.")
-                    }
-                    Section {
-                        Button {
-                            Task { await connect() }
-                        } label: {
-                            HStack {
-                                Text("Continue")
-                                if busy { Spacer(); ProgressView() }
+                            .padding(.bottom, 4)
+
+                            fieldBox(title: "Email") {
+                                TextField("name@company.com", text: $email)
+                                    .textContentType(.username)
+                                    .keyboardType(.emailAddress)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .accessibilityIdentifier("email")
                             }
-                        }
-                        .disabled(busy || address.isEmpty)
-                        .accessibilityIdentifier("continue")
-                        if DataScannerViewController.isSupported {
+
+                            fieldBox(title: "Password") {
+                                SecureField("Password", text: $password)
+                                    .textContentType(.password)
+                                    .accessibilityIdentifier("password")
+                            }
+
+                            if needsCode {
+                                fieldBox(title: "Two-step code") {
+                                    TextField("Code from your authenticator app", text: $code)
+                                        .textContentType(.oneTimeCode)
+                                        .keyboardType(.numberPad)
+                                        .accessibilityIdentifier("totp")
+                                }
+                            }
+
                             Button {
-                                scanning = true
+                                Task { await signIn(server) }
                             } label: {
-                                Label("Scan the code from the web app", systemImage: "qrcode.viewfinder")
+                                HStack(spacing: 8) {
+                                    if busy { ProgressView().tint(.white) }
+                                    Text("Sign in").font(.subheadline.weight(.semibold))
+                                }
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 48)
                             }
+                            .buttonStyle(.borderedProminent)
+                            .tint(GmailPalette.sailBlue)
+                            .clipShape(Capsule())
+                            .disabled(busy || email.isEmpty || password.isEmpty)
+                            .accessibilityIdentifier("signIn")
+                        } else {
+                            fieldBox(title: "Server address", hint: "The address you open Mailsail at in a browser.") {
+                                TextField("mail.example.com", text: $address)
+                                    .keyboardType(.URL)
+                                    .textContentType(.URL)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .onSubmit { Task { await connect() } }
+                                    .accessibilityIdentifier("server")
+                            }
+
+                            Button {
+                                Task { await connect() }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    if busy { ProgressView().tint(.white) }
+                                    Text("Continue").font(.subheadline.weight(.semibold))
+                                }
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 48)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(GmailPalette.sailBlue)
+                            .clipShape(Capsule())
+                            .disabled(busy || address.isEmpty)
+                            .accessibilityIdentifier("continue")
+
+                            if DataScannerViewController.isSupported {
+                                Button {
+                                    scanning = true
+                                } label: {
+                                    Label("Scan the code from the web app", systemImage: "qrcode.viewfinder")
+                                        .font(.subheadline.weight(.medium))
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 46)
+                                }
+                                .buttonStyle(.bordered)
+                                .clipShape(Capsule())
+                            }
+
+                            Text("In Mailsail on the web, open Security → Phones and computers → Sign in an app.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
                         }
-                    } footer: {
-                        Text("In Mailsail on the web, open Security → Phones and computers → Sign in an app.")
+
+                        if let error {
+                            Text(error)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                                .multilineTextAlignment(.center)
+                                .accessibilityIdentifier("error")
+                        }
                     }
+                    .padding(20)
+                    .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 }
-                if let error {
-                    Section {
-                        Text(error)
-                            .foregroundStyle(.red)
-                            .accessibilityIdentifier("error")
-                    }
-                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 32)
             }
+            .background(GmailPalette.canvas.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $scanning) {
                 QRScanner { url in
@@ -128,6 +175,22 @@ struct OnboardingView: View {
                     if let link = PairingLink(url) { delegate.pendingPairing = link }
                 }
                 .ignoresSafeArea()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func fieldBox<Content: View>(title: LocalizedStringKey, hint: LocalizedStringKey? = nil, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            content()
+                .font(.body)
+                .padding(.horizontal, 14)
+                .frame(height: 46)
+                .background(GmailPalette.canvas, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.secondary.opacity(0.22), lineWidth: 1))
+            if let hint {
+                Text(hint).font(.caption2).foregroundStyle(.secondary)
             }
         }
     }

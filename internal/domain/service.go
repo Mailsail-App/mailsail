@@ -363,11 +363,12 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 	// DNS lookups and relay calls happen outside any transaction.
 	lookupCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
+	r := s.checkResolver(lookupCtx, d.Name)
 	records := ExpectedRecords(d.Name, s.mailHost, d.DkimSelector, d.DkimPublicKey, snd)
 	results := make([]Result, len(records))
 	requiredPass, lookupError := true, false
 	for i, rec := range records {
-		results[i] = CheckRecord(lookupCtx, s.resolver, rec, s.mailHost)
+		results[i] = CheckRecord(lookupCtx, r, rec, s.mailHost)
 		if rec.Required {
 			requiredPass = requiredPass && results[i].Status == StatusPass
 			lookupError = lookupError || results[i].Status == StatusError

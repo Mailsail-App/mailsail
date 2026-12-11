@@ -208,7 +208,14 @@
         "cloudflare_no_zone": "This domain isn't in a Cloudflare account you allowed. Choose the account that holds it.",
         "cloudflare_forbidden": "Cloudflare did not allow editing this domain's DNS. Allow DNS editing for it.",
         "cloudflare_error": "Cloudflare could not be reached or refused the request. Try again, or add the records by hand."
-      }
+      },
+      "replaceButton": "Replace with Mailsail's records",
+      "replaceTitle": "Replace the existing records?",
+      "replaceBody": "{{name}} already has these records from another mail service. Mailsail will delete them on Cloudflare and add its own:",
+      "replaceWarning": "Mail for {{name}} will then arrive in Mailsail instead of the other service. Only do this if you are moving this domain's mail to Mailsail.",
+      "replaceConfirm": "Replace on Cloudflare",
+      "replaced_one": "{{count}} existing record was replaced with Mailsail's.",
+      "replaced_other": "{{count}} existing records were replaced with Mailsail's."
     }
   },
   "mailboxes": {

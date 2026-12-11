@@ -8,6 +8,12 @@ import (
 	"github.com/mailsail-app/mailsail/internal/apperr"
 )
 
+type cloudflareStartRequest struct {
+	// Replace removes records of the same kind with other values, moving
+	// the domain's mail to Mailsail.
+	Replace bool `json:"replace,omitempty"`
+}
+
 type cloudflareStart struct {
 	// URL is where to send the admin's browser.
 	URL string `json:"url"`
@@ -25,7 +31,8 @@ func (a *app) pageURL(r *http.Request, path string) string {
 
 // cloudflareCallback is where Cloudflare sends the admin back. It adds the
 // records and returns to the domain's page with what happened in the query:
-// cloudflare=done&added=N&present=N&kept=N&failed=N, or cloudflare_error=code.
+// cloudflare=done&added=N&present=N&kept=N&replaced=N&failed=N, or
+// cloudflare_error=code.
 func (a *app) cloudflareCallback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	code := q.Get("code")
@@ -47,7 +54,7 @@ func (a *app) cloudflareCallback(w http.ResponseWriter, r *http.Request) {
 		v.Set("cloudflare_error", c)
 	} else {
 		v.Set("cloudflare", "done")
-		for _, k := range []string{"added", "present", "kept", "failed"} {
+		for _, k := range []string{"added", "present", "kept", "replaced", "failed"} {
 			v.Set(k, strconv.Itoa(res.Count(k)))
 		}
 	}

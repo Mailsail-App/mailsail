@@ -207,7 +207,14 @@
         "cloudflare_no_zone": "授权的 Cloudflare 账号里没有这个域名,请选择包含它的账号。",
         "cloudflare_forbidden": "Cloudflare 不允许修改该域名的 DNS,请授权 DNS 编辑权限。",
         "cloudflare_error": "无法连接 Cloudflare 或请求被拒绝。请重试,或在下方手动添加记录。"
-      }
+      },
+      "replaceButton": "替换为 Mailsail 的记录",
+      "replaceTitle": "替换现有记录？",
+      "replaceBody": "{{name}} 已有以下来自其他邮件服务的记录。Mailsail 会在 Cloudflare 上删除它们，并添加自己的记录：",
+      "replaceWarning": "替换后，{{name}} 的邮件将改为收到 Mailsail，不再进入原来的服务。只有在把这个域名的邮件迁到 Mailsail 时才这样做。",
+      "replaceConfirm": "在 Cloudflare 上替换",
+      "replaced_one": "已将 {{count}} 条现有记录替换为 Mailsail 的记录。",
+      "replaced_other": "已将 {{count}} 条现有记录替换为 Mailsail 的记录。"
     }
   },
   "mailboxes": {
