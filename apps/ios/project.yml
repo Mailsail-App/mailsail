@@ -13,7 +13,12 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
-    SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) SQLITE_HAS_CODEC"
+  # Listed per configuration: a base value would replace Debug's DEBUG.
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG SQLITE_HAS_CODEC"
+    Release:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: SQLITE_HAS_CODEC
 packages:
   MailsailKit:
     path: ../MailsailKit
@@ -24,6 +29,7 @@ targets:
     sources:
       - path: Mailsail
         excludes: [strings.json]
+      - path: ../AppleShared
     dependencies:
       - package: MailsailKit
       - target: NotificationService

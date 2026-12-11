@@ -32,7 +32,9 @@ xcuserdata/
 DerivedData/
 *.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 /apps/ios/build/
+/apps/macos/build/
 .gradle/
 /apps/android/**/build/
 local.properties
 /apps/ios/Mailsail.xcodeproj/
+/apps/macos/Mailsail.xcodeproj/

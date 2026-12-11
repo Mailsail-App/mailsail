@@ -439,11 +439,12 @@
         "macos": "Mac"
       },
       "pairTitle": "Sign in an app",
-      "pairBody": "Open the Mailsail app and choose Scan QR code, then point the camera at this code. It works once, for five minutes. You can also sign in with your email and password.",
+      "pairBody": "Open the Mailsail app and choose Scan QR code, then point the camera at this code. On a Mac with the app, choose Open in the Mac app. It works once, for five minutes. You can also sign in with your email and password.",
       "qr": "QR code that signs an app in",
       "expired": "This code has expired.",
       "expiresIn": "Expires in {{time}}",
-      "newCode": "New code"
+      "newCode": "New code",
+      "openOnMac": "Open in the Mac app"
     }
   },
   "errors": {

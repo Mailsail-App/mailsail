@@ -118,12 +118,6 @@ struct MailboxList: View {
     @Environment(AccountModel.self) var model
     @State var groups: [MailboxGroup] = []
 
-    struct MailboxGroup: Sendable, Equatable {
-        var accountId: String
-        var name: String
-        var mailboxes: [Mailbox]
-    }
-
     var body: some View {
         List(selection: $selection) {
             ForEach(groups, id: \.accountId) { group in
@@ -140,14 +134,9 @@ struct MailboxList: View {
             if groups.isEmpty && model.syncing { ProgressView("Getting your mail…") }
         }
         .task {
-            let names = (try? await account.sync.accounts())?.reduce(into: [String: String]()) { $0[$1.id] = $1.account.name } ?? [:]
-            let observation = ValueObservation.tracking { db in try Mailbox.order(Column("sortOrder"), Column("name")).fetchAll(db) }
             do {
-                for try await all in observation.values(in: account.store.db) {
-                    let grouped = Dictionary(grouping: all, by: \.accountId)
-                    groups = grouped.keys.sorted { (names[$0] ?? $0) < (names[$1] ?? $1) }.map { id in
-                        MailboxGroup(accountId: id, name: names[id] ?? "", mailboxes: (grouped[id] ?? []).sorted(by: Self.order))
-                    }
+                for try await all in MailboxGroup.observe(account) {
+                    groups = all
                     // Open the inbox at first.
                     if selection == nil, UIDevice.current.userInterfaceIdiom == .pad || groups.count == 1,
                        let inbox = groups.first?.mailboxes.first(where: { $0.role == "inbox" }) {
@@ -161,45 +150,14 @@ struct MailboxList: View {
     func row(_ m: Mailbox) -> some View {
         Label {
             HStack {
-                Text(displayName(m))
+                Text(MailboxStyle.name(m))
                 Spacer()
                 if m.unreadEmails > 0 {
                     Text(m.unreadEmails, format: .number).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
         } icon: {
-            Image(systemName: icon(m.role))
-        }
-    }
-
-    static let roleOrder = ["inbox", "drafts", "sent", "archive", "junk", "trash"]
-    static func order(_ a: Mailbox, _ b: Mailbox) -> Bool {
-        let ra = a.role.flatMap { roleOrder.firstIndex(of: $0) } ?? roleOrder.count
-        let rb = b.role.flatMap { roleOrder.firstIndex(of: $0) } ?? roleOrder.count
-        return (ra, a.sortOrder, a.name) < (rb, b.sortOrder, b.name)
-    }
-
-    func displayName(_ m: Mailbox) -> String {
-        switch m.role {
-        case "inbox": String(localized: "Inbox")
-        case "drafts": String(localized: "Drafts")
-        case "sent": String(localized: "Sent")
-        case "archive": String(localized: "Archive")
-        case "junk": String(localized: "Junk")
-        case "trash": String(localized: "Trash")
-        default: m.name
-        }
-    }
-
-    func icon(_ role: String?) -> String {
-        switch role {
-        case "inbox": "tray"
-        case "drafts": "doc"
-        case "sent": "paperplane"
-        case "archive": "archivebox"
-        case "junk": "xmark.bin"
-        case "trash": "trash"
-        default: "folder"
+            Image(systemName: MailboxStyle.icon(m.role))
         }
     }
 }
@@ -279,70 +237,6 @@ struct MessageList: View {
     }
 }
 
-/// Offline, sending and background-sync state under the list.
-struct StatusBar: View {
-    @Environment(AccountModel.self) var model
-
-    var body: some View {
-        let text: LocalizedStringKey? =
-            if !model.online && model.outboxCount > 0 { "Offline. \(model.outboxCount) waiting to send." }
-            else if !model.online { "Offline. Showing mail stored on this device." }
-            else if model.outboxCount > 0 { "Sending \(model.outboxCount)…" }
-            else if model.backfilling { "Saving recent mail for offline reading…" }
-            else if let e = model.lastError { "\(e)" }
-            else { nil }
-        if let text {
-            Text(text)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(8)
-                .background(.bar)
-                .accessibilityIdentifier("status")
-        }
-    }
-}
-
-struct MessageRow: View {
-    let email: Email
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Circle()
-                .fill(email.isUnread ? Color.accentColor : .clear)
-                .frame(width: 8, height: 8)
-                .padding(.top, 6)
-                .accessibilityLabel(email.isUnread ? Text("Unread") : Text(""))
-            VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    Text(email.from?.display ?? String(localized: "(no sender)"))
-                        .font(.headline)
-                        .fontWeight(email.isUnread ? .semibold : .regular)
-                        .lineLimit(1)
-                    Spacer()
-                    if email.isFlagged { Image(systemName: "flag.fill").foregroundStyle(.orange).font(.caption) }
-                    if email.hasAttachment { Image(systemName: "paperclip").foregroundStyle(.secondary).font(.caption) }
-                    Text(email.receivedAt, format: Self.dateStyle(email.receivedAt))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Text(email.subject.isEmpty ? String(localized: "(no subject)") : email.subject)
-                    .font(.subheadline)
-                    .lineLimit(1)
-                Text(email.preview)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
-        }
-        .padding(.vertical, 2)
-    }
-
-    static func dateStyle(_ d: Date) -> Date.FormatStyle {
-        Calendar.current.isDateInToday(d) ? .dateTime.hour().minute() : .dateTime.month(.abbreviated).day()
-    }
-}
-
 struct MessageView: View {
     let account: Account
     let email: Email
@@ -368,7 +262,7 @@ struct MessageView: View {
                     Text(e.receivedAt, format: .dateTime).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Divider()
-                if let body = Self.plain(e) {
+                if let body = MessageText.plain(e) {
                     Text(body)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("body")
@@ -399,7 +293,7 @@ struct MessageView: View {
         }
         .task(id: email.id) {
             if email.isUnread { await act { try await account.sync.setUnread(email, false) } }
-            if Self.plain(email) == nil { try? await account.sync.fetchBodies(account: email.accountId) }
+            if MessageText.plain(email) == nil { try? await account.sync.fetchBodies(account: email.accountId) }
             do {
                 for try await fresh in ValueObservation.tracking({ try Email.fetchOne($0, key: email.id) }).values(in: account.store.db) {
                     current = fresh
@@ -410,25 +304,6 @@ struct MessageView: View {
 
     func act(_ f: () async throws -> Void) async {
         do { try await f() } catch { model.handle(error) }
-    }
-
-    /// The text to show; HTML-only mail is shown as text (no remote
-    /// content, no scripts).
-    static func plain(_ e: Email) -> String? {
-        if let t = e.bodyText, !t.isEmpty {
-            return t.contains("</") ? stripHTML(t) : t
-        }
-        return e.bodyHTML.map(stripHTML)
-    }
-
-    static func stripHTML(_ html: String) -> String {
-        var s = html.replacingOccurrences(of: "(?is)<(script|style)[^>]*>.*?</\\1>", with: "", options: .regularExpression)
-        s = s.replacingOccurrences(of: "(?i)<br\\s*/?>|</p>|</div>|</li>|</tr>", with: "\n", options: .regularExpression)
-        s = s.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-        for (k, v) in ["&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'"] {
-            s = s.replacingOccurrences(of: k, with: v)
-        }
-        return s.replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
@@ -474,7 +349,7 @@ struct ComposeView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Send") { Task { await send() } }
-                        .disabled(sending || Self.addresses(to).isEmpty)
+                        .disabled(sending || MessageText.addresses(to).isEmpty)
                         .accessibilityIdentifier("send")
                 }
             }
@@ -484,16 +359,9 @@ struct ComposeView: View {
                     return
                 }
                 to = r.fromEmail ?? ""
-                subject = r.subject.lowercased().hasPrefix("re:") ? r.subject : "Re: \(r.subject)"
+                subject = MessageText.replySubject(r.subject)
             }
         }
-    }
-
-    static func addresses(_ s: String) -> [Address] {
-        s.split(whereSeparator: { $0 == "," || $0 == ";" || $0 == " " })
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { $0.contains("@") && $0.count > 2 }
-            .map { Address(email: $0) }
     }
 
     func send() async {
@@ -501,7 +369,7 @@ struct ComposeView: View {
         defer { sending = false }
         do {
             // Into the outbox first: it goes out now, or when the network returns.
-            try await model.send(account: accountId, to: Self.addresses(to), cc: Self.addresses(cc), subject: subject, body: text,
+            try await model.send(account: accountId, to: MessageText.addresses(to), cc: MessageText.addresses(cc), subject: subject, body: text,
                                  inReplyTo: nil)
             dismiss()
         } catch {

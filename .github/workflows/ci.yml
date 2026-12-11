@@ -118,7 +118,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz)" = 200
 
   apple:
-    name: Apple apps (MailsailKit tests, iOS build)
+    name: Apple apps (MailsailKit tests, iOS and Mac builds)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -133,6 +133,13 @@ jobs:
           xcodegen --quiet
           xcodebuild build-for-testing -project Mailsail.xcodeproj -scheme Mailsail \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+      # Signed ad hoc, without the entitlements that need a team.
+      - name: Build the Mac app and its UI tests
+        working-directory: apps/macos
+        run: |
+          xcodegen --quiet
+          xcodebuild build-for-testing -project Mailsail.xcodeproj -scheme Mailsail \
+            -destination 'platform=macOS' -derivedDataPath build MAILSAIL_ENTITLEMENTS=Local CODE_SIGN_IDENTITY=-
 
   android:
     name: Android app (unit tests, debug and release builds)

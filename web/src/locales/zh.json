@@ -438,11 +438,12 @@
         "macos": "Mac"
       },
       "pairTitle": "登录 App",
-      "pairBody": "打开 Mailsail App，选择“扫描二维码”，然后用相机对准这个二维码。二维码只能使用一次，五分钟内有效。你也可以用邮箱和密码登录。",
+      "pairBody": "打开 Mailsail App，选择“扫描二维码”，然后用相机对准这个二维码。在装有 App 的 Mac 上，选择“在 Mac 应用中打开”。二维码只能使用一次，五分钟内有效。你也可以用邮箱和密码登录。",
       "qr": "用于登录 App 的二维码",
       "expired": "二维码已过期。",
       "expiresIn": "{{time}} 后过期",
-      "newCode": "新二维码"
+      "newCode": "新二维码",
+      "openOnMac": "在 Mac 应用中打开"
     }
   },
   "errors": {

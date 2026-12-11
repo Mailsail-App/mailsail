@@ -1,8 +1,9 @@
-# Phone apps
+# Phone and Mac apps
 
-Mailsail has native apps for iPhone and iPad (`apps/ios`) and Android
-(`apps/android`). They work with any Mailsail server, self-hosted or not:
-the app asks for the server's address, the same one you open in a browser.
+Mailsail has native apps for iPhone and iPad (`apps/ios`), Android
+(`apps/android`) and the Mac (`apps/macos`). They work with any Mailsail
+server, self-hosted or not: the app asks for the server's address, the
+same one you open in a browser.
 
 ## Signing in
 
@@ -14,6 +15,8 @@ Two ways:
   computers → Sign in an app**. Scan the code with the app (or with the
   phone's camera: it opens a `mailsail://pair` link). The code is good for
   a few minutes and only once. No password is typed on the phone.
+- **Link, on a Mac.** In the same dialog choose **Open in the Mac app**, or
+  copy the link and paste it in the Mac app's sign-in window.
 
 Either way the app gets a **device key** of its own. Passkeys and the web
 session are not shared with it.
@@ -28,8 +31,10 @@ session are not shared with it.
 - Everything is in an encrypted database (SQLCipher). Its key is random,
   made on the phone, and kept by the system's key store (the iOS Keychain,
   this device only; the Android Keystore). Backups do not include it.
-- Optionally, a Face ID / Touch ID (iOS) or fingerprint, face or screen
-  lock (Android) check when the app opens: Settings in the app.
+- Optionally, a Face ID / Touch ID (iOS), fingerprint, face or screen
+  lock (Android) or Touch ID / password (Mac) check when the app opens:
+  Settings in the app. The Mac app asks again after the Mac sleeps or
+  locks its screen.
 
 ## Signing a phone out
 

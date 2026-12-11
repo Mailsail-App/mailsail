@@ -346,6 +346,11 @@ function PairDevice({ onClose }: { onClose: () => void }) {
           ) : (
             <p className="py-10 text-sm text-text2">{t("security.devices.expired")}</p>
           )}
+          {left > 0 && (
+            <a href={pairing.data.url} className="text-sm font-medium text-sail hover:underline">
+              {t("security.devices.openOnMac")}
+            </a>
+          )}
           <p className="text-[13px] text-text2" aria-live="polite">
             {left > 0 ? t("security.devices.expiresIn", { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` }) : ""}
           </p>

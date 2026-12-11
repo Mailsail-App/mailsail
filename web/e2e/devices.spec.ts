@@ -24,6 +24,8 @@ test("an app signed in from the mobile API is listed and signed out from the web
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("img", { name: "QR code that signs an app in" })).toBeVisible();
   await expect(dialog).toContainText(/Expires in 4:5\d/);
+  // On a Mac, the same link opens the Mac app.
+  await expect(dialog.getByRole("link", { name: "Open in the Mac app" })).toHaveAttribute("href", /^mailsail:\/\/pair\?/);
   await dialog.getByRole("button", { name: "Done" }).click();
 
   page.once("dialog", (d) => void d.accept());

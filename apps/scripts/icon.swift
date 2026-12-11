@@ -1,5 +1,6 @@
-// Renders the app icon: the web favicon's sail, full-bleed, no alpha.
-// swift scripts/icon.swift <out.png> <size>
+// Renders the app icon: the web favicon's sail. Full-bleed with no alpha
+// for iOS; with "mac", a rounded square inset on Apple's macOS icon grid.
+// swift scripts/icon.swift <out.png> <size> [mac]
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -7,11 +8,20 @@ import UniformTypeIdentifiers
 
 let out = CommandLine.arguments[1]
 let px = Int(CommandLine.arguments[2]) ?? 1024
+let mac = CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "mac"
 let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0,
-                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-// The favicon's 120-unit grid, y down.
-ctx.translateBy(x: 0, y: CGFloat(px))
-ctx.scaleBy(x: CGFloat(px) / 120, y: -CGFloat(px) / 120)
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: (mac ? CGImageAlphaInfo.premultipliedLast : CGImageAlphaInfo.noneSkipLast).rawValue)!
+// The favicon's 120-unit grid, y down. On the Mac the icon body is 824 of
+// 1024 pixels, centred, with rounded corners.
+let body = mac ? CGFloat(px) * 824 / 1024 : CGFloat(px)
+let inset = (CGFloat(px) - body) / 2
+ctx.translateBy(x: inset, y: CGFloat(px) - inset)
+ctx.scaleBy(x: body / 120, y: -body / 120)
+if mac {
+    ctx.addPath(CGPath(roundedRect: CGRect(x: 0, y: 0, width: 120, height: 120), cornerWidth: 26.9, cornerHeight: 26.9, transform: nil))
+    ctx.clip()
+}
 func rgb(_ hex: UInt32) -> CGColor {
     CGColor(srgbRed: CGFloat(hex >> 16 & 0xff) / 255, green: CGFloat(hex >> 8 & 0xff) / 255, blue: CGFloat(hex & 0xff) / 255, alpha: 1)
 }

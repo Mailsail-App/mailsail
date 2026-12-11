@@ -48,8 +48,8 @@ pnpm --dir web dev
 | `internal/` | Server modules (config, db, storage, queue, api, obs, …) |
 | `migrations/` | goose SQL migrations, embedded in the binary |
 | `web/` | React + TypeScript frontend |
-| `apps/MailsailKit` | Shared Swift core of the Apple apps |
-| `apps/ios`, `apps/android` | Native mobile apps |
+| `apps/MailsailKit`, `apps/AppleShared` | Shared Swift core and views of the Apple apps |
+| `apps/ios`, `apps/android`, `apps/macos` | Native iPhone, Android and Mac apps |
 | `pushrelay/` | Push relay for the official apps |
 | `deploy/` | Docker Compose files |
 | `docs/` | User and operator documentation |
@@ -63,7 +63,7 @@ pnpm --dir web dev
 - [JMAP for mail apps and scripts](docs/jmap.md)
 - [Importing mail from Gmail and other providers](docs/importing.md)
 - [Calendars and contacts (CalDAV / CardDAV)](docs/calendars.md)
-- [Phone apps and notifications](docs/mobile.md)
+- [Phone and Mac apps, notifications](docs/mobile.md)
 
 ## License
 

@@ -37,7 +37,7 @@ struct OnboardingView: View {
                 }
                 if let reason = model.signedOutReason {
                     Section {
-                        Label(message(reason), systemImage: "info.circle")
+                        Label(reason.message, systemImage: "info.circle")
                     }
                 }
                 if let server {
@@ -129,14 +129,6 @@ struct OnboardingView: View {
                 }
                 .ignoresSafeArea()
             }
-        }
-    }
-
-    func message(_ reason: AccountModel.SignedOutReason) -> LocalizedStringKey {
-        switch reason {
-        case .revoked: "This device was signed out, and the mail stored on it was erased."
-        case .signedOut: "You signed out. The mail stored on this device was erased."
-        case .deleted: "Your account was deleted."
         }
     }
 
