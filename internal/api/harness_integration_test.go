@@ -34,6 +34,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/domain/domaintest"
 	"github.com/mailsail-app/mailsail/internal/drive"
+	"github.com/mailsail-app/mailsail/internal/export"
 	"github.com/mailsail-app/mailsail/internal/jmap"
 	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
@@ -79,6 +80,8 @@ type env struct {
 	imports *importer.Service
 	drive   *drive.Service
 	control *control.Service
+	exports *export.Service
+	blobs   storage.Store
 	cals    *calendar.Service
 	cards   *contacts.Service
 	sched   *itip.Scheduler
@@ -140,6 +143,7 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 
 	reg := obs.NewRegistry()
 	blobs, err := storage.NewLocal(t.TempDir())
+	e.blobs = blobs
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,6 +158,9 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 	e.imports = importer.New(e.store, blobs, box, logger)
 	e.drive = drive.New(e.store, blobs, box, logger)
 	e.drive.SetClock(e.clock)
+	e.exports = export.New(e.store, blobs, logger)
+	e.exports.TempDir = t.TempDir()
+	e.exports.SetClock(e.clock)
 	e.cals = calendar.New(e.store, logger)
 	e.cards = contacts.New(e.store)
 	mailReader := reader.New(e.store, blobs)
@@ -167,13 +174,14 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 	hubCtx, stopHub := context.WithCancel(context.Background())
 	t.Cleanup(stopHub)
 	go e.jmap.Hub().Run(hubCtx)
-	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register, e.cals.Register, e.push.RegisterWorkers}})
+	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register, e.cals.Register, e.push.RegisterWorkers, e.exports.Register}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.inbound.SetQueue(q)
 	e.sender.SetQueue(q)
 	e.imports.SetQueue(q)
+	e.exports.SetQueue(q)
 	e.push.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
 		t.Fatal(err)
@@ -207,9 +215,11 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 		Contacts:       e.cards,
 		Push:           e.push,
 		Drive:          e.drive,
+		Exports:        e.exports,
 	}
 	e.control = control.New(e.store, e.domains, deps.Directory, relays, "hosted.test", logger)
 	e.control.SetClock(e.clock)
+	e.control.SetStorage(blobs)
 	deps.Control = control.NewHandler(e.control, testControlKey, deps.ClientIP)
 	e.deps = deps
 	e.routes = (&app{d: deps}).routes()

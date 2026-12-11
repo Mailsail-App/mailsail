@@ -593,7 +593,9 @@
     "new_workspace_limit": "While the workspace is new, each person can send to a limited number of recipients a day. Try again after midnight UTC.",
     "sending_paused": "Sending from this workspace is paused because too many recent messages bounced or were reported as spam. Mail still arrives.",
     "workspace_read_only": "This workspace is read-only: you can read and export your data, but not change anything.",
-    "user_limit_reached": "The workspace's plan has no more room for users."
+    "user_limit_reached": "The workspace's plan has no more room for users.",
+    "export_running": "An export is already being prepared.",
+    "name_mismatch": "Type the workspace's name exactly to confirm."
   },
   "mail": {
     "folders": "Folders",
@@ -1080,6 +1082,25 @@
       "active": "Paid",
       "past_due": "Payment failed",
       "canceled": "Canceled"
+    },
+    "export": {
+      "title": "Export all data",
+      "hint": "A zip of every mailbox (mbox), calendar (ics), address book (vcf) and drive file. It can be downloaded for 7 days.",
+      "start": "Start export",
+      "download": "Download",
+      "until": "available until {{date}}",
+      "queued": "Waiting to start",
+      "running": "Being prepared…",
+      "done": "Ready",
+      "failed": "Failed"
+    },
+    "delete": {
+      "title": "Delete workspace",
+      "hint": "Everyone is signed out and mail to the workspace's addresses is refused at once. After 30 days everything is erased for good; until then, support can restore it. Export your data first.",
+      "button": "Delete workspace",
+      "confirm": "This deletes all mail, calendars, contacts and files of every member.",
+      "typeName": "Type the workspace's name ({{name}}) to confirm",
+      "password": "Your password"
     }
   }
 }

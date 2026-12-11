@@ -182,6 +182,17 @@ export interface WorkspaceInfo {
   quota_storage_bytes: number | null;
   users: number;
   storage_bytes: number;
+  can_delete: boolean;
+}
+
+export interface ExportInfo {
+  id: string;
+  status: "queued" | "running" | "done" | "failed";
+  size: number;
+  error?: string;
+  created_at: string;
+  finished_at: string | null;
+  expires_at: string | null;
 }
 
 export interface Suppression {

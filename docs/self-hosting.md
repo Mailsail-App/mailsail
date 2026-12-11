@@ -249,6 +249,21 @@ Users keep files at `/drive` and share them by link; see [drive.md](drive.md).
 Uploads arrive in 8 MB parts, so a reverse proxy must allow request bodies of
 at least 8 MB (`client_max_body_size 9m;` in nginx).
 
+## Exporting and deleting a workspace
+
+Under **Admin → Workspace**, an admin can export everything: one zip with
+every mailbox as mbox files (one per folder), each calendar as an `.ics`
+file, each address book as a `.vcf` file, and the drive's files, plus a
+`manifest.json`. Exports are built in the background and assembled in the
+system's temporary directory, so leave room there for the largest
+workspace. The zip is kept in blob storage for 7 days. Exports work while
+a workspace is read-only.
+
+An owner can also delete the workspace. Everyone is signed out and mail is
+refused at once. The data is erased 30 days later; until then it can be
+restored (`POST /control/v1/tenants/{id}/restore`, see
+[hosting.md](hosting.md)).
+
 ## Importing mail
 
 Users import from Settings → Import mail; see [Importing mail](importing.md).

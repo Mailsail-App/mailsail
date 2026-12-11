@@ -27,6 +27,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/dav"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/drive"
+	"github.com/mailsail-app/mailsail/internal/export"
 	"github.com/mailsail-app/mailsail/internal/jmap"
 	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
@@ -79,6 +80,8 @@ type Deps struct {
 	Contacts  *contacts.Service
 	// Drive is the file store (M7).
 	Drive *drive.Service
+	// Exports builds zips of a workspace's data.
+	Exports *export.Service
 	// Control is the hosted service's control-plane API, at /control/v1.
 	Control *control.Handler
 	// Push sends notifications to the apps; nil turns push off.

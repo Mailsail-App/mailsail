@@ -708,7 +708,8 @@ func (q *Queries) ResolveCatchAll(ctx context.Context, domainID uuid.UUID) (uuid
 }
 
 const resolveDomain = `-- name: ResolveDomain :one
-SELECT id, tenant_id, name FROM domains WHERE name = $1 AND verified_at IS NOT NULL
+SELECT d.id, d.tenant_id, d.name FROM domains d JOIN tenants t ON t.id = d.tenant_id
+WHERE d.name = $1 AND d.verified_at IS NOT NULL AND t.status <> 'deleted'
 `
 
 type ResolveDomainRow struct {
@@ -718,7 +719,7 @@ type ResolveDomainRow struct {
 }
 
 // System scope. Mail is only accepted for verified domains, and at most one
-// tenant can have a given name verified.
+// tenant can have a given name verified. Deleted workspaces receive nothing.
 func (q *Queries) ResolveDomain(ctx context.Context, name string) (ResolveDomainRow, error) {
 	row := q.db.QueryRow(ctx, resolveDomain, name)
 	var i ResolveDomainRow

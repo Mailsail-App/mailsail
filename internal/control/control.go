@@ -26,6 +26,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
+	"github.com/mailsail-app/mailsail/internal/storage"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 )
 
@@ -55,9 +56,16 @@ type Service struct {
 	dir     *directory.Service
 	relays  *relay.Service
 	hosted  string
+	blobs   storage.Store
 	logger  *slog.Logger
 	now     func() time.Time
 }
+
+// SetStorage sets the object storage purged workspaces are removed from.
+func (s *Service) SetStorage(b storage.Store) { s.blobs = b }
+
+// ErrDeleted refuses changes to a deleted workspace, except restoring it.
+var ErrDeleted = apperr.Conflict("tenant_deleted", "The workspace is deleted; restore it first.")
 
 // New creates the service; hostedDomain may be empty, which leaves
 // provisioning off.
@@ -95,6 +103,8 @@ type Tenant struct {
 	SendingPausedAt   *time.Time `json:"sending_paused_at"`
 	SendingPaused     string     `json:"sending_paused_reason,omitempty"`
 	CreatedAt         time.Time  `json:"created_at"`
+	DeletedAt         *time.Time `json:"deleted_at,omitempty"`
+	PurgeAt           *time.Time `json:"purge_at,omitempty"`
 	Usage             *Usage     `json:"usage,omitempty"`
 }
 
@@ -106,6 +116,10 @@ func view(t dbgen.Tenant) Tenant {
 		SendingPausedAt: t.SendingPausedAt, SendingPaused: t.SendingPausedReason, CreatedAt: t.CreatedAt,
 	}
 	v.ReadOnlyAt = tenant.ReadOnlyAt(t)
+	if t.DeletedAt != nil {
+		at := t.DeletedAt.Add(tenant.PurgeAfter)
+		v.DeletedAt, v.PurgeAt = t.DeletedAt, &at
+	}
 	return v
 }
 
@@ -392,7 +406,10 @@ func (s *Service) SetStatus(ctx context.Context, id uuid.UUID, in StatusInput, o
 		reason = ""
 	}
 	return s.change(ctx, id, op, audit.OperatorStatus, map[string]any{"status": in.Status},
-		func(q *dbgen.Queries, _ dbgen.Tenant) (dbgen.Tenant, error) {
+		func(q *dbgen.Queries, cur dbgen.Tenant) (dbgen.Tenant, error) {
+			if cur.Status == auth.TenantDeleted {
+				return cur, ErrDeleted
+			}
 			t, err := q.SetTenantStatus(ctx, dbgen.SetTenantStatusParams{ID: id, Status: in.Status, StatusReason: reason})
 			if err == nil && in.Status == auth.TenantSuspended {
 				err = q.DeleteTenantSessions(ctx, id)
@@ -559,6 +576,12 @@ func (w *billingWorker) Work(ctx context.Context, _ *river.Job[billingArgs]) err
 	if err != nil {
 		return err
 	}
+	if n, err = w.svc.Purge(ctx); n > 0 {
+		w.svc.logger.InfoContext(ctx, "control: deleted workspaces purged", "count", n)
+	}
+	if err != nil {
+		return err
+	}
 	return w.svc.store.System(ctx, func(q *dbgen.Queries) error {
 		return q.PurgeControlNonces(ctx, w.svc.now().Add(-2*SignatureWindow))
 	})
@@ -572,4 +595,70 @@ func Periodic() *river.PeriodicJob {
 	return river.NewPeriodicJob(river.PeriodicInterval(time.Hour),
 		func() (river.JobArgs, *river.InsertOpts) { return billingArgs{}, nil },
 		&river.PeriodicJobOpts{RunOnStart: true})
+}
+
+// Delete deletes a workspace as its owner would: nobody can sign in, mail
+// to it is refused, and it is purged after tenant.PurgeAfter unless
+// restored.
+func (s *Service) Delete(ctx context.Context, id uuid.UUID, op Operator) (Tenant, error) {
+	return s.change(ctx, id, op, audit.WorkspaceDelete, nil, func(q *dbgen.Queries, cur dbgen.Tenant) (dbgen.Tenant, error) {
+		if cur.Status == auth.TenantDeleted {
+			return cur, nil
+		}
+		t, err := q.MarkTenantDeleted(ctx, dbgen.MarkTenantDeletedParams{ID: id, Reason: ReasonOperator})
+		if err == nil {
+			err = q.DeleteTenantSessions(ctx, id)
+		}
+		return t, err
+	})
+}
+
+// Restore brings back a deleted workspace that has not been purged yet.
+func (s *Service) Restore(ctx context.Context, id uuid.UUID, op Operator) (Tenant, error) {
+	return s.change(ctx, id, op, audit.WorkspaceRestore, nil, func(q *dbgen.Queries, cur dbgen.Tenant) (dbgen.Tenant, error) {
+		if cur.Status != auth.TenantDeleted {
+			return cur, apperr.Conflict("not_deleted", "The workspace is not deleted.")
+		}
+		return q.RestoreTenant(ctx, id)
+	})
+}
+
+// Purge removes, with everything they stored, workspaces deleted longer
+// ago than tenant.PurgeAfter; it returns how many.
+func (s *Service) Purge(ctx context.Context) (int, error) {
+	var ids []uuid.UUID
+	before := s.now().Add(-tenant.PurgeAfter)
+	if err := s.store.System(ctx, func(q *dbgen.Queries) (err error) {
+		ids, err = q.TenantsToPurge(ctx, &before)
+		return err
+	}); err != nil {
+		return 0, err
+	}
+	for i, id := range ids {
+		if err := s.purge(ctx, id); err != nil {
+			return i, err
+		}
+	}
+	return len(ids), nil
+}
+
+func (s *Service) purge(ctx context.Context, id uuid.UUID) error {
+	var keys []string
+	if err := s.store.System(ctx, func(q *dbgen.Queries) (err error) {
+		keys, err = q.TenantStorageKeys(ctx, id)
+		return err
+	}); err != nil {
+		return err
+	}
+	// Objects first: if this stops part-way, the next run finds the rest.
+	for _, k := range keys {
+		if err := s.blobs.Delete(ctx, k); err != nil {
+			return err
+		}
+	}
+	if err := s.store.System(ctx, func(q *dbgen.Queries) error { return q.DeleteTenant(ctx, id) }); err != nil {
+		return err
+	}
+	s.logger.InfoContext(ctx, "control: workspace purged", "tenant_id", id, "objects", len(keys))
+	return s.Record(ctx, System, "tenant.purged", &id, map[string]any{"objects": len(keys)})
 }

@@ -265,6 +265,19 @@ type DriveUploadPart struct {
 	Size       int64
 }
 
+type Export struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	RequestedBy *uuid.UUID
+	Status      string
+	StorageKey  *string
+	Size        int64
+	Error       string
+	CreatedAt   time.Time
+	FinishedAt  *time.Time
+	ExpiresAt   *time.Time
+}
+
 type Folder struct {
 	ID        uuid.UUID
 	TenantID  uuid.UUID
@@ -539,6 +552,7 @@ type Tenant struct {
 	UnpaidSince         *time.Time
 	StatusReason        string
 	HostedSubdomain     *string
+	DeletedAt           *time.Time
 }
 
 type Thread struct {

@@ -82,6 +82,12 @@ func (h *Handler) routes() []route {
 		{"POST", "/tenants/{id}/sending/resume", "tenants.sending_resume", func(r *http.Request, op Operator) (any, error) {
 			return withTenant(r, nil, func(id uuid.UUID) (any, error) { return s.SetSending(r.Context(), id, false, op) })
 		}},
+		{"DELETE", "/tenants/{id}", "tenants.delete", func(r *http.Request, op Operator) (any, error) {
+			return withTenant(r, nil, func(id uuid.UUID) (any, error) { return s.Delete(r.Context(), id, op) })
+		}},
+		{"POST", "/tenants/{id}/restore", "tenants.restore", func(r *http.Request, op Operator) (any, error) {
+			return withTenant(r, nil, func(id uuid.UUID) (any, error) { return s.Restore(r.Context(), id, op) })
+		}},
 		{"GET", "/actions", "actions.list", func(r *http.Request, _ Operator) (any, error) {
 			var id *uuid.UUID
 			if v := r.URL.Query().Get("tenant"); v != "" {

@@ -1,0 +1,250 @@
+//go:build integration
+
+package api
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/mailsail-app/mailsail/internal/control"
+	"github.com/mailsail-app/mailsail/internal/export"
+	"github.com/mailsail-app/mailsail/internal/mail/inbound"
+	"github.com/mailsail-app/mailsail/internal/storage"
+	"github.com/mailsail-app/mailsail/internal/tenant"
+)
+
+// waitExport polls until the export is done or failed.
+func (c *client) waitExport(id string) export.Export {
+	c.e.t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		var list []export.Export
+		c.get("/admin/exports").want(200).decode(&list)
+		for _, x := range list {
+			if x.ID.String() == id && (x.Status == "done" || x.Status == "failed") {
+				return x
+			}
+		}
+		if time.Now().After(deadline) {
+			c.e.t.Fatalf("export %s not finished: %+v", id, list)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// M7 acceptance: a workspace exports all its data: mail as mbox, calendars
+// as ics, contacts as vcf, and files.
+func TestWorkspaceExport(t *testing.T) {
+	w := newJMAPWorld(t)
+	e, owner := w.e, w.owner
+	e.deliver("From: Bob <bob@example.org>\r\nTo: harriet@northquay.co\r\nSubject: Plans\r\n\r\nHello.\r\nFrom the start, >From here.\r\n", w.address)
+	e.deliver("From: Cy <cy@example.org>\r\nTo: harriet@northquay.co\r\nSubject: Second\r\n\r\nAgain.\r\n", w.address)
+	cal := w.defaultCalendar()
+	owner.post("/calendars/"+cal+"/events", map[string]any{"summary": "Board meeting", "start": "2026-03-03T09:00:00Z", "end": "2026-03-03T10:00:00Z"}).want(200)
+	var books []struct {
+		ID string `json:"id"`
+	}
+	owner.get("/addressbooks").want(200).decode(&books)
+	owner.post("/addressbooks/"+books[0].ID+"/contacts", map[string]any{"full_name": "Zoe Contact"}).want(200)
+	var docs struct{ ID string }
+	owner.post("/drive/folders", map[string]any{"name": "Docs"}).want(200).decode(&docs)
+	big := bytes.Repeat([]byte("0123456789abcdef"), 600_000) // two parts
+	owner.uploadFile(ptrUUID(docs.ID), "big.bin", big)
+	gone := owner.uploadFile(nil, "gone.txt", []byte("trashed"))
+	owner.do("DELETE", "/drive/items/"+gone.ID.String(), nil).want(204)
+
+	// Members cannot export; admins can, even while read-only.
+	ana, _ := e.member(owner, "ana@northquay.co", "member")
+	ana.post("/admin/exports", nil).wantError(403, "forbidden")
+	if _, err := e.store.Pool().Exec(context.Background(), `UPDATE tenants SET status = 'read_only'`); err != nil {
+		t.Fatal(err)
+	}
+	var x export.Export
+	owner.post("/admin/exports", nil).want(200).decode(&x)
+	done := owner.waitExport(x.ID.String())
+	if done.Status != "done" || done.ExpiresAt == nil || done.Size == 0 {
+		t.Fatalf("%+v", done)
+	}
+	res := owner.get("/admin/exports/" + x.ID.String() + "/download").want(200)
+	if res.Header.Get("Content-Type") != "application/zip" || !strings.Contains(res.Header.Get("Content-Disposition"), "attachment") {
+		t.Errorf("%v", res.Header)
+	}
+	z, err := zip.NewReader(bytes.NewReader(res.Body), int64(len(res.Body)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{}
+	for _, f := range z.File {
+		rc, _ := f.Open()
+		b, _ := io.ReadAll(rc)
+		rc.Close()
+		files[f.Name] = string(b)
+	}
+	inbox := files["mail/harriet@northquay.co/Inbox.mbox"]
+	if strings.Count(inbox, "\nFrom ") != 1 || !strings.HasPrefix(inbox, "From bob@example.org ") ||
+		!strings.Contains(inbox, "\n>From the start, >From here.\n") || !strings.Contains(inbox, "Subject: Second") || strings.Contains(inbox, "\r") {
+		t.Errorf("inbox mbox:\n%s", inbox)
+	}
+	if _, ok := files["mail/harriet@northquay.co/Sent.mbox"]; !ok {
+		t.Errorf("empty folders are exported too: %v", keys(files))
+	}
+	var ics, vcf string
+	for name, body := range files {
+		switch {
+		case strings.HasPrefix(name, "calendars/owner@northquay.co/") && strings.HasSuffix(name, ".ics"):
+			ics += body
+		case strings.HasPrefix(name, "contacts/owner@northquay.co/") && strings.HasSuffix(name, ".vcf"):
+			vcf += body
+		}
+	}
+	if !strings.Contains(ics, "SUMMARY:Board meeting") || strings.Count(ics, "BEGIN:VCALENDAR") != 1 {
+		t.Errorf("ics: %s", ics)
+	}
+	if !strings.Contains(vcf, "FN:Zoe Contact") {
+		t.Errorf("vcf: %s", vcf)
+	}
+	if !bytes.Equal([]byte(files["files/owner@northquay.co/Docs/big.bin"]), big) {
+		t.Errorf("file content differs (%d bytes)", len(files["files/owner@northquay.co/Docs/big.bin"]))
+	}
+	if _, ok := files["files/owner@northquay.co/gone.txt"]; ok {
+		t.Error("the trash is exported")
+	}
+	var manifest struct {
+		Counts export.Counts `json:"counts"`
+	}
+	if err := json.Unmarshal([]byte(files["manifest.json"]), &manifest); err != nil || manifest.Counts.Messages != 2 ||
+		manifest.Counts.Files != 1 || manifest.Counts.Contacts != 1 || manifest.Counts.Events < 1 {
+		t.Errorf("manifest %s %v", files["manifest.json"], err)
+	}
+
+	// Another workspace cannot reach it; expired exports are removed.
+	rival, _ := e.otherTenant("Rival", "boss@rival.example")
+	rival.get("/admin/exports/" + x.ID.String() + "/download").want(404)
+	e.advance(export.KeepFor + time.Hour)
+	owner.get("/admin/exports/" + x.ID.String() + "/download").want(404)
+	if n, err := e.exports.Cleanup(context.Background()); err != nil || n != 1 {
+		t.Fatalf("cleanup %d %v", n, err)
+	}
+	if _, err := e.blobs.Stat(context.Background(), export.Key(tenantIDOf(t, e, "owner@northquay.co"), done.ID)); err == nil {
+		t.Error("export object kept")
+	}
+}
+
+func keys(m map[string]string) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
+
+// M7 acceptance: a workspace deletes itself; it can be restored for 30
+// days, then everything in it is purged.
+func TestWorkspaceDeletion(t *testing.T) {
+	e := newEnv(t)
+	p := e.provision("acme", "ana")
+	id := p.Tenant.ID.String()
+	ana := e.client()
+	ana.login("ana@acme.hosted.test", testPassword).want(200)
+	ana.uploadFile(nil, "keep.txt", []byte("some content"))
+	e.deliver("From: bob@example.org\r\nTo: ana@acme.hosted.test\r\nSubject: Hi\r\n\r\nHi.\r\n", "ana@acme.hosted.test")
+	admin, _ := e.member(ana, "ben@acme.hosted.test", "admin")
+
+	admin.post("/admin/workspace/delete", map[string]any{"name": "Acme acme", "password": testPassword}).wantError(403, "owner_required")
+	ana.post("/admin/workspace/delete", map[string]any{"name": "Acme", "password": testPassword}).wantError(400, "name_mismatch")
+	ana.post("/admin/workspace/delete", map[string]any{"name": "Acme acme", "password": "wrong password here"}).wantError(400, "wrong_password")
+	var del tenant.Deleted
+	ana.post("/admin/workspace/delete", map[string]any{"name": "Acme acme", "password": testPassword}).want(200).decode(&del)
+	if d := del.PurgeAt.Sub(e.clock()); d < 29*24*time.Hour || d > 31*24*time.Hour {
+		t.Errorf("purge at %v", del.PurgeAt)
+	}
+
+	// Signed out, cannot sign in, and mail is refused.
+	ana.get("/drive/items").want(401)
+	admin.get("/drive/items").want(401)
+	e.client().login("ana@acme.hosted.test", testPassword).want(401)
+	if _, err := e.inbound.Resolve(context.Background(), "ana@acme.hosted.test"); !errors.Is(err, inbound.ErrUnknownRecipient) {
+		t.Errorf("mail still accepted: %v", err)
+	}
+	var tn control.Tenant
+	e.ctl("GET", "/tenants/"+id, nil).want(200).decode(&tn)
+	if tn.Status != "deleted" || tn.PurgeAt == nil {
+		t.Fatalf("%+v", tn)
+	}
+	e.ctl("PUT", "/tenants/"+id+"/status", map[string]any{"status": "active"}).wantError(409, "tenant_deleted")
+
+	// Restored by the operator within 30 days, everything is back.
+	tn = control.Tenant{}
+	e.ctl("POST", "/tenants/"+id+"/restore", nil).want(200).decode(&tn)
+	if tn.Status != "active" || tn.DeletedAt != nil {
+		t.Fatalf("%+v", tn)
+	}
+	ana.login("ana@acme.hosted.test", testPassword).want(200)
+	if l := ana.listDrive(""); names(l.Items) != "keep.txt" {
+		t.Errorf("%s", names(l.Items))
+	}
+	e.ctl("POST", "/tenants/"+id+"/restore", nil).wantError(409, "not_deleted")
+
+	// Deleted again (by the operator this time) and left: purged after 30 days.
+	ctx := context.Background()
+	rows, _ := e.store.Pool().Query(ctx, `SELECT storage_key FROM blobs WHERE tenant_id = $1 UNION ALL SELECT storage_key FROM drive_file_parts WHERE tenant_id = $1`, id)
+	var objects []string
+	for rows.Next() {
+		var k string
+		_ = rows.Scan(&k)
+		objects = append(objects, k)
+	}
+	if len(objects) < 2 {
+		t.Fatalf("objects %v", objects)
+	}
+	e.ctl("DELETE", "/tenants/"+id, nil).want(200)
+	e.advance(29 * 24 * time.Hour)
+	if n, err := e.control.Purge(ctx); err != nil || n != 0 {
+		t.Fatalf("%d %v", n, err)
+	}
+	e.advance(2 * 24 * time.Hour)
+	if n, err := e.control.Purge(ctx); err != nil || n != 1 {
+		t.Fatalf("%d %v", n, err)
+	}
+	var left int
+	_ = e.store.Pool().QueryRow(ctx, `SELECT (SELECT count(*) FROM tenants WHERE id = $1) + (SELECT count(*) FROM users WHERE tenant_id = $1)
+		+ (SELECT count(*) FROM messages WHERE tenant_id = $1) + (SELECT count(*) FROM drive_items WHERE tenant_id = $1)`, id).Scan(&left)
+	if left != 0 {
+		t.Errorf("%d rows left", left)
+	}
+	for _, k := range objects {
+		if _, err := e.blobs.Stat(ctx, k); !errors.Is(err, storage.ErrNotFound) {
+			t.Errorf("object %s: %v", k, err)
+		}
+	}
+	e.ctl("GET", "/tenants/"+id, nil).want(404)
+	var acts []control.Action
+	e.ctl("GET", "/actions?tenant="+id, nil).want(200).decode(&acts)
+	if len(acts) == 0 || acts[0].Action != "tenant.purged" && acts[1].Action != "tenant.purged" {
+		t.Errorf("purge not logged: %+v", acts[:min(2, len(acts))])
+	}
+	// The subdomain is free again.
+	e.provision("acme", "ana")
+}
+
+func ptrUUID(s string) *uuid.UUID {
+	id := uuid.MustParse(s)
+	return &id
+}
+
+func tenantIDOf(t *testing.T, e *env, email string) uuid.UUID {
+	var id uuid.UUID
+	if err := e.store.Pool().QueryRow(context.Background(), `SELECT tenant_id FROM users WHERE email = $1`, email).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}

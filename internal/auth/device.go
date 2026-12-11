@@ -227,7 +227,7 @@ func (s *Service) Pair(ctx context.Context, code string, in DeviceInput, m Meta)
 		if err != nil {
 			return err
 		}
-		if user.Status != "active" || tenant.Status == "suspended" {
+		if user.Status != "active" || !TenantOpen(tenant.Status) {
 			return ErrSuspended
 		}
 		return nil

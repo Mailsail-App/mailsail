@@ -219,6 +219,9 @@ func (a *app) routes() []Route {
 	if a.d.Drive != nil {
 		list = append(list, a.driveRoutes()...)
 	}
+	if a.d.Exports != nil {
+		list = append(list, a.workspaceRoutes()...)
+	}
 	return list
 }
 

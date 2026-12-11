@@ -15,6 +15,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/drive"
+	"github.com/mailsail-app/mailsail/internal/export"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
@@ -44,6 +45,8 @@ type world struct {
 	device   *testDevice
 	// M7: a folder with a file in it, shared by link, and an upload under way.
 	folder, file, upload, share string
+	// M7: a finished export of the workspace.
+	export string
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
@@ -150,6 +153,9 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	owner.post("/drive/uploads", map[string]any{"name": "big-" + domainName + ".bin", "size": drive.PartSize + 1}).want(200).decode(&up)
 	w.upload = up.ID.String()
 	owner.do("PUT", "/drive/uploads/"+w.upload+"/parts/1", []byte("x")).want(200)
+	var x export.Export
+	owner.post("/admin/exports", nil).want(200).decode(&x)
+	w.export = owner.waitExport(x.ID.String()).ID.String()
 	return w
 }
 
@@ -204,6 +210,8 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"id": b.upload, "n": "0"}
 		case strings.HasPrefix(path, "/drive/shares"):
 			return map[string]string{"id": b.share}
+		case strings.HasPrefix(path, "/admin/exports"):
+			return map[string]string{"id": b.export}
 		case strings.HasPrefix(path, "/shares/"):
 			// Links work across workspaces by design (anyone with the
 			// token); a token that names nothing must be 404.
@@ -274,7 +282,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	a.owner.post("/drive/attachments", map[string]any{"attachment_id": bAttachment}).wantError(404, "not_found")
 
 	// Lists contain nothing of B's.
-	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
+	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
 		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage"} {
 		body := string(a.owner.get(path).want(200).Body)
 		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share} {

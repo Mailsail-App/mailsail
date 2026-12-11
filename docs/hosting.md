@@ -66,6 +66,8 @@ admins can see it.
 | `PUT /tenants/{id}/status` | `{"status": "active" \| "read_only" \| "suspended"}` |
 | `PUT /tenants/{id}/billing` | `{"status": "trialing" \| "active" \| "past_due" \| "canceled", "trial_ends_at"}` |
 | `POST /tenants/{id}/sending/pause` and `/resume` | Pause or resume the workspace's sending |
+| `DELETE /tenants/{id}` | Delete a workspace, as its owner can (see below) |
+| `POST /tenants/{id}/restore` | Bring back a deleted workspace within 30 days |
 | `GET /actions?tenant=&limit=` | The operators' log, newest first |
 
 Provisioning body:
@@ -97,6 +99,11 @@ outbound relay to the workspace. If any step fails, nothing is kept.
   banner.
 - **suspended**: nobody can sign in, and existing sessions end; mail
   still arrives.
+- **deleted**: deleted by its owner (**Admin → Workspace**) or by an
+  operator. Nobody can sign in, and mail to its addresses is refused.
+  `POST /tenants/{id}/restore` brings it back within 30 days. After that,
+  an hourly job erases all its rows and stored objects, logs
+  `tenant.purged`, and frees its subdomain.
 
 A workspace that is `past_due` or `canceled`, or `trialing` past
 `trial_ends_at`, becomes read-only 14 days later. An hourly job does

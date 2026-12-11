@@ -73,3 +73,24 @@ DELETE FROM tenants WHERE id = @id;
 
 -- name: DeleteTenantSessions :exec
 DELETE FROM sessions WHERE tenant_id = @id;
+
+-- name: MarkTenantDeleted :one
+UPDATE tenants SET status = 'deleted', status_reason = @reason, deleted_at = now()
+WHERE id = @id AND status <> 'deleted'
+RETURNING *;
+
+-- name: RestoreTenant :one
+UPDATE tenants SET status = 'active', status_reason = '', deleted_at = NULL
+WHERE id = @id AND status = 'deleted'
+RETURNING *;
+
+-- name: TenantsToPurge :many
+SELECT id FROM tenants WHERE status = 'deleted' AND deleted_at < @before;
+
+-- name: TenantStorageKeys :many
+-- Every object a workspace has in storage.
+SELECT b.storage_key FROM blobs b WHERE b.tenant_id = @id
+UNION ALL SELECT p.storage_key FROM drive_file_parts p WHERE p.tenant_id = @id
+UNION ALL SELECT u.storage_key FROM drive_upload_parts u WHERE u.tenant_id = @id
+UNION ALL SELECT m.storage_key FROM mail_import_parts m WHERE m.tenant_id = @id
+UNION ALL SELECT x.storage_key::text FROM exports x WHERE x.tenant_id = @id AND x.storage_key IS NOT NULL;

@@ -53,6 +53,9 @@ const (
 	OperatorPlan      = "operator.plan"
 	OperatorStatus    = "operator.status"
 	OperatorBilling   = "operator.billing"
+	WorkspaceDelete   = "workspace.delete"
+	WorkspaceRestore  = "workspace.restore"
+	ExportStart       = "workspace.export"
 )
 
 // Entry is one audit record. Detail must never hold secrets.

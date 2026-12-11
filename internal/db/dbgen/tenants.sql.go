@@ -23,7 +23,7 @@ func (q *Queries) CountTenants(ctx context.Context) (int64, error) {
 }
 
 const createTenant = `-- name: CreateTenant :one
-INSERT INTO tenants (id, name) VALUES ($1, $2) RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain
+INSERT INTO tenants (id, name) VALUES ($1, $2) RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at
 `
 
 type CreateTenantParams struct {
@@ -51,12 +51,13 @@ func (q *Queries) CreateTenant(ctx context.Context, arg CreateTenantParams) (Ten
 		&i.UnpaidSince,
 		&i.StatusReason,
 		&i.HostedSubdomain,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const getTenant = `-- name: GetTenant :one
-SELECT id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain FROM tenants WHERE id = $1
+SELECT id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at FROM tenants WHERE id = $1
 `
 
 func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (Tenant, error) {
@@ -79,6 +80,7 @@ func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (Tenant, error) {
 		&i.UnpaidSince,
 		&i.StatusReason,
 		&i.HostedSubdomain,
+		&i.DeletedAt,
 	)
 	return i, err
 }

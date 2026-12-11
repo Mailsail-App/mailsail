@@ -303,7 +303,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*Identity, er
 	if err != nil {
 		return nil, err
 	}
-	if row.Status != "active" || row.TenantStatus == "suspended" {
+	if row.Status != "active" || !TenantOpen(row.TenantStatus) {
 		return nil, apperr.ErrUnauthorized
 	}
 	return &Identity{
@@ -556,7 +556,7 @@ func (s *Service) VerifyAppPassword(ctx context.Context, email, secret string, m
 		if err != nil {
 			return err
 		}
-		if tenant.Status == "suspended" {
+		if !TenantOpen(tenant.Status) {
 			return pgx.ErrNoRows
 		}
 		id = &Identity{
@@ -640,7 +640,7 @@ func (s *Service) VerifyAPIKey(ctx context.Context, secret string, m Meta) (*Ide
 		if err != nil {
 			return err
 		}
-		if user.Status != "active" || tenant.Status == "suspended" {
+		if user.Status != "active" || !TenantOpen(tenant.Status) {
 			return pgx.ErrNoRows
 		}
 		id = &Identity{
@@ -689,7 +689,12 @@ const (
 	TenantActive    = "active"
 	TenantReadOnly  = "read_only"
 	TenantSuspended = "suspended"
+	TenantDeleted   = "deleted"
 )
+
+// TenantOpen reports whether users of a workspace with this status may
+// sign in: active and read-only workspaces, not suspended or deleted ones.
+func TenantOpen(status string) bool { return status == TenantActive || status == TenantReadOnly }
 
 // ErrWorkspaceReadOnly refuses changes while the workspace is read-only.
 var ErrWorkspaceReadOnly = apperr.New(http.StatusForbidden, "workspace_read_only",

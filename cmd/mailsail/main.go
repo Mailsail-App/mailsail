@@ -36,6 +36,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/drive"
+	"github.com/mailsail-app/mailsail/internal/export"
 	"github.com/mailsail-app/mailsail/internal/jmap"
 	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
@@ -206,6 +207,8 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	pusher := push.New(dbStore, cfg.PushRelays, logger, reg)
 	receiver.SetPusher(pusher)
 	ctl := control.New(dbStore, domains, mailboxes, relays, cfg.HostedDomain, logger)
+	ctl.SetStorage(store)
+	exports := export.New(dbStore, store, logger)
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){
 			func(w *river.Workers) { river.AddWorker(w, &domain.Worker{Service: domains}) },
@@ -214,10 +217,11 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 			imports.Register,
 			files.Register,
 			ctl.Register,
+			exports.Register,
 			cals.Register,
 			pusher.RegisterWorkers,
 		},
-		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic(), drive.Periodic(), control.Periodic()}, cals.Periodic()...),
+		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic(), drive.Periodic(), control.Periodic(), export.Periodic()}, cals.Periodic()...),
 	})
 	if err != nil {
 		return err
@@ -225,6 +229,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	receiver.SetQueue(q)
 	sender.SetQueue(q)
 	imports.SetQueue(q)
+	exports.SetQueue(q)
 	pusher.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
 		return fmt.Errorf("start queue: %w", err)
@@ -286,6 +291,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Blocklist:      blocklist.New(dbStore),
 		Contacts:       cards,
 		Drive:          files,
+		Exports:        exports,
 	}
 	if cfg.ControlKey != nil {
 		deps.Control = control.NewHandler(ctl, cfg.ControlKey, deps.ClientIP)

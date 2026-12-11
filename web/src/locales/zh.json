@@ -592,7 +592,9 @@
     "new_workspace_limit": "工作区刚创建，每人每天的收件人数有限，请在 UTC 零点后再试。",
     "sending_paused": "由于近期退信或垃圾邮件举报过多，本工作区的发信已暂停。收信不受影响。",
     "workspace_read_only": "本工作区为只读：可以查看和导出数据，但不能做任何修改。",
-    "user_limit_reached": "工作区套餐的用户数已满。"
+    "user_limit_reached": "工作区套餐的用户数已满。",
+    "export_running": "已有一个导出正在准备中。",
+    "name_mismatch": "请准确输入工作区名称以确认。"
   },
   "mail": {
     "folders": "文件夹",
@@ -1079,6 +1081,25 @@
       "active": "已付款",
       "past_due": "付款失败",
       "canceled": "已取消"
+    },
+    "export": {
+      "title": "导出全部数据",
+      "hint": "一个 zip 文件，包含所有邮箱（mbox）、日历（ics）、通讯录（vcf）和网盘文件，可在 7 天内下载。",
+      "start": "开始导出",
+      "download": "下载",
+      "until": "可下载至 {{date}}",
+      "queued": "等待开始",
+      "running": "正在准备…",
+      "done": "已就绪",
+      "failed": "失败"
+    },
+    "delete": {
+      "title": "删除工作区",
+      "hint": "所有人会立即被登出，发往工作区地址的邮件会被拒收。30 天后所有数据将被永久清除；在此之前可联系客服恢复。请先导出数据。",
+      "button": "删除工作区",
+      "confirm": "这会删除所有成员的全部邮件、日历、联系人和文件。",
+      "typeName": "输入工作区名称（{{name}}）以确认",
+      "password": "你的密码"
     }
   }
 }
