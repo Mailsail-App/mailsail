@@ -144,6 +144,9 @@ type (
 		// Passkeys is false where passkeys cannot work: they belong to the
 		// server's public address, not a workspace's own.
 		Passkeys bool `json:"passkeys"`
+		// SignupURL is where new workspaces are created on a hosted install
+		// (https://<hosted domain>/signup); empty otherwise.
+		SignupURL string `json:"signup_url,omitempty"`
 	}
 	loginRequest struct {
 		Email    string `json:"email"`
@@ -199,6 +202,9 @@ func (a *app) session(r *http.Request, id *auth.Identity) (*sessionView, error) 
 		return nil, err
 	}
 	v := &sessionView{SetupRequired: needs, PasswordMinLength: auth.MinPasswordLength, Host: a.d.PublicURL.Host, Passkeys: true}
+	if hd := a.d.Tenants.HostedDomain(); hd != "" {
+		v.SignupURL = "https://" + hd + "/signup"
+	}
 	if r.Host != a.d.PublicURL.Host && a.d.Tenants.IsWorkspaceHost(r.Host) {
 		name, ok, err := a.d.Tenants.HostWorkspace(r.Context(), r.Host)
 		if err != nil {
@@ -222,6 +228,7 @@ func (a *app) signedIn(w http.ResponseWriter, r *http.Request, token string) (an
 		return nil, err
 	}
 	a.setSessionCookie(w, token)
+	a.rememberAccount(w, r, token)
 	return a.session(r, id)
 }
 
@@ -251,8 +258,16 @@ func (a *app) coreRoutes() []Route {
 	return []Route{
 		// Session and first-run setup.
 		{Method: "GET", Path: "/session", Summary: "Current session, or whether setup is required", Access: Public, Response: sessionView{},
-			Handle: func(_ http.ResponseWriter, r *http.Request, _ *auth.Identity) (any, error) {
+			Handle: func(w http.ResponseWriter, r *http.Request, _ *auth.Identity) (any, error) {
 				id, _ := a.identify(r) // signed out is a valid answer here
+				if id != nil {
+					c, _ := r.Cookie(sessionCookie)
+					a.keepAccount(w, r, c.Value)
+				}
+				if id == nil {
+					// A workspace's own address uses the account signed in to it.
+					id = a.adoptAccount(w, r)
+				}
 				return a.session(r, id)
 			}},
 		{Method: "POST", Path: "/setup", Summary: "Create the workspace and its owner (fresh install only)", Access: Public, Request: tenant.SetupInput{}, Response: sessionView{},
@@ -309,10 +324,29 @@ func (a *app) coreRoutes() []Route {
 				}
 				return a.signedIn(w, r, token)
 			}},
-		{Method: "POST", Path: "/auth/logout", Summary: "Sign out", Access: Authenticated,
+		{Method: "POST", Path: "/auth/logout", Summary: "Sign out the account in use; the browser's other accounts stay signed in", Access: Authenticated,
 			Handle: func(w http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				if c, err := r.Cookie(sessionCookie); err == nil {
+					a.forgetAccount(w, r, c.Value)
+				}
 				a.clearCookie(w, sessionCookie, "/")
 				return nil, au.Logout(r.Context(), id)
+			}},
+		{Method: "POST", Path: "/auth/logout-all", Summary: "Sign out every account signed in on this browser", Access: Public,
+			Handle: func(w http.ResponseWriter, r *http.Request, _ *auth.Identity) (any, error) {
+				return nil, a.signOutAll(w, r)
+			}},
+		{Method: "GET", Path: "/auth/accounts", Summary: "The accounts signed in on this browser, which it can switch between", Access: Public, Response: []signedInAccount{},
+			Handle: func(w http.ResponseWriter, r *http.Request, _ *auth.Identity) (any, error) {
+				return a.listAccounts(w, r)
+			}},
+		{Method: "POST", Path: "/auth/switch", Summary: "Use another account signed in on this browser; answers where to go", Access: Public, Request: switchRequest{}, Response: switchResponse{},
+			Handle: func(w http.ResponseWriter, r *http.Request, _ *auth.Identity) (any, error) {
+				var in switchRequest
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.switchAccount(w, r, in.UserID)
 			}},
 
 		// The signed-in user's own security settings.

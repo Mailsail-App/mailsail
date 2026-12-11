@@ -66,6 +66,25 @@ export interface Session {
   host_workspace?: string;
   /** False on a workspace's own web address, where passkeys do not work. */
   passkeys: boolean;
+  /** Where new workspaces are created, on a hosted install. */
+  signup_url?: string;
+}
+
+/** An account signed in on this browser, which it can switch to. */
+export interface SignedInAccount {
+  user_id: string;
+  email: string;
+  display_name: string;
+  workspace: string;
+  /** The workspace's own address, where switching to it opens. */
+  host?: string;
+  current: boolean;
+}
+
+/** Use another account signed in on this browser, with a full page load so nothing of the last one stays. */
+export async function switchAccount(userId: string) {
+  const r = await api<{ url: string }>("POST", "/auth/switch", { user_id: userId });
+  window.location.assign(r.url === "/" ? "/mail" : r.url + "mail");
 }
 
 export interface Member {

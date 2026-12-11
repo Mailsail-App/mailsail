@@ -74,7 +74,12 @@
     "passkey": "Use a passkey",
     "passkeyFailed": "The passkey did not work. Try again or use your password.",
     "forgotLink": "Forgot your password?",
-    "forgotHint": "We send a reset link to your confirmed recovery email."
+    "forgotHint": "We send a reset link to your confirmed recovery email.",
+    "addTitle": "Add another account",
+    "addSubtitle": "Sign in to another account. You can switch between accounts from the account menu.",
+    "cancel": "Cancel",
+    "chooseTitle": "Choose an account",
+    "chooseHint": "Or sign in to another account below."
   },
   "admin": {
     "groups": {
@@ -1147,7 +1152,11 @@
     "sharedInbox": "Shared mailbox",
     "dnsMissing": "DNS isn't set up for {{name}} yet. Mail to it won't arrive until the records are in place.",
     "reviewDns": "Review DNS",
-    "readOnly": "This workspace is read-only. You can read and export everything, but nothing can be changed until the subscription is paid."
+    "readOnly": "This workspace is read-only. You can read and export everything, but nothing can be changed until the subscription is paid.",
+    "otherAccounts": "Other accounts",
+    "addAccount": "Add another account",
+    "newWorkspace": "Create a workspace",
+    "signOutAll": "Sign out of all accounts"
   },
   "workspace": {
     "title": "Workspace",

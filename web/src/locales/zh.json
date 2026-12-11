@@ -74,7 +74,12 @@
     "passkey": "使用通行密钥",
     "passkeyFailed": "通行密钥验证未成功，请重试或改用密码登录。",
     "forgotLink": "忘记密码？",
-    "forgotHint": "重置链接会发到你已确认的找回邮箱。"
+    "forgotHint": "重置链接会发到你已确认的找回邮箱。",
+    "addTitle": "添加其他账号",
+    "addSubtitle": "登录另一个账号。之后可在账号菜单里切换。",
+    "cancel": "取消",
+    "chooseTitle": "选择账号",
+    "chooseHint": "或在下方登录其他账号。"
   },
   "admin": {
     "groups": {
@@ -1146,7 +1151,11 @@
     "sharedInbox": "共享邮箱",
     "dnsMissing": "{{name}} 的 DNS 还没有配置好，在记录生效之前，发到这个域名的邮件收不到。",
     "reviewDns": "查看 DNS",
-    "readOnly": "本工作区为只读状态。可以查看和导出全部数据，但在订阅付款之前不能做任何修改。"
+    "readOnly": "本工作区为只读状态。可以查看和导出全部数据，但在订阅付款之前不能做任何修改。",
+    "otherAccounts": "其他账号",
+    "addAccount": "添加其他账号",
+    "newWorkspace": "新建工作区",
+    "signOutAll": "退出所有账号"
   },
   "workspace": {
     "title": "工作区",

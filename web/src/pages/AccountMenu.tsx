@@ -1,12 +1,12 @@
-import { useQueries } from "@tanstack/react-query";
-import { Check, ChevronDown, LogOut, Shield, ShieldCheck, UsersRound } from "lucide-react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { Building2, Check, ChevronDown, LogOut, Shield, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { matchPath, useLocation, useNavigate } from "react-router";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Session } from "../api";
+import { api, switchAccount, type Session, type SignedInAccount } from "../api";
 import { jmapKey, sortMailboxes, useAccounts } from "../mail/hooks";
 import { call, type Identity, type Mailbox } from "../mail/jmap";
 import { mailPath } from "../mail/paths";
@@ -77,6 +77,14 @@ export function AccountMenu({
   const { accounts } = useAccounts();
   const [open, setOpen] = useState(false);
   const [inboxesOpen, setInboxesOpen] = useState(true);
+  // Other accounts signed in on this browser, as with Google accounts.
+  const signedIn = useQuery({
+    queryKey: ["auth-accounts"],
+    enabled: open,
+    staleTime: 30_000,
+    queryFn: () => api<SignedInAccount[]>("GET", "/auth/accounts"),
+  });
+  const others = (signedIn.data ?? []).filter((a) => !a.current && a.user_id !== user.id);
 
   const accountMatch = matchPath("/mail/a/:accountId/*", pathname) ?? matchPath("/mail/a/:accountId", pathname);
   const defaultId = accounts[0]?.id;
@@ -218,6 +226,48 @@ export function AccountMenu({
           )}
         </div>
 
+        {/* Other accounts signed in on this browser */}
+        <div className="mt-2.5 overflow-hidden rounded-[22px] bg-white shadow-2xs dark:bg-[#1e1f21]">
+          {others.length > 0 && (
+            <div className="border-b border-line-subtle p-2 dark:border-[#2e3034]">
+              <p className="px-3 pt-1 pb-1.5 text-xs font-semibold tracking-wide text-text2">{t("shell.otherAccounts")}</p>
+              {others.map((a) => (
+                <button
+                  key={a.user_id}
+                  type="button"
+                  onClick={() => void switchAccount(a.user_id)}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-sail-tint/70 dark:hover:bg-white/[0.06]"
+                >
+                  <MailboxAvatar name={a.display_name} email={a.email} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-ink">{a.display_name || a.email}</p>
+                    <p className="truncate text-xs text-text2">
+                      {a.email} · {a.workspace}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => window.location.assign("/sign-in?add=1")}
+            className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm font-medium text-ink transition-colors hover:bg-sail-tint/60 dark:hover:bg-white/[0.06]"
+          >
+            <UserPlus className="size-[18px] shrink-0 text-text2" aria-hidden="true" />
+            <span>{t("shell.addAccount")}</span>
+          </button>
+          {session.signup_url && (
+            <a
+              href={session.signup_url}
+              className="flex w-full items-center gap-3 border-t border-line-subtle px-4 py-3.5 text-left text-sm font-medium text-ink transition-colors hover:bg-sail-tint/60 dark:border-[#2e3034] dark:hover:bg-white/[0.06]"
+            >
+              <Building2 className="size-[18px] shrink-0 text-text2" aria-hidden="true" />
+              <span>{t("shell.newWorkspace")}</span>
+            </a>
+          )}
+        </div>
+
         {/* Account & Admin actions */}
         <div className="mt-2.5 divide-y divide-line-subtle overflow-hidden rounded-[22px] bg-white shadow-2xs dark:divide-[#2e3034] dark:bg-[#1e1f21]">
           <button
@@ -256,6 +306,16 @@ export function AccountMenu({
             <LogOut className="size-[18px] shrink-0 text-text2" aria-hidden="true" />
             <span>{t("nav.signOut")}</span>
           </button>
+          {others.length > 0 && (
+            <button
+              type="button"
+              onClick={() => void api("POST", "/auth/logout-all").finally(() => window.location.assign("/sign-in"))}
+              className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm font-medium text-ink transition-colors hover:bg-sail-tint/60 dark:hover:bg-white/[0.06]"
+            >
+              <LogOut className="size-[18px] shrink-0 text-text2" aria-hidden="true" />
+              <span>{t("shell.signOutAll")}</span>
+            </button>
+          )}
         </div>
       </PopoverContent>
     </Popover>

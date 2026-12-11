@@ -12,6 +12,13 @@ export const domainTone: Record<Domain["status"], ChipTone> = { active: "pass", 
 /** How many records still need the admin's attention (DMARC is optional but worth fixing). */
 export const attention = (d: Domain) => d.records.filter((r) => r.status !== "pass").length;
 
+export function primaryDomainId(domains: Domain[] | undefined): string | null {
+  if (!domains || domains.length === 0) return null;
+  const custom = domains.filter((d) => !d.hosted);
+  const pool = custom.length > 0 ? custom : domains;
+  return (pool.find((d) => d.status === "active") ?? pool[0])?.id ?? null;
+}
+
 export function Domains() {
   const { t } = useTranslation();
   const date = useDateFormat();

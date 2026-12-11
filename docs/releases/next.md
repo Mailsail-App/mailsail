@@ -8,3 +8,7 @@ release time this becomes docs/releases/vX.Y.Z.md and VERSION names X.Y.Z.
   records are never changed. Needs `MAILSAIL_CLOUDFLARE_CLIENT_ID` and
   `MAILSAIL_CLOUDFLARE_CLIENT_SECRET`, a Cloudflare OAuth client whose
   redirect URI is `<public URL>/api/v1/cloudflare/callback`.
+- Several accounts on one browser, as with Google accounts: "Add another
+  account" in the account menu, switching between them, and signing out of
+  one or all. On a hosted install each workspace opens at its own address
+  with the account signed in to it; "Create a workspace" links to sign-up.

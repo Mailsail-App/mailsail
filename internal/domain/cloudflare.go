@@ -118,11 +118,12 @@ var ErrCloudflareOff = apperr.New(http.StatusNotFound, "cloudflare_not_configure
 // CloudflareStart returns the address that asks the admin to let Mailsail
 // edit DNS on Cloudflare; returnTo is the page to come back to afterwards.
 func (s *Service) CloudflareStart(ctx context.Context, id *auth.Identity, domainID uuid.UUID, returnTo string) (string, error) {
-	if s.cf == nil {
-		return "", ErrCloudflareOff
-	}
+	// Another workspace's domain is not found, whatever is configured.
 	if _, err := s.Get(ctx, id, domainID); err != nil {
 		return "", err
+	}
+	if s.cf == nil {
+		return "", ErrCloudflareOff
 	}
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
