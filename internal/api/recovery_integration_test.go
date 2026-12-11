@@ -146,15 +146,14 @@ func TestControlProvisionWithDomainAndRecovery(t *testing.T) {
 	if p.CustomDomain == nil || p.CustomDomain.Name != "acme.example" || p.CustomDomain.Status != "pending" || len(p.CustomDomain.Records) == 0 {
 		t.Fatalf("custom domain: %+v", p.CustomDomain)
 	}
-	if p.Tenant.TeamSize == nil || *p.Tenant.TeamSize != "2-10" || p.Domain.Status != "active" || !p.RecoverySent {
+	if p.Tenant.TeamSize == nil || *p.Tenant.TeamSize != "2-10" {
 		t.Fatalf("tenant: %+v", p.Tenant)
 	}
 	// The owner's address is on the workspace's own domain; the free
-	// subdomain's address is an alias that receives at once.
-	if p.OwnerEmail != "ana@acme.example" || p.OwnerAlias != "ana@acme.hosted.test" {
-		t.Fatalf("owner %q alias %q", p.OwnerEmail, p.OwnerAlias)
+	// subdomain is only its web address, with no mail domain or alias.
+	if p.OwnerEmail != "ana@acme.example" || p.Host != "acme.hosted.test" || p.Domain.Name != "" {
+		t.Fatalf("owner %q host %q domain %+v", p.OwnerEmail, p.Host, p.Domain)
 	}
-	e.deliver("From: Bob <bob@example.org>\r\nTo: ana@acme.hosted.test\r\nSubject: Early mail\r\n\r\nBefore DNS.\r\n", "ana@acme.hosted.test")
 	ana := e.client()
 	ana.login("ana@acme.example", testPassword).want(200)
 	var boxes []struct {
@@ -165,15 +164,19 @@ func TestControlProvisionWithDomainAndRecovery(t *testing.T) {
 	if len(boxes) != 1 || boxes[0].Address != "ana@acme.example" {
 		t.Fatalf("%+v", boxes)
 	}
-	if ids, _ := ana.call("Email/query", map[string]any{"accountId": boxes[0].ID})["ids"].([]any); len(ids) != 1 {
-		t.Fatal("mail to the free address did not arrive")
+	var doms []struct {
+		Name string `json:"name"`
 	}
-	// The confirmation goes out from the free subdomain at once.
-	token := e.waitLink("ana@personal.example", 1)
+	ana.get("/admin/domains").want(200).decode(&doms)
+	if len(doms) != 1 || doms[0].Name != "acme.example" {
+		t.Fatalf("domains: %+v", doms)
+	}
+	// The recovery address is kept; its link waits for mail to go out from
+	// the workspace's verified domain.
 	var v recovery.View
-	e.client().post("/auth/recovery/confirm", map[string]string{"token": token}).want(200).decode(&v)
-	if !v.Verified || v.Email != "ana@personal.example" {
-		t.Fatalf("%+v", v)
+	ana.get("/account/recovery").want(200).decode(&v)
+	if v.Email != "ana@personal.example" || v.Verified || p.RecoverySent {
+		t.Fatalf("recovery %+v sent %v", v, p.RecoverySent)
 	}
 
 	bad := func(field string, value any, code string) {

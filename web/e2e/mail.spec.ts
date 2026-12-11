@@ -35,7 +35,8 @@ test("a conversation from compose to search", async ({ browser }) => {
   // Harriet gets the reply in the same conversation, and archives it.
   await row(harriet, `Re: ${subject}`).click({ timeout: 30_000 });
   await expect(harriet.getByText("2 messages in this conversation")).toBeVisible();
-  await harriet.getByRole("button", { name: "Archive", exact: true }).click();
+  // The reader's button: rows in the list have their own, which come first.
+  await harriet.getByRole("button", { name: "Archive", exact: true }).last().click();
   await expect(row(harriet, subject)).toHaveCount(0);
 
   // Search finds it in the archive, by sender and English or Chinese words.
