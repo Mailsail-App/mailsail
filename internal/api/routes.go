@@ -506,6 +506,15 @@ func (a *app) coreRoutes() []Route {
 				}
 				return dm.Check(r.Context(), id.TenantID, domainID)
 			}},
+		{Method: "POST", Path: "/admin/domains/{id}/cloudflare", Summary: "Start adding a domain's DNS records on Cloudflare: returns the address where the admin lets Mailsail edit DNS, after which the records are added and the admin comes back to the domain's page", Access: Admin, Response: cloudflareStart{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				domainID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				u, err := dm.CloudflareStart(r.Context(), id, domainID, a.pageURL(r, "/admin/domains/"+domainID.String()))
+				return cloudflareStart{URL: u}, err
+			}},
 		{Method: "DELETE", Path: "/admin/domains/{id}", Summary: "Delete a domain", Access: Admin,
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				domainID, err := pathID(r, "id")

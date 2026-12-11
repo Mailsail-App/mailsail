@@ -187,6 +187,22 @@
       "notVerified": "Not verified",
       "pending": "Waiting",
       "unknown": "{{relay}} signs this domain's mail with its own key. Add {{name}} at {{relay}} and publish the records it shows. With Postmark, add an account token to the relay so Mailsail can check them here."
+    },
+    "cloudflare": {
+      "title": "Add the records on Cloudflare",
+      "body": "{{name}} uses Cloudflare for DNS. Let Mailsail add the missing records for you: you approve it on Cloudflare and come straight back. Records already there are never changed.",
+      "button": "Set up with Cloudflare",
+      "done": "Cloudflare: {{added}} added, {{present}} already in place.",
+      "kept": "{{count}} record has a different value on Cloudflare and was left alone; check it below.",
+      "failed": "{{count}} record could not be added; add it by hand below.",
+      "errors": {
+        "cloudflare_denied": "Cloudflare access was not granted, so nothing was changed.",
+        "cloudflare_expired": "That took too long. Start again.",
+        "cloudflare_state": "That link was not valid. Start again.",
+        "cloudflare_no_zone": "This domain isn't in a Cloudflare account you allowed. Choose the account that holds it.",
+        "cloudflare_forbidden": "Cloudflare did not allow editing this domain's DNS. Allow DNS editing for it.",
+        "cloudflare_error": "Cloudflare could not be reached or refused the request. Try again, or add the records by hand."
+      }
     }
   },
   "mailboxes": {

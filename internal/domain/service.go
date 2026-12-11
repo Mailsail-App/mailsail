@@ -47,6 +47,9 @@ type Service struct {
 	// hosted is the domain whose subdomains the hosted service hands out
 	// (acme.mailsail.app); those are verified by the service, not checked.
 	hosted string
+	// cf is the Cloudflare OAuth client for one-step DNS setup; nil when
+	// none is configured.
+	cf *Cloudflare
 }
 
 // SetHostedDomain names the domain whose subdomains the hosted service hands
@@ -125,6 +128,10 @@ type View struct {
 	// Hosted is true for the free subdomain the hosted service gave the
 	// workspace: it needs no DNS from the workspace and is not listed.
 	Hosted bool `json:"hosted"`
+	// DNSHost names the service hosting the domain's DNS when Mailsail can
+	// add the records there for the admin ("cloudflare"); only on a
+	// single domain's view.
+	DNSHost string `json:"dns_host,omitempty"`
 }
 
 func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sending) View {
@@ -296,6 +303,9 @@ func (s *Service) Get(ctx context.Context, id *auth.Identity, domainID uuid.UUID
 		v = s.view(d, checks, snd)
 		return err
 	})
+	if err == nil && s.cf != nil && v.Status != Active && !v.Hosted {
+		v.DNSHost = s.dnsHost(ctx, v.Name)
+	}
 	return v, err
 }
 

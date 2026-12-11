@@ -94,6 +94,8 @@ export interface DnsRecord {
 export interface Domain {
   id: string;
   name: string;
+  /** "cloudflare" when the records can be added there in one step. */
+  dns_host?: string;
   status: "pending" | "active" | "failing";
   verified_at: string | null;
   last_checked_at: string | null;

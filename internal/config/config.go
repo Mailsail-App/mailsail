@@ -78,6 +78,10 @@ type Config struct {
 	// BillingURL is the hosted service's billing page. When set, workspace
 	// owners get a link to it, signed with ControlKey; empty: no billing.
 	BillingURL string
+	// Cloudflare is an OAuth client with which admins whose DNS is on
+	// Cloudflare add their domain's records in one step; empty ClientID:
+	// not offered.
+	Cloudflare CloudflareOAuth
 	// SystemMail sends Mailsail's own messages (recovery and password reset
 	// links) from one address through Resend, for every workspace. Empty:
 	// they go through each workspace's own relay instead.
@@ -190,6 +194,14 @@ type file struct {
 		HostedDomain string `yaml:"hosted_domain"`
 		BillingURL   string `yaml:"billing_url"`
 	} `yaml:"control"`
+	Cloudflare struct {
+		ClientID         string `yaml:"client_id"`
+		ClientSecret     string `yaml:"client_secret"`
+		ClientSecretFile string `yaml:"client_secret_file"`
+		Scopes           string `yaml:"scopes"`
+		AuthURL          string `yaml:"auth_url"`
+		TokenURL         string `yaml:"token_url"`
+	} `yaml:"cloudflare"`
 	Log struct {
 		Level  string `yaml:"level"`
 		Format string `yaml:"format"`
@@ -325,6 +337,7 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 		}
 	}
 	l.systemMail(f, cfg)
+	l.cloudflare(f, cfg)
 	switch v := strings.TrimSpace(l.str("MAILSAIL_PUSH_RELAYS", "push.relays", f.Push.Relays, DefaultPushRelay)); strings.ToLower(v) {
 	case "off", "none", "disabled", "false", "":
 	default:
@@ -534,6 +547,47 @@ func (l *loader) controlKey(f file) []byte {
 		return nil
 	}
 	return raw
+}
+
+// CloudflareOAuth is a Cloudflare OAuth client (MAILSAIL_CLOUDFLARE_*).
+type CloudflareOAuth struct {
+	ClientID, ClientSecret, Scopes string
+	// AuthURL and TokenURL override Cloudflare's endpoints; empty: the defaults.
+	AuthURL, TokenURL string
+}
+
+// cloudflare reads the Cloudflare OAuth client: id and secret, or neither.
+func (l *loader) cloudflare(f file, cfg *Config) {
+	c := CloudflareOAuth{
+		ClientID:     l.lookup("MAILSAIL_CLOUDFLARE_CLIENT_ID", f.Cloudflare.ClientID),
+		ClientSecret: l.lookup("MAILSAIL_CLOUDFLARE_CLIENT_SECRET", f.Cloudflare.ClientSecret),
+		Scopes:       l.lookup("MAILSAIL_CLOUDFLARE_SCOPES", f.Cloudflare.Scopes),
+		AuthURL:      l.lookup("MAILSAIL_CLOUDFLARE_AUTH_URL", f.Cloudflare.AuthURL),
+		TokenURL:     l.lookup("MAILSAIL_CLOUDFLARE_TOKEN_URL", f.Cloudflare.TokenURL),
+	}
+	if c.ClientSecret == "" {
+		if path := l.lookup("MAILSAIL_CLOUDFLARE_CLIENT_SECRET_FILE", f.Cloudflare.ClientSecretFile); path != "" {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				l.fail("MAILSAIL_CLOUDFLARE_CLIENT_SECRET_FILE", "cloudflare.client_secret_file", "cannot be read: "+err.Error())
+				return
+			}
+			c.ClientSecret = strings.TrimSpace(string(data))
+		}
+	}
+	switch {
+	case c.ClientID == "" && c.ClientSecret == "":
+		return
+	case c.ClientID == "" || c.ClientSecret == "":
+		l.fail("MAILSAIL_CLOUDFLARE_CLIENT_ID", "cloudflare.client_id", "needs MAILSAIL_CLOUDFLARE_CLIENT_SECRET too: set both or neither")
+		return
+	}
+	for _, u := range []struct{ env, key, v string }{{"MAILSAIL_CLOUDFLARE_AUTH_URL", "cloudflare.auth_url", c.AuthURL}, {"MAILSAIL_CLOUDFLARE_TOKEN_URL", "cloudflare.token_url", c.TokenURL}} {
+		if p, err := url.Parse(u.v); u.v != "" && (err != nil || p.Scheme != "https" || p.Host == "") {
+			l.fail(u.env, u.key, "must be an https address")
+		}
+	}
+	cfg.Cloudflare = c
 }
 
 // systemMail reads the sender for Mailsail's own messages: both settings
