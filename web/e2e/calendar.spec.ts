@@ -118,8 +118,8 @@ test("contacts: import a .vcf, add, search and delete", async ({ browser }) => {
   await page.getByLabel("Search contacts").fill("santiago");
   await expect(list.getByRole("button")).toHaveCount(1);
   await list.getByRole("button", { name: /Amy Santiago/ }).click();
-  page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await page.getByLabel("Search contacts").fill("");
   await expect(list.getByRole("button")).toHaveCount(2);
 });

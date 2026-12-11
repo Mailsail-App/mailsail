@@ -6,8 +6,11 @@ import { api, errorText } from "../../api";
 import { rolesOf, useAccounts, useMailboxes, usePreferences, type Preferences } from "../../mail/hooks";
 import { call, checkSet, type Vacation } from "../../mail/jmap";
 import { folderName } from "../../mail/Sidebar";
-import { Alert, Button, Card, Chip, Modal, PageHeader, SelectField, TextField } from "../../ui";
+import { Alert, Button, Card, Chip, Modal, PageHeader, SelectField, TextField, textareaClass } from "../../ui";
 import { Imports } from "./Import";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
@@ -95,7 +98,7 @@ function GeneralForm({ initial }: { initial: Preferences }) {
 function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
   return (
     <label className="flex items-start gap-3 text-sm">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 accent-sail" />
+      <Checkbox checked={checked} onCheckedChange={(v) => onChange(v)} className="mt-0.5" />
       <span>
         <span className="font-medium">{label}</span>
         {hint && <span className="block text-[13px] text-text2">{hint}</span>}
@@ -175,7 +178,7 @@ function VacationForm({ accountId, initial }: { accountId: string; initial: Vaca
           <TextField label={t("settings.autoReply.subject")} placeholder={t("settings.autoReply.subjectPlaceholder")} value={v.subject ?? ""} onChange={(e) => setV({ ...v, subject: e.target.value })} maxLength={200} />
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
             {t("settings.autoReply.message")}
-            <textarea rows={5} required={v.isEnabled} value={v.textBody ?? ""} onChange={(e) => setV({ ...v, textBody: e.target.value })} className="rounded-field border border-slate-300 bg-white px-3 py-2.5 text-[15px] font-normal focus:border-sail focus:outline-3 focus:outline-blue-200" />
+            <Textarea rows={5} required={v.isEnabled} value={v.textBody ?? ""} onChange={(e) => setV({ ...v, textBody: e.target.value })} className={textareaClass} />
           </label>
           <p className="text-[13px] text-text2">{t("settings.autoReply.note")}</p>
           {save.isError && <Alert>{t("settings.autoReply.failed")}</Alert>}
@@ -406,7 +409,7 @@ function RuleDialog({ accountId, rule, folders, defaultFolder, onClose, onSaved 
                       </option>
                     ))}
                   </select>
-                  <input className={`${select} min-w-0 flex-1`} value={c.value} required onChange={(e) => setCond(i, { value: e.target.value })} aria-label={t("settings.rules.value")} />
+                  <Input className={`${select} min-w-0 flex-1 md:text-sm`} value={c.value} required onChange={(e) => setCond(i, { value: e.target.value })} aria-label={t("settings.rules.value")} />
                 </>
               )}
               {r.conditions.length > 1 && (
@@ -440,7 +443,7 @@ function RuleDialog({ accountId, rule, folders, defaultFolder, onClose, onSaved 
                   ))}
                 </select>
               )}
-              {a.type === "keyword" && <input className={`${select} min-w-0 flex-1`} required value={a.keyword ?? ""} onChange={(e) => setAct(i, { keyword: e.target.value })} aria-label={t("settings.rules.keyword")} />}
+              {a.type === "keyword" && <Input className={`${select} min-w-0 flex-1 md:text-sm`} required value={a.keyword ?? ""} onChange={(e) => setAct(i, { keyword: e.target.value })} aria-label={t("settings.rules.keyword")} />}
               {r.actions.length > 1 && (
                 <Button variant="ghost" size="sm" aria-label={t("common.remove")} onClick={() => setR({ ...r, actions: r.actions.filter((_, j) => j !== i) })}>
                   ×

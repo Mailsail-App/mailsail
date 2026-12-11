@@ -7,7 +7,9 @@ import { useCompose } from "../mail/Compose";
 import { emptyDraft } from "../mail/compose-model";
 import { useAccounts, useIdentities } from "../mail/hooks";
 import { Avatar } from "../mail/MessageList";
-import { Alert, Button, cx, Empty, Loading, TextField } from "../ui";
+import { useConfirm } from "../confirm";
+import { Alert, Button, cx, Empty, Loading, TextField, textareaClass } from "../ui";
+import { Textarea } from "@/components/ui/textarea";
 
 interface AddressBook {
   id: string;
@@ -210,6 +212,7 @@ function ListEditor({ label, items, onChange, type, kinds }: { label: string; it
 
 function ContactForm({ bookId, contact, onSaved, onClose, onDeleted }: { bookId: string; contact?: Contact; onSaved: (c: Contact) => void; onClose: () => void; onDeleted?: () => void }) {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const compose = useCompose();
   const { accounts } = useAccounts();
   const account = accounts.find((a) => !a.isReadOnly) ?? accounts[0];
@@ -235,7 +238,7 @@ function ContactForm({ bookId, contact, onSaved, onClose, onDeleted }: { bookId:
     }
   };
   const remove = async () => {
-    if (!contact || !window.confirm(t("contacts.confirmDelete", { name: contact.full_name }))) return;
+    if (!contact || !(await confirm(t("contacts.confirmDelete", { name: contact.full_name })))) return;
     try {
       await api("DELETE", `/addressbooks/${bookId}/contacts/${encodeURIComponent(contact.name)}`);
       onDeleted?.();
@@ -281,7 +284,7 @@ function ContactForm({ bookId, contact, onSaved, onClose, onDeleted }: { bookId:
       <TextField label={t("contacts.field.birthday")} type="date" value={/^\d{4}-\d{2}-\d{2}$/.test(d.birthday) ? d.birthday : ""} onChange={(e) => set({ birthday: e.target.value })} />
       <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
         {t("contacts.field.note")}
-        <textarea value={d.note} rows={3} onChange={(e) => set({ note: e.target.value })} className="rounded-field border border-slate-300 px-3 py-2 text-[15px] font-normal focus:border-sail focus:outline-3 focus:outline-blue-200" />
+        <Textarea value={d.note} rows={3} onChange={(e) => set({ note: e.target.value })} className={textareaClass} />
       </label>
       <div className="flex flex-wrap items-center gap-2">
         {contact && (

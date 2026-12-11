@@ -4,8 +4,10 @@ import { useTranslation } from "react-i18next";
 import { Link, NavLink, useNavigate, useParams } from "react-router";
 
 import { api, ApiError, errorText } from "../api";
+import { useConfirm } from "../confirm";
 import { Alert, Button, CopyButton, cx, Empty, Loading, Modal, TextField, useDateFormat } from "../ui";
 import { downloadUrl, driveKey, formatSize, shareLink, uploadFile, type DriveItem, type Listing, type Share, type Usage } from "./api";
+import { Input } from "@/components/ui/input";
 
 function FileIcon({ item }: { item: DriveItem }) {
   return (
@@ -25,6 +27,7 @@ interface Transfer {
 
 export function DrivePage({ trash = false }: { trash?: boolean }) {
   const { t, i18n } = useTranslation();
+  const confirm = useConfirm();
   const { folderId } = useParams();
   const parent = trash ? null : (folderId ?? null);
   const client = useQueryClient();
@@ -130,7 +133,7 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
             />
           )}
           {trash ? (
-            <Button variant="danger" size="sm" disabled={!trashList.data?.length} onClick={() => window.confirm(t("drive.emptyConfirm")) && run.mutate(() => api("DELETE", "/drive/trash"))}>
+            <Button variant="danger" size="sm" disabled={!trashList.data?.length} onClick={async () => (await confirm(t("drive.emptyConfirm"), { action: t("drive.emptyTrash") })) && run.mutate(() => api("DELETE", "/drive/trash"))}>
               {t("drive.emptyTrash")}
             </Button>
           ) : (
@@ -221,7 +224,7 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
                             <Button variant="ghost" size="sm" onClick={() => run.mutate(() => api("POST", `/drive/trash/${it.id}/restore`))}>
                               {t("drive.restore")}
                             </Button>
-                            <Button variant="ghost" size="sm" onClick={() => window.confirm(t("drive.deleteConfirm", { name: it.name })) && run.mutate(() => api("DELETE", `/drive/trash/${it.id}`))}>
+                            <Button variant="ghost" size="sm" onClick={async () => (await confirm(t("drive.deleteConfirm", { name: it.name }))) && run.mutate(() => api("DELETE", `/drive/trash/${it.id}`))}>
                               {t("drive.deleteForever")}
                             </Button>
                           </>
@@ -400,7 +403,7 @@ function ShareDialog({ item, onClose, changed }: { item: DriveItem; onClose: () 
           <div className="flex flex-col gap-2">
             <Alert tone="success">{t("drive.linkMade")}</Alert>
             <div className="flex items-center gap-2">
-              <input readOnly value={made} aria-label={t("drive.link")} className="h-9 min-w-0 flex-1 rounded-field border border-slate-300 px-2 text-sm" onFocus={(e) => e.target.select()} />
+              <Input readOnly value={made} aria-label={t("drive.link")} className="h-9 min-w-0 flex-1 rounded-field border-slate-300 bg-white px-2 text-sm" onFocus={(e) => e.target.select()} />
               <CopyButton value={made} />
             </div>
           </div>

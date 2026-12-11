@@ -64,6 +64,22 @@ export function Button({
   );
 }
 
+/** A square toolbar button holding only an icon; give it an aria-label (and a title for the tooltip). */
+export function IconButton({ className, type = "button", ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <ShadButton
+      type={type}
+      {...rest}
+      variant="ghost"
+      size="icon"
+      className={cn("size-11 rounded-field text-slate-700 hover:bg-sail-tint hover:text-slate-700 disabled:opacity-40 [&_svg:not([class*='size-'])]:size-5", className)}
+    />
+  );
+}
+
+/** Classes for a multi-line Textarea, matching TextField. */
+export const textareaClass = "rounded-field border-slate-300 bg-white px-3 py-2.5 text-[15px] font-normal md:text-[15px]";
+
 const fieldClass =
   "h-[46px] rounded-field border-slate-300 bg-white px-3 text-[15px] text-ink placeholder:text-slate-400 md:text-[15px] " +
   "disabled:bg-slate-50 disabled:text-text2 disabled:opacity-100 dark:bg-white";

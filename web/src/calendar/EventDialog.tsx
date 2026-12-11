@@ -6,6 +6,8 @@ import { api, errorText } from "../api";
 import { Alert, Button, Chip, Modal, SelectField, TextField, type ChipTone } from "../ui";
 import { colorOf, eventPath, refreshCalendar, type CalEvent, type Calendar, type EventInput } from "./api";
 import { addDays, fromLocalInput, localInput, repeatOf, ruleOf, type Repeat } from "./model";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 /** What the dialog opens on: a new event's suggested time, or an occurrence. */
 export type DialogState =
@@ -191,7 +193,7 @@ export function EventDialog({ state, calendars, tz, onClose }: { state: DialogSt
           </SelectField>
         )}
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={allDay} onChange={(e) => switchAllDay(e.target.checked)} className="size-4 accent-sail" />
+          <Checkbox checked={allDay} onCheckedChange={(v) => switchAllDay(v)} />
           {t("calendar.field.allDay")}
         </label>
         <div className="grid grid-cols-2 gap-3">
@@ -248,14 +250,16 @@ export function EventDialog({ state, calendars, tz, onClose }: { state: DialogSt
         {occurrence && (
           <fieldset className="flex flex-col gap-1.5 text-sm">
             <legend className="mb-1 text-[13px] font-semibold">{t("calendar.scope.label")}</legend>
-            <label className="flex items-center gap-2">
-              <input type="radio" name="scope" checked={scope === "this"} onChange={() => setScope("this")} className="accent-sail" />
-              {t("calendar.scope.this")}
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="radio" name="scope" checked={scope === "all"} onChange={() => setScope("all")} className="accent-sail" />
-              {t("calendar.scope.all")}
-            </label>
+            <RadioGroup value={scope} onValueChange={(v) => setScope(v as typeof scope)} className="gap-1.5">
+              <label className="flex items-center gap-2">
+                <RadioGroupItem value="this" />
+                {t("calendar.scope.this")}
+              </label>
+              <label className="flex items-center gap-2">
+                <RadioGroupItem value="all" />
+                {t("calendar.scope.all")}
+              </label>
+            </RadioGroup>
           </fieldset>
         )}
         <div className="mt-1 flex flex-wrap items-center gap-2">

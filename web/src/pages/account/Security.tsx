@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { api, ApiError, errorText, type Credential, type User } from "../../api";
 import { passkeysSupported, registerPasskey } from "../../passkey";
 import { sessionKey } from "../../session";
+import { useConfirm } from "../../confirm";
 import { Alert, Button, Card, Chip, CopyButton, Modal, PageHeader, SelectField, TextField, useDateFormat } from "../../ui";
 
 function Section({ title, description, aside, children }: { title: string; description: string; aside?: ReactNode; children: ReactNode }) {
@@ -262,6 +263,7 @@ interface Pairing {
 
 function Devices() {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const date = useDateFormat();
   const client = useQueryClient();
   const [pairing, setPairing] = useState(false);
@@ -297,7 +299,7 @@ function Devices() {
                 variant="danger"
                 size="sm"
                 disabled={remove.isPending}
-                onClick={() => window.confirm(t("security.devices.confirmSignOut", { name: d.name })) && remove.mutate(d.id)}
+                onClick={async () => (await confirm(t("security.devices.confirmSignOut", { name: d.name }), { action: t("security.devices.signOut") })) && remove.mutate(d.id)}
               >
                 {t("security.devices.signOut")}
               </Button>

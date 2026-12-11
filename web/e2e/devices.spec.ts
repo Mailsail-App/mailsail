@@ -28,8 +28,8 @@ test("an app signed in from the mobile API is listed and signed out from the web
   await expect(dialog.getByRole("link", { name: "Open in the Mac app" })).toHaveAttribute("href", /^mailsail:\/\/pair\?/);
   await dialog.getByRole("button", { name: "Done" }).click();
 
-  page.once("dialog", (d) => void d.accept());
   await list.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByText("No apps are signed in.")).toBeVisible();
   const me = await app.get("/api/mobile/v1/me", { headers: auth });
   expect(me.status()).toBe(401);
