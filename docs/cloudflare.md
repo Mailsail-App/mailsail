@@ -56,9 +56,14 @@ expected here.
 
 **How it runs.**
 
-- One container (instance type `basic`: ¼ vCPU, 1 GiB). Mailsail needs
-  about 60 MB when idle, so this is plenty for a small team; raise
-  `instance_type` in `deploy/cloudflare/wrangler.jsonc` for more.
+- One container (instance type `basic`: ¼ vCPU, 1 GiB), started and
+  looked after by a Durable Object (Cloudflare's *Durable Object
+  scheduling*, in public beta). Mailsail needs about 60 MB when idle, so
+  this is plenty for a small team; for more, change `INSTANCE` in
+  `deploy/cloudflare/src/index.ts`.
+- The first request after a start waits until the server answers
+  `/readyz` (up to two minutes the very first time, while the database
+  migrations run); until then requests get `503` with `Retry-After`.
 - A cron trigger every 5 minutes keeps it awake so that sending, retries,
   reminders and other background jobs keep running. Expect the cost of one
   `basic` container running all month.
@@ -72,7 +77,9 @@ expected here.
 
 **Upgrading.** Change the tag in `deploy/cloudflare/Dockerfile` in your copy
 of the repository and redeploy (`npx wrangler deploy` in that folder, or
-push if you connected Workers Builds).
+push if you connected Workers Builds). The next request sees that the
+running container has the old image, stops it and starts the new one, which
+runs the migrations.
 
 ## Mail for a Mailsail running elsewhere
 

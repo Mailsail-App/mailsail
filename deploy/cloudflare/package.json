@@ -6,9 +6,6 @@
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": {
-    "@cloudflare/containers": "0.3.7"
-  },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261209.1",
     "typescript": "^5.9.0",
@@ -16,14 +13,30 @@
   },
   "cloudflare": {
     "bindings": {
-      "MAILSAIL_PUBLIC_URL": { "description": "The address people will use, e.g. https://mailsail.<your-subdomain>.workers.dev" },
-      "MAILSAIL_DATABASE_URL": { "description": "PostgreSQL 16+ URL (e.g. from Neon). The user must be able to create roles." },
-      "MAILSAIL_MASTER_KEY": { "description": "32 random bytes, base64 (openssl rand -base64 32). Keep a copy." },
-      "MAILSAIL_INBOUND_HTTP_SECRET": { "description": "At least 32 random characters (openssl rand -hex 32)." },
-      "MAILSAIL_STORAGE_S3_ENDPOINT": { "description": "https://<ACCOUNT_ID>.r2.cloudflarestorage.com" },
-      "MAILSAIL_STORAGE_S3_ACCESS_KEY_ID": { "description": "R2 API token access key ID (Object Read & Write)." },
-      "MAILSAIL_STORAGE_S3_SECRET_ACCESS_KEY": { "description": "R2 API token secret access key." },
-      "BLOBS": { "description": "Bucket for raw messages, attachments and files." }
+      "MAILSAIL_PUBLIC_URL": {
+        "description": "The address people will use, e.g. https://mailsail.<your-subdomain>.workers.dev"
+      },
+      "MAILSAIL_DATABASE_URL": {
+        "description": "PostgreSQL 16+ URL (e.g. from Neon). The user must be able to create roles."
+      },
+      "MAILSAIL_MASTER_KEY": {
+        "description": "32 random bytes, base64 (openssl rand -base64 32). Keep a copy."
+      },
+      "MAILSAIL_INBOUND_HTTP_SECRET": {
+        "description": "At least 32 random characters (openssl rand -hex 32)."
+      },
+      "MAILSAIL_STORAGE_S3_ENDPOINT": {
+        "description": "https://<ACCOUNT_ID>.r2.cloudflarestorage.com"
+      },
+      "MAILSAIL_STORAGE_S3_ACCESS_KEY_ID": {
+        "description": "R2 API token access key ID (Object Read & Write)."
+      },
+      "MAILSAIL_STORAGE_S3_SECRET_ACCESS_KEY": {
+        "description": "R2 API token secret access key."
+      },
+      "BLOBS": {
+        "description": "Bucket for raw messages, attachments and files."
+      }
     }
   }
 }
