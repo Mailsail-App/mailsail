@@ -12,6 +12,7 @@ export const domainTone: Record<Domain["status"], ChipTone> = { active: "pass", 
 /** How many records still need the admin's attention (DMARC is optional but worth fixing). */
 export const attention = (d: Domain) => d.records.filter((r) => r.status !== "pass").length;
 
+/** Default/primary domain: first active custom domain, else earliest custom domain, else first domain. */
 export function primaryDomainId(domains: Domain[] | undefined): string | null {
   if (!domains || domains.length === 0) return null;
   const custom = domains.filter((d) => !d.hosted);
@@ -25,6 +26,7 @@ export function Domains() {
   const client = useQueryClient();
   const navigate = useNavigate();
   const domains = useQuery({ queryKey: ["domains"], queryFn: () => api<Domain[]>("GET", "/admin/domains"), select: (list) => list.filter((d) => !d.hosted) });
+  const primaryId = primaryDomainId(domains.data);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const add = useMutation({
@@ -67,7 +69,14 @@ export function Domains() {
                     <Globe className="size-5" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold text-ink">{d.name}</span>
+                    <span className="flex items-center gap-2">
+                      <span className="truncate text-[15px] font-semibold text-ink">{d.name}</span>
+                      {d.id === primaryId && (
+                        <span className="shrink-0 rounded-full bg-sail-tint px-2 py-0.5 text-[11px] font-medium text-sail-deep">
+                          {t("domains.primary")}
+                        </span>
+                      )}
+                    </span>
                     {attention(d) > 0 && <span className="mt-0.5 block text-xs text-text2">{t("domains.attention", { count: attention(d) })}</span>}
                   </span>
                   <Chip tone={domainTone[d.status]}>{t(`domains.statuses.${d.status}`)}</Chip>

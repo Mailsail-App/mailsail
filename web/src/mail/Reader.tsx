@@ -405,36 +405,179 @@ function Message({ accountId, email, expanded: initial, date, timeZone, onEditDr
   );
 }
 
+const BG_PROP_RE = /\bbackground(?:-color)?\s*:\s*([^;}"']+)/gi;
+const TRANSPARENT_BG_RE = /^(?:transparent|none|inherit|initial|unset|rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\))$/i;
+
+function hasExplicitBackground(cssText: string): boolean {
+  BG_PROP_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = BG_PROP_RE.exec(cssText))) {
+    const val = (match[1] ?? "").trim().replace(/\s*!important$/i, "").trim();
+    if (val && !TRANSPARENT_BG_RE.test(val)) return true;
+  }
+  return false;
+}
+
+/**
+ * Returns true when an email body declares its own visual canvas (explicit
+ * backgrounds, styled email `<style>` blocks, or layout tables) so dark mode
+ * preserves it on a clean paper card instead of breaking its contrast.
+ */
+function hasRichHtmlStyling(doc: Document): boolean {
+  const body = doc.body;
+  if (!body) return false;
+  if (body.children.length === 1 && body.firstElementChild?.classList.contains("ms-text")) return false;
+  for (const styleEl of body.querySelectorAll("style")) {
+    if (hasExplicitBackground(styleEl.textContent ?? "")) return true;
+  }
+  for (const el of body.querySelectorAll("[bgcolor]")) {
+    const bg = (el.getAttribute("bgcolor") ?? "").trim();
+    if (bg && !TRANSPARENT_BG_RE.test(bg)) return true;
+  }
+  for (const el of body.querySelectorAll("[style]")) {
+    if (hasExplicitBackground(el.getAttribute("style") ?? "")) return true;
+  }
+  if (body.querySelector("table table, table[width]")) return true;
+  return false;
+}
+
+function parseRgb(color: string): [number, number, number] | null {
+  const m = color.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (!m) return null;
+  return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+
+function syncInlineTextColors(doc: Document, adaptDark: boolean) {
+  const body = doc.body;
+  const view = doc.defaultView;
+  if (!body || !view) return;
+  const nodes = body.querySelectorAll<HTMLElement>("[style*='color'], font[color]");
+  for (const el of nodes) {
+    if (adaptDark) {
+      if (el.dataset.msOrigColor === undefined) {
+        el.dataset.msOrigColor = el.style.color || "";
+      }
+      const rgb = parseRgb(view.getComputedStyle(el).color);
+      if (!rgb) continue;
+      const [r, g, b] = rgb;
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+      // Lighten dark neutral text (black/charcoal/dark gray) so Gmail/Outlook
+      // replies remain crisp on the dark reading surface while keeping accents.
+      if (chroma <= 45 && lum < 0.48) {
+        el.style.color = lum < 0.25 ? "#e8eaed" : "#b0b5bc";
+      }
+    } else if (el.dataset.msOrigColor !== undefined) {
+      el.style.color = el.dataset.msOrigColor;
+      delete el.dataset.msOrigColor;
+    }
+  }
+}
+
+function useDocumentDarkMode() {
+  const [dark, setDark] = useState(() => typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setDark(root.classList.contains("dark"));
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => obs.disconnect();
+  }, []);
+  return dark;
+}
+
 /** The message body in a sandboxed frame: no scripts, and the server strips them too. */
 function Body({ accountId, emailId, images, onShowImages }: { accountId: string; emailId: string; images: boolean; onShowImages: () => void }) {
   const { t } = useTranslation();
+  const dark = useDocumentDarkMode();
+  const darkRef = useRef(dark);
+  darkRef.current = dark;
   const frame = useRef<HTMLIFrameElement>(null);
   const observer = useRef<ResizeObserver | null>(null);
-  const [height, setHeight] = useState(120);
+  const [height, setHeight] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [richHtml, setRichHtml] = useState(false);
   const [blocked, setBlocked] = useState(0);
+
+  useEffect(() => {
+    setReady(false);
+    setRichHtml(false);
+  }, [emailId]);
 
   useEffect(() => () => observer.current?.disconnect(), []);
 
-  const measure = () => {
+  const applyThemeAndMeasure = (isDark: boolean) => {
     const doc = frame.current?.contentDocument;
-    if (!doc) return;
-    doc.documentElement.style.overflowY = "hidden";
-    if (doc.body) doc.body.style.overflowY = "hidden";
-    const h = Math.max(60, doc.body?.scrollHeight ?? 0, doc.documentElement.scrollHeight);
-    setHeight(h + 4);
+    if (!doc || !doc.body) return;
+
+    const isRich = hasRichHtmlStyling(doc);
+    setRichHtml(isRich);
+    const adaptDark = isDark && !isRich;
+
+    let styleEl = doc.getElementById("mailsail-theme") as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = doc.createElement("style");
+      styleEl.id = "mailsail-theme";
+      doc.head.appendChild(styleEl);
+    }
+
+    if (adaptDark) {
+      styleEl.textContent = `
+        html { color-scheme: dark !important; background: transparent !important; height: auto !important; overflow-y: hidden !important; }
+        body { display: flow-root !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 2px 0 !important; background: transparent !important; color: #e8eaed !important; overflow-y: hidden !important; }
+        a { color: #8ab4f8 !important; }
+        blockquote { border-left-color: #3c4043 !important; color: #9aa0a6 !important; }
+        hr { border-color: #3c4043 !important; }
+      `;
+    } else if (isDark && isRich) {
+      styleEl.textContent = `
+        html { color-scheme: light !important; background: #ffffff !important; height: auto !important; overflow-y: hidden !important; }
+        body { display: flow-root !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 16px !important; background: #ffffff !important; color: #1f2328 !important; overflow-y: hidden !important; }
+      `;
+    } else {
+      styleEl.textContent = `
+        html { color-scheme: light !important; background: transparent !important; height: auto !important; overflow-y: hidden !important; }
+        body { display: flow-root !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: ${isRich ? "8px 0" : "2px 0"} !important; background: transparent !important; color: #1f2328 !important; overflow-y: hidden !important; }
+      `;
+    }
+
+    syncInlineTextColors(doc, adaptDark);
+
+    const rectH = Math.ceil(doc.body.getBoundingClientRect().height);
+    const scrollH = doc.body.scrollHeight > doc.body.clientHeight ? doc.body.scrollHeight : rectH;
+    setHeight(Math.max(24, Math.max(rectH, scrollH) + 2));
+
     const meta = doc.querySelector('meta[name="mailsail-blocked-images"]');
     setBlocked(Number(meta?.getAttribute("content") ?? 0));
+    setReady(true);
   };
+
+  useEffect(() => {
+    if (ready) applyThemeAndMeasure(dark);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dark]);
 
   const attachObserver = () => {
     observer.current?.disconnect();
     const doc = frame.current?.contentDocument;
-    if (!doc || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => measure());
-    ro.observe(doc.documentElement);
-    if (doc.body) ro.observe(doc.body);
+    if (!doc?.body || typeof ResizeObserver === "undefined") return;
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const body = frame.current?.contentDocument?.body;
+        if (!body) return;
+        const rectH = Math.ceil(body.getBoundingClientRect().height);
+        const scrollH = body.scrollHeight > body.clientHeight ? body.scrollHeight : rectH;
+        setHeight(Math.max(24, Math.max(rectH, scrollH) + 2));
+      });
+    });
+    ro.observe(doc.body);
     observer.current = ro;
   };
+
+  const showLightPaper = dark && richHtml;
 
   return (
     <>
@@ -454,13 +597,17 @@ function Body({ accountId, emailId, images, onShowImages }: { accountId: string;
         sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
         referrerPolicy="no-referrer"
         scrolling="no"
-        className="w-full overflow-hidden rounded-xl border-0 bg-white"
-        style={{ height }}
+        className={cx(
+          "w-full overflow-hidden transition-opacity duration-150",
+          ready ? "opacity-100" : "opacity-0",
+          showLightPaper ? "rounded-xl border border-line/60 bg-[#ffffff]" : "border-0 bg-transparent",
+        )}
+        style={{ height: ready ? height : 24 }}
         onLoad={() => {
-          measure();
+          applyThemeAndMeasure(darkRef.current);
           attachObserver();
           // Images and fonts can change the height after load.
-          setTimeout(measure, 400);
+          setTimeout(() => applyThemeAndMeasure(darkRef.current), 400);
         }}
       />
     </>

@@ -106,8 +106,7 @@ button:not(:disabled) {
   mask-image: linear-gradient(to bottom, transparent, black 12px, black calc(100% - 12px), transparent);
 }
 
-/* Dark theme: Gmail-inspired charcoal neutrals & lifted accents.
-   Mail bodies stay light inside their iframe, as senders designed them. */
+/* Dark theme: Gmail-inspired charcoal neutrals & lifted accents. */
 .dark {
   color-scheme: dark;
   --color-ink: #e8eaed;
@@ -179,4 +178,3 @@ button:not(:disabled) {
 .dark .hover\:bg-white\/70:hover,
 .dark .hover\:bg-stone-200\/60:hover { background-color: #35363a; }
 .dark .bg-\[\#eef3fb\] { background-color: #303134; }
-.dark iframe { background-color: #fff; }

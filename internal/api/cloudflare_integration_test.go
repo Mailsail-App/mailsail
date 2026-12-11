@@ -6,9 +6,11 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -77,12 +79,17 @@ func newFakeCloudflare(t *testing.T, e *env, zone string) *fakeCloudflare {
 		f.add(rec)
 		api(w, r, rec)
 	})
+	mux.HandleFunc("DELETE /client/v4/zones/zone-1/dns_records/{id}", func(w http.ResponseWriter, r *http.Request) {
+		f.remove(r.PathValue("id"))
+		api(w, r, map[string]string{"id": r.PathValue("id")})
+	})
 	f.srv = httptest.NewServer(mux)
 	t.Cleanup(f.srv.Close)
 	return f
 }
 
 type cfRecord struct {
+	ID       string `json:"id,omitempty"`
 	Type     string `json:"type"`
 	Name     string `json:"name"`
 	Content  string `json:"content"`
@@ -92,13 +99,36 @@ type cfRecord struct {
 // add stores a record and publishes it, as a zone would.
 func (f *fakeCloudflare) add(rec cfRecord) {
 	f.mu.Lock()
+	rec.ID = fmt.Sprintf("rec-%d", len(f.records)+1)
 	f.records = append(f.records, rec)
 	f.mu.Unlock()
-	switch rec.Type {
-	case "MX":
-		f.e.dns.SetMX(rec.Name, rec.Content+".")
-	case "TXT":
-		f.e.dns.AddTXT(rec.Name, strings.Trim(rec.Content, `"`))
+	f.publish()
+}
+
+// remove deletes a record and publishes the zone again.
+func (f *fakeCloudflare) remove(id string) {
+	f.mu.Lock()
+	f.records = slices.DeleteFunc(f.records, func(r cfRecord) bool { return r.ID == id })
+	f.mu.Unlock()
+	f.publish()
+}
+
+// publish puts the zone's records in the test DNS.
+func (f *fakeCloudflare) publish() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	mx, txt := map[string][]string{}, map[string][]string{}
+	for _, r := range f.records {
+		switch r.Type {
+		case "MX":
+			mx[r.Name] = append(mx[r.Name], r.Content+".")
+		case "TXT":
+			txt[r.Name] = append(txt[r.Name], strings.Trim(r.Content, `"`))
+		}
+	}
+	for _, r := range f.records {
+		f.e.dns.SetMX(r.Name, mx[r.Name]...)
+		f.e.dns.SetTXT(r.Name, txt[r.Name]...)
 	}
 }
 
@@ -144,12 +174,16 @@ func TestCloudflareDNSSetup(t *testing.T) {
 	cf.add(cfRecord{Type: "TXT", Name: "northquay.co", Content: `"v=spf1 include:_spf.google.com ~all"`})
 	cf.add(cfRecord{Type: "TXT", Name: "northquay.co", Content: "google-site-verification=abc"})
 
-	start := func() url.Values {
+	start := func(body ...any) url.Values {
 		t.Helper()
 		var s struct {
 			URL string `json:"url"`
 		}
-		owner.post("/admin/domains/"+v.ID.String()+"/cloudflare", nil).want(200).decode(&s)
+		var b any
+		if len(body) > 0 {
+			b = body[0]
+		}
+		owner.post("/admin/domains/"+v.ID.String()+"/cloudflare", b).want(200).decode(&s)
 		u, err := url.Parse(s.URL)
 		if err != nil || !strings.HasPrefix(s.URL, cf.srv.URL+"/auth?") {
 			t.Fatalf("authorize url %q", s.URL)
@@ -219,6 +253,21 @@ func TestCloudflareDNSSetup(t *testing.T) {
 	q = start()
 	if r := back("code=good-code&state=" + url.QueryEscape(q.Get("state"))); r.Get("added") != "0" || r.Get("present") != "3" {
 		t.Fatalf("again: %v", r)
+	}
+
+	// Replacing removes the other SPF for Mailsail's, and leaves the
+	// unrelated TXT alone.
+	q = start(map[string]bool{"replace": true})
+	if r := back("code=good-code&state=" + url.QueryEscape(q.Get("state"))); r.Get("replaced") != "1" || r.Get("kept") != "0" || r.Get("failed") != "0" {
+		t.Fatalf("replace: %v", r)
+	}
+	if cf.has("TXT", "northquay.co", `"v=spf1 include:_spf.google.com`) || !cf.has("TXT", "northquay.co", "v=spf1 mx") ||
+		!cf.has("TXT", "northquay.co", "google-site-verification=abc") {
+		t.Fatal("replace changed the wrong records")
+	}
+	owner.get("/admin/domains/" + v.ID.String()).want(200).decode(&got)
+	if st := recordStatuses(got); st["spf"] != domain.StatusPass || got.Status != domain.Active {
+		t.Fatalf("after replace: %v %s", st, got.Status)
 	}
 
 	// A member cannot start it.

@@ -131,6 +131,7 @@
     "nameHint": "不带 www 或 https，例如 example.com。",
     "attention_other": "{{count}} 条记录需要处理",
     "allGood": "全部记录正确",
+    "primary": "主域名",
     "checkedAt": "检测于 {{when}}",
     "checkAgain": "重新检测",
     "statuses": {
@@ -206,9 +207,15 @@
         "cloudflare_no_zone": "授权的 Cloudflare 账号里没有这个域名,请选择包含它的账号。",
         "cloudflare_forbidden": "Cloudflare 不允许修改该域名的 DNS,请授权 DNS 编辑权限。",
         "cloudflare_error": "无法连接 Cloudflare 或请求被拒绝。请重试,或在下方手动添加记录。"
-      }
-    },
-    "primary": "主域名"
+      },
+      "replaceButton": "替换为 Mailsail 的记录",
+      "replaceTitle": "替换现有记录？",
+      "replaceBody": "{{name}} 已有以下来自其他邮件服务的记录。Mailsail 会在 Cloudflare 上删除它们，并添加自己的记录：",
+      "replaceWarning": "替换后，{{name}} 的邮件将改为收到 Mailsail，不再进入原来的服务。只有在把这个域名的邮件迁到 Mailsail 时才这样做。",
+      "replaceConfirm": "在 Cloudflare 上替换",
+      "replaced_one": "已将 {{count}} 条现有记录替换为 Mailsail 的记录。",
+      "replaced_other": "已将 {{count}} 条现有记录替换为 Mailsail 的记录。"
+    }
   },
   "mailboxes": {
     "title": "邮箱与别名",
@@ -255,7 +262,20 @@
     "memberCount_one": "{{count}} 位成员",
     "memberCount_other": "{{count}} 位成员",
     "aliasCount_one": "{{count}} 个别名",
-    "aliasCount_other": "{{count}} 个别名"
+    "aliasCount_other": "{{count}} 个别名",
+    "primary": "主邮箱",
+    "catchAll": "兜底收信",
+    "allTypes": "全部",
+    "notFound": "未找到该邮箱。",
+    "created": "创建时间",
+    "profile": "邮箱资料",
+    "profileHint": "设置此邮箱发件时显示的名称。",
+    "saved": "已保存",
+    "aliasesHint": "发往以下地址的邮件都会直接投递到此邮箱。",
+    "accessHint": "管理哪些成员可以查看、整理或以此邮箱身份发信。",
+    "dangerZone": "删除邮箱",
+    "dangerHint": "永久删除此邮箱及其别名和内部邮件，操作不可撤销。",
+    "noMatches": "没有符合条件的邮箱。"
   },
   "relays": {
     "title": "中继",

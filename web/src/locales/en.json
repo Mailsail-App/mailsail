@@ -132,6 +132,7 @@
     "attention_one": "{{count}} record needs attention",
     "attention_other": "{{count}} records need attention",
     "allGood": "All records correct",
+    "primary": "Primary",
     "checkedAt": "Checked {{when}}",
     "checkAgain": "Check again",
     "statuses": {
@@ -207,9 +208,15 @@
         "cloudflare_no_zone": "This domain isn't in a Cloudflare account you allowed. Choose the account that holds it.",
         "cloudflare_forbidden": "Cloudflare did not allow editing this domain's DNS. Allow DNS editing for it.",
         "cloudflare_error": "Cloudflare could not be reached or refused the request. Try again, or add the records by hand."
-      }
-    },
-    "primary": "Primary"
+      },
+      "replaceButton": "Replace with Mailsail's records",
+      "replaceTitle": "Replace the existing records?",
+      "replaceBody": "{{name}} already has these records from another mail service. Mailsail will delete them on Cloudflare and add its own:",
+      "replaceWarning": "Mail for {{name}} will then arrive in Mailsail instead of the other service. Only do this if you are moving this domain's mail to Mailsail.",
+      "replaceConfirm": "Replace on Cloudflare",
+      "replaced_one": "{{count}} existing record was replaced with Mailsail's.",
+      "replaced_other": "{{count}} existing records were replaced with Mailsail's."
+    }
   },
   "mailboxes": {
     "title": "Mailboxes and aliases",
@@ -256,7 +263,20 @@
     "memberCount_one": "{{count}} member",
     "memberCount_other": "{{count}} members",
     "aliasCount_one": "{{count}} alias",
-    "aliasCount_other": "{{count}} aliases"
+    "aliasCount_other": "{{count}} aliases",
+    "primary": "Primary",
+    "catchAll": "Catch-all",
+    "allTypes": "All",
+    "notFound": "Mailbox not found.",
+    "created": "Created",
+    "profile": "Mailbox profile",
+    "profileHint": "Controls how this mailbox appears when sending mail.",
+    "saved": "Saved",
+    "aliasesHint": "Extra addresses that deliver directly into this mailbox.",
+    "accessHint": "Choose who can open, organise, or send mail from this mailbox.",
+    "dangerZone": "Delete mailbox",
+    "dangerHint": "Permanently remove this mailbox, its aliases, and all messages inside.",
+    "noMatches": "No mailboxes match your filter."
   },
   "relays": {
     "title": "Relays",

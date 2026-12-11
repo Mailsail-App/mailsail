@@ -38,3 +38,4 @@ DerivedData/
 local.properties
 /apps/ios/Mailsail.xcodeproj/
 /apps/macos/Mailsail.xcodeproj/
+apps/android/.kotlin/
