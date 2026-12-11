@@ -62,6 +62,10 @@ export interface Session {
   workspace: { name: string; read_only: boolean } | null;
   password_min_length: number;
   host: string;
+  /** The workspace whose own web address this is, such as acme.mailsail.app. */
+  host_workspace?: string;
+  /** False on a workspace's own web address, where passkeys do not work. */
+  passkeys: boolean;
 }
 
 export interface Member {

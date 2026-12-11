@@ -105,6 +105,26 @@ func NewRouter(d Deps) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	r.Get("/readyz", readyz(d))
+	if d.Tenants != nil {
+		// Asked by the TLS proxy before it gets a certificate on demand:
+		// 200 for the public address and each workspace's web address.
+		r.Get("/tls/allowed", func(w http.ResponseWriter, req *http.Request) {
+			host := strings.ToLower(req.URL.Query().Get("domain"))
+			ok := host != "" && host == strings.ToLower(d.PublicURL.Hostname())
+			if !ok {
+				var err error
+				if _, ok, err = d.Tenants.HostWorkspace(req.Context(), host); err != nil {
+					http.Error(w, "unavailable", http.StatusServiceUnavailable)
+					return
+				}
+			}
+			if !ok {
+				http.NotFound(w, req)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+		})
+	}
 	r.Method(http.MethodGet, "/metrics", promhttp.HandlerFor(d.Registry, promhttp.HandlerOpts{}))
 
 	a := &app{d: d}

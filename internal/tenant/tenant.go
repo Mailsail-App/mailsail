@@ -32,6 +32,9 @@ type Service struct {
 	// page; empty when there is none.
 	billingURL string
 	billingKey []byte
+	// hostedDomain is the domain whose subdomains are workspaces' web
+	// addresses; empty off a hosted install.
+	hostedDomain string
 }
 
 // New creates the service.

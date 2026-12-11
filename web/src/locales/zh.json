@@ -66,6 +66,7 @@
     "headline": "你的域名，你的邮件，你的服务器。",
     "title": "登录",
     "subtitle": "使用你的 Mailsail 账号。",
+    "subtitleWorkspace": "登录 {{name}}。",
     "code": "两步验证码",
     "codeHint": "来自你的身份验证器应用。",
     "submit": "登录",

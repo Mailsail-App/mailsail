@@ -135,6 +135,12 @@ type (
 		Workspace         *workspaceView `json:"workspace"`
 		PasswordMinLength int            `json:"password_min_length"`
 		Host              string         `json:"host"`
+		// HostWorkspace names the workspace whose web address this is
+		// (acme.mailsail.app on a hosted install), for the sign-in page.
+		HostWorkspace string `json:"host_workspace,omitempty"`
+		// Passkeys is false where passkeys cannot work: they belong to the
+		// server's public address, not a workspace's own.
+		Passkeys bool `json:"passkeys"`
 	}
 	loginRequest struct {
 		Email    string `json:"email"`
@@ -189,7 +195,16 @@ func (a *app) session(r *http.Request, id *auth.Identity) (*sessionView, error) 
 	if err != nil {
 		return nil, err
 	}
-	v := &sessionView{SetupRequired: needs, PasswordMinLength: auth.MinPasswordLength, Host: a.d.PublicURL.Host}
+	v := &sessionView{SetupRequired: needs, PasswordMinLength: auth.MinPasswordLength, Host: a.d.PublicURL.Host, Passkeys: true}
+	if r.Host != a.d.PublicURL.Host && a.d.Tenants.IsWorkspaceHost(r.Host) {
+		name, ok, err := a.d.Tenants.HostWorkspace(r.Context(), r.Host)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			v.Host, v.HostWorkspace, v.Passkeys = r.Host, name, false
+		}
+	}
 	if id != nil {
 		v.User = &userView{ID: id.UserID, Email: id.Email, DisplayName: id.DisplayName, Role: id.Role, TOTPEnabled: id.TOTPEnabled}
 		v.Workspace = &workspaceView{Name: id.TenantName, ReadOnly: id.WorkspaceReadOnly}

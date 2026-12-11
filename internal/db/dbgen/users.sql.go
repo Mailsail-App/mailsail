@@ -386,8 +386,8 @@ ORDER BY (mm.user_id IS NOT NULL) DESC, m.created_at, m.id
 LIMIT 1
 `
 
-// The mailbox system mail to a user goes out under: the user's own on a
-// verified domain if there is one, else the workspace's oldest.
+// The mailbox system mail to a user is recorded under: the user's own if
+// there is one, else the workspace's oldest.
 func (q *Queries) SystemMailbox(ctx context.Context, userID uuid.UUID) (Mailbox, error) {
 	row := q.db.QueryRow(ctx, systemMailbox, userID)
 	var i Mailbox

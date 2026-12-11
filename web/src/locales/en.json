@@ -66,6 +66,7 @@
     "headline": "Your domain. Your mail. Your server.",
     "title": "Sign in",
     "subtitle": "Use your Mailsail account.",
+    "subtitleWorkspace": "Sign in to {{name}}.",
     "code": "Two-step code",
     "codeHint": "From your authenticator app.",
     "submit": "Sign in",

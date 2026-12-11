@@ -97,3 +97,20 @@ func (q *Queries) LockSetup(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockSetup)
 	return err
 }
+
+const tenantByHostedSubdomain = `-- name: TenantByHostedSubdomain :one
+SELECT id, name FROM tenants WHERE hosted_subdomain = $1 AND deleted_at IS NULL
+`
+
+type TenantByHostedSubdomainRow struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// The workspace a hosted subdomain's web address belongs to.
+func (q *Queries) TenantByHostedSubdomain(ctx context.Context, hostedSubdomain *string) (TenantByHostedSubdomainRow, error) {
+	row := q.db.QueryRow(ctx, tenantByHostedSubdomain, hostedSubdomain)
+	var i TenantByHostedSubdomainRow
+	err := row.Scan(&i.ID, &i.Name)
+	return i, err
+}

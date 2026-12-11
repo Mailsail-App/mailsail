@@ -268,3 +268,48 @@ func TestSystemMailThroughResend(t *testing.T) {
 		t.Error("system mail also went through a workspace relay")
 	}
 }
+
+// On a hosted install each workspace has a web address under the hosted
+// domain: its sign-in page names the workspace, sign-in works there, and the
+// TLS proxy may get a certificate for it but not for a name nobody holds.
+func TestWorkspaceWebAddress(t *testing.T) {
+	e := newEnv(t)
+	e.tenants.SetHostedDomain("hosted.test")
+	e.ctl("POST", "/tenants", map[string]any{"name": "Acme", "subdomain": "acme", "trial_ends_at": e.clock().Add(7 * 24 * time.Hour),
+		"owner": map[string]any{"local_part": "ana", "password": testPassword}}).want(200)
+
+	tls := func(host string, want int) {
+		t.Helper()
+		e.client().page("/tls/allowed?domain=" + host).want(want)
+	}
+	tls("acme.hosted.test", 200)
+	tls("mail.test", 200)
+	tls("nobody.hosted.test", 404)
+	tls("x.acme.hosted.test", 404)
+	tls("evil.example", 404)
+
+	c := e.client()
+	c.host, c.origin = "acme.hosted.test", "https://acme.hosted.test"
+	var s struct {
+		Host          string `json:"host"`
+		HostWorkspace string `json:"host_workspace"`
+		Passkeys      bool   `json:"passkeys"`
+	}
+	c.get("/session").want(200).decode(&s)
+	if s.Host != "acme.hosted.test" || s.HostWorkspace != "Acme" || s.Passkeys {
+		t.Fatalf("%+v", s)
+	}
+	c.login("ana@acme.hosted.test", testPassword).want(200)
+
+	// Another workspace's address, or a look-alike, still cannot post here.
+	other := e.client()
+	other.host, other.origin = "acme.hosted.test", "https://nobody.hosted.test"
+	other.login("ana@acme.hosted.test", testPassword).wantError(403, "cross_site_request")
+
+	// The public address keeps passkeys and names no workspace.
+	s.HostWorkspace = ""
+	e.client().get("/session").want(200).decode(&s)
+	if s.Host != "mail.test" || s.HostWorkspace != "" || !s.Passkeys {
+		t.Fatalf("%+v", s)
+	}
+}

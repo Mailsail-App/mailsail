@@ -11,6 +11,8 @@ import { Alert, Button, LanguageSwitch, Logo, TextField } from "../ui";
 export function SignIn() {
   const { t } = useTranslation();
   const accept = useAcceptSession();
+  const session = useSession();
+  const hostWorkspace = session.data?.host_workspace;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -38,7 +40,7 @@ export function SignIn() {
   return (
     <AuthLayout>
       <h1 className="text-[28px] font-bold tracking-tight">{t("signIn.title")}</h1>
-      <p className="mt-1.5 text-[15px] text-text2">{t("signIn.subtitle")}</p>
+      <p className="mt-1.5 text-[15px] text-text2">{hostWorkspace ? t("signIn.subtitleWorkspace", { name: hostWorkspace }) : t("signIn.subtitle")}</p>
 
       <form onSubmit={submit} className="mt-7 flex flex-col gap-4">
         <TextField label={t("common.email")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus autoComplete="username webauthn" />
@@ -64,7 +66,7 @@ export function SignIn() {
         </Button>
       </form>
 
-      {passkeysSupported() && (
+      {passkeysSupported() && session.data?.passkeys !== false && (
         <>
           <div className="my-5 flex items-center gap-3 text-[13px] text-text2">
             <span className="h-px flex-1 bg-line" />

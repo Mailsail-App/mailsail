@@ -164,7 +164,11 @@ func (a *app) sameOrigin(next http.Handler) http.Handler {
 		default:
 			origin := r.Header.Get("Origin")
 			site := r.Header.Get("Sec-Fetch-Site")
-			if (origin != "" && origin != want) || (site != "" && site != "same-origin" && site != "none") {
+			ok := origin == "" || origin == want ||
+				// A workspace's own web address on a hosted install, such as
+				// https://acme.mailsail.app, posting to itself.
+				(a.d.Tenants != nil && origin == a.d.PublicURL.Scheme+"://"+r.Host && a.d.Tenants.IsWorkspaceHost(r.Host))
+			if !ok || (site != "" && site != "same-origin" && site != "none") {
 				a.writeError(w, r, apperr.New(http.StatusForbidden, "cross_site_request", "Cross-site requests are not allowed."))
 				return
 			}

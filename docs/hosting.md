@@ -33,6 +33,35 @@ Each workspace's domain also has its own DKIM key. The provisioning
 response lists it in `domain.records` (type `dkim`). Publish it, for
 example through your DNS provider's API, before the workspace sends mail.
 
+## Workspace web addresses
+
+Each workspace can also be opened at its subdomain, such as
+`https://acme.mailsail.email`: the sign-in page names the workspace, and
+sign-in works there as at `MAILSAIL_PUBLIC_URL`. Passkeys belong to the
+public address and are offered only there. Links in system mail still use
+the public address.
+
+Point a wildcard A (or AAAA) record at the server, `*.mailsail.email`, and
+let the TLS proxy get certificates on demand. Before each one it should ask
+`GET /tls/allowed?domain=<host>`: Mailsail answers 200 for its public
+address and for each existing workspace's subdomain, and 404 for anything
+else. With Caddy:
+
+```
+{
+	on_demand_tls {
+		ask http://mailsail:8080/tls/allowed
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	reverse_proxy mailsail:8080
+}
+```
+
 ## Billing links
 
 When an owner clicks the billing button, Mailsail sends them to

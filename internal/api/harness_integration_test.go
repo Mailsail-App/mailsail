@@ -271,6 +271,8 @@ type client struct {
 	origin  string
 	// bearer, when set, is sent as Authorization: Bearer (device keys).
 	bearer string
+	// host, when set, replaces the request's Host header.
+	host string
 }
 
 func (e *env) client() *client {
@@ -338,6 +340,9 @@ func (c *client) do(method, path string, body any) *response {
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", contentType)
+	}
+	if c.host != "" {
+		req.Host = c.host
 	}
 	if c.origin != "" && method != http.MethodGet {
 		req.Header.Set("Origin", c.origin)

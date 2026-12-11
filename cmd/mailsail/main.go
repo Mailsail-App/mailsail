@@ -195,6 +195,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	tenants := tenant.New(dbStore)
 	if cfg.MultiTenant {
 		tenants.SetHosted()
+		tenants.SetHostedDomain(cfg.HostedDomain)
 	}
 	if cfg.BillingURL != "" {
 		tenants.SetBilling(cfg.BillingURL, cfg.ControlKey)
