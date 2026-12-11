@@ -289,10 +289,12 @@ For an external S3-compatible service (AWS S3, Cloudflare R2, …) set the
 | Volume | Contents | If lost |
 | --- | --- | --- |
 | `mailsail_pgdata` | Database | All metadata is gone |
-| `mailsail_data` | Blobs (raw messages, attachments, files) | Message bodies and files are gone |
+| `mailsail_data` | Blobs: raw messages, attachments, drive files, exports | Message bodies and files are gone |
 | `mailsail_secrets` | Master key | Secrets stored in the database (relay credentials, TOTP secrets) can no longer be decrypted |
 
 A built-in backup command is planned; until then, back up the three volumes.
+With S3 storage, `mailsail_data` is replaced by the bucket: back it up
+(or turn on versioning) instead.
 
 ## Upgrading
 
