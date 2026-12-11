@@ -73,6 +73,7 @@ type env struct {
 	auth    *auth.Service
 	domains *domain.Service
 	dns     *domaintest.Resolver
+	tenants *tenant.Service
 	routes  []Route
 	inbound *inbound.Service
 	sender  *outbound.Service
@@ -206,6 +207,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 		_ = q.Stop(c)
 	})
 
+	e.tenants = tenant.New(e.store)
 	deps := Deps{
 		Logger:         logger,
 		Registry:       reg,
@@ -213,7 +215,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 		PublicURL:      publicURL,
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("::1/128")},
 		Auth:           e.auth,
-		Tenants:        tenant.New(e.store),
+		Tenants:        e.tenants,
 		Domains:        e.domains,
 		Directory:      directory.New(e.store),
 		Reader:         mailReader,

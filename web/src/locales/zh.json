@@ -1079,6 +1079,10 @@
     "readOnly": "工作区为只读：可以查看和导出全部内容，但不能做任何修改。",
     "readOnlyUnpaid": "由于订阅未付款，工作区已变为只读。仍可查看和导出全部内容；付款后即可恢复正常使用。",
     "readOnlyOn": "如果订阅仍未付款，工作区将于 {{date}} 变为只读。",
+    "upgrade": "升级",
+    "upgradeHint": "选择要付费的用户数，付款由 Stripe 处理。",
+    "manageSubscription": "管理订阅",
+    "manageHint": "修改用户数、更换银行卡、查看发票或取消订阅。",
     "billing": {
       "none": "无订阅",
       "trialing": "试用中",

@@ -21,6 +21,7 @@ every problem by name.
 | `MAILSAIL_MULTI_TENANT` | `multi_tenant` | `false` | SaaS mode. Self-hosted installs keep one default tenant |
 | `MAILSAIL_CONTROL_KEY` / `MAILSAIL_CONTROL_KEY_FILE` | `control.key` / `control.key_file` | unset (off) | Signs requests to the hosted service's control-plane API; see [hosting.md](hosting.md) |
 | `MAILSAIL_HOSTED_DOMAIN` | `control.hosted_domain` | unset | Mail domain whose subdomains new hosted workspaces get |
+| `MAILSAIL_BILLING_URL` | `control.billing_url` | unset | Hosted service's billing page; owners get a signed link to it ([hosting.md](hosting.md#billing-links)) |
 | `MAILSAIL_LOG_LEVEL` | `log.level` | `info` | `debug`, `info`, `warn` or `error` |
 | `MAILSAIL_LOG_FORMAT` | `log.format` | `json` | `json` or `text` |
 

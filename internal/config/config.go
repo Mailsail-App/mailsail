@@ -62,6 +62,9 @@ type Config struct {
 	// HostedDomain is the mail domain whose subdomains the control plane
 	// gives new workspaces, such as mailsail.email; empty: none.
 	HostedDomain string
+	// BillingURL is the hosted service's billing page. When set, workspace
+	// owners get a link to it, signed with ControlKey; empty: no billing.
+	BillingURL string
 	// Abuse holds the limits that protect the relays' reputation.
 	Abuse Abuse
 	// PushRelays are the push relays devices may register with; previews
@@ -163,6 +166,7 @@ type file struct {
 		Key          string `yaml:"key"`
 		KeyFile      string `yaml:"key_file"`
 		HostedDomain string `yaml:"hosted_domain"`
+		BillingURL   string `yaml:"billing_url"`
 	} `yaml:"control"`
 	Log struct {
 		Level  string `yaml:"level"`
@@ -286,6 +290,17 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 			l.fail("MAILSAIL_HOSTED_DOMAIN", "control.hosted_domain", "must be a domain name, such as mailsail.email")
 		}
 		cfg.HostedDomain = v
+	}
+	if v := strings.TrimSpace(l.str("MAILSAIL_BILLING_URL", "control.billing_url", f.Control.BillingURL, "")); v != "" {
+		u, err := url.Parse(v)
+		switch {
+		case err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "":
+			l.fail("MAILSAIL_BILLING_URL", "control.billing_url", "must be an http(s) address without a query, such as https://mailsail.app/billing")
+		case cfg.ControlKey == nil:
+			l.fail("MAILSAIL_BILLING_URL", "control.billing_url", "needs MAILSAIL_CONTROL_KEY, which signs the links")
+		default:
+			cfg.BillingURL = v
+		}
 	}
 	switch v := strings.TrimSpace(l.str("MAILSAIL_PUSH_RELAYS", "push.relays", f.Push.Relays, DefaultPushRelay)); strings.ToLower(v) {
 	case "off", "none", "disabled", "false", "":

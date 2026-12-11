@@ -122,6 +122,9 @@ func TestLoadInvalidValues(t *testing.T) {
 		{"short control key", "MAILSAIL_CONTROL_KEY", "c2hvcnQ=", "at least 32 random bytes"},
 		{"control key file", "MAILSAIL_CONTROL_KEY_FILE", "/no/such/file", "cannot be read"},
 		{"hosted domain", "MAILSAIL_HOSTED_DOMAIN", "not a domain", "must be a domain name"},
+		{"billing URL scheme", "MAILSAIL_BILLING_URL", "mailsail.app/billing", "must be an http(s) address"},
+		{"billing URL query", "MAILSAIL_BILLING_URL", "https://mailsail.app/billing?x=1", "without a query"},
+		{"billing URL without key", "MAILSAIL_BILLING_URL", "https://mailsail.app/billing", "needs MAILSAIL_CONTROL_KEY"},
 		{"bounce rate", "MAILSAIL_SEND_PAUSE_BOUNCE_RATE", "150%", "rate between 0 and 1"},
 		{"complaint rate", "MAILSAIL_SEND_PAUSE_COMPLAINT_RATE", "x", "rate between 0 and 1"},
 	}
@@ -387,7 +390,11 @@ func TestLoadControlPlane(t *testing.T) {
 	env["MAILSAIL_CONTROL_KEY"] = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))
 	env["MAILSAIL_HOSTED_DOMAIN"] = "Mailsail.Email"
 	cfg, err = Load(envOf(env), "")
-	if err != nil || len(cfg.ControlKey) != 32 || cfg.HostedDomain != "mailsail.email" {
+	if err != nil || len(cfg.ControlKey) != 32 || cfg.HostedDomain != "mailsail.email" || cfg.BillingURL != "" {
 		t.Fatalf("set: %d %q %v", len(cfg.ControlKey), cfg.HostedDomain, err)
+	}
+	env["MAILSAIL_BILLING_URL"] = "https://mailsail.app/billing"
+	if cfg, err = Load(envOf(env), ""); err != nil || cfg.BillingURL != "https://mailsail.app/billing" {
+		t.Fatalf("billing: %q %v", cfg.BillingURL, err)
 	}
 }

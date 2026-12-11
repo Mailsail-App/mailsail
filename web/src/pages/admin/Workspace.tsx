@@ -76,6 +76,7 @@ export function Workspace() {
             <dd className="text-[15px] font-semibold">{date(w.created_at)}</dd>
           </div>
         </dl>
+        {w.billing && <BillingButton status={w.billing_status} />}
       </Card>
       <Exports />
       {w.can_delete && <DeleteWorkspace name={w.name} />}
@@ -187,5 +188,28 @@ function DeleteWorkspace({ name }: { name: string }) {
         </Modal>
       )}
     </Card>
+  );
+}
+
+/** Opens the hosted service's billing page: Stripe Checkout to subscribe, or its portal to manage a subscription. */
+function BillingButton({ status }: { status: WorkspaceInfo["billing_status"] }) {
+  const { t } = useTranslation();
+  const subscribed = status === "active" || status === "past_due";
+  const open = useMutation({
+    mutationFn: () => api<{ url: string }>("POST", "/admin/workspace/billing"),
+    onSuccess: (link) => window.location.assign(link.url),
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-4">
+      <Button variant={subscribed ? "secondary" : "primary"} busy={open.isPending} onClick={() => open.mutate()}>
+        {t(subscribed ? "workspace.manageSubscription" : "workspace.upgrade")}
+      </Button>
+      <p className="text-[13px] text-text2">{t(subscribed ? "workspace.manageHint" : "workspace.upgradeHint")}</p>
+      {open.isError && (
+        <div className="w-full">
+          <Alert>{errorText(t, open.error)}</Alert>
+        </div>
+      )}
+    </div>
   );
 }

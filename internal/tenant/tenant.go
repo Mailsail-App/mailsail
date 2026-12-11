@@ -25,6 +25,10 @@ type Service struct {
 	// setUp latches to true once a tenant exists; setup can never be needed
 	// again after that, so the check stops hitting the database.
 	setUp atomic.Bool
+	// billingURL and billingKey sign links to the hosted service's billing
+	// page; empty when there is none.
+	billingURL string
+	billingKey []byte
 }
 
 // New creates the service.

@@ -12,6 +12,7 @@ calendars or contacts.
 | --- | --- | --- |
 | `MAILSAIL_CONTROL_KEY` / `MAILSAIL_CONTROL_KEY_FILE` | `control.key` / `control.key_file` | Shared key that signs control-plane requests: at least 32 random bytes, base64-encoded (`mailsail admin genkey`). Unset turns the API off (404) |
 | `MAILSAIL_HOSTED_DOMAIN` | `control.hosted_domain` | The mail domain whose subdomains new workspaces get, such as `mailsail.email`. Unset turns provisioning off |
+| `MAILSAIL_BILLING_URL` | `control.billing_url` | The billing system's page, such as `https://mailsail.app/billing`. Owners then see **Upgrade** or **Manage subscription** under Admin → Workspace, which opens a signed link to it (see [Billing links](#billing-links)). Needs the control key. Unset: no button |
 
 The limits for new workspaces and automatic pausing of sending are in
 [configuration.md](configuration.md#sending).
@@ -31,6 +32,22 @@ domain:
 Each workspace's domain also has its own DKIM key. The provisioning
 response lists it in `domain.records` (type `dkim`). Publish it, for
 example through your DNS provider's API, before the workspace sends mail.
+
+## Billing links
+
+When an owner clicks the billing button, Mailsail sends them to
+`MAILSAIL_BILLING_URL?t=<workspace id>&e=<expiry>&s=<signature>`:
+
+- `e` is when the link stops working, in Unix seconds, 15 minutes after it
+  was made.
+- `s` is the hex HMAC-SHA256, with the control key, of
+  `billing\n<workspace id>\n<e>`.
+
+The billing page checks the signature and the expiry, then sends the owner
+on to pay (for example Stripe Checkout) or to manage an existing
+subscription (for example Stripe's customer portal). The page learns
+nothing else from Mailsail; whatever it changes comes back through the
+control-plane API.
 
 ## Signing requests
 

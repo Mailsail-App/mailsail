@@ -185,6 +185,8 @@ export interface WorkspaceInfo {
   users: number;
   storage_bytes: number;
   can_delete: boolean;
+  /** The caller, an owner, can open the hosted service's billing page. */
+  billing: boolean;
 }
 
 export interface ExportInfo {

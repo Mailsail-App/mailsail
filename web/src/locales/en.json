@@ -1080,6 +1080,10 @@
     "readOnly": "The workspace is read-only: everything can be read and exported, but nothing can be changed.",
     "readOnlyUnpaid": "The workspace is read-only because the subscription has not been paid. Everything can still be read and exported; paying makes it fully usable again.",
     "readOnlyOn": "Unless the subscription is paid, the workspace becomes read-only on {{date}}.",
+    "upgrade": "Upgrade",
+    "upgradeHint": "Choose how many users to pay for; payment is handled by Stripe.",
+    "manageSubscription": "Manage subscription",
+    "manageHint": "Change the number of users, update the card, see invoices or cancel.",
     "billing": {
       "none": "No subscription",
       "trialing": "Trial",

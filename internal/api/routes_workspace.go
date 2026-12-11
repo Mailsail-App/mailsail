@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/export"
@@ -31,6 +32,11 @@ func (a *app) workspaceRoutes() []Route {
 					return nil, err
 				}
 				return responded{}, nil
+			}},
+		{Method: "POST", Path: "/admin/workspace/billing", Summary: "A short-lived link to the hosted service's billing page (owners)", Access: Admin,
+			Response: tenant.BillingLink{}, WhileReadOnly: true,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return tn.BillingLink(r.Context(), id, time.Now())
 			}},
 		{Method: "POST", Path: "/admin/workspace/delete", Summary: "Delete the workspace (owners; purged after 30 days)", Access: Admin,
 			Request: tenant.DeleteInput{}, Response: tenant.Deleted{}, WhileReadOnly: true,

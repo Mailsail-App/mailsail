@@ -191,6 +191,9 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		return fmt.Errorf("set up sign-in: %w", err)
 	}
 	tenants := tenant.New(dbStore)
+	if cfg.BillingURL != "" {
+		tenants.SetBilling(cfg.BillingURL, cfg.ControlKey)
+	}
 	domains := domain.New(dbStore, box, net.DefaultResolver, cfg.MailHost, logger)
 	mailboxes := directory.New(dbStore)
 

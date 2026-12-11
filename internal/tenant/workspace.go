@@ -46,6 +46,9 @@ type Workspace struct {
 	CreatedAt     time.Time  `json:"created_at"`
 	// CanDelete is true for owners, who may delete the workspace.
 	CanDelete bool `json:"can_delete"`
+	// Billing is true when the caller, an owner, can open the hosted
+	// service's billing page (POST /admin/workspace/billing).
+	Billing bool `json:"billing"`
 	// Limits; null means none.
 	QuotaUsers        *int32 `json:"quota_users"`
 	QuotaStorageBytes *int64 `json:"quota_storage_bytes"`
@@ -69,7 +72,7 @@ func (s *Service) Workspace(ctx context.Context, id *auth.Identity) (Workspace, 
 			Name: t.Name, Hosted: t.HostedSubdomain != nil, Plan: t.Plan, Status: t.Status, StatusReason: t.StatusReason,
 			BillingStatus: t.BillingStatus, TrialEndsAt: t.TrialEndsAt, ReadOnlyAt: ReadOnlyAt(t), CreatedAt: t.CreatedAt,
 			QuotaUsers: t.QuotaUsers, QuotaStorageBytes: t.QuotaStorageBytes, Users: u.Users, StorageBytes: u.StorageBytes,
-			CanDelete: id.Role == auth.RoleOwner,
+			CanDelete: id.Role == auth.RoleOwner, Billing: id.Role == auth.RoleOwner && s.billingURL != "",
 		}
 		return nil
 	})
