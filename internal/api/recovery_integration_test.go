@@ -275,6 +275,7 @@ func TestSystemMailThroughResend(t *testing.T) {
 func TestWorkspaceWebAddress(t *testing.T) {
 	e := newEnv(t)
 	e.tenants.SetHostedDomain("hosted.test")
+	e.domains.SetHostedDomain("hosted.test")
 	e.ctl("POST", "/tenants", map[string]any{"name": "Acme", "subdomain": "acme", "trial_ends_at": e.clock().Add(7 * 24 * time.Hour),
 		"owner": map[string]any{"local_part": "ana", "password": testPassword}}).want(200)
 
@@ -300,6 +301,23 @@ func TestWorkspaceWebAddress(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 	c.login("ana@acme.hosted.test", testPassword).want(200)
+
+	// The free subdomain is marked hosted and stays active through checks,
+	// though none of its own records are published.
+	var doms []struct {
+		ID     string `json:"id"`
+		Name   string `json:"name"`
+		Status string `json:"status"`
+		Hosted bool   `json:"hosted"`
+	}
+	c.get("/admin/domains").want(200).decode(&doms)
+	if len(doms) != 1 || !doms[0].Hosted || doms[0].Status != "active" {
+		t.Fatalf("%+v", doms)
+	}
+	c.post("/admin/domains/"+doms[0].ID+"/check", nil).want(200).decode(&doms[0])
+	if doms[0].Status != "active" {
+		t.Fatalf("after a check: %+v", doms[0])
+	}
 
 	// Another workspace's address, or a look-alike, still cannot post here.
 	other := e.client()

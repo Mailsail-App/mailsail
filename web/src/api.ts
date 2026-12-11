@@ -103,6 +103,8 @@ export interface Domain {
   records: DnsRecord[];
   sending_relay: "" | RelayKind;
   relay: RelayDomainStatus | null;
+  /** The free subdomain a hosted service gave the workspace: no DNS to set, not listed. */
+  hosted?: boolean;
   /** MX hosts other than this server that receive the domain's mail now. */
   mail_elsewhere: string[];
 }

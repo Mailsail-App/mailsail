@@ -16,7 +16,7 @@ export function Domains() {
   const date = useDateFormat();
   const client = useQueryClient();
   const navigate = useNavigate();
-  const domains = useQuery({ queryKey: ["domains"], queryFn: () => api<Domain[]>("GET", "/admin/domains") });
+  const domains = useQuery({ queryKey: ["domains"], queryFn: () => api<Domain[]>("GET", "/admin/domains"), select: (list) => list.filter((d) => !d.hosted) });
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const add = useMutation({

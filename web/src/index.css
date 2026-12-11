@@ -53,9 +53,9 @@
 }
 
 .dark {
-  --card: #0f172a;
-  --popover: #111a2c;
-  --input: #475569;
+  --card: #1f1f22;
+  --popover: #242428;
+  --input: #3f3f46;
   --destructive: #f87171;
 }
 
@@ -101,23 +101,23 @@ body {
    bodies stay light inside their frame, as senders designed them. */
 .dark {
   color-scheme: dark;
-  --color-ink: #e2e8f0;
-  --color-text2: #94a3b8;
-  --color-line: #334155;
-  --color-ground: #0b1220;
-  --color-rail: #111a2c;
-  --color-sail-tint: #172340;
-  --color-sail-soft: #1e3a8a;
+  --color-ink: #ececee;
+  --color-text2: #a1a1aa;
+  --color-line: #2e2e33;
+  --color-ground: #141416;
+  --color-rail: #161618;
+  --color-sail-tint: #1c2333;
+  --color-sail-soft: #233250;
   --color-sail-deep: #93c5fd;
 }
-.dark .bg-white { background-color: #0f172a; }
-.dark .border-slate-300 { border-color: #475569; }
+.dark .bg-white { background-color: #1f1f22; }
+.dark .border-slate-300 { border-color: #3f3f46; }
 .dark .border-slate-100,
-.dark .border-t-slate-100 { border-color: #1e293b; }
+.dark .border-t-slate-100 { border-color: #27272a; }
 .dark .text-blue-900,
 .dark .text-slate-700,
-.dark .text-slate-800 { color: #cbd5e1; }
+.dark .text-slate-800 { color: #d4d4d8; }
 .dark .hover\:bg-slate-50:hover,
-.dark .hover\:bg-white\/70:hover { background-color: #1e293b; }
-.dark .bg-\[\#eef3fb\] { background-color: #1e293b; }
+.dark .hover\:bg-white\/70:hover { background-color: #2a2a2e; }
+.dark .bg-\[\#eef3fb\] { background-color: #2a2a2e; }
 .dark iframe { background-color: #fff; }
