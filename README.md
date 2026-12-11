@@ -1,89 +1,148 @@
-# Mailsail
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.svg">
+    <img src="docs/brand/logo.svg" alt="Mailsail" width="300">
+  </picture>
+</p>
 
-Open-source workspace for your own domain: mail, calendar, contacts, files and
-native mobile apps. One codebase runs as a one-command self-hosted install and
-as the hosted service.
+<p align="center">
+  <b>Mail, calendars, contacts and files for your team, on your own domain.</b><br>
+  Open source. Self-host it with one command, or run it as a hosted service.
+</p>
 
-> **Status: 0.0.1, an early release.** Mail (receiving over SMTP, Amazon
-> SES, Resend or Cloudflare Email Routing; sending through an SMTP relay,
-> SES, Resend or Postmark), the web client, JMAP, calendars and contacts
-> (CalDAV/CardDAV), files, imports from Gmail and IMAP, the iOS, Android and
-> Mac apps, backups and workspace export all work. Expect rough edges and
-> breaking changes before 1.0.
+<p align="center">
+  <a href="https://github.com/Mailsail-App/mailsail/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Mailsail-App/mailsail?include_prereleases&label=release"></a>
+  <a href="https://github.com/Mailsail-App/mailsail/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Mailsail-App/mailsail/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
+</p>
+
+<p align="center">
+  <b>English</b> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+---
+
+> [!NOTE]
+> **0.0.1 is an early release.** Everything below works and is tested, but
+> expect rough edges and breaking changes before 1.0.
+
+## Features
+
+**Mail**
+- Receive over SMTP, or through Amazon SES, Resend or Cloudflare Email
+  Routing where port 25 is blocked.
+- Send through an SMTP relay, Amazon SES, Resend or Postmark, with retries,
+  bounce handling, a suppression list and sending limits.
+- SPF, DKIM and DMARC checks, junk filtering, threads, rules, vacation
+  replies, and full-text search (Chinese and Japanese included).
+- Import from Gmail (Google Takeout) or any IMAP server.
+
+**Beyond mail**
+- Calendars with invitations, shared calendars and reminders; contacts.
+  Both sync with any CalDAV / CardDAV app.
+- Drive: files with share links and a trash.
+
+**Clients**
+- A fast web client, in English and Chinese.
+- Native iPhone, Android and Mac apps with push notifications. They go
+  through a relay that holds none of your keys.
+- [JMAP](https://jmap.io) for other mail apps and for scripts.
+
+**For administrators**
+- Workspaces, members, domains with DNS checks, mailboxes and aliases.
+- Sign-in with passwords, two-step codes, passkeys and app passwords.
+- Built-in backup and restore, workspace export, an audit log,
+  Prometheus metrics and traces.
+- A single Go binary with PostgreSQL. A mailbox of a million messages lists
+  in 6 ms and searches in under 300 ms; the server idles at about 60 MB
+  ([measurements](docs/performance.md)).
 
 ## Quick start
 
+You need Docker. Clone the repository:
+
 ```bash
-docker compose up -d
+git clone https://github.com/Mailsail-App/mailsail.git && cd mailsail
 ```
 
-Then open http://localhost:8080. See [docs/self-hosting.md](docs/self-hosting.md).
+Start Mailsail and PostgreSQL with the released image:
 
-### One-click deploy
+```bash
+MAILSAIL_IMAGE=ghcr.io/mailsail-app/mailsail:0.0.1 docker compose up -d
+```
 
-[![Deploy on Zenavo](https://zenavo.app/deploy-button.svg)](https://zenavo.app/deploy?image=ghcr.io/mailsail-app/mailsail:0.0.1)
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Mailsail-App/mailsail/tree/main/deploy/cloudflare)
+Open http://localhost:8080. The setup wizard creates your workspace and the
+first account. Then add your domain under **Admin → Domains** and create the
+DNS records it lists. The [self-hosting guide](docs/self-hosting.md) covers
+the rest: receiving and sending mail, TLS, backups and upgrades.
 
-Neither platform can receive mail on port 25, so mail comes in through
-Cloudflare Email Routing and goes out through a relay (Amazon SES, Resend or
-Postmark). Read [docs/zenavo.md](docs/zenavo.md) or
-[docs/cloudflare.md](docs/cloudflare.md) first: both need a few values
-(a PostgreSQL database, a master key) and a few steps after deploying.
+Leave out `MAILSAIL_IMAGE=…` to build the image from source instead.
 
-Other ways: the [Helm chart](deploy/helm/mailsail/README.md), or the binaries
-and image of each [release](https://github.com/Mailsail-App/mailsail/releases).
+## Deploy
+
+| Where | How |
+| --- | --- |
+| Your own server | Docker Compose, as above: [self-hosting guide](docs/self-hosting.md) |
+| Kubernetes | `helm install mailsail oci://ghcr.io/mailsail-app/charts/mailsail --version 0.0.1`: [chart README](deploy/helm/mailsail/README.md) |
+| Zenavo | [![Deploy on Zenavo](https://zenavo.app/deploy-button.svg)](https://zenavo.app/deploy?image=ghcr.io/mailsail-app/mailsail:0.0.1) [guide](docs/zenavo.md) |
+| Cloudflare | [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Mailsail-App/mailsail/tree/main/deploy/cloudflare) [guide](docs/cloudflare.md) |
+| Anything else | Binaries for Linux and macOS, and the image `ghcr.io/mailsail-app/mailsail` (amd64, arm64), on the [releases page](https://github.com/Mailsail-App/mailsail/releases) |
+
+Zenavo and Cloudflare cannot receive mail on port 25, so there mail comes in
+through Cloudflare Email Routing. Read their guide before you click: you
+need a PostgreSQL database, a master key and a few steps after deploying.
+
+## Documentation
+
+| Topic | |
+| --- | --- |
+| Running it | [Self-hosting](docs/self-hosting.md) · [Configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) · [Performance](docs/performance.md) |
+| Platforms | [Zenavo](docs/zenavo.md) · [Cloudflare](docs/cloudflare.md) · [Kubernetes](deploy/helm/mailsail/README.md) |
+| Using it | [Importing mail](docs/importing.md) · [Calendars and contacts](docs/calendars.md) · [Drive](docs/drive.md) · [Phone and Mac apps](docs/mobile.md) |
+| Building on it | [JMAP for apps and scripts](docs/jmap.md) · [Hosted service and control-plane API](docs/hosting.md) |
 
 ## Development
 
-Requirements: Go (version in `go.mod`), Node 24 + pnpm, Docker.
+Requirements: Go (version in `go.mod`), Node 24 with pnpm, and Docker.
 
 ```bash
 make test              # unit tests
-make test-integration  # + integration tests (PostgreSQL and MinIO via testcontainers)
+make test-integration  # + integration tests (PostgreSQL and MinIO in containers)
 make e2e               # Playwright: the web client and a JMAP library against a full server
 make cover             # all tests with coverage thresholds
 make lint vuln         # vet, staticcheck, eslint, tsc, govulncheck, pnpm audit
-make build             # binary with embedded frontend -> bin/mailsail
+make test-perf         # performance targets (about 15 minutes)
+make build             # binary with the web client built in -> bin/mailsail
 ```
 
-Frontend dev server with hot reload (proxies API calls to a server on :8080):
+Web client with hot reload (passes API calls to a server on :8080):
 
 ```bash
 pnpm --dir web dev
 ```
 
-## Layout
+<details>
+<summary>Repository layout</summary>
 
 | Path | Contents |
 | --- | --- |
-| `cmd/mailsail` | Entry point: `serve`, `migrate`, `admin`, `healthcheck` |
-| `internal/` | Server modules (config, db, storage, queue, api, obs, …) |
-| `migrations/` | goose SQL migrations, embedded in the binary |
-| `web/` | React + TypeScript frontend |
-| `apps/MailsailKit`, `apps/AppleShared` | Shared Swift core and views of the Apple apps |
-| `apps/ios`, `apps/android`, `apps/macos` | Native iPhone, Android and Mac apps |
+| `cmd/mailsail` | The binary: `serve`, `migrate`, `admin`, `backup`, `restore`, `healthcheck` |
+| `internal/` | Server modules (mail, jmap, auth, calendar, drive, api, db, storage, …) |
+| `migrations/` | SQL migrations, built into the binary |
+| `web/` | React + TypeScript web client; `web/e2e/` has the end-to-end tests |
+| `apps/` | Native iPhone, Android and Mac apps, and their shared Swift code |
 | `pushrelay/` | Push relay for the official apps |
-| `deploy/` | Docker Compose files |
+| `deploy/` | Docker Compose files, Helm chart, Cloudflare Workers |
 | `docs/` | User and operator documentation |
-| `web/e2e/` | End-to-end tests (Playwright), run against `TestE2EServer` |
 
-## Documentation
+</details>
 
-- [Self-hosting guide](docs/self-hosting.md)
-- [Configuration reference](docs/configuration.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [JMAP for mail apps and scripts](docs/jmap.md)
-- [Importing mail from Gmail and other providers](docs/importing.md)
-- [Calendars and contacts (CalDAV / CardDAV)](docs/calendars.md)
-- [Drive: files, share links and the trash](docs/drive.md)
-- [Running Mailsail as a hosted service (control-plane API)](docs/hosting.md)
-- [Phone and Mac apps, notifications](docs/mobile.md)
-- [Performance: targets, measurements, tuning](docs/performance.md)
-- [Deploying on Zenavo](docs/zenavo.md) and [on Cloudflare](docs/cloudflare.md)
-- [Kubernetes (Helm chart example)](deploy/helm/mailsail/README.md)
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md)
+first; contributions are accepted under the
+[Contributor License Agreement](CLA.md).
 
 ## License
 
 [AGPL-3.0](LICENSE). The Mailsail name and logo are not licensed with the code.
-Contributions are welcome under the [Contributor License Agreement](CLA.md);
-see [CONTRIBUTING.md](CONTRIBUTING.md).
