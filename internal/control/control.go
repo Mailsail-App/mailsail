@@ -180,8 +180,9 @@ type ProvisionInput struct {
 	TrialEndsAt   *time.Time `json:"trial_ends_at"`
 	Owner         OwnerInput `json:"owner"`
 	// Domain is the workspace's own domain, such as acme.com, added as
-	// pending: the response lists the DNS records it needs. Optional; the
-	// free subdomain works either way.
+	// pending: the response lists the DNS records it needs. With one, the
+	// free subdomain is only the workspace's web address; without, the
+	// owner's mailbox is on the subdomain.
 	Domain string `json:"domain,omitempty"`
 	// TeamSize records how many people the team has, such as "2-10".
 	TeamSize string `json:"team_size,omitempty"`
@@ -195,11 +196,11 @@ type Provisioned struct {
 	Tenant     Tenant    `json:"tenant"`
 	OwnerID    uuid.UUID `json:"owner_id"`
 	OwnerEmail string    `json:"owner_email"`
-	// OwnerAlias is the owner's address on the free subdomain when the
-	// workspace brought its own domain: it works at once, while the owner's
-	// own address waits for the domain's DNS records.
-	OwnerAlias string      `json:"owner_alias,omitempty"`
-	Domain     domain.View `json:"domain"`
+	// Host is the workspace's web address, such as acme.mailsail.app.
+	Host string `json:"host"`
+	// Domain is the free subdomain as a mail domain, made only for a
+	// workspace without its own domain; zero otherwise.
+	Domain domain.View `json:"domain"`
 	// CustomDomain is the workspace's own domain, when one was given.
 	CustomDomain *domain.View `json:"custom_domain,omitempty"`
 	// RecoverySent is true when the link confirming the owner's recovery
@@ -265,9 +266,10 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 		}
 	}
 	domainName := sub + "." + s.hosted
-	// With its own domain, the owner's address is on it from the start and
-	// the free subdomain's address is an alias, which works until its DNS
-	// records are published.
+	// With its own domain, the workspace's mail is all on it: the free
+	// subdomain is then only the workspace's web address, and no mail
+	// domain or alias is made for it. Without one, the owner's mailbox is
+	// on the subdomain.
 	hostedEmail := auth.NormalizeEmail(strings.TrimSpace(in.Owner.LocalPart) + "@" + domainName)
 	if a, err := mail.ParseAddress(hostedEmail); err != nil || a.Address != hostedEmail || strings.Contains(in.Owner.LocalPart, "@") {
 		return out, apperr.Invalid("invalid_email", "Choose a valid address for the owner.")
@@ -332,27 +334,22 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 	meta := auth.Meta{IP: op.IP}
 	err = func() error {
 		var err error
-		if out.Domain, err = s.domains.AddHosted(ctx, t.ID, domainName); err != nil {
-			return err
-		}
-		if custom != "" {
+		if custom == "" {
+			if out.Domain, err = s.domains.AddHosted(ctx, t.ID, domainName); err != nil {
+				return err
+			}
+		} else {
 			d, err := s.domains.Add(ctx, owner, custom, meta)
 			if err != nil {
 				return err
 			}
 			out.CustomDomain = &d
 		}
-		box, err := s.dir.CreateMailbox(ctx, owner, directory.CreateMailboxInput{
+		_, err = s.dir.CreateMailbox(ctx, owner, directory.CreateMailboxInput{
 			Address: email, DisplayName: strings.TrimSpace(in.Owner.DisplayName), Type: directory.TypePersonal, UserID: &ownerID,
 		}, meta)
 		if err != nil {
 			return err
-		}
-		if email != hostedEmail {
-			if _, err = s.dir.CreateAlias(ctx, owner, directory.CreateAliasInput{MailboxID: box.ID, Address: hostedEmail}, meta); err != nil {
-				return err
-			}
-			out.OwnerAlias = hostedEmail
 		}
 		if in.Relay != nil {
 			if _, err = s.relays.Create(ctx, owner, *in.Relay, meta); err != nil {
@@ -367,7 +364,7 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 		}
 		return Provisioned{}, err
 	}
-	out.Tenant, out.OwnerID, out.OwnerEmail = view(t), ownerID, email
+	out.Tenant, out.OwnerID, out.OwnerEmail, out.Host = view(t), ownerID, email, domainName
 	if recoveryEmail != "" && s.recovery != nil {
 		// The workspace exists either way; the owner can set it again later.
 		sent, err := s.recovery.SetAtSignUp(ctx, t.ID, ownerID, recoveryEmail)
