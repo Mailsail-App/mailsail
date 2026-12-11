@@ -14,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -146,89 +150,143 @@ fun OnboardingScreen(model: AccountModel, activity: MainActivity) {
     }
 
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(56.dp))
-        Image(painterResource(R.drawable.ic_sail), null, Modifier.size(72.dp))
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.tagline), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(48.dp))
+        Image(painterResource(R.drawable.ic_sail), null, Modifier.size(68.dp))
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.tagline),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(28.dp))
 
         reason?.let {
-            Text(
-                stringResource(
-                    when (it) {
-                        AccountModel.SignedOutReason.REVOKED -> R.string.reason_revoked
-                        AccountModel.SignedOutReason.SIGNED_OUT -> R.string.reason_signed_out
-                        AccountModel.SignedOutReason.DELETED -> R.string.reason_deleted
-                    },
-                ),
-                Modifier.fillMaxWidth().testTag("signedOutReason").padding(bottom = 16.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
-
-        val server = serverUrl
-        if (server == null) {
-            OutlinedTextField(
-                serverText, { serverText = it },
-                Modifier.fillMaxWidth().testTag("server"),
-                label = { Text(stringResource(R.string.server_address)) },
-                placeholder = { Text("mail.example.com") },
-                supportingText = { Text(stringResource(R.string.server_hint)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
-            )
-            Spacer(Modifier.height(8.dp))
-            Button(::next, Modifier.fillMaxWidth().testTag("continue"), enabled = !busy && serverText.isNotBlank()) {
-                Text(stringResource(R.string.cont))
-            }
-            Spacer(Modifier.height(24.dp))
-            OutlinedButton({ scanning = true }, Modifier.fillMaxWidth().testTag("scan")) {
-                Icon(Icons.Default.QrCodeScanner, null)
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.scan))
-            }
-            Text(
-                stringResource(R.string.scan_hint),
-                Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        } else {
-            val url = server.toHttpUrl()
-            Text(url.host, style = MaterialTheme.typography.titleMedium)
-            TextButton({ serverUrl = null; needsCode = false; error = null }) { Text(stringResource(R.string.other_server)) }
-            OutlinedTextField(
-                email, { email = it }, Modifier.fillMaxWidth().testTag("email"),
-                label = { Text(stringResource(R.string.email)) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
-            )
-            OutlinedTextField(
-                password, { password = it }, Modifier.fillMaxWidth().testTag("password"),
-                label = { Text(stringResource(R.string.password)) }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            )
-            if (needsCode) {
-                OutlinedTextField(
-                    code, { code = it }, Modifier.fillMaxWidth().testTag("totp"),
-                    label = { Text(stringResource(R.string.totp)) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            ) {
+                Text(
+                    stringResource(
+                        when (it) {
+                            AccountModel.SignedOutReason.REVOKED -> R.string.reason_revoked
+                            AccountModel.SignedOutReason.SIGNED_OUT -> R.string.reason_signed_out
+                            AccountModel.SignedOutReason.DELETED -> R.string.reason_deleted
+                        },
+                    ),
+                    Modifier.padding(14.dp).testTag("signedOutReason"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
             }
-            Spacer(Modifier.height(16.dp))
-            Button({ signIn(url) }, Modifier.fillMaxWidth().testTag("signIn"), enabled = !busy && email.isNotBlank() && password.isNotEmpty()) {
-                Text(stringResource(R.string.sign_in))
-            }
         }
-        if (busy) CircularProgressIndicator(Modifier.padding(16.dp))
-        error?.let {
-            Text(it, Modifier.padding(top = 16.dp).testTag("error"), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val fieldShape = RoundedCornerShape(14.dp)
+                val server = serverUrl
+                if (server == null) {
+                    OutlinedTextField(
+                        serverText, { serverText = it },
+                        Modifier.fillMaxWidth().testTag("server"),
+                        shape = fieldShape,
+                        label = { Text(stringResource(R.string.server_address)) },
+                        placeholder = { Text("mail.example.com") },
+                        supportingText = { Text(stringResource(R.string.server_hint)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
+                    )
+                    Button(
+                        ::next,
+                        Modifier.fillMaxWidth().height(48.dp).testTag("continue"),
+                        shape = CircleShape,
+                        enabled = !busy && serverText.isNotBlank(),
+                    ) {
+                        Text(stringResource(R.string.cont), fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(
+                        { scanning = true },
+                        Modifier.fillMaxWidth().height(46.dp).testTag("scan"),
+                        shape = CircleShape,
+                    ) {
+                        Icon(Icons.Default.QrCodeScanner, null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.scan))
+                    }
+                    Text(
+                        stringResource(R.string.scan_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                } else {
+                    val url = server.toHttpUrl()
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(url.host, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        TextButton({ serverUrl = null; needsCode = false; error = null }) {
+                            Text(stringResource(R.string.other_server))
+                        }
+                    }
+                    OutlinedTextField(
+                        email, { email = it }, Modifier.fillMaxWidth().testTag("email"),
+                        shape = fieldShape,
+                        label = { Text(stringResource(R.string.email)) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+                    )
+                    OutlinedTextField(
+                        password, { password = it }, Modifier.fillMaxWidth().testTag("password"),
+                        shape = fieldShape,
+                        label = { Text(stringResource(R.string.password)) }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                    if (needsCode) {
+                        OutlinedTextField(
+                            code, { code = it }, Modifier.fillMaxWidth().testTag("totp"),
+                            shape = fieldShape,
+                            label = { Text(stringResource(R.string.totp)) }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Button(
+                        { signIn(url) },
+                        Modifier.fillMaxWidth().height(48.dp).testTag("signIn"),
+                        shape = CircleShape,
+                        enabled = !busy && email.isNotBlank() && password.isNotEmpty(),
+                    ) {
+                        Text(stringResource(R.string.sign_in), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                if (busy) CircularProgressIndicator(Modifier.padding(8.dp))
+                error?.let {
+                    Text(it, Modifier.testTag("error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                }
+            }
         }
         Spacer(Modifier.height(32.dp))
     }
@@ -286,7 +344,7 @@ fun QrScanner(onCancel: () -> Unit, onLink: (PairingLink) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.scan), color = MaterialTheme.colorScheme.inverseOnSurface)
-            Button(onCancel) { Text(stringResource(R.string.cancel)) }
+            Button(onCancel, shape = CircleShape) { Text(stringResource(R.string.cancel)) }
         }
     }
 }
