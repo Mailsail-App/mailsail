@@ -27,6 +27,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/contacts"
+	"github.com/mailsail-app/mailsail/internal/control"
 	"github.com/mailsail-app/mailsail/internal/dav"
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
@@ -60,6 +61,8 @@ const (
 	testPassword = "correct horse battery staple"
 )
 
+var testControlKey = []byte("control-plane-test-key-0123456789abcdef")
+
 // env is a complete server on a fresh database, with a scriptable DNS
 // resolver and clock.
 type env struct {
@@ -75,6 +78,7 @@ type env struct {
 	jmap    *jmap.Server
 	imports *importer.Service
 	drive   *drive.Service
+	control *control.Service
 	cals    *calendar.Service
 	cards   *contacts.Service
 	sched   *itip.Scheduler
@@ -204,6 +208,9 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 		Push:           e.push,
 		Drive:          e.drive,
 	}
+	e.control = control.New(e.store, e.domains, deps.Directory, relays, "hosted.test", logger)
+	e.control.SetClock(e.clock)
+	deps.Control = control.NewHandler(e.control, testControlKey, deps.ClientIP)
 	e.deps = deps
 	e.routes = (&app{d: deps}).routes()
 	e.handler = NewRouter(deps)

@@ -81,7 +81,8 @@
       "mailboxes": "Mailboxes and aliases",
       "auditLog": "Audit log",
       "relays": "Relays",
-      "sending": "Sending"
+      "sending": "Sending",
+      "workspace": "Workspace"
     }
   },
   "members": {
@@ -369,7 +370,12 @@
       "relay_default": "Sending relay changed",
       "suppression_add": "Address suppressed",
       "suppression_remove": "Address unsuppressed",
-      "sending_limit": "Daily limit changed"
+      "sending_limit": "Daily limit changed",
+      "operator_plan": "Plan changed by the service",
+      "operator_status": "Status changed by the service",
+      "operator_billing": "Subscription updated",
+      "sending_paused": "Sending paused",
+      "sending_resumed": "Sending resumed"
     }
   },
   "security": {
@@ -1053,5 +1059,27 @@
   },
   "shell": {
     "readOnly": "This workspace is read-only. You can read and export everything, but nothing can be changed until the subscription is paid."
+  },
+  "workspace": {
+    "title": "Workspace",
+    "description": "Your plan, its limits, and what the workspace uses.",
+    "name": "Name",
+    "plan": "Plan",
+    "billingTitle": "Subscription",
+    "users": "Users",
+    "storage": "Storage",
+    "created": "Created",
+    "ofLimit": "{{used}} of {{limit}}",
+    "trialEnds": "trial ends {{date}}",
+    "readOnly": "The workspace is read-only: everything can be read and exported, but nothing can be changed.",
+    "readOnlyUnpaid": "The workspace is read-only because the subscription has not been paid. Everything can still be read and exported; paying makes it fully usable again.",
+    "readOnlyOn": "Unless the subscription is paid, the workspace becomes read-only on {{date}}.",
+    "billing": {
+      "none": "No subscription",
+      "trialing": "Trial",
+      "active": "Paid",
+      "past_due": "Payment failed",
+      "canceled": "Canceled"
+    }
   }
 }

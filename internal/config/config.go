@@ -56,6 +56,12 @@ type Config struct {
 	// SendDailyLimit is the default number of recipients a workspace may
 	// send to per UTC day; 0 means no limit.
 	SendDailyLimit int
+	// ControlKey signs requests to the control-plane API (/control/v1),
+	// which the hosted service's own systems use; nil turns the API off.
+	ControlKey []byte
+	// HostedDomain is the mail domain whose subdomains the control plane
+	// gives new workspaces, such as mailsail.email; empty: none.
+	HostedDomain string
 	// Abuse holds the limits that protect the relays' reputation.
 	Abuse Abuse
 	// PushRelays are the push relays devices may register with; previews
@@ -149,7 +155,12 @@ type file struct {
 	MasterKeyFile string `yaml:"master_key_file"`
 	AutoMigrate   string `yaml:"auto_migrate"`
 	MultiTenant   string `yaml:"multi_tenant"`
-	Log           struct {
+	Control       struct {
+		Key          string `yaml:"key"`
+		KeyFile      string `yaml:"key_file"`
+		HostedDomain string `yaml:"hosted_domain"`
+	} `yaml:"control"`
+	Log struct {
 		Level  string `yaml:"level"`
 		Format string `yaml:"format"`
 	} `yaml:"log"`
@@ -261,6 +272,13 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 		cfg.SendDailyLimit = n
 	}
 	cfg.Abuse = l.abuse(f, cfg.MultiTenant)
+	cfg.ControlKey = l.controlKey(f)
+	if v := strings.ToLower(strings.TrimSpace(l.str("MAILSAIL_HOSTED_DOMAIN", "control.hosted_domain", f.Control.HostedDomain, ""))); v != "" {
+		if !strings.Contains(v, ".") || strings.ContainsAny(v, " /:@") {
+			l.fail("MAILSAIL_HOSTED_DOMAIN", "control.hosted_domain", "must be a domain name, such as mailsail.email")
+		}
+		cfg.HostedDomain = v
+	}
 	switch v := strings.TrimSpace(l.str("MAILSAIL_PUSH_RELAYS", "push.relays", f.Push.Relays, DefaultPushRelay)); strings.ToLower(v) {
 	case "off", "none", "disabled", "false", "":
 	default:
@@ -444,4 +462,30 @@ func (l *loader) abuse(f file, multiTenant bool) Abuse {
 	a.ComplaintRate = rate("MAILSAIL_SEND_PAUSE_COMPLAINT_RATE", "send.pause_complaint_rate", f.Send.PauseComplaintRate, a.ComplaintRate)
 	a.MinSent = whole("MAILSAIL_SEND_PAUSE_MIN_RECIPIENTS", "send.pause_min_recipients", f.Send.PauseMinRecipients, a.MinSent)
 	return a
+}
+
+// ControlKeyMin is the shortest control-plane key accepted, in bytes.
+const ControlKeyMin = 32
+
+func (l *loader) controlKey(f file) []byte {
+	const env, key = "MAILSAIL_CONTROL_KEY", "control.key"
+	encoded := l.lookup(env, f.Control.Key)
+	if encoded == "" {
+		path := l.lookup("MAILSAIL_CONTROL_KEY_FILE", f.Control.KeyFile)
+		if path == "" {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			l.fail("MAILSAIL_CONTROL_KEY_FILE", "control.key_file", "cannot be read: "+err.Error())
+			return nil
+		}
+		encoded = strings.TrimSpace(string(data))
+	}
+	raw, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(raw) < ControlKeyMin {
+		l.fail(env, key, fmt.Sprintf("must be at least %d random bytes, base64-encoded (generate one with `mailsail admin genkey`)", ControlKeyMin))
+		return nil
+	}
+	return raw
 }

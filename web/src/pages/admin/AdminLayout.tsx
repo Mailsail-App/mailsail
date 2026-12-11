@@ -4,6 +4,7 @@ import { NavLink, Outlet } from "react-router";
 import { cx } from "../../ui";
 
 const items = [
+  ["workspace", "admin.nav.workspace"],
   ["members", "admin.nav.members"],
   ["domains", "admin.nav.domains"],
   ["mailboxes", "admin.nav.mailboxes"],

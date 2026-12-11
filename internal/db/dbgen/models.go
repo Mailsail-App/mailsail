@@ -138,6 +138,11 @@ type Contact struct {
 	UpdatedAt     time.Time
 }
 
+type ControlNonce struct {
+	Nonce  string
+	SeenAt time.Time
+}
+
 type Credential struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID
@@ -434,6 +439,16 @@ type Message struct {
 	SentAtOffset  *int16
 }
 
+type OperatorAction struct {
+	ID        uuid.UUID
+	Operator  string
+	Action    string
+	TenantID  *uuid.UUID
+	Detail    []byte
+	Ip        string
+	CreatedAt time.Time
+}
+
 type OutboundJob struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID
@@ -519,6 +534,11 @@ type Tenant struct {
 	SendingPausedAt     *time.Time
 	SendingPausedReason string
 	SendingResumedAt    *time.Time
+	BillingStatus       string
+	TrialEndsAt         *time.Time
+	UnpaidSince         *time.Time
+	StatusReason        string
+	HostedSubdomain     *string
 }
 
 type Thread struct {

@@ -168,6 +168,22 @@ export interface SendingSettings {
   new_until?: string;
 }
 
+export interface WorkspaceInfo {
+  name: string;
+  hosted: boolean;
+  plan: string;
+  status: "active" | "read_only" | "suspended";
+  status_reason?: string;
+  billing_status: "none" | "trialing" | "active" | "past_due" | "canceled";
+  trial_ends_at: string | null;
+  read_only_at: string | null;
+  created_at: string;
+  quota_users: number | null;
+  quota_storage_bytes: number | null;
+  users: number;
+  storage_bytes: number;
+}
+
 export interface Suppression {
   address: string;
   reason: "hard_bounce" | "complaint" | "manual";

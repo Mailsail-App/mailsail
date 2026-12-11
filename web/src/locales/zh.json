@@ -81,7 +81,8 @@
       "mailboxes": "邮箱与别名",
       "auditLog": "审计日志",
       "relays": "中继",
-      "sending": "发信"
+      "sending": "发信",
+      "workspace": "工作区"
     }
   },
   "members": {
@@ -368,7 +369,12 @@
       "relay_default": "更换发信中继",
       "suppression_add": "抑制地址",
       "suppression_remove": "取消抑制地址",
-      "sending_limit": "修改每日限额"
+      "sending_limit": "修改每日限额",
+      "operator_plan": "服务方修改了套餐",
+      "operator_status": "服务方修改了状态",
+      "operator_billing": "订阅状态已更新",
+      "sending_paused": "发信已暂停",
+      "sending_resumed": "发信已恢复"
     }
   },
   "security": {
@@ -1052,5 +1058,27 @@
   },
   "shell": {
     "readOnly": "本工作区为只读状态。可以查看和导出全部数据，但在订阅付款之前不能做任何修改。"
+  },
+  "workspace": {
+    "title": "工作区",
+    "description": "你的套餐、套餐限额，以及工作区的用量。",
+    "name": "名称",
+    "plan": "套餐",
+    "billingTitle": "订阅",
+    "users": "用户",
+    "storage": "存储空间",
+    "created": "创建时间",
+    "ofLimit": "{{used}} / {{limit}}",
+    "trialEnds": "试用于 {{date}} 结束",
+    "readOnly": "工作区为只读：可以查看和导出全部内容，但不能做任何修改。",
+    "readOnlyUnpaid": "由于订阅未付款，工作区已变为只读。仍可查看和导出全部内容；付款后即可恢复正常使用。",
+    "readOnlyOn": "如果订阅仍未付款，工作区将于 {{date}} 变为只读。",
+    "billing": {
+      "none": "无订阅",
+      "trialing": "试用中",
+      "active": "已付款",
+      "past_due": "付款失败",
+      "canceled": "已取消"
+    }
   }
 }

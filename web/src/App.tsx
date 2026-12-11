@@ -18,6 +18,7 @@ import { Mailboxes } from "./pages/admin/Mailboxes";
 import { Members } from "./pages/admin/Members";
 import { Relays } from "./pages/admin/Relays";
 import { Sending } from "./pages/admin/Sending";
+import { Workspace } from "./pages/admin/Workspace";
 import { Setup } from "./pages/Setup";
 import { Shell } from "./pages/Shell";
 import { SignIn } from "./pages/SignIn";
@@ -81,6 +82,7 @@ export function App() {
             <Route path="relays" element={<Relays />} />
             <Route path="receiving" element={<Navigate to="/admin/relays" replace />} />
             <Route path="sending" element={<Sending />} />
+            <Route path="workspace" element={<Workspace />} />
             <Route path="audit-log" element={<AuditLog />} />
           </Route>
         )}

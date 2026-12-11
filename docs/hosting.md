@@ -1,0 +1,105 @@
+# Running Mailsail as a hosted service
+
+A hosted install (`MAILSAIL_MULTI_TENANT=true`) serves many workspaces.
+Sign-up, billing and the operator console are separate systems, not part
+of this repository. They manage workspaces through the **control-plane
+API** described here, which never exposes the contents of mail, files,
+calendars or contacts.
+
+## Settings
+
+| Environment variable | YAML key | Description |
+| --- | --- | --- |
+| `MAILSAIL_CONTROL_KEY` / `MAILSAIL_CONTROL_KEY_FILE` | `control.key` / `control.key_file` | Shared key that signs control-plane requests: at least 32 random bytes, base64-encoded (`mailsail admin genkey`). Unset turns the API off (404) |
+| `MAILSAIL_HOSTED_DOMAIN` | `control.hosted_domain` | The mail domain whose subdomains new workspaces get, such as `mailsail.email`. Unset turns provisioning off |
+
+The limits for new workspaces and automatic pausing of sending are in
+[configuration.md](configuration.md#sending).
+
+## DNS for free subdomains
+
+A new workspace gets `<subdomain>.<hosted domain>`, verified at once. It
+receives mail immediately, so publish these records once, on the hosted
+domain:
+
+| Host | Type | Value |
+| --- | --- | --- |
+| `*.mailsail.email` | MX | `10 mx.mailsail.email` (this server's `MAILSAIL_MAIL_HOST`) |
+| `*.mailsail.email` | TXT | the SPF record of your outbound relay, such as `v=spf1 include:amazonses.com -all` |
+| `_dmarc.mailsail.email` | TXT | `v=DMARC1; p=quarantine; adkim=r; aspf=r` (covers subdomains) |
+
+Each workspace's domain also has its own DKIM key. The provisioning
+response lists it in `domain.records` (type `dkim`). Publish it, for
+example through your DNS provider's API, before the workspace sends mail.
+
+## Signing requests
+
+Every request to `/control/v1` carries four headers:
+
+| Header | Value |
+| --- | --- |
+| `X-Mailsail-Timestamp` | Unix time in seconds; at most 5 minutes from the server's clock |
+| `X-Mailsail-Nonce` | A fresh random value (16–100 characters), never reused |
+| `X-Mailsail-Operator` | Who is acting: an operator's address, or a system such as `billing` |
+| `X-Mailsail-Signature` | `hex(HMAC-SHA256(key, canonical))` |
+
+`canonical` is these six lines joined by `\n`: the method, the request URI
+(path and query exactly as sent), the timestamp, the nonce, the operator,
+and `hex(SHA-256(body))` (of the empty string when there is no body). Go
+code can use `control.Sign` from `internal/control`. A request that is
+unsigned, wrongly signed, stale or replayed gets `401 invalid_signature`.
+Repeated failures from one address are refused for 15 minutes.
+
+Every signed request is written to the operators' log (`GET /actions`)
+with the operator, the address it came from, and the result. Each change
+to a workspace is also written to the workspace's own audit log, where its
+admins can see it.
+
+## Endpoints
+
+| Method and path | Does |
+| --- | --- |
+| `POST /tenants` | Create a workspace, its owner and their mailbox on a free subdomain (see below) |
+| `GET /tenants?q=&status=&limit=&offset=` | List workspaces, newest first, with usage |
+| `GET /tenants/{id}` | One workspace with usage: users, mailboxes, domains, storage, recipients sent today |
+| `PUT /tenants/{id}/plan` | `{"plan", "quota_users", "quota_storage_bytes", "daily_send_limit"}`; `null` limits mean none |
+| `PUT /tenants/{id}/status` | `{"status": "active" \| "read_only" \| "suspended"}` |
+| `PUT /tenants/{id}/billing` | `{"status": "trialing" \| "active" \| "past_due" \| "canceled", "trial_ends_at"}` |
+| `POST /tenants/{id}/sending/pause` and `/resume` | Pause or resume the workspace's sending |
+| `GET /actions?tenant=&limit=` | The operators' log, newest first |
+
+Provisioning body:
+
+```json
+{
+  "name": "Acme",
+  "subdomain": "acme",
+  "plan": "trial",
+  "quota_users": 5,
+  "quota_storage_bytes": 32212254720,
+  "billing_status": "trialing",
+  "trial_ends_at": "2027-01-01T00:00:00Z",
+  "owner": { "local_part": "ana", "display_name": "Ana", "password": "…" },
+  "relay": { "kind": "ses", "name": "Hosted", "send": true, "…": "…" }
+}
+```
+
+Subdomains are 1–32 lowercase letters, digits and single hyphens. Names
+such as `www`, `mail` and `admin` are reserved. `relay` is optional and
+takes the same fields as **Admin → Relays**: it adds the service's
+outbound relay to the workspace. If any step fails, nothing is kept.
+
+## Statuses and billing
+
+- **active**: normal.
+- **read_only**: everything can be read and exported, nothing can be
+  changed, and no mail can be sent; mail still arrives. Users see a
+  banner.
+- **suspended**: nobody can sign in, and existing sessions end; mail
+  still arrives.
+
+A workspace that is `past_due` or `canceled`, or `trialing` past
+`trial_ends_at`, becomes read-only 14 days later. An hourly job does
+this. Reporting `active` (paid) again makes it active, unless an operator
+set read-only by hand. **Admin → Workspace** shows admins their plan,
+usage and the date the workspace would become read-only.

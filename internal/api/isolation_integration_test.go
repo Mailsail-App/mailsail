@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -335,7 +336,17 @@ func TestRowLevelSecurityWithoutApplicationFiltering(t *testing.T) {
 		t.Fatalf("only %d tenant tables found: %v", len(tables), tables)
 	}
 
+	// Tables only the control plane uses: the app role must not reach
+	// them at all, so they need no row-level security.
+	systemOnly := []string{"operator_actions"}
 	for _, table := range tables {
+		if slices.Contains(systemOnly, table) {
+			var can bool
+			if err := pool.QueryRow(ctx, `SELECT has_table_privilege('mailsail_app', 'public.' || $1, 'SELECT')`, table).Scan(&can); err != nil || can {
+				t.Errorf("table %s is readable by the app role (%v)", table, err)
+			}
+			continue
+		}
 		var enabled, forced bool
 		if err := pool.QueryRow(ctx, `SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = ('public.' || $1)::regclass`, table).Scan(&enabled, &forced); err != nil {
 			t.Fatal(err)

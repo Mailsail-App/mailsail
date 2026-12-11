@@ -19,6 +19,8 @@ every problem by name.
 | `MAILSAIL_TRUSTED_PROXIES` | `http.trusted_proxies` | – | Comma-separated IPs or CIDR ranges of your reverse proxies. `X-Forwarded-For` is only believed when the request comes from one of them. Needed for per-IP sign-in limits and audit-log addresses to show real client IPs |
 | `MAILSAIL_AUTO_MIGRATE` | `auto_migrate` | `true` | Apply pending database migrations when `serve` starts |
 | `MAILSAIL_MULTI_TENANT` | `multi_tenant` | `false` | SaaS mode. Self-hosted installs keep one default tenant |
+| `MAILSAIL_CONTROL_KEY` / `MAILSAIL_CONTROL_KEY_FILE` | `control.key` / `control.key_file` | unset (off) | Signs requests to the hosted service's control-plane API; see [hosting.md](hosting.md) |
+| `MAILSAIL_HOSTED_DOMAIN` | `control.hosted_domain` | unset | Mail domain whose subdomains new hosted workspaces get |
 | `MAILSAIL_LOG_LEVEL` | `log.level` | `info` | `debug`, `info`, `warn` or `error` |
 | `MAILSAIL_LOG_FORMAT` | `log.format` | `json` | `json` or `text` |
 

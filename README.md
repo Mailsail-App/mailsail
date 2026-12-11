@@ -64,6 +64,7 @@ pnpm --dir web dev
 - [Importing mail from Gmail and other providers](docs/importing.md)
 - [Calendars and contacts (CalDAV / CardDAV)](docs/calendars.md)
 - [Drive: files, share links and the trash](docs/drive.md)
+- [Running Mailsail as a hosted service (control-plane API)](docs/hosting.md)
 - [Phone and Mac apps, notifications](docs/mobile.md)
 
 ## License

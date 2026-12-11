@@ -614,6 +614,10 @@ func (a *app) coreRoutes() []Route {
 				return a.d.Relays.SetDefault(r.Context(), id, relayID, a.meta(r))
 			}},
 
+		{Method: "GET", Path: "/admin/workspace", Summary: "The workspace's plan, limits and usage", Access: Admin, Response: tenant.Workspace{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return tn.Workspace(r.Context(), id)
+			}},
 		// Admin: sending limits and the suppression list.
 		{Method: "GET", Path: "/admin/sending", Summary: "Daily sending limit and today's use", Access: Admin, Response: outbound.SendingSettings{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {

@@ -31,6 +31,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/config"
 	"github.com/mailsail-app/mailsail/internal/contacts"
+	"github.com/mailsail-app/mailsail/internal/control"
 	"github.com/mailsail-app/mailsail/internal/dav"
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/domain"
@@ -204,6 +205,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	receiver.SetScheduling(sched)
 	pusher := push.New(dbStore, cfg.PushRelays, logger, reg)
 	receiver.SetPusher(pusher)
+	ctl := control.New(dbStore, domains, mailboxes, relays, cfg.HostedDomain, logger)
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){
 			func(w *river.Workers) { river.AddWorker(w, &domain.Worker{Service: domains}) },
@@ -211,10 +213,11 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 			sender.Register,
 			imports.Register,
 			files.Register,
+			ctl.Register,
 			cals.Register,
 			pusher.RegisterWorkers,
 		},
-		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic(), drive.Periodic()}, cals.Periodic()...),
+		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic(), drive.Periodic(), control.Periodic()}, cals.Periodic()...),
 	})
 	if err != nil {
 		return err
@@ -283,6 +286,9 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Blocklist:      blocklist.New(dbStore),
 		Contacts:       cards,
 		Drive:          files,
+	}
+	if cfg.ControlKey != nil {
+		deps.Control = control.NewHandler(ctl, cfg.ControlKey, deps.ClientIP)
 	}
 	if web, ok := webui.FS(); ok {
 		deps.Web = web

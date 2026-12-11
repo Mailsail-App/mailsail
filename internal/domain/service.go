@@ -438,3 +438,53 @@ func truncate(s string, n int) string {
 // SetDKIMKeyBits overrides the DKIM key size. For tests, where generating
 // 2048-bit keys repeatedly is slow.
 func (s *Service) SetDKIMKeyBits(bits int) { s.dkimBits = bits }
+
+// AddHosted adds a subdomain of the hosted service's own mail domain to a
+// workspace, verified at once: the operator's DNS already points every
+// subdomain at this server (wildcard MX and SPF), and publishes the DKIM
+// record returned in the view.
+func (s *Service) AddHosted(ctx context.Context, tenantID uuid.UUID, name string) (View, error) {
+	name, err := NormalizeName(name)
+	if err != nil {
+		return View{}, err
+	}
+	key, err := rsa.GenerateKey(rand.Reader, s.dkimBits)
+	if err != nil {
+		return View{}, err
+	}
+	private, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		return View{}, err
+	}
+	public, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	if err != nil {
+		return View{}, err
+	}
+	domainID := uuid.Must(uuid.NewV7())
+	sealed, err := s.box.Seal(private, "dkim:"+domainID.String())
+	if err != nil {
+		return View{}, err
+	}
+	var d dbgen.Domain
+	err = s.store.Tenant(ctx, tenantID, func(q *dbgen.Queries) error {
+		d, err = q.CreateDomain(ctx, dbgen.CreateDomainParams{
+			ID: domainID, TenantID: tenantID, Name: name, DkimSelector: dkimSelector,
+			DkimPrivateKeyEnc: sealed, DkimPublicKey: base64.StdEncoding.EncodeToString(public),
+		})
+		if err != nil {
+			return err
+		}
+		if err := q.SetDomainStatus(ctx, dbgen.SetDomainStatusParams{ID: d.ID, Status: "active", Verified: true}); err != nil {
+			return err
+		}
+		d, err = q.GetDomain(ctx, d.ID)
+		return err
+	})
+	if apperr.IsUniqueViolation(err) {
+		return View{}, apperr.Conflict("domain_in_use", "That domain is already in use.")
+	}
+	if err != nil {
+		return View{}, err
+	}
+	return s.view(d, nil, Sending{}), nil
+}

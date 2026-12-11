@@ -1,0 +1,75 @@
+-- Control plane: system scope only.
+
+-- name: CreateHostedTenant :one
+INSERT INTO tenants (id, name, plan, quota_users, quota_storage_bytes, daily_send_limit,
+                     billing_status, trial_ends_at, hosted_subdomain)
+VALUES (@id, @name, @plan, @quota_users, @quota_storage_bytes, @daily_send_limit,
+        @billing_status, @trial_ends_at, @hosted_subdomain)
+RETURNING *;
+
+-- name: ListTenantsPage :many
+SELECT * FROM tenants
+WHERE (@query::text = '' OR name ILIKE '%' || @query || '%' OR hosted_subdomain ILIKE '%' || @query || '%'
+       OR id::text = @query)
+  AND (@status::text = '' OR status = @status)
+ORDER BY created_at DESC, id DESC
+LIMIT @lim OFFSET @off;
+
+-- name: UpdateTenantPlan :one
+UPDATE tenants SET plan = @plan, quota_users = @quota_users, quota_storage_bytes = @quota_storage_bytes,
+  daily_send_limit = @daily_send_limit
+WHERE id = @id
+RETURNING *;
+
+-- name: SetTenantStatus :one
+UPDATE tenants SET status = @status, status_reason = @status_reason WHERE id = @id RETURNING *;
+
+-- name: SetTenantBilling :one
+-- Unpaid (past due or canceled) workspaces start their grace period the
+-- first time; paying ends it.
+UPDATE tenants SET
+  billing_status = @billing_status,
+  trial_ends_at  = CASE WHEN @billing_status = 'trialing' THEN sqlc.narg(trial_ends_at) ELSE trial_ends_at END,
+  unpaid_since   = CASE WHEN @billing_status IN ('past_due', 'canceled') THEN COALESCE(unpaid_since, now()) ELSE NULL END
+WHERE id = @id
+RETURNING *;
+
+-- name: TenantsUnpaidSince :many
+-- Active workspaces unpaid, or with a trial ended, since before @before.
+SELECT id FROM tenants
+WHERE status = 'active'
+  AND (unpaid_since < @before OR (billing_status = 'trialing' AND trial_ends_at < @before));
+
+-- name: TenantUsage :one
+SELECT
+  (SELECT count(*) FROM users u WHERE u.tenant_id = @id)::bigint AS users,
+  (SELECT count(*) FROM mailboxes m WHERE m.tenant_id = @id)::bigint AS mailboxes,
+  (SELECT count(*) FROM domains d WHERE d.tenant_id = @id)::bigint AS domains,
+  ((SELECT COALESCE(sum(b.size), 0) FROM blobs b WHERE b.tenant_id = @id)
+   + (SELECT COALESCE(sum(p.size), 0) FROM drive_file_parts p WHERE p.tenant_id = @id)
+   + (SELECT COALESCE(sum(up.size), 0) FROM drive_uploads up WHERE up.tenant_id = @id))::bigint AS storage_bytes,
+  (SELECT COALESCE(sum(cardinality(j.recipients)), 0) FROM outbound_jobs j
+    WHERE j.tenant_id = @id AND j.status <> 'cancelled'
+      AND j.created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')::bigint AS sent_today;
+
+-- name: RecordOperatorAction :exec
+INSERT INTO operator_actions (id, operator, action, tenant_id, detail, ip)
+VALUES (@id, @operator, @action, @tenant_id, @detail, @ip);
+
+-- name: ListOperatorActions :many
+SELECT * FROM operator_actions
+WHERE (sqlc.narg(tenant_id)::uuid IS NULL OR tenant_id = sqlc.narg(tenant_id))
+ORDER BY created_at DESC, id DESC
+LIMIT @lim;
+
+-- name: UseControlNonce :execrows
+INSERT INTO control_nonces (nonce) VALUES (@nonce) ON CONFLICT DO NOTHING;
+
+-- name: PurgeControlNonces :exec
+DELETE FROM control_nonces WHERE seen_at < @before;
+
+-- name: DeleteTenant :exec
+DELETE FROM tenants WHERE id = @id;
+
+-- name: DeleteTenantSessions :exec
+DELETE FROM sessions WHERE tenant_id = @id;

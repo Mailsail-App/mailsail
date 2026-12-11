@@ -23,6 +23,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/contacts"
+	"github.com/mailsail-app/mailsail/internal/control"
 	"github.com/mailsail-app/mailsail/internal/dav"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/drive"
@@ -78,6 +79,8 @@ type Deps struct {
 	Contacts  *contacts.Service
 	// Drive is the file store (M7).
 	Drive *drive.Service
+	// Control is the hosted service's control-plane API, at /control/v1.
+	Control *control.Handler
 	// Push sends notifications to the apps; nil turns push off.
 	Push *push.Service
 }
@@ -122,6 +125,9 @@ func NewRouter(d Deps) http.Handler {
 		r.Post("/hooks/provider/{kind}/{id}", func(w http.ResponseWriter, req *http.Request) {
 			d.Relays.HandleWebhook(w, req, chi.URLParam(req, "kind"), chi.URLParam(req, "id"), clientIP(req, d.TrustedProxies))
 		})
+	}
+	if d.Control != nil {
+		d.Control.Mount(r)
 	}
 	if d.JMAP != nil && d.Auth != nil {
 		d.JMAP.Mount(r, jmap.HTTPOptions{
@@ -247,3 +253,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
+
+// ClientIP returns the caller's address, trusting forwarding headers only
+// from the configured proxies.
+func (d Deps) ClientIP(r *http.Request) string { return clientIP(r, d.TrustedProxies) }

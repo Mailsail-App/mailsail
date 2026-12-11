@@ -50,6 +50,9 @@ const (
 	SendingLimit      = "sending.limit"
 	SendingPaused     = "sending.paused"
 	SendingResumed    = "sending.resumed"
+	OperatorPlan      = "operator.plan"
+	OperatorStatus    = "operator.status"
+	OperatorBilling   = "operator.billing"
 )
 
 // Entry is one audit record. Detail must never hold secrets.
