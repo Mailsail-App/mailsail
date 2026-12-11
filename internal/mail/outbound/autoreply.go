@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
 	"github.com/mailsail-app/mailsail/internal/mail/inbound"
 	"github.com/mailsail-app/mailsail/internal/mail/store"
@@ -99,7 +100,7 @@ func (s *Service) queueRaw(ctx context.Context, tenantID uuid.UUID, mb dbgen.Mai
 	if err != nil {
 		return uuid.Nil, err
 	}
-	limit, err := s.dailyLimit(ctx, tenantID)
+	limits, err := s.limits(ctx, tenantID)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -109,14 +110,11 @@ func (s *Service) queueRaw(ctx context.Context, tenantID uuid.UUID, mb dbgen.Mai
 		if err := q.LockTenantSending(ctx, tenantID.String()); err != nil {
 			return err
 		}
-		if limit > 0 {
-			used, err := q.RecipientsSentToday(ctx)
-			if err != nil {
-				return err
+		if err := limits.check(ctx, q, nil, len(rcpts)); err != nil {
+			if apperr.CodeOf(err) != "" {
+				return ErrNotSent // over a limit or paused: skip quietly
 			}
-			if used+int64(len(rcpts)) > int64(limit) {
-				return ErrNotSent
-			}
+			return err
 		}
 		blob, err := q.UpsertBlob(ctx, dbgen.UpsertBlobParams{
 			ID: uuid.Must(uuid.NewV7()), TenantID: tenantID, StorageKey: key, Size: int64(len(raw)), Sha256: sum,

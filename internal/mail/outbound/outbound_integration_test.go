@@ -25,6 +25,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
+	promtest "github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/riverqueue/river"
 
 	"github.com/mailsail-app/mailsail/internal/apperr"
@@ -699,5 +700,118 @@ func TestEventsStayInTheirWorkspace(t *testing.T) {
 	}
 	if sup, _ := e.svc.ListSuppressions(e.ctx, e.alice, ""); len(sup) != 0 {
 		t.Errorf("foreign event suppressed %+v", sup)
+	}
+}
+
+// M7 acceptance: in a workspace's first days each user may send to a
+// limited number of recipients a day.
+func TestNewWorkspacePerUserLimit(t *testing.T) {
+	e := newEnv(t, false)
+	e.svc.abuse = Abuse{NewDailyPerUser: 3, NewFor: 7 * 24 * time.Hour}
+	if _, err := e.svc.Send(e.ctx, e.alice, simple("a@example.org", "b@example.org")); err != nil {
+		t.Fatal(err)
+	}
+	_, err := e.svc.Send(e.ctx, e.alice, simple("c@example.org", "d@example.org"))
+	wantCode(t, err, "new_workspace_limit")
+	var ae *apperr.Error
+	if errors.As(err, &ae); ae.Status != 429 || !strings.Contains(ae.Message, "first 7 days") {
+		t.Errorf("%d %q", ae.Status, ae.Message)
+	}
+	st, err := e.svc.Settings(e.ctx, e.alice)
+	if err != nil || st.NewUserLimit == nil || *st.NewUserLimit != 3 || st.NewUntil == nil {
+		t.Fatalf("%+v %v", st, err)
+	}
+	// Auto-replies and invitations, sent by Mailsail itself, do not count
+	// against any one user; after the first week the cap is gone.
+	e.exec(`UPDATE tenants SET created_at = now() - interval '8 days'`)
+	if _, err := e.svc.Send(e.ctx, e.alice, simple("c@example.org", "d@example.org")); err != nil {
+		t.Errorf("after the first week: %v", err)
+	}
+	if st, _ := e.svc.Settings(e.ctx, e.alice); st.NewUserLimit != nil {
+		t.Errorf("%+v", st)
+	}
+}
+
+// M7 acceptance: a bounce rate over 5% or a complaint rate over 0.1%
+// pauses the workspace's sending and raises an alert.
+func TestAutoPause(t *testing.T) {
+	e := newEnv(t, true)
+	e.svc.abuse = Abuse{AutoPause: true, BounceRate: 0.05, ComplaintRate: 0.001, MinSent: 20}
+	var rcpts []string
+	for i := range 40 {
+		rcpts = append(rcpts, fmt.Sprintf("r%02d@example.org", i))
+	}
+	res, err := e.svc.Send(e.ctx, e.alice, simple(rcpts...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := e.waitJob(res.JobID, func(j dbgen.OutboundJob) bool { return j.Status == "sent" })
+	var p dbgen.SenderProvider
+	_ = e.store.Tenant(e.ctx, e.tenant, func(q *dbgen.Queries) error {
+		var err error
+		p, err = q.GetProvider(e.ctx, e.prov.ID)
+		return err
+	})
+	report := func(typ string, rcpts ...string) {
+		t.Helper()
+		var evs []relay.DeliveryEvent
+		for _, r := range rcpts {
+			evs = append(evs, relay.DeliveryEvent{ProviderMessageID: *j.ProviderMsgID, Recipient: r, Type: typ, ExternalID: typ + r})
+		}
+		if err := e.svc.RecordEvents(e.ctx, p, evs); err != nil {
+			t.Fatal(err)
+		}
+	}
+	paused := func() string {
+		st, err := e.svc.Settings(e.ctx, e.alice)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.PausedAt == nil {
+			return ""
+		}
+		return st.PausedReason
+	}
+
+	// 2 of 40 (5%) is not over the line; soft bounces never count.
+	report(relay.EventBouncedHard, "r00@example.org", "r01@example.org")
+	report(relay.EventBouncedSoft, "r02@example.org", "r03@example.org", "r04@example.org")
+	if r := paused(); r != "" {
+		t.Fatalf("paused at 5%%: %s", r)
+	}
+	report(relay.EventBouncedHard, "r05@example.org")
+	if r := paused(); r != "bounce_rate" {
+		t.Fatalf("paused %q", r)
+	}
+	if v := promtest.ToFloat64(e.svc.m.Paused.WithLabelValues("bounce_rate")); v != 1 {
+		t.Errorf("alert metric %v", v)
+	}
+	_, err = e.svc.Send(e.ctx, e.alice, simple("new@example.org"))
+	wantCode(t, err, "sending_paused")
+	var n int
+	_ = e.pool.QueryRow(e.ctx, `SELECT count(*) FROM audit_logs WHERE action = 'sending.paused' AND detail->>'reason' = 'bounce_rate'`).Scan(&n)
+	if n != 1 {
+		t.Errorf("audit entries %d", n)
+	}
+
+	// Resuming measures from then on, so the old bounces do not pause it
+	// again; too few recipients since then decide nothing.
+	if _, err := e.svc.UpdateSettings(e.ctx, e.alice, SettingsInput{Resume: true}, auth.Meta{}); err != nil {
+		t.Fatal(err)
+	}
+	report(relay.EventBouncedHard, "r06@example.org")
+	if r := paused(); r != "" {
+		t.Fatalf("paused again at once: %s", r)
+	}
+	if _, err := e.svc.Send(e.ctx, e.alice, simple("new@example.org")); err != nil {
+		t.Fatal(err)
+	}
+
+	// One complaint in 40 recipients is far over 0.1%.
+	e.exec(`UPDATE tenants SET sending_resumed_at = NULL`)
+	e.exec(`DELETE FROM delivery_events`)
+	report(relay.EventComplaint, "r10@example.org")
+	if r := paused(); r != "complaint_rate" {
+		t.Fatalf("paused %q", r)
 	}
 }

@@ -71,3 +71,12 @@ func IsUniqueViolation(err error, constraints ...string) bool {
 	}
 	return false
 }
+
+// CodeOf returns the code of the *Error in err's chain, or "".
+func CodeOf(err error) string {
+	var e *Error
+	if errors.As(err, &e) {
+		return e.Code
+	}
+	return ""
+}

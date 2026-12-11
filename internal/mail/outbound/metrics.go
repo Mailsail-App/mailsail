@@ -9,11 +9,16 @@ type Metrics struct {
 	RelayErrors *prometheus.CounterVec
 	SendLatency *prometheus.HistogramVec
 	Events      *prometheus.CounterVec
+	Paused      *prometheus.CounterVec
 }
 
 // NewMetrics registers the sending metrics.
 func NewMetrics(reg prometheus.Registerer) *Metrics {
 	m := &Metrics{
+		Paused: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "mailsail_sending_paused_total",
+			Help: "Workspaces whose sending was paused automatically, by reason (bounce_rate, complaint_rate). Alert on any increase.",
+		}, []string{"reason"}),
 		Submitted: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "mailsail_outbound_submitted_total",
 			Help: "Messages submitted for sending, by result (queued, over_limit).",

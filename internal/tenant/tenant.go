@@ -186,7 +186,29 @@ func (s *Service) CreateMember(ctx context.Context, id *auth.Identity, in Create
 	if err != nil {
 		return out, err
 	}
-	err = s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
+	var limit *int32
+	if err := s.store.System(ctx, func(q *dbgen.Queries) error {
+		t, err := q.GetTenant(ctx, id.TenantID)
+		limit = t.QuotaUsers
+		return err
+	}); err != nil {
+		return out, err
+	}
+	err = s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
+		q := dbgen.New(tx)
+		if limit != nil {
+			var n int32
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('users:' || $1::text, 0))`, id.TenantID); err != nil {
+				return err
+			}
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM users`).Scan(&n); err != nil {
+				return err
+			}
+			if n >= *limit {
+				return apperr.New(http.StatusForbidden, "user_limit_reached",
+					"This workspace's plan allows %d users, and all are in use.", *limit)
+			}
+		}
 		u, err := q.CreateUser(ctx, dbgen.CreateUserParams{
 			ID: uuid.Must(uuid.NewV7()), TenantID: id.TenantID, Email: email,
 			DisplayName: strings.TrimSpace(in.DisplayName), Role: in.Role, PasswordHash: hash,

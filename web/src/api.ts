@@ -59,7 +59,7 @@ export interface User {
 export interface Session {
   setup_required: boolean;
   user: User | null;
-  workspace: { name: string } | null;
+  workspace: { name: string; read_only: boolean } | null;
   password_min_length: number;
   host: string;
 }
@@ -162,6 +162,10 @@ export interface SendingSettings {
   effective_limit: number | null;
   used_today: number;
   editable: boolean;
+  paused_at: string | null;
+  paused_reason?: "bounce_rate" | "complaint_rate" | "operator";
+  new_user_limit: number | null;
+  new_until?: string;
 }
 
 export interface Suppression {

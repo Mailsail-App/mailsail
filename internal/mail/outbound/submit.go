@@ -168,7 +168,7 @@ func (s *Service) Submit(ctx context.Context, id *auth.Identity, in SubmitInput)
 	if err != nil {
 		return res, fmt.Errorf("store message: %w", err)
 	}
-	limit, err := s.dailyLimit(ctx, id.TenantID)
+	limits, err := s.limits(ctx, id.TenantID)
 	if err != nil {
 		return res, err
 	}
@@ -178,15 +178,8 @@ func (s *Service) Submit(ctx context.Context, id *auth.Identity, in SubmitInput)
 		if err := q.LockTenantSending(ctx, id.TenantID.String()); err != nil {
 			return err
 		}
-		if limit > 0 {
-			used, err := q.RecipientsSentToday(ctx)
-			if err != nil {
-				return err
-			}
-			if used+int64(len(rcpts)) > int64(limit) {
-				return apperr.New(http.StatusTooManyRequests, "daily_send_limit_reached",
-					"This workspace has reached its limit of %d recipients a day (%d used). Try again tomorrow (UTC), or ask an admin to raise the limit.", limit, used)
-			}
+		if err := limits.check(ctx, q, &id.UserID, len(rcpts)); err != nil {
+			return err
 		}
 		blob, err := q.UpsertBlob(ctx, dbgen.UpsertBlobParams{
 			ID: uuid.Must(uuid.NewV7()), TenantID: id.TenantID, StorageKey: sendKey, Size: int64(len(raw)), Sha256: sum,
@@ -214,10 +207,7 @@ func (s *Service) Submit(ctx context.Context, id *auth.Identity, in SubmitInput)
 		return err
 	})
 	if err != nil {
-		var ae *apperr.Error
-		if errors.As(err, &ae) && ae.Code == "daily_send_limit_reached" {
-			s.m.Submitted.WithLabelValues("over_limit").Inc()
-		}
+		s.countRefusal(err)
 		return res, err
 	}
 	s.m.Submitted.WithLabelValues("queued").Inc()

@@ -119,6 +119,11 @@ export function Shell({ session }: { session: Session }) {
           <span className="truncate font-semibold text-ink">{session.workspace?.name}</span>
           <LanguageSwitch />
         </div>
+        {session.workspace?.read_only && (
+          <div role="status" className="shrink-0 border-y border-amber-200 bg-amber-50 px-6 py-2 text-[13px] text-amber-900">
+            {t("shell.readOnly")}
+          </div>
+        )}
         <div className={cx("min-h-0 flex-1", inMail ? "overflow-hidden" : "overflow-y-auto")}>
           <Outlet />
         </div>

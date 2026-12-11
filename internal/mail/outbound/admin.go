@@ -27,6 +27,14 @@ func (s *Service) RecordEvents(ctx context.Context, p dbgen.SenderProvider, evs 
 	for _, e := range evs {
 		byMsg[e.ProviderMessageID] = append(byMsg[e.ProviderMessageID], e)
 	}
+	reported := map[uuid.UUID]bool{} // workspaces with new bounces or complaints
+	defer func() {
+		for t := range reported {
+			if err := s.checkReputation(ctx, t); err != nil {
+				s.logger.ErrorContext(ctx, "check sending reputation", "tenant_id", t, "error", err)
+			}
+		}
+	}()
 	for msgID, list := range byMsg {
 		var job dbgen.OutboundJob
 		err := s.store.System(ctx, func(q *dbgen.Queries) error {
@@ -77,6 +85,7 @@ func (s *Service) RecordEvents(ctx context.Context, p dbgen.SenderProvider, evs 
 					reason = "complaint"
 				}
 				if reason != "" {
+					reported[job.TenantID] = true
 					if _, err := q.AddSuppression(ctx, dbgen.AddSuppressionParams{
 						TenantID: job.TenantID, Address: rcpt, Reason: reason, Source: p.Kind, Detail: truncate(e.Detail),
 					}); err != nil {
@@ -180,6 +189,14 @@ type SendingSettings struct {
 	UsedToday int64 `json:"used_today"`
 	// Editable is false on the hosted service, where the plan sets it.
 	Editable bool `json:"editable"`
+	// PausedAt is set while sending is paused, for PausedReason
+	// (bounce_rate, complaint_rate or operator).
+	PausedAt     *time.Time `json:"paused_at"`
+	PausedReason string     `json:"paused_reason,omitempty"`
+	// NewUserLimit is each user's daily limit while the workspace is new,
+	// until NewUntil.
+	NewUserLimit *int       `json:"new_user_limit"`
+	NewUntil     *time.Time `json:"new_until,omitempty"`
 }
 
 // Settings returns the sending limit and today's use.
@@ -195,6 +212,10 @@ func (s *Service) Settings(ctx context.Context, id *auth.Identity) (SendingSetti
 		}
 		if t.DailySendLimit != nil {
 			out.DailyLimit = ptr(int(*t.DailySendLimit))
+		}
+		out.PausedAt, out.PausedReason = t.SendingPausedAt, t.SendingPausedReason
+		if until := t.CreatedAt.Add(s.abuse.NewFor); s.abuse.NewDailyPerUser > 0 && s.now().Before(until) {
+			out.NewUserLimit, out.NewUntil = ptr(s.abuse.NewDailyPerUser), &until
 		}
 		return nil
 	})
@@ -215,8 +236,10 @@ func (s *Service) Settings(ctx context.Context, id *auth.Identity) (SendingSetti
 }
 
 // SettingsInput changes the daily limit; null returns to the default.
+// Resume turns paused sending back on.
 type SettingsInput struct {
 	DailyLimit *int `json:"daily_limit"`
+	Resume     bool `json:"resume,omitempty"`
 }
 
 // UpdateSettings changes the workspace's daily limit.
@@ -231,13 +254,25 @@ func (s *Service) UpdateSettings(ctx context.Context, id *auth.Identity, in Sett
 		}
 		limit = ptr(int32(*in.DailyLimit))
 	}
+	resumed := int64(0)
 	err := s.store.System(ctx, func(q *dbgen.Queries) error {
+		if in.Resume {
+			var err error
+			if resumed, err = q.ResumeSending(ctx, id.TenantID); err != nil {
+				return err
+			}
+		}
 		return q.SetDailySendLimit(ctx, dbgen.SetDailySendLimitParams{ID: id.TenantID, DailySendLimit: limit})
 	})
 	if err != nil {
 		return SendingSettings{}, err
 	}
 	err = s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
+		if resumed > 0 {
+			if err := audit.Record(ctx, q, audit.Entry{TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.SendingResumed, IP: m.IP}); err != nil {
+				return err
+			}
+		}
 		detail := map[string]any{"daily_limit": in.DailyLimit}
 		return audit.Record(ctx, q, audit.Entry{TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.SendingLimit, Detail: detail, IP: m.IP})
 	})

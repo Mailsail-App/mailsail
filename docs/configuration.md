@@ -42,6 +42,12 @@ connections per minute per client IP (`451` beyond that).
 | Environment variable | YAML key | Default | Description |
 | --- | --- | --- | --- |
 | `MAILSAIL_SEND_DAILY_LIMIT` | `send.daily_limit` | `0` (no limit) | Recipients each workspace may send to per UTC day, unless an admin sets the workspace's own limit under **Admin → Sending**. On a multi-tenant install the plan sets it and admins cannot change it |
+| `MAILSAIL_SEND_NEW_DAILY_PER_USER` | `send.new_daily_per_user` | `50` multi-tenant, `0` otherwise | Recipients each user of a new workspace may send to per UTC day; `0` for no cap |
+| `MAILSAIL_SEND_NEW_DAYS` | `send.new_days` | `7` | How many days from its creation a workspace counts as new |
+| `MAILSAIL_SEND_AUTO_PAUSE` | `send.auto_pause` | `true` multi-tenant, `false` otherwise | Pause a workspace's sending when its bounce or complaint rate is too high. Mail still arrives; on a self-hosted install an admin resumes it under **Admin → Sending** |
+| `MAILSAIL_SEND_PAUSE_BOUNCE_RATE` | `send.pause_bounce_rate` | `0.05` | Share of recipients that bounced for good, over the last 7 days, above which sending pauses (`0.05` or `5%`) |
+| `MAILSAIL_SEND_PAUSE_COMPLAINT_RATE` | `send.pause_complaint_rate` | `0.001` | Share of recipients that reported mail as spam above which sending pauses |
+| `MAILSAIL_SEND_PAUSE_MIN_RECIPIENTS` | `send.pause_min_recipients` | `200` | Recipients a workspace must have sent to in the period before its rates can pause it |
 | `MAILSAIL_PUSH_RELAYS` | `push.relays` | `https://push.mailsail.app` | Push relays the apps may register with, comma-separated `https://` addresses, or `off`. The official relay delivers to the official apps; the server needs no Apple or Google keys and sends it only encrypted previews |
 
 Relays themselves are configured in the admin UI, not here; their

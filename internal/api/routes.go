@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -44,7 +45,11 @@ type Route struct {
 	Response any
 	// MaxBody overrides the default request body limit (1 MiB).
 	MaxBody int64
-	Handle  func(w http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error)
+	// WhileReadOnly lets a route that changes data run while the workspace
+	// is read-only (exporting, deleting the workspace). Reads, signing in
+	// and out, and the caller's own account security always may.
+	WhileReadOnly bool
+	Handle        func(w http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error)
 }
 
 // app holds the dependencies the handlers use.
@@ -75,6 +80,10 @@ func (a *app) handler(rt Route) http.HandlerFunc {
 				a.writeError(w, r, apperr.ErrForbidden)
 				return
 			}
+			if id.WorkspaceReadOnly && !allowedWhileReadOnly(rt) {
+				a.writeError(w, r, auth.ErrWorkspaceReadOnly)
+				return
+			}
 		}
 		res, err := rt.Handle(w, r, id)
 		if err != nil {
@@ -92,6 +101,17 @@ func (a *app) handler(rt Route) http.HandlerFunc {
 	}
 }
 
+// allowedWhileReadOnly reports whether rt may run in a read-only workspace.
+func allowedWhileReadOnly(rt Route) bool {
+	switch {
+	case rt.Method == http.MethodGet || rt.Method == http.MethodHead || rt.WhileReadOnly:
+		return true
+	case strings.HasPrefix(rt.Path, "/auth/") || strings.HasPrefix(rt.Path, "/account/"):
+		return true
+	}
+	return rt.Access == Device // sign-out and push registration of phones
+}
+
 // Request and response bodies.
 type (
 	userView struct {
@@ -103,6 +123,9 @@ type (
 	}
 	workspaceView struct {
 		Name string `json:"name"`
+		// ReadOnly is true while the workspace can be read and exported
+		// but not changed.
+		ReadOnly bool `json:"read_only"`
 	}
 	sessionView struct {
 		// SetupRequired is true on a fresh install: the client must show
@@ -169,7 +192,7 @@ func (a *app) session(r *http.Request, id *auth.Identity) (*sessionView, error) 
 	v := &sessionView{SetupRequired: needs, PasswordMinLength: auth.MinPasswordLength, Host: a.d.PublicURL.Host}
 	if id != nil {
 		v.User = &userView{ID: id.UserID, Email: id.Email, DisplayName: id.DisplayName, Role: id.Role, TOTPEnabled: id.TOTPEnabled}
-		v.Workspace = &workspaceView{Name: id.TenantName}
+		v.Workspace = &workspaceView{Name: id.TenantName, ReadOnly: id.WorkspaceReadOnly}
 	}
 	return v, nil
 }

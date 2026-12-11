@@ -11,6 +11,19 @@ import (
 	"github.com/google/uuid"
 )
 
+type Addressbook struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	OwnerID     uuid.UUID
+	Slug        string
+	Name        string
+	Description string
+	IsDefault   bool
+	SyncSeq     int64
+	DeadProps   []byte
+	CreatedAt   time.Time
+}
+
 type Alias struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID
@@ -55,6 +68,76 @@ type Blob struct {
 	CreatedAt  time.Time
 }
 
+type BlockedSender struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	MailboxID uuid.UUID
+	Address   string
+	CreatedAt time.Time
+}
+
+type Calendar struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	OwnerID     uuid.UUID
+	Slug        string
+	Name        string
+	Description string
+	Color       string
+	TimeZone    string
+	Components  []string
+	SortOrder   int32
+	IsDefault   bool
+	SourceUrl   string
+	FetchedAt   *time.Time
+	FetchError  string
+	SyncSeq     int64
+	DeadProps   []byte
+	CreatedAt   time.Time
+}
+
+type CalendarObject struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	CalendarID uuid.UUID
+	Name       string
+	Uid        string
+	Etag       string
+	Ics        string
+	Component  string
+	Summary    string
+	FirstStart *time.Time
+	LastEnd    *time.Time
+	Recurring  bool
+	Organizer  string
+	Size       int32
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type CalendarShare struct {
+	CalendarID uuid.UUID
+	UserID     uuid.UUID
+	TenantID   uuid.UUID
+	Access     string
+	CreatedAt  time.Time
+}
+
+type Contact struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	AddressbookID uuid.UUID
+	Name          string
+	Uid           string
+	Etag          string
+	Vcard         string
+	FullName      string
+	Emails        []string
+	Size          int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type Credential struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID
@@ -69,6 +152,15 @@ type Credential struct {
 	CreatedAt  time.Time
 }
 
+type DavChange struct {
+	CollectionID uuid.UUID
+	Seq          int64
+	TenantID     uuid.UUID
+	Name         string
+	Deleted      bool
+	ChangedAt    time.Time
+}
+
 type DeliveryEvent struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID
@@ -79,6 +171,15 @@ type DeliveryEvent struct {
 	ExternalID    *string
 	OccurredAt    time.Time
 	CreatedAt     time.Time
+}
+
+type DevicePairing struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	UserID    uuid.UUID
+	CodeHash  []byte
+	ExpiresAt time.Time
+	CreatedAt time.Time
 }
 
 type Domain struct {
@@ -105,6 +206,58 @@ type DomainDnsCheck struct {
 	Ok         bool
 	Status     string
 	CheckedAt  time.Time
+}
+
+type DriveFilePart struct {
+	ItemID     uuid.UUID
+	N          int32
+	TenantID   uuid.UUID
+	StorageKey string
+	Size       int64
+}
+
+type DriveItem struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	OwnerID     uuid.UUID
+	ParentID    *uuid.UUID
+	Kind        string
+	Name        string
+	Size        int64
+	ContentType string
+	TrashedAt   *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type DriveShare struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	ItemID       uuid.UUID
+	TokenHash    []byte
+	PasswordHash *string
+	ExpiresAt    *time.Time
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+}
+
+type DriveUpload struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	OwnerID     uuid.UUID
+	ParentID    *uuid.UUID
+	Name        string
+	Size        int64
+	ContentType string
+	CreatedAt   time.Time
+}
+
+type DriveUploadPart struct {
+	UploadID   uuid.UUID
+	N          int32
+	TenantID   uuid.UUID
+	StorageKey string
+	Size       int64
 }
 
 type Folder struct {
@@ -177,6 +330,41 @@ type JmapUpload struct {
 	TenantID  uuid.UUID
 	Type      string
 	CreatedAt time.Time
+}
+
+type MailImport struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	MailboxID    uuid.UUID
+	CreatedBy    *uuid.UUID
+	Kind         string
+	Status       string
+	Filename     string
+	UploadSize   int64
+	ImapHost     string
+	ImapPort     int32
+	ImapSecurity string
+	ImapUsername string
+	ImapPassword []byte
+	Cursor       []byte
+	Total        int32
+	Imported     int32
+	Skipped      int32
+	Failed       int32
+	BytesDone    int64
+	Error        string
+	LeaseUntil   *time.Time
+	CreatedAt    time.Time
+	StartedAt    *time.Time
+	FinishedAt   *time.Time
+}
+
+type MailImportPart struct {
+	ImportID   uuid.UUID
+	N          int32
+	TenantID   uuid.UUID
+	StorageKey string
+	Size       int64
 }
 
 type MailRule struct {
@@ -271,6 +459,20 @@ type OutboundJob struct {
 	SendAt        *time.Time
 }
 
+type PushRegistration struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	CredentialID uuid.UUID
+	UserID       uuid.UUID
+	Platform     string
+	Token        string
+	RelayUrl     string
+	PublicKey    []byte
+	Environment  string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
 type SenderProvider struct {
 	ID        uuid.UUID
 	TenantID  uuid.UUID
@@ -306,14 +508,17 @@ type Suppression struct {
 }
 
 type Tenant struct {
-	ID                uuid.UUID
-	Name              string
-	Plan              string
-	Status            string
-	QuotaUsers        *int32
-	QuotaStorageBytes *int64
-	CreatedAt         time.Time
-	DailySendLimit    *int32
+	ID                  uuid.UUID
+	Name                string
+	Plan                string
+	Status              string
+	QuotaUsers          *int32
+	QuotaStorageBytes   *int64
+	CreatedAt           time.Time
+	DailySendLimit      *int32
+	SendingPausedAt     *time.Time
+	SendingPausedReason string
+	SendingResumedAt    *time.Time
 }
 
 type Thread struct {

@@ -301,8 +301,9 @@ Mail-related metrics:
 | `mailsail_inbound_filing_seconds{source}` | Time from acceptance to the message being visible in its mailbox |
 | `mailsail_relay_webhooks_total{kind,result}` | Relay webhook calls (received mail and delivery events), including signature failures |
 | `mailsail_queue_jobs{state}` | Background jobs by state; a growing `available` count means a backlog |
-| `mailsail_outbound_submitted_total{result}` | Messages submitted for sending: `queued` or `over_limit` |
+| `mailsail_outbound_submitted_total{result}` | Messages submitted for sending: `queued`, `over_limit` or `paused` |
 | `mailsail_outbound_messages_total{relay,result}` | Messages a relay accepted (`sent`) or that were given up (`failed`) |
 | `mailsail_relay_errors_total{relay,kind}` | Failed send attempts, `temporary` or `permanent` |
 | `mailsail_relay_send_seconds{relay}` | Time a relay took to answer a send |
 | `mailsail_delivery_events_total{type}` | Bounces, complaints and deliveries reported by relays |
+| `mailsail_sending_paused_total{reason}` | Workspaces whose sending was paused automatically (`bounce_rate`, `complaint_rate`). Alert on any increase: `increase(mailsail_sending_paused_total[5m]) > 0`. The server also logs `ALERT: workspace sending paused` at error level |

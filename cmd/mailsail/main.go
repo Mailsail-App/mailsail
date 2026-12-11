@@ -187,7 +187,10 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	relays.SetHELO(cfg.SMTP.Hostname)
 	domains.SetRelays(relays)
 	sender := outbound.New(dbStore, store, box, relays, outbound.NewMetrics(reg), logger,
-		outbound.Options{DefaultDailyLimit: cfg.SendDailyLimit, MultiTenant: cfg.MultiTenant})
+		outbound.Options{DefaultDailyLimit: cfg.SendDailyLimit, MultiTenant: cfg.MultiTenant, Abuse: outbound.Abuse{
+			NewDailyPerUser: cfg.Abuse.NewDailyPerUser, NewFor: cfg.Abuse.NewFor, AutoPause: cfg.Abuse.AutoPause,
+			BounceRate: cfg.Abuse.BounceRate, ComplaintRate: cfg.Abuse.ComplaintRate, MinSent: cfg.Abuse.MinSent,
+		}})
 	relays.SetEventSink(sender)
 	receiver.SetAutoReplier(sender)
 	imports := importer.New(dbStore, store, box, logger)

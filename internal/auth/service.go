@@ -67,6 +67,10 @@ type Identity struct {
 	// the key may do (ScopeMail or ScopeMailRead). Empty for sessions and
 	// app passwords, which may do everything the user can.
 	Scopes []string
+	// WorkspaceReadOnly is set while the workspace is read-only (for
+	// example, unpaid for too long): its users can read and export, and
+	// change nothing.
+	WorkspaceReadOnly bool
 	// DeviceID is the device key the caller signed in with (a phone or
 	// desktop app); zero for sessions, app passwords and API keys.
 	DeviceID uuid.UUID
@@ -80,7 +84,7 @@ const (
 
 // ReadOnly is true for API keys that may only read.
 func (i *Identity) ReadOnly() bool {
-	return len(i.Scopes) > 0 && !slices.Contains(i.Scopes, ScopeMail)
+	return i.WorkspaceReadOnly || (len(i.Scopes) > 0 && !slices.Contains(i.Scopes, ScopeMail))
 }
 
 // ViaKey is true when the caller used an API key, not a session.
@@ -305,7 +309,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*Identity, er
 	return &Identity{
 		SessionID: row.SessionID, UserID: row.UserID, TenantID: row.TenantID,
 		Email: row.Email, DisplayName: row.DisplayName, Role: row.Role,
-		TOTPEnabled: row.TotpEnabled, TenantName: row.TenantName,
+		TOTPEnabled: row.TotpEnabled, TenantName: row.TenantName, WorkspaceReadOnly: row.TenantStatus == TenantReadOnly,
 	}, nil
 }
 
@@ -558,6 +562,7 @@ func (s *Service) VerifyAppPassword(ctx context.Context, email, secret string, m
 		id = &Identity{
 			UserID: user.ID, TenantID: user.TenantID, Email: user.Email, DisplayName: user.DisplayName,
 			Role: user.Role, TOTPEnabled: user.TotpEnabledAt != nil, TenantName: tenant.Name,
+			WorkspaceReadOnly: tenant.Status == TenantReadOnly,
 		}
 		return q.TouchCredential(ctx, cred.ID)
 	})
@@ -641,6 +646,7 @@ func (s *Service) VerifyAPIKey(ctx context.Context, secret string, m Meta) (*Ide
 		id = &Identity{
 			UserID: user.ID, TenantID: user.TenantID, Email: user.Email, DisplayName: user.DisplayName,
 			Role: user.Role, TOTPEnabled: user.TotpEnabledAt != nil, TenantName: tenant.Name, Scopes: cred.Scopes,
+			WorkspaceReadOnly: tenant.Status == TenantReadOnly,
 		}
 		if device {
 			id.Scopes, id.DeviceID = nil, cred.ID
@@ -677,3 +683,14 @@ func (s *Service) SetClock(now func() time.Time) {
 	s.now = now
 	s.failures.now = now
 }
+
+// Workspace statuses.
+const (
+	TenantActive    = "active"
+	TenantReadOnly  = "read_only"
+	TenantSuspended = "suspended"
+)
+
+// ErrWorkspaceReadOnly refuses changes while the workspace is read-only.
+var ErrWorkspaceReadOnly = apperr.New(http.StatusForbidden, "workspace_read_only",
+	"This workspace is read-only: you can read and export your data, but not change anything.")

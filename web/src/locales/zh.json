@@ -319,7 +319,14 @@
     },
     "removeTitle": "恢复向此地址发信？",
     "removeBody": "{{address}} 将重新收到本工作区的邮件。如果仍然退信，会再次被加入名单。",
-    "removeComplaint": "{{address}} 曾把本工作区的邮件举报为垃圾邮件。除非对方要求，否则不要恢复：反复被投诉会影响整个工作区的送达率。"
+    "removeComplaint": "{{address}} 曾把本工作区的邮件举报为垃圾邮件。除非对方要求，否则不要恢复：反复被投诉会影响整个工作区的送达率。",
+    "pausedTitle": "发信已暂停",
+    "paused_bounce_rate": "自 {{date}} 起暂停，因为近期退信过多。收信不受影响。恢复前请检查抑制名单和收件人列表。",
+    "paused_complaint_rate": "自 {{date}} 起暂停，因为近期邮件被收件人举报为垃圾邮件的次数过多。收信不受影响。",
+    "paused_operator": "自 {{date}} 起由服务运营方暂停。收信不受影响。",
+    "pausedContact": "如需恢复发信，请联系客服。",
+    "resume": "恢复发信",
+    "newLimit": "工作区刚创建，在 {{date}} 之前每人每天最多可发送给 {{n}} 位收件人。"
   },
   "audit": {
     "title": "审计日志",
@@ -575,7 +582,11 @@
     "password_required": "请输入链接的密码。",
     "not_a_file": "文件夹不能下载。",
     "invalid_attachment": "无法保存该附件。",
-    "empty_attachment": "该附件是空的。"
+    "empty_attachment": "该附件是空的。",
+    "new_workspace_limit": "工作区刚创建，每人每天的收件人数有限，请在 UTC 零点后再试。",
+    "sending_paused": "由于近期退信或垃圾邮件举报过多，本工作区的发信已暂停。收信不受影响。",
+    "workspace_read_only": "本工作区为只读：可以查看和导出数据，但不能做任何修改。",
+    "user_limit_reached": "工作区套餐的用户数已满。"
   },
   "mail": {
     "folders": "文件夹",
@@ -1038,5 +1049,8 @@
     "locked": "此链接受密码保护。",
     "open": "打开",
     "download": "下载"
+  },
+  "shell": {
+    "readOnly": "本工作区为只读状态。可以查看和导出全部数据，但在订阅付款之前不能做任何修改。"
   }
 }

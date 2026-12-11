@@ -48,6 +48,8 @@ const (
 	SuppressionAdd    = "suppression.add"
 	SuppressionRemove = "suppression.remove"
 	SendingLimit      = "sending.limit"
+	SendingPaused     = "sending.paused"
+	SendingResumed    = "sending.resumed"
 )
 
 // Entry is one audit record. Detail must never hold secrets.

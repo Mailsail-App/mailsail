@@ -19,6 +19,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -55,9 +56,28 @@ type Config struct {
 	// SendDailyLimit is the default number of recipients a workspace may
 	// send to per UTC day; 0 means no limit.
 	SendDailyLimit int
+	// Abuse holds the limits that protect the relays' reputation.
+	Abuse Abuse
 	// PushRelays are the push relays devices may register with; previews
 	// are only ever posted to these. Empty turns mobile push off.
 	PushRelays []string
+}
+
+// Abuse limits for new workspaces and automatic pausing of sending. They
+// apply by default on multi-tenant installs only.
+type Abuse struct {
+	// NewDailyPerUser is how many recipients each user of a new workspace
+	// may send to per UTC day while it is new (see NewFor); 0: no limit.
+	NewDailyPerUser int
+	// NewFor is how long a workspace counts as new from its creation.
+	NewFor time.Duration
+	// AutoPause pauses a workspace's sending when its bounce or complaint
+	// rate over the last week passes BounceRate or ComplaintRate, once it
+	// has sent to at least MinSent recipients in that week.
+	AutoPause     bool
+	BounceRate    float64
+	ComplaintRate float64
+	MinSent       int
 }
 
 // DefaultPushRelay is the official push relay, which delivers to the
@@ -111,7 +131,13 @@ type file struct {
 		TLSKeyFile  string `yaml:"tls_key_file"`
 	} `yaml:"smtp"`
 	Send struct {
-		DailyLimit string `yaml:"daily_limit"`
+		DailyLimit         string `yaml:"daily_limit"`
+		NewDailyPerUser    string `yaml:"new_daily_per_user"`
+		NewDays            string `yaml:"new_days"`
+		AutoPause          string `yaml:"auto_pause"`
+		PauseBounceRate    string `yaml:"pause_bounce_rate"`
+		PauseComplaintRate string `yaml:"pause_complaint_rate"`
+		PauseMinRecipients string `yaml:"pause_min_recipients"`
 	} `yaml:"send"`
 	Push struct {
 		Relays string `yaml:"relays"`
@@ -234,6 +260,7 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 		}
 		cfg.SendDailyLimit = n
 	}
+	cfg.Abuse = l.abuse(f, cfg.MultiTenant)
 	switch v := strings.TrimSpace(l.str("MAILSAIL_PUSH_RELAYS", "push.relays", f.Push.Relays, DefaultPushRelay)); strings.ToLower(v) {
 	case "off", "none", "disabled", "false", "":
 	default:
@@ -378,4 +405,43 @@ func isLoopback(host string) bool {
 	}
 	ip, err := netip.ParseAddr(host)
 	return err == nil && ip.IsLoopback()
+}
+
+func (l *loader) abuse(f file, multiTenant bool) Abuse {
+	a := Abuse{BounceRate: 0.05, ComplaintRate: 0.001, MinSent: 200, NewFor: 7 * 24 * time.Hour}
+	if multiTenant {
+		a.NewDailyPerUser = 50
+	}
+	whole := func(env, key, fileVal string, def int) int {
+		v := l.str(env, key, fileVal, "")
+		if v == "" {
+			return def
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			l.fail(env, key, "must be a whole number (0 for none)")
+		}
+		return n
+	}
+	rate := func(env, key, fileVal string, def float64) float64 {
+		v := l.str(env, key, fileVal, "")
+		if v == "" {
+			return def
+		}
+		r, err := strconv.ParseFloat(strings.TrimSuffix(v, "%"), 64)
+		if strings.HasSuffix(v, "%") {
+			r /= 100
+		}
+		if err != nil || r <= 0 || r >= 1 {
+			l.fail(env, key, "must be a rate between 0 and 1, such as 0.05 or 5%")
+		}
+		return r
+	}
+	a.NewDailyPerUser = whole("MAILSAIL_SEND_NEW_DAILY_PER_USER", "send.new_daily_per_user", f.Send.NewDailyPerUser, a.NewDailyPerUser)
+	a.NewFor = time.Duration(whole("MAILSAIL_SEND_NEW_DAYS", "send.new_days", f.Send.NewDays, 7)) * 24 * time.Hour
+	a.AutoPause = l.boolean("MAILSAIL_SEND_AUTO_PAUSE", "send.auto_pause", f.Send.AutoPause, multiTenant)
+	a.BounceRate = rate("MAILSAIL_SEND_PAUSE_BOUNCE_RATE", "send.pause_bounce_rate", f.Send.PauseBounceRate, a.BounceRate)
+	a.ComplaintRate = rate("MAILSAIL_SEND_PAUSE_COMPLAINT_RATE", "send.pause_complaint_rate", f.Send.PauseComplaintRate, a.ComplaintRate)
+	a.MinSent = whole("MAILSAIL_SEND_PAUSE_MIN_RECIPIENTS", "send.pause_min_recipients", f.Send.PauseMinRecipients, a.MinSent)
+	return a
 }

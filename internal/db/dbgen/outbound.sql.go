@@ -513,6 +513,25 @@ func (q *Queries) OutboundJobsForMessage(ctx context.Context, messageID *uuid.UU
 	return items, nil
 }
 
+const pauseSending = `-- name: PauseSending :execrows
+UPDATE tenants SET sending_paused_at = now(), sending_paused_reason = $1
+WHERE id = $2 AND sending_paused_at IS NULL
+`
+
+type PauseSendingParams struct {
+	Reason string
+	ID     uuid.UUID
+}
+
+// Pauses a workspace's sending unless it is paused already.
+func (q *Queries) PauseSending(ctx context.Context, arg PauseSendingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, pauseSending, arg.Reason, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const recipientsSentToday = `-- name: RecipientsSentToday :one
 SELECT COALESCE(sum(cardinality(recipients)), 0)::bigint FROM outbound_jobs
 WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
@@ -525,6 +544,64 @@ func (q *Queries) RecipientsSentToday(ctx context.Context) (int64, error) {
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const recipientsSentTodayByUser = `-- name: RecipientsSentTodayByUser :one
+SELECT COALESCE(sum(cardinality(recipients)), 0)::bigint FROM outbound_jobs
+WHERE user_id = $1
+  AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+  AND status <> 'cancelled'
+`
+
+// Recipients one user submitted since the start of the UTC day.
+func (q *Queries) RecipientsSentTodayByUser(ctx context.Context, userID *uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, recipientsSentTodayByUser, userID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const resumeSending = `-- name: ResumeSending :execrows
+UPDATE tenants SET sending_paused_at = NULL, sending_paused_reason = '', sending_resumed_at = now()
+WHERE id = $1 AND sending_paused_at IS NOT NULL
+`
+
+func (q *Queries) ResumeSending(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, resumeSending, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const sendingReputation = `-- name: SendingReputation :one
+SELECT
+  (SELECT COALESCE(sum(cardinality(j.recipients)), 0) FROM outbound_jobs j
+    WHERE j.tenant_id = $1 AND j.status = 'sent' AND j.sent_at >= $2)::bigint AS sent,
+  (SELECT count(DISTINCT (e.outbound_job_id, e.recipient)) FROM delivery_events e
+    WHERE e.tenant_id = $1 AND e.type = 'bounced_hard' AND e.occurred_at >= $2)::bigint AS bounced,
+  (SELECT count(DISTINCT (e.outbound_job_id, e.recipient)) FROM delivery_events e
+    WHERE e.tenant_id = $1 AND e.type = 'complaint' AND e.occurred_at >= $2)::bigint AS complained
+`
+
+type SendingReputationParams struct {
+	TenantID uuid.UUID
+	Since    *time.Time
+}
+
+type SendingReputationRow struct {
+	Sent       int64
+	Bounced    int64
+	Complained int64
+}
+
+// Recipients relayed since @since, and how many of them bounced for good
+// or reported the mail as spam.
+func (q *Queries) SendingReputation(ctx context.Context, arg SendingReputationParams) (SendingReputationRow, error) {
+	row := q.db.QueryRow(ctx, sendingReputation, arg.TenantID, arg.Since)
+	var i SendingReputationRow
+	err := row.Scan(&i.Sent, &i.Bounced, &i.Complained)
+	return i, err
 }
 
 const setDailySendLimit = `-- name: SetDailySendLimit :exec

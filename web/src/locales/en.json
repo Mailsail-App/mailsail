@@ -320,7 +320,14 @@
     },
     "removeTitle": "Send to this address again?",
     "removeBody": "{{address}} will receive mail from this workspace again. If it still bounces, it is added back.",
-    "removeComplaint": "{{address}} reported this workspace's mail as spam. Send to it again only if they asked you to: repeated complaints hurt delivery for everyone in the workspace."
+    "removeComplaint": "{{address}} reported this workspace's mail as spam. Send to it again only if they asked you to: repeated complaints hurt delivery for everyone in the workspace.",
+    "pausedTitle": "Sending is paused",
+    "paused_bounce_rate": "Since {{date}}, because too many recent messages bounced. Mail still arrives. Check the suppression list and your recipient lists before resuming.",
+    "paused_complaint_rate": "Since {{date}}, because recipients reported too many recent messages as spam. Mail still arrives.",
+    "paused_operator": "Since {{date}}, by the service operator. Mail still arrives.",
+    "pausedContact": "Contact support to resume sending.",
+    "resume": "Resume sending",
+    "newLimit": "While the workspace is new, each person can send to {{n}} recipients a day, until {{date}}."
   },
   "audit": {
     "title": "Audit log",
@@ -576,7 +583,11 @@
     "password_required": "Enter the link’s password.",
     "not_a_file": "Folders cannot be downloaded.",
     "invalid_attachment": "That attachment cannot be saved.",
-    "empty_attachment": "The attachment is empty."
+    "empty_attachment": "The attachment is empty.",
+    "new_workspace_limit": "While the workspace is new, each person can send to a limited number of recipients a day. Try again after midnight UTC.",
+    "sending_paused": "Sending from this workspace is paused because too many recent messages bounced or were reported as spam. Mail still arrives.",
+    "workspace_read_only": "This workspace is read-only: you can read and export your data, but not change anything.",
+    "user_limit_reached": "The workspace's plan has no more room for users."
   },
   "mail": {
     "folders": "Folders",
@@ -1039,5 +1050,8 @@
     "locked": "This link is protected by a password.",
     "open": "Open",
     "download": "Download"
+  },
+  "shell": {
+    "readOnly": "This workspace is read-only. You can read and export everything, but nothing can be changed until the subscription is paid."
   }
 }

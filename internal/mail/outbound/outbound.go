@@ -62,18 +62,20 @@ type Service struct {
 	defaultDailyLimit int
 	// multiTenant forbids workspace admins from changing their own limit.
 	multiTenant bool
+	abuse       Abuse
 }
 
 // Options configure the service.
 type Options struct {
 	DefaultDailyLimit int
 	MultiTenant       bool
+	Abuse             Abuse
 }
 
 // New creates the service.
 func New(store *db.Store, blobs storage.Store, box *secretbox.Box, relays *relay.Service, m *Metrics, logger *slog.Logger, opts Options) *Service {
 	return &Service{store: store, blobs: blobs, box: box, relays: relays, m: m, logger: logger, now: time.Now,
-		defaultDailyLimit: opts.DefaultDailyLimit, multiTenant: opts.MultiTenant}
+		defaultDailyLimit: opts.DefaultDailyLimit, multiTenant: opts.MultiTenant, abuse: opts.Abuse}
 }
 
 // SetQueue sets the queue that send jobs go to.
@@ -330,7 +332,7 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 	if err != nil {
 		return res, err
 	}
-	limit, err := s.dailyLimit(ctx, id.TenantID)
+	limits, err := s.limits(ctx, id.TenantID)
 	if err != nil {
 		return res, err
 	}
@@ -341,15 +343,8 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 		if err := q.LockTenantSending(ctx, id.TenantID.String()); err != nil {
 			return err
 		}
-		if limit > 0 {
-			used, err := q.RecipientsSentToday(ctx)
-			if err != nil {
-				return err
-			}
-			if used+int64(len(envelope)) > int64(limit) {
-				return apperr.New(http.StatusTooManyRequests, "daily_send_limit_reached",
-					"This workspace has reached its limit of %d recipients a day (%d used). Try again tomorrow (UTC), or ask an admin to raise the limit.", limit, used)
-			}
+		if err := limits.check(ctx, q, &id.UserID, len(envelope)); err != nil {
+			return err
 		}
 		blob, err := q.UpsertBlob(ctx, dbgen.UpsertBlobParams{
 			ID: uuid.Must(uuid.NewV7()), TenantID: id.TenantID, StorageKey: key, Size: int64(len(raw)), Sha256: sum,
@@ -383,10 +378,7 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 		return err
 	})
 	if err != nil {
-		var ae *apperr.Error
-		if errors.As(err, &ae) && ae.Code == "daily_send_limit_reached" {
-			s.m.Submitted.WithLabelValues("over_limit").Inc()
-		}
+		s.countRefusal(err)
 		return res, err
 	}
 	s.m.Submitted.WithLabelValues("queued").Inc()
@@ -400,21 +392,3 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 
 var errSenderNotAllowed = apperr.New(http.StatusForbidden, "sender_not_allowed",
 	"You can only send from addresses of mailboxes you can send from.")
-
-// dailyLimit is the workspace's daily recipient limit; 0 means none.
-func (s *Service) dailyLimit(ctx context.Context, tenantID uuid.UUID) (int, error) {
-	var limit int
-	err := s.store.System(ctx, func(q *dbgen.Queries) error {
-		t, err := q.GetTenant(ctx, tenantID)
-		if err != nil {
-			return err
-		}
-		if t.DailySendLimit != nil {
-			limit = int(*t.DailySendLimit)
-		} else {
-			limit = s.defaultDailyLimit
-		}
-		return nil
-	})
-	return limit, err
-}

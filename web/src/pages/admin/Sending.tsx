@@ -9,12 +9,18 @@ export function Sending() {
   const { t } = useTranslation();
   return (
     <>
-      <PageHeader title={t("sending.title")} description={t("sending.description")} />
-      <Limit />
-      <Suppressions />
+        <PageHeader title={t("sending.title")} description={t("sending.description")} />
+        <Limit />
+        <Suppressions />
     </>
   );
 }
+
+const pausedText = {
+  bounce_rate: "sending.paused_bounce_rate",
+  complaint_rate: "sending.paused_complaint_rate",
+  operator: "sending.paused_operator",
+} as const;
 
 function Limit() {
   const { t, i18n } = useTranslation();
@@ -30,6 +36,11 @@ function Limit() {
     },
   });
   const num = (n: number) => n.toLocaleString(i18n.language);
+  const date = useDateFormat();
+  const resume = useMutation({
+    mutationFn: (s: SendingSettings) => api<SendingSettings>("PUT", "/admin/sending", { daily_limit: s.daily_limit, resume: true }),
+    onSuccess: (s) => client.setQueryData(["sending"], s),
+  });
 
   if (settings.isPending) return <Loading />;
   if (settings.isError) return <Empty>{errorText(t, settings.error)}</Empty>;
@@ -40,6 +51,30 @@ function Limit() {
   };
 
   return (
+    <>
+    {s.paused_at && (
+      <Card className="mb-6 border-red-200">
+        <div className="flex flex-wrap items-start gap-4 px-5 py-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[15px] font-semibold text-red-900">{t("sending.pausedTitle")}</h2>
+            <p className="mt-1 text-[13px] text-text2">
+              {t(pausedText[s.paused_reason ?? "operator"], { date: date(s.paused_at) })}
+            </p>
+            {!s.editable && <p className="mt-1 text-[13px] text-text2">{t("sending.pausedContact")}</p>}
+            {resume.isError && (
+                <div className="mt-2">
+                  <Alert>{errorText(t, resume.error)}</Alert>
+                </div>
+              )}
+          </div>
+          {s.editable && (
+            <Button variant="secondary" onClick={() => resume.mutate(s)} busy={resume.isPending}>
+              {t("sending.resume")}
+            </Button>
+          )}
+        </div>
+      </Card>
+    )}
     <Card className="mb-6">
       <div className="flex flex-wrap items-start gap-4 px-5 py-4">
         <div className="min-w-0 flex-1">
@@ -52,6 +87,9 @@ function Limit() {
             {s.daily_limit === null && s.default_limit !== null && ` · ${t("sending.fromDefault")}`}
           </p>
           {!s.editable && <p className="mt-2 text-[13px] text-text2">{t("sending.setByPlan")}</p>}
+          {s.new_user_limit !== null && s.new_until && (
+            <p className="mt-2 text-[13px] text-text2">{t("sending.newLimit", { n: num(s.new_user_limit), date: date(s.new_until) })}</p>
+          )}
         </div>
         {s.editable && (
           <Button
@@ -89,6 +127,7 @@ function Limit() {
         </Modal>
       )}
     </Card>
+    </>
   );
 }
 

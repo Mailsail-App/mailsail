@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 var testKey = base64.StdEncoding.EncodeToString(make([]byte, MasterKeySize))
@@ -115,6 +116,9 @@ func TestLoadInvalidValues(t *testing.T) {
 		{"smtp tls half", "MAILSAIL_SMTP_TLS_CERT_FILE", "/tls/cert.pem", "set both the certificate and the key file"},
 		{"daily limit", "MAILSAIL_SEND_DAILY_LIMIT", "lots", "whole number of recipients"},
 		{"negative daily limit", "MAILSAIL_SEND_DAILY_LIMIT", "-5", "whole number of recipients"},
+		{"new user cap", "MAILSAIL_SEND_NEW_DAILY_PER_USER", "many", "whole number"},
+		{"bounce rate", "MAILSAIL_SEND_PAUSE_BOUNCE_RATE", "150%", "rate between 0 and 1"},
+		{"complaint rate", "MAILSAIL_SEND_PAUSE_COMPLAINT_RATE", "x", "rate between 0 and 1"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -341,5 +345,26 @@ func TestLoadPushRelays(t *testing.T) {
 				t.Fatalf("relays %v, %v", cfg.PushRelays, err)
 			}
 		})
+	}
+}
+
+func TestLoadAbuseLimits(t *testing.T) {
+	env := minimalEnv()
+	cfg, err := Load(envOf(env), "")
+	if err != nil || cfg.Abuse.NewDailyPerUser != 0 || cfg.Abuse.AutoPause {
+		t.Fatalf("self-hosted: %+v %v", cfg.Abuse, err)
+	}
+	env["MAILSAIL_MULTI_TENANT"] = "true"
+	cfg, err = Load(envOf(env), "")
+	want := Abuse{NewDailyPerUser: 50, NewFor: 7 * 24 * time.Hour, AutoPause: true, BounceRate: 0.05, ComplaintRate: 0.001, MinSent: 200}
+	if err != nil || cfg.Abuse != want {
+		t.Fatalf("multi-tenant: %+v %v", cfg.Abuse, err)
+	}
+	env["MAILSAIL_SEND_PAUSE_BOUNCE_RATE"] = "3%"
+	env["MAILSAIL_SEND_NEW_DAYS"] = "14"
+	env["MAILSAIL_SEND_AUTO_PAUSE"] = "false"
+	cfg, err = Load(envOf(env), "")
+	if err != nil || cfg.Abuse.BounceRate != 0.03 || cfg.Abuse.NewFor != 14*24*time.Hour || cfg.Abuse.AutoPause {
+		t.Fatalf("set: %+v %v", cfg.Abuse, err)
 	}
 }

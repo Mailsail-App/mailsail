@@ -90,3 +90,30 @@ SELECT * FROM domains WHERE name = $1;
 
 -- name: SetOutboundProvider :exec
 UPDATE outbound_jobs SET provider_id = $2 WHERE id = $1;
+
+-- name: RecipientsSentTodayByUser :one
+-- Recipients one user submitted since the start of the UTC day.
+SELECT COALESCE(sum(cardinality(recipients)), 0)::bigint FROM outbound_jobs
+WHERE user_id = @user_id
+  AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+  AND status <> 'cancelled';
+
+-- name: SendingReputation :one
+-- Recipients relayed since @since, and how many of them bounced for good
+-- or reported the mail as spam.
+SELECT
+  (SELECT COALESCE(sum(cardinality(j.recipients)), 0) FROM outbound_jobs j
+    WHERE j.tenant_id = @tenant_id AND j.status = 'sent' AND j.sent_at >= @since)::bigint AS sent,
+  (SELECT count(DISTINCT (e.outbound_job_id, e.recipient)) FROM delivery_events e
+    WHERE e.tenant_id = @tenant_id AND e.type = 'bounced_hard' AND e.occurred_at >= @since)::bigint AS bounced,
+  (SELECT count(DISTINCT (e.outbound_job_id, e.recipient)) FROM delivery_events e
+    WHERE e.tenant_id = @tenant_id AND e.type = 'complaint' AND e.occurred_at >= @since)::bigint AS complained;
+
+-- name: PauseSending :execrows
+-- Pauses a workspace's sending unless it is paused already.
+UPDATE tenants SET sending_paused_at = now(), sending_paused_reason = @reason
+WHERE id = @id AND sending_paused_at IS NULL;
+
+-- name: ResumeSending :execrows
+UPDATE tenants SET sending_paused_at = NULL, sending_paused_reason = '', sending_resumed_at = now()
+WHERE id = @id AND sending_paused_at IS NOT NULL;

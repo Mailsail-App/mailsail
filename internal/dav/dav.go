@@ -135,6 +135,14 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(status), status)
 		return
 	}
+	if id.WorkspaceReadOnly {
+		switch r.Method {
+		case "GET", "HEAD", "PROPFIND", "REPORT":
+		default:
+			http.Error(w, "This workspace is read-only.", http.StatusForbidden)
+			return
+		}
+	}
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, id))
 	res, err := h.resolve(r.Context(), id, r.URL.Path)
 	if err != nil {
