@@ -106,6 +106,10 @@ type View struct {
 	// last said about the domain; nil when it has not been asked or keeps
 	// no such list.
 	Relay *RelayStatus `json:"relay"`
+	// MailElsewhere lists the mail servers the domain's MX records point at
+	// when they are not this server: the domain already receives mail
+	// there, and changing the MX moves all new mail here.
+	MailElsewhere []string `json:"mail_elsewhere"`
 }
 
 func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sending) View {
@@ -136,6 +140,12 @@ func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sendin
 		v.Records = append(v.Records, rv)
 	}
 	v.Receiving = pass[TypeMX]
+	v.MailElsewhere = []string{}
+	for _, rv := range v.Records {
+		if rv.Type == TypeMX && rv.Status == StatusMismatch {
+			v.MailElsewhere = elsewhere(rv.Observed, s.mailHost)
+		}
+	}
 	v.Sending = pass[TypeSPF] && (pass[TypeDKIM] || !snd.OwnDKIM()) && (v.Relay == nil || v.Relay.Verified)
 	return v
 }
@@ -487,4 +497,18 @@ func (s *Service) AddHosted(ctx context.Context, tenantID uuid.UUID, name string
 		return View{}, err
 	}
 	return s.view(d, nil, Sending{}), nil
+}
+
+// elsewhere returns the MX hosts in observed (as the check stores them:
+// comma-separated) other than mailHost. A null MX (".") accepts no mail,
+// so it is left out.
+func elsewhere(observed, mailHost string) []string {
+	out := []string{}
+	for _, h := range strings.Split(observed, ",") {
+		h = strings.TrimSpace(h)
+		if h != "" && h != "." && !strings.EqualFold(h, mailHost) {
+			out = append(out, h)
+		}
+	}
+	return out
 }

@@ -142,6 +142,15 @@ export function DomainDetail() {
         </div>
       )}
 
+      {d.mail_elsewhere.length > 0 && (
+        <div className="mb-6">
+          <Alert tone="warning">
+            <p className="font-semibold">{t("domains.elsewhere.title", { name: d.name, hosts: d.mail_elsewhere.join(", ") })}</p>
+            <p className="mt-1">{t("domains.elsewhere.body", { name: d.name })}</p>
+          </Alert>
+        </div>
+      )}
+
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t("domains.stats.status")} value={t(`domains.statuses.${d.status}`)} />
         <Stat label={t("domains.stats.receiving")} value={yesNo(d.receiving)} note={t("domains.stats.receivingNote")} />

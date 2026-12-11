@@ -91,10 +91,11 @@ export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...props} className={cx("h-9 rounded-field border border-slate-300 bg-white px-2 text-[13px] focus:border-sail focus:outline-3 focus:outline-blue-200", props.className)} />;
 }
 
-export function Alert({ tone = "danger", children }: { tone?: "danger" | "info" | "success"; children: ReactNode }) {
+export function Alert({ tone = "danger", children }: { tone?: "danger" | "warning" | "info" | "success"; children: ReactNode }) {
   if (!children) return null;
   const tones = {
     danger: "border-red-200 bg-red-50 text-red-900",
+    warning: "border-amber-200 bg-amber-50 text-amber-900",
     info: "border-blue-200 bg-sail-tint text-blue-900",
     success: "border-green-200 bg-green-50 text-green-900",
   };

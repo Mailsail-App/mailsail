@@ -99,6 +99,8 @@ export interface Domain {
   records: DnsRecord[];
   sending_relay: "" | RelayKind;
   relay: RelayDomainStatus | null;
+  /** MX hosts other than this server that receive the domain's mail now. */
+  mail_elsewhere: string[];
 }
 
 export interface RelayDomainStatus {

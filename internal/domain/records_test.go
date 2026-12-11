@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"strings"
 	"testing"
 )
 
@@ -238,5 +239,23 @@ func TestRecordsFollowTheRelay(t *testing.T) {
 	}
 	if spfCovers("v=spf1 mx ~all", "v=spf1 mx include:amazonses.com ~all") {
 		t.Error("missing include accepted")
+	}
+}
+
+func TestMailElsewhere(t *testing.T) {
+	for _, c := range []struct {
+		observed string
+		want     []string
+	}{
+		{"", []string{}},
+		{"isaac.mx.cloudflare.net, amir.mx.cloudflare.net", []string{"isaac.mx.cloudflare.net", "amir.mx.cloudflare.net"}},
+		{"mx.mailsail.test, old.example.net", []string{"old.example.net"}},
+		{"MX.Mailsail.test", []string{}},
+		{".", []string{}},
+	} {
+		got := elsewhere(c.observed, "mx.mailsail.test")
+		if strings.Join(got, "|") != strings.Join(c.want, "|") || got == nil {
+			t.Errorf("elsewhere(%q) = %q, want %q", c.observed, got, c.want)
+		}
 	}
 }

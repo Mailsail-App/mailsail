@@ -164,6 +164,10 @@
       "mismatch": "Found “{{observed}}”. Update the {{type}} record to match.",
       "error": "The DNS lookup failed. This is usually temporary; check again in a minute."
     },
+    "elsewhere": {
+      "title": "{{name}} already receives mail at {{hosts}}.",
+      "body": "Changing its MX record moves all new mail for this domain here. First create a mailbox for every address in use, then replace the old MX records with the one below. To keep the current mail service, use another domain or a subdomain such as mail.{{name}} instead."
+    },
     "propagation": "DNS changes can take from a few minutes to a few hours to spread. Mailsail checks new domains every 5 minutes for the first day, then hourly.",
     "deleteTitle": "Delete this domain?",
     "deleteBody": "{{name}} will stop receiving and sending mail through this workspace.",
