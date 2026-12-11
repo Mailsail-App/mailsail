@@ -1,0 +1,101 @@
+# Mailsail example chart. No image is published yet: build one
+# (`docker build -t registry.example.com/mailsail:v1 .` in the repository)
+# and push it to a registry your cluster can pull from.
+image:
+  repository: ghcr.io/mailsail-app/mailsail
+  tag: ""            # default: the chart's appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people type to reach Mailsail, and the host your domains'
+# MX records point at (default: the public URL's host).
+publicURL: https://mail.example.com
+mailHost: ""
+# Proxies (ingress controller, load balancer) whose X-Forwarded-For is
+# trusted: comma-separated IPs or CIDR ranges.
+trustedProxies: "10.0.0.0/8"
+
+# Extra MAILSAIL_* settings (docs/configuration.md).
+extraEnv: {}
+#   MAILSAIL_MULTI_TENANT: "true"
+
+# The master key encrypts secrets in the database. Without existingSecret
+# the chart generates one on first install and keeps it on upgrades and
+# uninstall (helm.sh/resource-policy: keep). Back it up: without it, stored
+# relay credentials and TOTP secrets cannot be opened.
+masterKey:
+  existingSecret: ""   # a Secret with the key (base64 of 32 bytes) under "master.key"
+
+database:
+  # Use the bundled single PostgreSQL (fine to try out), or set url /
+  # existingSecret for one you run (managed service, CloudNativePG, …).
+  url: ""
+  existingSecret: ""   # a Secret with the URL under "url"
+
+postgresql:
+  enabled: true
+  image: postgres:17-alpine
+  password: ""        # generated when empty
+  storage: 20Gi
+  storageClass: ""
+  resources: {}
+
+storage:
+  # local: one volume for raw messages, attachments and files (one replica
+  # only). s3: any S3-compatible service; then replicas can be raised.
+  kind: local
+  local:
+    size: 50Gi
+    storageClass: ""
+  s3:
+    endpoint: ""
+    region: us-east-1
+    bucket: ""
+    pathStyle: false
+    existingSecret: ""  # keys "access-key-id" and "secret-access-key"
+
+replicas: 1
+
+service:
+  type: ClusterIP
+  port: 8080
+
+# Inbound mail on port 25. Most clusters need a LoadBalancer (or a node
+# port forwarded from 25) that keeps the client's address:
+# externalTrafficPolicy Local does.
+smtp:
+  enabled: true
+  type: LoadBalancer
+  port: 25
+  externalTrafficPolicy: Local
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  #   cert-manager.io/cluster-issuer: letsencrypt
+  host: mail.example.com
+  tls:
+    secretName: ""
+
+# A daily `mailsail backup` into a volume of its own. Copy the archives off
+# the cluster too.
+backup:
+  enabled: false
+  schedule: "17 3 * * *"
+  keep: 7
+  noObjects: false     # true with S3 storage that is backed up on its own
+  size: 50Gi
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 192Mi
+  limits:
+    memory: 1Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

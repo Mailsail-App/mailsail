@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mailsail.fullname" . }}
+  labels: {{- include "mailsail.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+  selector: {{- include "mailsail.selector" . | nindent 4 }}
+{{- if .Values.smtp.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mailsail.fullname" . }}-smtp
+  labels: {{- include "mailsail.labels" . | nindent 4 }}
+  {{- with .Values.smtp.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.smtp.type }}
+  {{- if ne .Values.smtp.type "ClusterIP" }}
+  externalTrafficPolicy: {{ .Values.smtp.externalTrafficPolicy }}
+  {{- end }}
+  ports:
+    - name: smtp
+      port: {{ .Values.smtp.port }}
+      targetPort: smtp
+  selector: {{- include "mailsail.selector" . | nindent 4 }}
+{{- end }}

@@ -1,0 +1,96 @@
+{{- if and (eq .Values.storage.kind "local") (gt (int .Values.replicas) 1) }}
+{{- fail "storage.kind local keeps files on one volume: use one replica, or S3 storage for more" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mailsail.fullname" . }}
+  labels: {{- include "mailsail.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  {{- if eq .Values.storage.kind "local" }}
+  strategy:
+    type: Recreate   # the files' volume is ReadWriteOnce
+  {{- end }}
+  selector:
+    matchLabels: {{- include "mailsail.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "mailsail.selector" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mailsail
+          image: {{ include "mailsail.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["serve"]
+          env: {{- include "mailsail.env" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: smtp
+              containerPort: 2525
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60   # migrations run at start
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: secrets
+              mountPath: /secrets
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            {{- if eq .Values.storage.kind "local" }}
+            - name: data
+              mountPath: /data
+            {{- end }}
+          {{- with .Values.resources }}
+          resources: {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: secrets
+          secret:
+            secretName: {{ include "mailsail.masterKeySecret" . }}
+            defaultMode: 0400
+        - name: tmp
+          emptyDir: {}
+        {{- if eq .Values.storage.kind "local" }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "mailsail.fullname" . }}-data
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}

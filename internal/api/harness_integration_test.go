@@ -82,6 +82,7 @@ type env struct {
 	control *control.Service
 	exports *export.Service
 	blobs   storage.Store
+	blobDir string
 	cals    *calendar.Service
 	cards   *contacts.Service
 	sched   *itip.Scheduler
@@ -108,8 +109,20 @@ func newEnv(t *testing.T) *env {
 // newEnvWith is newEnv at another public URL, serving another frontend.
 func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 	t.Helper()
+	return newEnvAt(t, origin, web, testutil.NewDatabase(t), t.TempDir())
+}
+
+// newEnvOn is newEnv over an existing database and blob directory, such as
+// one a backup was restored into.
+func newEnvOn(t *testing.T, dbURL, blobDir string) *env {
+	t.Helper()
+	return newEnvAt(t, testOrigin, fstest.MapFS{"index.html": {Data: []byte("<html>app</html>")}, "assets/app.js": {Data: []byte("1")}}, dbURL, blobDir)
+}
+
+func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *env {
+	t.Helper()
 	ctx := context.Background()
-	pool, err := db.Open(ctx, testutil.NewDatabase(t))
+	pool, err := db.Open(ctx, dbURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,8 +155,9 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 	e.domains.SetDKIMKeyBits(1024) // fast; production uses 2048
 
 	reg := obs.NewRegistry()
-	blobs, err := storage.NewLocal(t.TempDir())
+	blobs, err := storage.NewLocal(blobDir)
 	e.blobs = blobs
+	e.blobDir = blobDir
 	if err != nil {
 		t.Fatal(err)
 	}

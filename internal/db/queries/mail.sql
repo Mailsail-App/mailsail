@@ -54,9 +54,9 @@ SELECT * FROM folders WHERE mailbox_id = $1 AND role = $2;
 SELECT * FROM folders WHERE id = $1;
 
 -- name: FolderCounts :many
-SELECT folder_id, count(*)::bigint AS total,
-       count(*) FILTER (WHERE NOT ('$seen' = ANY (keywords)))::bigint AS unread
-FROM messages WHERE mailbox_id = $1 GROUP BY folder_id;
+-- Kept up to date by triggers on messages (migration 00016).
+SELECT c.folder_id, c.total, c.unread
+FROM folder_counts c JOIN folders f ON f.id = c.folder_id WHERE f.mailbox_id = $1;
 
 -- name: ThreadsReferencedBy :many
 -- Threads of messages this message replies to (its In-Reply-To and
@@ -121,9 +121,10 @@ LIMIT @lim;
 SELECT id, mailbox_id, folder_id, thread_id, from_addr, from_name, to_addrs, subject, preview, size,
        has_attachment, keywords, sent_at, received_at, spf, dkim, dmarc, spam_score
 FROM messages
-WHERE mailbox_id = @mailbox_id AND search_tsv @@ to_tsquery('simple', @query::text)
-ORDER BY received_at DESC, id DESC
-LIMIT @lim;
+-- The search runs in search_message_ids so that it can use the text index
+-- (see migration 00016); the rows are read here, under the policies.
+WHERE id IN (SELECT s.id FROM search_message_ids(@mailbox_id::uuid, NULL, to_tsquery('simple', @query::text), @lim::int, 0) s)
+ORDER BY received_at DESC, id DESC;
 
 -- name: GetMessage :one
 SELECT * FROM messages WHERE id = $1;

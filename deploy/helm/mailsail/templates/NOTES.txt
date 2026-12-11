@@ -1,0 +1,18 @@
+Mailsail is starting. Open {{ .Values.publicURL }} to create the first workspace.
+
+{{- if .Values.smtp.enabled }}
+
+Inbound mail: point your domains' MX records at {{ .Values.mailHost | default (urlParse .Values.publicURL).host }},
+which must resolve to the address of the {{ include "mailsail.fullname" . }}-smtp service:
+  kubectl get service {{ include "mailsail.fullname" . }}-smtp -n {{ .Release.Namespace }}
+{{- end }}
+
+{{- if not .Values.masterKey.existingSecret }}
+
+The master key is in the Secret {{ include "mailsail.fullname" . }}-master-key. Back it up now:
+  kubectl get secret {{ include "mailsail.fullname" . }}-master-key -n {{ .Release.Namespace }} -o jsonpath='{.data.master\.key}' | base64 -d
+{{- end }}
+{{- if not .Values.backup.enabled }}
+
+Backups are off: set backup.enabled=true, or run `mailsail backup` yourself (docs/self-hosting.md).
+{{- end }}

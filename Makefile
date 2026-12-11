@@ -1,4 +1,4 @@
-.PHONY: build web test test-integration e2e cover lint vuln image image-size up down pushrelay
+.PHONY: build web test test-integration test-perf e2e cover lint vuln image image-size up down pushrelay
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
@@ -17,6 +17,9 @@ test: ## Unit tests (no Docker needed)
 
 test-integration: ## Unit + integration tests (needs Docker)
 	go test -tags integration -count=1 ./...
+
+test-perf: ## Performance acceptance tests: 1M messages, load, idle memory (needs Docker, ~15 min)
+	MAILSAIL_PERF=1 go test -tags integration -count=1 -timeout 60m -v -run 'TestPerf|TestIdleMemory' ./internal/api/ ./cmd/mailsail/
 
 e2e: ## Playwright suite against a full server (needs Docker)
 	pnpm --dir web build

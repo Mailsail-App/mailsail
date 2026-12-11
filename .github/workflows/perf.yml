@@ -1,0 +1,24 @@
+name: Performance
+
+# The performance acceptance tests (docs/performance.md): a million
+# messages, 50 users' load, idle memory. They take about 15 minutes, so
+# they run weekly and on demand rather than on every push. GitHub's runners
+# are not the 2 vCPU baseline: read the logged numbers, not only the result.
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make test-perf

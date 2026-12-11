@@ -289,6 +289,23 @@ type Folder struct {
 	CreatedAt time.Time
 }
 
+type FolderCount struct {
+	FolderID      uuid.UUID
+	TenantID      uuid.UUID
+	Total         int64
+	Unread        int64
+	Threads       int64
+	UnreadThreads int64
+}
+
+type FolderThread struct {
+	FolderID uuid.UUID
+	ThreadID uuid.UUID
+	TenantID uuid.UUID
+	Messages int32
+	Unread   int32
+}
+
 type IdentitySetting struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID

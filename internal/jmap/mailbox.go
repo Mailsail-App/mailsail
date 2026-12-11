@@ -85,13 +85,7 @@ func loadFolders(ctx context.Context, tx pgx.Tx, a *Account) ([]folder, error) {
 	q := dbgen.New(tx)
 	rows, err := tx.Query(ctx, `SELECT f.id, f.parent_id, f.name, f.role, f.sort_order,
 			coalesce(c.total, 0), coalesce(c.unread, 0), coalesce(c.threads, 0), coalesce(c.unread_threads, 0)
-		FROM folders f LEFT JOIN (
-			SELECT folder_id, count(*) AS total,
-			       count(*) FILTER (WHERE NOT ('$seen' = ANY (keywords))) AS unread,
-			       count(DISTINCT thread_id) AS threads,
-			       count(DISTINCT thread_id) FILTER (WHERE NOT ('$seen' = ANY (keywords))) AS unread_threads
-			FROM messages WHERE mailbox_id = $1 GROUP BY folder_id
-		) c ON c.folder_id = f.id
+		FROM folders f LEFT JOIN folder_counts c ON c.folder_id = f.id
 		WHERE f.mailbox_id = $1 ORDER BY f.sort_order, f.name`, a.ID)
 	if err != nil {
 		return nil, err

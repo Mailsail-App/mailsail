@@ -255,6 +255,18 @@ type emailSearch struct {
 	order    string
 	args     []any
 	collapse bool
+
+	// The two shapes nearly every client sends have quicker paths in a
+	// large mailbox. folderOnly: the filter is just inMailbox, whose count
+	// is kept in folder_counts. text: a text search, maybe in one folder,
+	// run by search_message_ids (newest first only) and counted by
+	// search_message_count, which can use the text index under row-level
+	// security (migration 00016).
+	mailbox     uuid.UUID
+	folderOnly  *uuid.UUID
+	text        string
+	textFolder  *uuid.UUID
+	newestFirst bool
 }
 
 func compileQuery(mailbox uuid.UUID, filter json.RawMessage, sort []comparator, collapse bool) (*emailSearch, error) {
@@ -268,17 +280,80 @@ func compileQuery(mailbox uuid.UUID, filter json.RawMessage, sort []comparator, 
 	if err != nil {
 		return nil, err
 	}
-	return &emailSearch{where: "m.mailbox_id = $1 AND " + where, order: order, args: b.list, collapse: collapse}, nil
+	q := &emailSearch{where: "m.mailbox_id = $1 AND " + where, order: order, args: b.list, collapse: collapse, mailbox: mailbox}
+	q.newestFirst = len(sort) == 0 || (len(sort) == 1 && sort[0].Property == "receivedAt" && !sort[0].ascending())
+	q.shape(filter)
+	return q, nil
+}
+
+// shape notes whether the filter is one of the shapes with a quick path.
+func (q *emailSearch) shape(filter json.RawMessage) {
+	if _, ok := isOperator(filter); ok || len(filter) == 0 {
+		return
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(filter, &fields) != nil {
+		return
+	}
+	var folder *uuid.UUID
+	if raw, ok := fields["inMailbox"]; ok {
+		var s string
+		if json.Unmarshal(raw, &s) != nil {
+			return
+		}
+		u, err := uuid.Parse(s)
+		if err != nil {
+			return
+		}
+		folder = &u
+		delete(fields, "inMailbox")
+	}
+	switch {
+	case len(fields) == 0 && folder != nil:
+		q.folderOnly = folder
+	case len(fields) == 1 && fields["text"] != nil:
+		var text string
+		if json.Unmarshal(fields["text"], &text) != nil {
+			return
+		}
+		if t := mailmime.SearchQuery(text); t != "" {
+			q.text, q.textFolder = t, folder
+		}
+	}
 }
 
 func (q *emailSearch) total(ctx context.Context, tx pgx.Tx) (int, error) {
+	var n int
+	switch {
+	case q.folderOnly != nil:
+		col := "c.total"
+		if q.collapse {
+			col = "c.threads"
+		}
+		err := tx.QueryRow(ctx, "SELECT coalesce((SELECT "+col+" FROM folder_counts c JOIN folders f ON f.id = c.folder_id WHERE c.folder_id = $1 AND f.mailbox_id = $2), 0)",
+			*q.folderOnly, q.mailbox).Scan(&n)
+		return n, err
+	case q.text != "":
+		err := tx.QueryRow(ctx, "SELECT search_message_count($1, $2, to_tsquery('simple', $3), $4)", q.mailbox, q.textFolder, q.text, q.collapse).Scan(&n)
+		return n, err
+	}
 	expr := "count(*)"
 	if q.collapse {
 		expr = "count(DISTINCT m.thread_id)"
 	}
-	var n int
 	err := tx.QueryRow(ctx, "SELECT "+expr+" FROM messages m WHERE "+q.where, q.args...).Scan(&n)
 	return n, err
+}
+
+// page reads limit results from offset, in the query's order: ids and
+// their threads.
+func (q *emailSearch) page(ctx context.Context, tx pgx.Tx, limit, offset int) (pgx.Rows, error) {
+	if q.text != "" && q.newestFirst {
+		return tx.Query(ctx, "SELECT id, thread_id FROM search_message_ids($1, $2, to_tsquery('simple', $3), $4, $5)",
+			q.mailbox, q.textFolder, q.text, limit, offset)
+	}
+	return tx.Query(ctx, fmt.Sprintf("SELECT m.id, m.thread_id FROM messages m WHERE %s ORDER BY %s LIMIT %d OFFSET %d",
+		q.where, q.order, limit, offset), q.args...)
 }
 
 // ids returns the first need results (all when need < 0, up to cap).
@@ -287,19 +362,20 @@ func (q *emailSearch) ids(ctx context.Context, tx pgx.Tx, need, limitCap int) ([
 		need = limitCap
 	}
 	if !q.collapse {
-		rows, err := tx.Query(ctx, fmt.Sprintf("SELECT m.id FROM messages m WHERE %s ORDER BY %s LIMIT %d", q.where, q.order, need), q.args...)
+		rows, err := q.page(ctx, tx, need, 0)
 		if err != nil {
 			return nil, err
 		}
-		list, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-		if err != nil {
-			return nil, err
+		out := []string{}
+		for rows.Next() {
+			var id, th uuid.UUID
+			if err := rows.Scan(&id, &th); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			out = append(out, id.String())
 		}
-		out := make([]string, len(list))
-		for i, id := range list {
-			out[i] = id.String()
-		}
-		return out, nil
+		return out, rows.Err()
 	}
 	// One email per thread: the first in sort order. Read in chunks until
 	// enough threads are seen.
@@ -307,8 +383,7 @@ func (q *emailSearch) ids(ctx context.Context, tx pgx.Tx, need, limitCap int) ([
 	seen := map[uuid.UUID]bool{}
 	chunk := max(256, need*2)
 	for offset := 0; len(out) < need; offset += chunk {
-		rows, err := tx.Query(ctx, fmt.Sprintf("SELECT m.id, m.thread_id FROM messages m WHERE %s ORDER BY %s LIMIT %d OFFSET %d",
-			q.where, q.order, chunk, offset), q.args...)
+		rows, err := q.page(ctx, tx, chunk, offset)
 		if err != nil {
 			return nil, err
 		}

@@ -7,14 +7,18 @@ package testutil
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go"
+	tcexec "github.com/testcontainers/testcontainers-go/exec"
 	tcminio "github.com/testcontainers/testcontainers-go/modules/minio"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
@@ -149,4 +153,34 @@ func NewDatabase(t *testing.T) string {
 	}
 	u.Path = "/" + name
 	return u.String()
+}
+
+// CPUTime is how much CPU the database's container has used so far, read
+// from its cgroup (v2, or v1 as a fallback).
+func (p *Postgres) CPUTime(ctx context.Context) (time.Duration, error) {
+	code, r, err := p.Container.Exec(ctx, []string{"sh", "-c", "cat /sys/fs/cgroup/cpu.stat 2>/dev/null || echo usage_nsec $(cat /sys/fs/cgroup/cpuacct/cpuacct.usage)"}, tcexec.Multiplexed())
+	if err != nil || code != 0 {
+		return 0, fmt.Errorf("read the container's CPU time: %d %v", code, err)
+	}
+	out, err := io.ReadAll(r)
+	if err != nil {
+		return 0, err
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		f := strings.Fields(line)
+		if len(f) != 2 {
+			continue
+		}
+		n, err := strconv.ParseInt(f[1], 10, 64)
+		if err != nil {
+			continue
+		}
+		switch f[0] {
+		case "usage_usec":
+			return time.Duration(n) * time.Microsecond, nil
+		case "usage_nsec":
+			return time.Duration(n), nil
+		}
+	}
+	return 0, fmt.Errorf("no CPU time in %q", out)
 }

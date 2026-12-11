@@ -1,0 +1,92 @@
+{{- if .Values.backup.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "mailsail.fullname" . }}-backups
+  labels: {{- include "mailsail.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- with .Values.backup.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.backup.size }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "mailsail.fullname" . }}-backup
+  labels: {{- include "mailsail.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+          {{- if eq .Values.storage.kind "local" }}
+          # The files' volume is ReadWriteOnce: run beside the server.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels: {{- include "mailsail.selector" . | nindent 22 }}
+                  topologyKey: kubernetes.io/hostname
+          {{- end }}
+          containers:
+            - name: backup
+              image: {{ include "mailsail.image" . }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              # {time} becomes the backup's time; --keep prunes older ones.
+              args:
+                - backup
+                - -o
+                - /backups/mailsail-{time}.tar.gz
+                - --keep={{ .Values.backup.keep }}
+                {{- if .Values.backup.noObjects }}
+                - --no-objects
+                {{- end }}
+              env:
+                {{- include "mailsail.env" . | nindent 16 }}
+              volumeMounts:
+                - name: secrets
+                  mountPath: /secrets
+                  readOnly: true
+                - name: backups
+                  mountPath: /backups
+                - name: tmp
+                  mountPath: /tmp
+                {{- if eq .Values.storage.kind "local" }}
+                - name: data
+                  mountPath: /data
+                  readOnly: true
+                {{- end }}
+          volumes:
+            - name: secrets
+              secret:
+                secretName: {{ include "mailsail.masterKeySecret" . }}
+                defaultMode: 0400
+            - name: backups
+              persistentVolumeClaim:
+                claimName: {{ include "mailsail.fullname" . }}-backups
+            - name: tmp
+              emptyDir: {}
+            {{- if eq .Values.storage.kind "local" }}
+            - name: data
+              persistentVolumeClaim:
+                claimName: {{ include "mailsail.fullname" . }}-data
+            {{- end }}
+{{- end }}

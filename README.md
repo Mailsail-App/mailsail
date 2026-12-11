@@ -66,7 +66,11 @@ pnpm --dir web dev
 - [Drive: files, share links and the trash](docs/drive.md)
 - [Running Mailsail as a hosted service (control-plane API)](docs/hosting.md)
 - [Phone and Mac apps, notifications](docs/mobile.md)
+- [Performance: targets, measurements, tuning](docs/performance.md)
+- [Kubernetes (Helm chart example)](deploy/helm/mailsail/README.md)
 
 ## License
 
 [AGPL-3.0](LICENSE). The Mailsail name and logo are not licensed with the code.
+Contributions are welcome under the [Contributor License Agreement](CLA.md);
+see [CONTRIBUTING.md](CONTRIBUTING.md).

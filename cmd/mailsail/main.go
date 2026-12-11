@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -19,6 +20,8 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sort"
+	"strings"
 	"syscall"
 	"time"
 
@@ -27,6 +30,7 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/api"
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/backup"
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/config"
@@ -63,6 +67,10 @@ Commands:
   serve                 Run the server (applies pending migrations first)
   migrate up            Apply pending database migrations
   migrate status        List migrations and whether they are applied
+  backup -o FILE        Write the database and stored files to one archive
+                        (--no-objects: list the files instead, for storage
+                        backed up on its own)
+  restore FILE          Load a backup into an empty instance (stop the server first)
   admin genkey          Generate a master key (MAILSAIL_MASTER_KEY)
   healthcheck           Probe a running server's /readyz (for container health checks)
   version               Print the version
@@ -104,6 +112,10 @@ func runEnv(ctx context.Context, args []string, e *env) int {
 		err = e.cmdMigrate(ctx, args[1:])
 	case "admin":
 		err = e.cmdAdmin(args[1:])
+	case "backup":
+		err = e.cmdBackup(ctx, args[1:])
+	case "restore":
+		err = e.cmdRestore(ctx, args[1:])
 	case "healthcheck":
 		err = e.cmdHealthcheck(ctx, args[1:])
 	case "version":
@@ -378,6 +390,136 @@ func (e *env) cmdMigrate(ctx context.Context, args []string) error {
 		}
 		fmt.Fprintf(e.stdout, "%-8s %s\n", state, s.Name)
 	}
+	return nil
+}
+
+func (e *env) cmdBackup(ctx context.Context, args []string) error {
+	fs := e.flags("backup")
+	out := fs.String("o", "", "archive to write (- for standard output); {time} in the name becomes the backup's time")
+	noObjects := fs.Bool("no-objects", false, "list stored files instead of including them")
+	keep := fs.Int("keep", 0, "with {time} in the name: keep only this many of the newest archives")
+	cfg, err := e.loadConfig(fs, args)
+	if err != nil {
+		return err
+	}
+	if *out == "" {
+		return errors.New("usage: mailsail backup -o FILE [--no-objects] [--keep N] [--config file]")
+	}
+	pattern := *out
+	if *keep > 0 && !strings.Contains(pattern, "{time}") {
+		return errors.New("--keep needs {time} in the file name")
+	}
+	*out = strings.ReplaceAll(pattern, "{time}", time.Now().UTC().Format("20060102-150405"))
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	store, err := storage.Open(ctx, cfg.Storage)
+	if err != nil {
+		return err
+	}
+	var w io.Writer = e.stdout
+	var f *os.File
+	if *out != "-" {
+		// Written beside the target and renamed, so a failed backup never
+		// leaves a file that looks complete.
+		if f, err = os.CreateTemp(filepath.Dir(*out), ".mailsail-backup-*"); err != nil {
+			return err
+		}
+		defer func() { f.Close(); os.Remove(f.Name()) }()
+		w = f
+	}
+	sum, err := backup.Write(ctx, pool, store, w, backup.Options{Version: version.Version, MasterKey: cfg.MasterKey, NoObjects: *noObjects, TempDir: os.TempDir()})
+	if err != nil {
+		return err
+	}
+	if f != nil {
+		if err := f.Sync(); err != nil {
+			return err
+		}
+		if err := f.Close(); err != nil {
+			return err
+		}
+		if err := os.Rename(f.Name(), *out); err != nil {
+			return err
+		}
+	}
+	fmt.Fprintf(e.stderr, "backup: %d tables, %d rows, %d files (%d bytes)\n", sum.Tables, sum.Rows, sum.Objects, sum.Bytes)
+	if *keep > 0 {
+		removed, err := pruneBackups(pattern, *keep)
+		if err != nil {
+			return fmt.Errorf("prune old backups: %w", err)
+		}
+		for _, f := range removed {
+			fmt.Fprintf(e.stderr, "backup: removed %s\n", f)
+		}
+	}
+	return nil
+}
+
+// pruneBackups removes all but the newest keep archives named by pattern
+// (its {time} sorts by age).
+func pruneBackups(pattern string, keep int) ([]string, error) {
+	dir := filepath.Dir(pattern)
+	prefix, suffix, _ := strings.Cut(filepath.Base(pattern), "{time}")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, en := range entries {
+		n := en.Name()
+		if !en.IsDir() && strings.HasPrefix(n, prefix) && strings.HasSuffix(n, suffix) && len(n) == len(prefix)+len("20060102-150405")+len(suffix) {
+			names = append(names, n)
+		}
+	}
+	sort.Strings(names)
+	var removed []string
+	for len(names) > keep {
+		p := filepath.Join(dir, names[0])
+		if err := os.Remove(p); err != nil {
+			return removed, err
+		}
+		removed = append(removed, p)
+		names = names[1:]
+	}
+	return removed, nil
+}
+
+func (e *env) cmdRestore(ctx context.Context, args []string) error {
+	fs := e.flags("restore")
+	force := fs.Bool("force", false, "replace the workspaces already in the database")
+	otherKey := fs.Bool("other-key", false, "restore a backup made with another master key (its stored secrets will not open)")
+	cfg, err := e.loadConfig(fs, args)
+	if err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return errors.New("usage: mailsail restore [--force] [--other-key] [--config file] FILE")
+	}
+	f, err := os.Open(fs.Arg(0))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if err := db.Migrate(ctx, pool); err != nil {
+		return err
+	}
+	store, err := storage.Open(ctx, cfg.Storage)
+	if err != nil {
+		return err
+	}
+	h, sum, err := backup.Restore(ctx, pool, store, bufio.NewReaderSize(f, 1<<20), backup.RestoreOptions{MasterKey: cfg.MasterKey, Force: *force, OtherKey: *otherKey})
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(e.stdout, "restored the backup of %s: %d tables, %d rows, %d files\n", h.CreatedAt.Format(time.RFC3339), sum.Tables, sum.Rows, sum.Objects)
 	return nil
 }
 

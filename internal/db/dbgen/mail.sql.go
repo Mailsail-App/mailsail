@@ -133,9 +133,8 @@ func (q *Queries) FolderByRole(ctx context.Context, arg FolderByRoleParams) (Fol
 }
 
 const folderCounts = `-- name: FolderCounts :many
-SELECT folder_id, count(*)::bigint AS total,
-       count(*) FILTER (WHERE NOT ('$seen' = ANY (keywords)))::bigint AS unread
-FROM messages WHERE mailbox_id = $1 GROUP BY folder_id
+SELECT c.folder_id, c.total, c.unread
+FROM folder_counts c JOIN folders f ON f.id = c.folder_id WHERE f.mailbox_id = $1
 `
 
 type FolderCountsRow struct {
@@ -144,6 +143,7 @@ type FolderCountsRow struct {
 	Unread   int64
 }
 
+// Kept up to date by triggers on messages (migration 00016).
 func (q *Queries) FolderCounts(ctx context.Context, mailboxID uuid.UUID) ([]FolderCountsRow, error) {
 	rows, err := q.db.Query(ctx, folderCounts, mailboxID)
 	if err != nil {
@@ -740,9 +740,8 @@ const searchMessages = `-- name: SearchMessages :many
 SELECT id, mailbox_id, folder_id, thread_id, from_addr, from_name, to_addrs, subject, preview, size,
        has_attachment, keywords, sent_at, received_at, spf, dkim, dmarc, spam_score
 FROM messages
-WHERE mailbox_id = $1 AND search_tsv @@ to_tsquery('simple', $2::text)
+WHERE id IN (SELECT s.id FROM search_message_ids($1::uuid, NULL, to_tsquery('simple', $2::text), $3::int, 0) s)
 ORDER BY received_at DESC, id DESC
-LIMIT $3
 `
 
 type SearchMessagesParams struct {
@@ -772,6 +771,8 @@ type SearchMessagesRow struct {
 	SpamScore     float32
 }
 
+// The search runs in search_message_ids so that it can use the text index
+// (see migration 00016); the rows are read here, under the policies.
 func (q *Queries) SearchMessages(ctx context.Context, arg SearchMessagesParams) ([]SearchMessagesRow, error) {
 	rows, err := q.db.Query(ctx, searchMessages, arg.MailboxID, arg.Query, arg.Lim)
 	if err != nil {

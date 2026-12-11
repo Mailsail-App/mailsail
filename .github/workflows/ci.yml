@@ -106,16 +106,40 @@ jobs:
           done
           docker compose logs
           exit 1
-      - name: /readyz is 200 when healthy and 503 without the database
+      - name: /readyz is 200 when healthy
         run: |
           for i in $(seq 1 30); do
             [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/readyz)" = 200 ] && break
             sleep 1
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/readyz)" = 200
+      - name: mailsail backup works inside the image
+        run: |
+          docker compose exec -T app mailsail backup -o '/data/backup-{time}.tar.gz' --keep 1
+          docker compose exec -T app mailsail backup -o - | gzip -t
+      - name: /readyz is 503 without the database
+        run: |
           docker compose stop postgres
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/readyz)" = 503
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz)" = 200
+
+  helm:
+    name: Helm chart (lint, render, schema)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go install helm.sh/helm/v3/cmd/helm@latest && go install github.com/yannh/kubeconform/cmd/kubeconform@latest
+      - run: helm lint deploy/helm/mailsail
+      - name: Render with the defaults, S3 and backups, and check against Kubernetes' schemas
+        run: |
+          helm template t deploy/helm/mailsail | kubeconform -strict -summary
+          helm template t deploy/helm/mailsail --set storage.kind=s3 --set storage.s3.bucket=b --set storage.s3.existingSecret=s3 \
+            --set replicas=3 --set database.url=postgres://x --set backup.enabled=true --set ingress.enabled=true | kubeconform -strict -summary
+          helm template t deploy/helm/mailsail --set backup.enabled=true | kubeconform -strict -summary
+          ! helm template t deploy/helm/mailsail --set replicas=2 2>/dev/null
 
   apple:
     name: Apple apps (MailsailKit tests, iOS and Mac builds)

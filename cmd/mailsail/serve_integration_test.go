@@ -9,6 +9,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -141,5 +143,57 @@ func TestServeFailsFastWhenDatabaseIsUnreachable(t *testing.T) {
 	}
 	if strings.Contains(stderr, "hunter2") {
 		t.Fatalf("stderr leaks the database password: %s", stderr)
+	}
+}
+
+func TestBackupCommands(t *testing.T) {
+	src := testEnv(t, testutil.StartPostgres(t).URL)
+	if code, _, stderr := runCmd(t, src, "migrate", "up"); code != 0 {
+		t.Fatal(stderr)
+	}
+	out := filepath.Join(t.TempDir(), "mailsail.backup")
+	code, _, stderr := runCmd(t, src, "backup", "-o", out)
+	if code != 0 || !strings.Contains(stderr, "tables") {
+		t.Fatalf("backup: %d %s", code, stderr)
+	}
+	// Named by time, the oldest pruned.
+	dir := t.TempDir()
+	for _, old := range []string{"m-20200101-000000.tar.gz", "m-20200102-000000.tar.gz", "m-20200103-000000.tar.gz", "m-other.tar.gz"} {
+		_ = os.WriteFile(filepath.Join(dir, old), nil, 0o600)
+	}
+	if code, _, stderr := runCmd(t, src, "backup", "-o", filepath.Join(dir, "m-{time}.tar.gz"), "--keep", "2"); code != 0 || strings.Count(stderr, "removed") != 2 {
+		t.Fatalf("keep: %d %s", code, stderr)
+	}
+	left, _ := os.ReadDir(dir)
+	if len(left) != 3 || left[0].Name() != "m-20200103-000000.tar.gz" || left[2].Name() != "m-other.tar.gz" {
+		t.Errorf("%v", left)
+	}
+	if code, _, _ := runCmd(t, src, "backup", "-o", filepath.Join(dir, "plain.tar.gz"), "--keep", "2"); code == 0 {
+		t.Error("--keep without {time} accepted")
+	}
+	if code, _, _ := runCmd(t, src, "backup"); code == 0 {
+		t.Error("backup without -o succeeded")
+	}
+	if code, _, _ := runCmd(t, src, "backup", "-o", "/no/such/dir/x"); code == 0 {
+		t.Error("backup to a missing directory succeeded")
+	}
+	dst := testEnv(t, testutil.StartPostgres(t).URL)
+	code, stdout, stderr := runCmd(t, dst, "restore", out)
+	if code != 0 || !strings.Contains(stdout, "restored the backup") {
+		t.Fatalf("restore: %d %s %s", code, stdout, stderr)
+	}
+	if code, _, _ := runCmd(t, dst, "restore"); code == 0 {
+		t.Error("restore without a file succeeded")
+	}
+	other := testEnv(t, dst["MAILSAIL_DATABASE_URL"])
+	other["MAILSAIL_MASTER_KEY"] = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32))
+	if code, _, stderr := runCmd(t, other, "restore", out); code == 0 || !strings.Contains(stderr, "another master key") {
+		t.Errorf("other key: %d %s", code, stderr)
+	}
+	if code, _, _ := runCmd(t, other, "restore", "--other-key", out); code != 0 {
+		t.Error("--other-key refused")
+	}
+	if code, _, _ := runCmd(t, dst, "restore", "/no/such/file"); code == 0 {
+		t.Error("restore of a missing file succeeded")
 	}
 }

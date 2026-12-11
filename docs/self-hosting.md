@@ -284,6 +284,13 @@ docker compose -f compose.yaml -f deploy/docker-compose.s3.yml up -d
 For an external S3-compatible service (AWS S3, Cloudflare R2, …) set the
 `MAILSAIL_STORAGE_S3_*` variables on the `app` service instead.
 
+## Kubernetes
+
+An example Helm chart is in [deploy/helm/mailsail](../deploy/helm/mailsail):
+the server, a generated master key, an optional single PostgreSQL, port 25
+on a LoadBalancer, an optional Ingress and an optional daily backup job.
+Read its [README](../deploy/helm/mailsail/README.md) before using it.
+
 ## What to back up
 
 | Volume | Contents | If lost |
@@ -292,9 +299,46 @@ For an external S3-compatible service (AWS S3, Cloudflare R2, …) set the
 | `mailsail_data` | Blobs: raw messages, attachments, drive files, exports | Message bodies and files are gone |
 | `mailsail_secrets` | Master key | Secrets stored in the database (relay credentials, TOTP secrets) can no longer be decrypted |
 
-A built-in backup command is planned; until then, back up the three volumes.
-With S3 storage, `mailsail_data` is replaced by the bucket: back it up
-(or turn on versioning) instead.
+### Backing up
+
+`mailsail backup` writes the database and every stored file to one
+compressed archive. It reads everything in one consistent snapshot, so the
+server can keep running:
+
+```bash
+docker compose exec app mailsail backup -o /data/backups/mailsail-$(date +%F).tar.gz
+```
+
+Copy the archive somewhere else, and keep the master key
+(`mailsail_secrets`) apart from it: the archive does not contain the key,
+and secrets stored in the database (relay credentials, TOTP secrets) only
+open with it.
+
+With S3 storage you may back up the bucket on its own (versioning or
+replication) and keep the archive small: `mailsail backup --no-objects`
+lists the files instead of including them, and a restore checks that every
+listed file is in the bucket.
+
+### Restoring
+
+Restore into a new, empty instance with the same Mailsail version and the
+same master key, with the server stopped:
+
+```bash
+docker compose run --rm app mailsail restore /data/backups/mailsail-2026-12-11.tar.gz
+```
+
+The restore applies migrations, then loads everything in one transaction;
+if anything is wrong (another master key, another schema version, a
+damaged archive) it stops and leaves the database as it was. `--force`
+replaces the workspaces of a database that is not empty; `--other-key`
+restores without the old master key, leaving its stored secrets unusable
+(re-enter relay credentials, set up TOTP again). Then start the server and
+upgrade as usual if needed.
+
+The restore is rehearsed by the tests (`TestBackupRestoreDrill`): a
+workspace's mail, calendars, contacts and files are exported before a
+backup and after restoring it into a new instance, and must be identical.
 
 ## Upgrading
 
