@@ -178,13 +178,20 @@ func sessionState(id *auth.Identity, accts map[uuid.UUID]*Account) string {
 
 // Session builds the session resource (RFC 8620 §2).
 func (s *Server) Session(ctx context.Context, id *auth.Identity) (map[string]any, error) {
+	return s.SessionAt(ctx, id, s.public)
+}
+
+// SessionAt builds the session resource with its URLs under public: a
+// workspace's own web address on hosted installs, so a page served there
+// calls back to the same origin.
+func (s *Server) SessionAt(ctx context.Context, id *auth.Identity, public *url.URL) (map[string]any, error) {
 	accts, err := s.accountsFor(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	base := strings.TrimSuffix(s.public.String(), "/")
-	wsURL := *s.public
-	wsURL.Scheme = map[string]string{"https": "wss", "http": "ws"}[s.public.Scheme]
+	base := strings.TrimSuffix(public.String(), "/")
+	wsURL := *public
+	wsURL.Scheme = map[string]string{"https": "wss", "http": "ws"}[public.Scheme]
 	wsURL.Path = "/jmap/ws"
 
 	accounts := map[string]any{}

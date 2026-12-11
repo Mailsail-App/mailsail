@@ -10,6 +10,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -32,6 +33,21 @@ type HTTPOptions struct {
 	SessionCookie string
 	// ClientIP returns the client's address (honouring trusted proxies).
 	ClientIP func(*http.Request) string
+	// WorkspaceHost reports whether host is a workspace's own web address
+	// (acme.mailsail.app on hosted installs), which the web app is also
+	// served from. Nil when there are none.
+	WorkspaceHost func(host string) bool
+}
+
+// publicFor is the public URL as the request reached it: the workspace's own
+// address when it came there, the configured one otherwise.
+func (h *handler) publicFor(r *http.Request) *url.URL {
+	if h.o.WorkspaceHost != nil && r.Host != h.s.public.Host && h.o.WorkspaceHost(r.Host) {
+		u := *h.s.public
+		u.Host = r.Host
+		return &u
+	}
+	return h.s.public
 }
 
 // Mount adds the JMAP endpoints to r.
@@ -93,7 +109,8 @@ func (h *handler) identify(r *http.Request) (id *auth.Identity, cookie bool, err
 
 // sameOrigin rejects cross-site requests that ride on the session cookie.
 func (h *handler) sameOrigin(r *http.Request) bool {
-	want := h.s.public.Scheme + "://" + h.s.public.Host
+	pub := h.publicFor(r)
+	want := pub.Scheme + "://" + pub.Host
 	origin := r.Header.Get("Origin")
 	site := r.Header.Get("Sec-Fetch-Site")
 	if origin != "" && origin != want {
@@ -160,7 +177,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func (h *handler) session(w http.ResponseWriter, r *http.Request) {
-	sess, err := h.s.Session(r.Context(), identityOf(r))
+	sess, err := h.s.SessionAt(r.Context(), identityOf(r), h.publicFor(r))
 	if err != nil {
 		h.s.logger.ErrorContext(r.Context(), "jmap: session", "error", err)
 		h.problem(w, &Problem{Type: "about:blank", Status: 500, Detail: "server error"})
