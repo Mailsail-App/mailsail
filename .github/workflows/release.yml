@@ -52,6 +52,8 @@ jobs:
             echo "$v is already released; nothing to publish."; echo "kind=none" >> "$GITHUB_OUTPUT"; exit 0
           fi
           [ -f "docs/releases/$v.md" ] || { echo "::error::docs/releases/$v.md is missing"; exit 1; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$v" -m "Mailsail $v" "$sha"
           git push origin "$v"
           echo "kind=release" >> "$GITHUB_OUTPUT"; echo "version=$v" >> "$GITHUB_OUTPUT"
