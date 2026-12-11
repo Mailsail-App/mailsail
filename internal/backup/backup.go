@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/mailsail-app/mailsail/internal/storage"
@@ -462,7 +463,7 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, blobs storage.Store, r io.
 		names[i] = pgx.Identifier{"public", t}.Sanitize()
 	}
 	if len(names) > 0 {
-		if _, err := tx.Exec(ctx, "TRUNCATE "+strings.Join(names, ", ")+" CASCADE"); err != nil {
+		if err := truncate(ctx, tx, names); err != nil {
 			return h, sum, fmt.Errorf("empty the tables: %w", err)
 		}
 	}
@@ -616,3 +617,28 @@ func resetSequences(ctx context.Context, tx pgx.Tx) error {
 }
 
 func quoteLiteral(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+
+// truncate empties the tables. On a running server its background work can
+// hold some of them while the locks are taken; a deadlock is tried again.
+func truncate(ctx context.Context, tx pgx.Tx, names []string) error {
+	for try := 1; ; try++ {
+		sp, err := tx.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		_, err = sp.Exec(ctx, "TRUNCATE "+strings.Join(names, ", ")+" CASCADE")
+		if err == nil {
+			return sp.Commit(ctx)
+		}
+		_ = sp.Rollback(ctx)
+		var pe *pgconn.PgError
+		if try == 5 || !errors.As(err, &pe) || pe.Code != "40P01" {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(try) * 200 * time.Millisecond):
+		}
+	}
+}
