@@ -134,7 +134,7 @@ func TestControlProvision(t *testing.T) {
 
 	e.ctl("POST", "/tenants", map[string]any{"name": "Again", "subdomain": "ACME", "trial_ends_at": e.clock(),
 		"owner": map[string]any{"local_part": "x", "password": testPassword}}).wantError(409, "subdomain_taken")
-	for _, bad := range []string{"www", "-x", "a--b", "a.b", strings.Repeat("a", 33)} {
+	for _, bad := range []string{"www", "cloud", "send", "-x", "a--b", "a.b", strings.Repeat("a", 33)} {
 		e.ctl("POST", "/tenants", map[string]any{"name": "Bad", "subdomain": bad, "trial_ends_at": e.clock(),
 			"owner": map[string]any{"local_part": "x", "password": testPassword}}).wantError(400, "invalid_subdomain")
 	}

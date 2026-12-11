@@ -213,7 +213,9 @@ var subdomainRe = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$`)
 
 // reserved subdomains are never given to a workspace.
 var reserved = []string{"www", "mail", "mx", "smtp", "imap", "pop", "api", "app", "admin", "control", "status", "help", "support",
-	"billing", "abuse", "postmaster", "dmarc", "_dmarc", "autoconfig", "autodiscover", "push", "docs", "blog", "ns", "ns1", "ns2"}
+	"billing", "abuse", "postmaster", "dmarc", "_dmarc", "autoconfig", "autodiscover", "push", "docs", "blog", "ns", "ns1", "ns2",
+	// The hosted service's own pages and its mail relay's records.
+	"cloud", "webmail", "login", "signup", "account", "console", "auth", "static", "cdn", "send", "bounce", "resend", "ses"}
 
 // ErrNoHostedDomain refuses provisioning on a server without one.
 var ErrNoHostedDomain = apperr.New(http.StatusConflict, "no_hosted_domain", "This server has no hosted mail domain (MAILSAIL_HOSTED_DOMAIN).")
