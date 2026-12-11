@@ -1,0 +1,182 @@
+//go:build integration
+
+package api
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mailsail-app/mailsail/internal/control"
+	"github.com/mailsail-app/mailsail/internal/recovery"
+)
+
+var (
+	linkToken   = regexp.MustCompile(`token=([A-Za-z0-9_-]{40,})`)
+	fromNoReply = regexp.MustCompile(`(?m)^From: "?Mailsail"? <no-reply@[a-z0-9.-]+>\r?$`)
+)
+
+// waitLink waits for the n-th message the relay gets for to and returns
+// the token in its link.
+func (e *env) waitLink(to string, n int) string {
+	e.t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		var got []string
+		for _, m := range e.relay.messages() {
+			if len(m.To) == 1 && m.To[0] == to {
+				// Undo quoted-printable before matching.
+				got = append(got, strings.NewReplacer("=\r\n", "", "=3D", "=").Replace(string(m.Raw)))
+			}
+		}
+		if len(got) >= n {
+			if !fromNoReply.MatchString(got[n-1]) || !strings.Contains(got[n-1], "Auto-Submitted: auto-generated") {
+				e.t.Fatalf("system mail headers: %s", got[n-1])
+			}
+			m := linkToken.FindStringSubmatch(got[n-1])
+			if m == nil {
+				e.t.Fatalf("no link in: %s", got[n-1])
+			}
+			return m[1]
+		}
+		if time.Now().After(deadline) {
+			e.t.Fatalf("%d messages to %s, want %d", len(got), to, n)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func (e *env) sentTo(to string) int {
+	n := 0
+	for _, m := range e.relay.messages() {
+		if len(m.To) == 1 && m.To[0] == to {
+			n++
+		}
+	}
+	return n
+}
+
+// A user sets a personal recovery address, confirms it from the link sent
+// there, and later resets a forgotten password through it.
+func TestRecoveryAddressAndPasswordReset(t *testing.T) {
+	w := newJMAPWorld(t)
+	e, owner := w.e, w.owner
+	const personal = "harriet.personal@example.net"
+
+	var v recovery.View
+	owner.get("/account/recovery").want(200).decode(&v)
+	if v.Email != "" || v.Verified {
+		t.Fatalf("fresh: %+v", v)
+	}
+	owner.do("PUT", "/account/recovery", map[string]any{"email": personal, "password": "wrong password!"}).wantError(400, "wrong_password")
+	owner.do("PUT", "/account/recovery", map[string]any{"email": "owner@northquay.co", "password": testPassword}).wantError(400, "recovery_in_workspace")
+	owner.do("PUT", "/account/recovery", map[string]any{"email": "not an address", "password": testPassword}).wantError(400, "invalid_email")
+	owner.do("PUT", "/account/recovery", map[string]any{"email": " Harriet.Personal@Example.net", "password": testPassword}).want(200).decode(&v)
+	if v.Email != personal || v.Verified || !v.Sent {
+		t.Fatalf("set: %+v", v)
+	}
+	verify := e.waitLink(personal, 1)
+
+	// Until it is confirmed, it cannot be used to reset the password.
+	anon := e.client()
+	anon.post("/auth/forgot", map[string]string{"email": "owner@northquay.co"}).want(204)
+	time.Sleep(300 * time.Millisecond)
+	if n := e.sentTo(personal); n != 1 {
+		t.Fatalf("reset link sent to an unconfirmed address (%d messages)", n)
+	}
+
+	anon.post("/auth/recovery/confirm", map[string]string{"token": verify}).want(200).decode(&v)
+	if !v.Verified || v.Email != personal {
+		t.Fatalf("confirmed: %+v", v)
+	}
+	anon.post("/auth/recovery/confirm", map[string]string{"token": verify}).wantError(400, "invalid_link")
+	anon.post("/auth/recovery/confirm", map[string]string{"token": "x"}).wantError(400, "invalid_link")
+
+	// Unknown accounts get the same answer and no mail.
+	anon.post("/auth/forgot", map[string]string{"email": "nobody@northquay.co"}).want(204)
+	anon.post("/auth/forgot", map[string]string{"email": "Owner@NorthQuay.co"}).want(204)
+	reset := e.waitLink(personal, 2)
+
+	anon.post("/auth/reset", map[string]string{"token": reset, "password": "short"}).wantError(400, "weak_password")
+	anon.post("/auth/reset", map[string]string{"token": verify, "password": "a brand new password"}).wantError(400, "invalid_link")
+	anon.post("/auth/reset", map[string]string{"token": reset, "password": "a brand new password"}).want(204)
+	anon.post("/auth/reset", map[string]string{"token": reset, "password": "another new password"}).wantError(400, "invalid_link")
+
+	// Every session ended; only the new password works.
+	owner.get("/account/recovery").wantError(401, "unauthorized")
+	e.client().login("owner@northquay.co", testPassword).wantError(401, "invalid_credentials")
+	e.client().login("owner@northquay.co", "a brand new password").want(200)
+
+	// At most PerHour reset links an hour; the answer stays the same.
+	for range recovery.PerHour + 1 {
+		anon.post("/auth/forgot", map[string]string{"email": "owner@northquay.co"}).want(204)
+	}
+	time.Sleep(500 * time.Millisecond)
+	if n := e.sentTo(personal); n != 2+recovery.PerHour-1 {
+		t.Fatalf("%d messages after the limit, want %d", n, 2+recovery.PerHour-1)
+	}
+
+	// Removing it.
+	signedIn := e.client()
+	signedIn.login("owner@northquay.co", "a brand new password").want(200)
+	signedIn.do("PUT", "/account/recovery", map[string]any{"email": "", "password": "a brand new password"}).want(200).decode(&v)
+	if v.Email != "" || v.Verified {
+		t.Fatalf("removed: %+v", v)
+	}
+}
+
+// Sign-up can bring the workspace's own domain, the owner's recovery
+// address and the team size along with the free subdomain.
+func TestControlProvisionWithDomainAndRecovery(t *testing.T) {
+	e := newEnv(t)
+	var p control.Provisioned
+	e.ctl("POST", "/tenants", map[string]any{
+		"name": "Acme", "subdomain": "acme", "trial_ends_at": e.clock().Add(7 * 24 * time.Hour),
+		"domain": "Acme.example", "team_size": "2-10", "relay": e.smtpRelay("Hosted relay"),
+		"owner": map[string]any{"local_part": "ana", "password": testPassword, "recovery_email": "ana@personal.example"},
+	}).want(200).decode(&p)
+	if p.CustomDomain == nil || p.CustomDomain.Name != "acme.example" || p.CustomDomain.Status != "pending" || len(p.CustomDomain.Records) == 0 {
+		t.Fatalf("custom domain: %+v", p.CustomDomain)
+	}
+	if p.Tenant.TeamSize == nil || *p.Tenant.TeamSize != "2-10" || p.Domain.Status != "active" || !p.RecoverySent {
+		t.Fatalf("tenant: %+v", p.Tenant)
+	}
+	// The confirmation goes out from the free subdomain at once.
+	token := e.waitLink("ana@personal.example", 1)
+	var v recovery.View
+	e.client().post("/auth/recovery/confirm", map[string]string{"token": token}).want(200).decode(&v)
+	if !v.Verified || v.Email != "ana@personal.example" {
+		t.Fatalf("%+v", v)
+	}
+
+	bad := func(field string, value any, code string) {
+		t.Helper()
+		body := map[string]any{"name": "Bad", "subdomain": "bad", "trial_ends_at": e.clock(),
+			"owner": map[string]any{"local_part": "x", "password": testPassword}}
+		if field == "recovery_email" {
+			body["owner"].(map[string]any)[field] = value
+		} else {
+			body[field] = value
+		}
+		e.ctl("POST", "/tenants", body).wantError(400, code)
+	}
+	// Without a relay the address is kept, and the answer says no link went out.
+	var plain control.Provisioned
+	e.ctl("POST", "/tenants", map[string]any{"name": "Plain", "subdomain": "plain", "trial_ends_at": e.clock().Add(time.Hour),
+		"owner": map[string]any{"local_part": "bo", "password": testPassword, "recovery_email": "bo@personal.example"}}).want(200).decode(&plain)
+	if plain.RecoverySent {
+		t.Error("recovery link reported sent without a relay")
+	}
+	bo := e.client()
+	bo.login("bo@plain.hosted.test", testPassword).want(200)
+	bo.get("/account/recovery").want(200).decode(&v)
+	if v.Email != "bo@personal.example" || v.Verified {
+		t.Errorf("%+v", v)
+	}
+
+	bad("domain", "shop.hosted.test", "invalid_domain")
+	bad("domain", "not a domain", "invalid_domain")
+	bad("team_size", "lots", "invalid_team_size")
+	bad("recovery_email", "x@bad.hosted.test", "invalid_recovery_email")
+}

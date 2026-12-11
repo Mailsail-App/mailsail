@@ -98,7 +98,12 @@ Provisioning body:
   "quota_storage_bytes": 32212254720,
   "billing_status": "trialing",
   "trial_ends_at": "2027-01-01T00:00:00Z",
-  "owner": { "local_part": "ana", "display_name": "Ana", "password": "…" },
+  "owner": {
+    "local_part": "ana", "display_name": "Ana Lin", "password": "…",
+    "recovery_email": "ana@gmail.com"
+  },
+  "domain": "acme.com",
+  "team_size": "2-10",
   "relay": { "kind": "ses", "name": "Hosted", "send": true, "…": "…" }
 }
 ```
@@ -107,6 +112,19 @@ Subdomains are 1–32 lowercase letters, digits and single hyphens. Names
 such as `www`, `mail` and `admin` are reserved. `relay` is optional and
 takes the same fields as **Admin → Relays**: it adds the service's
 outbound relay to the workspace. If any step fails, nothing is kept.
+
+The rest is optional too:
+
+- `domain` adds the workspace's own domain next to the free subdomain,
+  pending until its DNS records are published. The answer's
+  `custom_domain` lists them, so the sign-up page can show them.
+- `owner.recovery_email` is the owner's personal address, outside the
+  workspace. Mailsail sends it a link to confirm it; `recovery_sent` in
+  the answer says whether the link went out. It needs a sending relay, so
+  pass `relay` for it to go out at once. Otherwise the address is kept and
+  the owner sends the link later from **Account → Security**.
+- `team_size` is kept as given (a number or a range such as `2-10`) and
+  shown with the workspace.
 
 ## Statuses and billing
 

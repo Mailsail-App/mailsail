@@ -48,6 +48,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/queue"
+	"github.com/mailsail-app/mailsail/internal/recovery"
 	"github.com/mailsail-app/mailsail/internal/secretbox"
 	"github.com/mailsail-app/mailsail/internal/storage"
 	"github.com/mailsail-app/mailsail/internal/tenant"
@@ -67,28 +68,29 @@ var testControlKey = []byte("control-plane-test-key-0123456789abcdef")
 // env is a complete server on a fresh database, with a scriptable DNS
 // resolver and clock.
 type env struct {
-	t       *testing.T
-	srv     *httptest.Server
-	store   *db.Store
-	auth    *auth.Service
-	domains *domain.Service
-	dns     *domaintest.Resolver
-	tenants *tenant.Service
-	routes  []Route
-	inbound *inbound.Service
-	sender  *outbound.Service
-	jmap    *jmap.Server
-	imports *importer.Service
-	drive   *drive.Service
-	control *control.Service
-	exports *export.Service
-	blobs   storage.Store
-	blobDir string
-	cals    *calendar.Service
-	cards   *contacts.Service
-	sched   *itip.Scheduler
-	push    *push.Service
-	relayer *fakePushRelay
+	t        *testing.T
+	srv      *httptest.Server
+	store    *db.Store
+	auth     *auth.Service
+	domains  *domain.Service
+	dns      *domaintest.Resolver
+	tenants  *tenant.Service
+	routes   []Route
+	inbound  *inbound.Service
+	sender   *outbound.Service
+	jmap     *jmap.Server
+	imports  *importer.Service
+	drive    *drive.Service
+	control  *control.Service
+	recovery *recovery.Service
+	exports  *export.Service
+	blobs    storage.Store
+	blobDir  string
+	cals     *calendar.Service
+	cards    *contacts.Service
+	sched    *itip.Scheduler
+	push     *push.Service
+	relayer  *fakePushRelay
 	// official is a real push relay in front of a fake APNs.
 	official *officialRelay
 	// relay is a local SMTP relay that accepts everything.
@@ -237,6 +239,9 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.control = control.New(e.store, e.domains, deps.Directory, relays, "hosted.test", logger)
 	e.control.SetClock(e.clock)
 	e.control.SetStorage(blobs)
+	e.recovery = recovery.New(e.store, e.sender, origin, logger)
+	e.control.SetRecovery(e.recovery)
+	deps.Recovery = e.recovery
 	deps.Control = control.NewHandler(e.control, testControlKey, deps.ClientIP)
 	e.deps = deps
 	e.routes = (&app{d: deps}).routes()

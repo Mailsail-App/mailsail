@@ -69,7 +69,8 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	_ = e.store.Pool().QueryRow(context.Background(), `SELECT email FROM users WHERE id = $1`, ownerID).Scan(&ownerEmail)
 	w.device = e.signInDevice(ownerEmail, "phone")
 	w.device.registerPush("handle-" + domainName)
-	owner.post("/account/devices/pairing", nil).want(200) // left unused
+	owner.post("/account/devices/pairing", nil).want(200)                                                                                // left unused
+	owner.do("PUT", "/account/recovery", map[string]string{"email": "owner@personal-" + domainName, "password": testPassword}).want(200) // a confirmation link
 	w.blocked = "blocked@" + domainName + ".example"
 	owner.post("/admin/suppressions", map[string]string{"address": w.blocked}).want(200)
 	owner.post("/mail/send", map[string]any{"from": "team@" + domainName, "to": []string{"partner@" + domainName + ".example"}, "subject": "plans of " + domainName, "text": "x"}).

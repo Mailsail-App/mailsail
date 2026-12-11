@@ -2,9 +2,9 @@
 
 -- name: CreateHostedTenant :one
 INSERT INTO tenants (id, name, plan, quota_users, quota_storage_bytes, daily_send_limit,
-                     billing_status, trial_ends_at, hosted_subdomain)
+                     billing_status, trial_ends_at, hosted_subdomain, team_size)
 VALUES (@id, @name, @plan, @quota_users, @quota_storage_bytes, @daily_send_limit,
-        @billing_status, @trial_ends_at, @hosted_subdomain)
+        @billing_status, @trial_ends_at, @hosted_subdomain, sqlc.narg(team_size))
 RETURNING *;
 
 -- name: ListTenantsPage :many

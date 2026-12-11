@@ -222,6 +222,9 @@ func (a *app) routes() []Route {
 	if a.d.Exports != nil {
 		list = append(list, a.workspaceRoutes()...)
 	}
+	if a.d.Recovery != nil {
+		list = append(list, a.recoveryRoutes()...)
+	}
 	return list
 }
 

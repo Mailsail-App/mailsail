@@ -26,6 +26,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
+	"github.com/mailsail-app/mailsail/internal/recovery"
 	"github.com/mailsail-app/mailsail/internal/storage"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 )
@@ -57,12 +58,17 @@ type Service struct {
 	relays  *relay.Service
 	hosted  string
 	blobs   storage.Store
-	logger  *slog.Logger
-	now     func() time.Time
+	// recovery confirms new owners' recovery addresses; nil: not asked.
+	recovery *recovery.Service
+	logger   *slog.Logger
+	now      func() time.Time
 }
 
 // SetStorage sets the object storage purged workspaces are removed from.
 func (s *Service) SetStorage(b storage.Store) { s.blobs = b }
+
+// SetRecovery lets provisioning give the owner a recovery address.
+func (s *Service) SetRecovery(r *recovery.Service) { s.recovery = r }
 
 // ErrDeleted refuses changes to a deleted workspace, except restoring it.
 var ErrDeleted = apperr.Conflict("tenant_deleted", "The workspace is deleted; restore it first.")
@@ -100,12 +106,14 @@ type Tenant struct {
 	QuotaUsers        *int32     `json:"quota_users"`
 	QuotaStorageBytes *int64     `json:"quota_storage_bytes"`
 	DailySendLimit    *int32     `json:"daily_send_limit"`
-	SendingPausedAt   *time.Time `json:"sending_paused_at"`
-	SendingPaused     string     `json:"sending_paused_reason,omitempty"`
-	CreatedAt         time.Time  `json:"created_at"`
-	DeletedAt         *time.Time `json:"deleted_at,omitempty"`
-	PurgeAt           *time.Time `json:"purge_at,omitempty"`
-	Usage             *Usage     `json:"usage,omitempty"`
+	// TeamSize is how many people the workspace said it has at sign-up.
+	TeamSize        *string    `json:"team_size,omitempty"`
+	SendingPausedAt *time.Time `json:"sending_paused_at"`
+	SendingPaused   string     `json:"sending_paused_reason,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	DeletedAt       *time.Time `json:"deleted_at,omitempty"`
+	PurgeAt         *time.Time `json:"purge_at,omitempty"`
+	Usage           *Usage     `json:"usage,omitempty"`
 }
 
 func view(t dbgen.Tenant) Tenant {
@@ -114,6 +122,7 @@ func view(t dbgen.Tenant) Tenant {
 		BillingStatus: t.BillingStatus, TrialEndsAt: t.TrialEndsAt, UnpaidSince: t.UnpaidSince,
 		QuotaUsers: t.QuotaUsers, QuotaStorageBytes: t.QuotaStorageBytes, DailySendLimit: t.DailySendLimit,
 		SendingPausedAt: t.SendingPausedAt, SendingPaused: t.SendingPausedReason, CreatedAt: t.CreatedAt,
+		TeamSize: t.TeamSize,
 	}
 	v.ReadOnlyAt = tenant.ReadOnlyAt(t)
 	if t.DeletedAt != nil {
@@ -156,6 +165,9 @@ type OwnerInput struct {
 	LocalPart   string `json:"local_part"`
 	DisplayName string `json:"display_name"`
 	Password    string `json:"password"`
+	// RecoveryEmail is a personal address outside the workspace; a link to
+	// confirm it is sent there. Optional.
+	RecoveryEmail string `json:"recovery_email,omitempty"`
 }
 
 // ProvisionInput creates a workspace on a free subdomain.
@@ -167,6 +179,12 @@ type ProvisionInput struct {
 	BillingStatus string     `json:"billing_status"`
 	TrialEndsAt   *time.Time `json:"trial_ends_at"`
 	Owner         OwnerInput `json:"owner"`
+	// Domain is the workspace's own domain, such as acme.com, added as
+	// pending: the response lists the DNS records it needs. Optional; the
+	// free subdomain works either way.
+	Domain string `json:"domain,omitempty"`
+	// TeamSize records how many people the team has, such as "2-10".
+	TeamSize string `json:"team_size,omitempty"`
 	// Relay is the hosted service's outbound relay, added to the
 	// workspace as its default; optional.
 	Relay *relay.CreateInput `json:"relay,omitempty"`
@@ -178,7 +196,14 @@ type Provisioned struct {
 	OwnerID    uuid.UUID   `json:"owner_id"`
 	OwnerEmail string      `json:"owner_email"`
 	Domain     domain.View `json:"domain"`
+	// CustomDomain is the workspace's own domain, when one was given.
+	CustomDomain *domain.View `json:"custom_domain,omitempty"`
+	// RecoverySent is true when the link confirming the owner's recovery
+	// address went out; false without one, or with no relay to send it.
+	RecoverySent bool `json:"recovery_sent"`
 }
+
+var teamSizeRe = regexp.MustCompile(`^[0-9][0-9+-]{0,19}$`)
 
 var subdomainRe = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$`)
 
@@ -231,6 +256,29 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 	if err := auth.CheckPasswordPolicy(in.Owner.Password); err != nil {
 		return out, err
 	}
+	var teamSize *string
+	if v := strings.TrimSpace(in.TeamSize); v != "" {
+		if !teamSizeRe.MatchString(v) {
+			return out, apperr.Invalid("invalid_team_size", "Give the team size as a number or a range, such as 1 or 2-10.")
+		}
+		teamSize = &v
+	}
+	custom := ""
+	if strings.TrimSpace(in.Domain) != "" {
+		var err error
+		if custom, err = domain.NormalizeName(in.Domain); err != nil {
+			return out, err
+		}
+		if custom == s.hosted || strings.HasSuffix(custom, "."+s.hosted) {
+			return out, apperr.Invalid("invalid_domain", "Enter your own domain; the subdomain of %s comes with every workspace.", s.hosted)
+		}
+	}
+	recoveryEmail := auth.NormalizeEmail(in.Owner.RecoveryEmail)
+	if recoveryEmail != "" {
+		if a, err := mail.ParseAddress(recoveryEmail); err != nil || a.Address != recoveryEmail || recoveryEmail == email {
+			return out, apperr.Invalid("invalid_recovery_email", "Enter a personal email address outside the workspace.")
+		}
+	}
 	hash, err := auth.HashPassword(in.Owner.Password)
 	if err != nil {
 		return out, err
@@ -243,7 +291,7 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 		t, err = q.CreateHostedTenant(ctx, dbgen.CreateHostedTenantParams{
 			ID: uuid.Must(uuid.NewV7()), Name: name, Plan: in.Plan, QuotaUsers: in.QuotaUsers,
 			QuotaStorageBytes: in.QuotaStorageBytes, DailySendLimit: in.DailySendLimit,
-			BillingStatus: in.BillingStatus, TrialEndsAt: in.TrialEndsAt, HostedSubdomain: &sub,
+			BillingStatus: in.BillingStatus, TrialEndsAt: in.TrialEndsAt, HostedSubdomain: &sub, TeamSize: teamSize,
 		})
 		if err != nil {
 			return err
@@ -284,6 +332,13 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 				return err
 			}
 		}
+		if custom != "" {
+			d, err := s.domains.Add(ctx, owner, custom, meta)
+			if err != nil {
+				return err
+			}
+			out.CustomDomain = &d
+		}
 		return nil
 	}()
 	if err != nil {
@@ -293,6 +348,14 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 		return Provisioned{}, err
 	}
 	out.Tenant, out.OwnerID, out.OwnerEmail = view(t), ownerID, email
+	if recoveryEmail != "" && s.recovery != nil {
+		// The workspace exists either way; the owner can set it again later.
+		sent, err := s.recovery.SetAtSignUp(ctx, t.ID, ownerID, recoveryEmail)
+		if err != nil {
+			s.logger.WarnContext(ctx, "control: recovery address", "tenant_id", t.ID, "error", err)
+		}
+		out.RecoverySent = sent
+	}
 	s.logger.InfoContext(ctx, "control: workspace provisioned", "tenant_id", t.ID, "operator", op.Name)
 	return out, nil
 }

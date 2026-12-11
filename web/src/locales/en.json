@@ -72,7 +72,8 @@
     "or": "or",
     "passkey": "Use a passkey",
     "passkeyFailed": "The passkey did not work. Try again or use your password.",
-    "forgot": "Forgot your password? Ask a workspace admin to reset it."
+    "forgotLink": "Forgot your password?",
+    "forgotHint": "We send a reset link to your confirmed recovery email."
   },
   "admin": {
     "nav": {
@@ -379,7 +380,10 @@
       "operator_status": "Status changed by the service",
       "operator_billing": "Subscription updated",
       "sending_paused": "Sending paused",
-      "sending_resumed": "Sending resumed"
+      "sending_resumed": "Sending resumed",
+      "auth_recovery_set": "Recovery email changed",
+      "auth_recovery_verified": "Recovery email confirmed",
+      "auth_password_reset": "Password reset by email"
     }
   },
   "security": {
@@ -464,6 +468,22 @@
       "expiresIn": "Expires in {{time}}",
       "newCode": "New code",
       "openOnMac": "Open in the Mac app"
+    },
+    "recovery": {
+      "title": "Recovery email",
+      "description": "A personal address outside this workspace. If you forget your password, a reset link goes there.",
+      "confirmed": "Confirmed",
+      "unconfirmed": "Not confirmed",
+      "none": "No recovery email yet.",
+      "add": "Add recovery email",
+      "change": "Change",
+      "email": "Recovery email",
+      "emailHint": "Such as your personal Gmail or Outlook address.",
+      "save": "Save and send link",
+      "remove": "Remove",
+      "sent": "We sent a confirmation link to {{email}}. Open it within 24 hours.",
+      "notSent": "Saved, but the confirmation email could not be sent: this workspace has no sending relay yet. Ask an admin.",
+      "pending": "Not confirmed yet. To get a new link, choose Change and save."
     }
   },
   "errors": {
@@ -599,7 +619,10 @@
     "workspace_read_only": "This workspace is read-only: you can read and export your data, but not change anything.",
     "user_limit_reached": "The workspace's plan has no more room for users.",
     "export_running": "An export is already being prepared.",
-    "name_mismatch": "Type the workspace's name exactly to confirm."
+    "name_mismatch": "Type the workspace's name exactly to confirm.",
+    "invalid_link": "This link is not valid any more. Ask for a new one.",
+    "recovery_in_workspace": "Use an address outside this workspace: one you can still read if you cannot sign in.",
+    "too_many_links": "Too many links were sent in the last hour. Try again later."
   },
   "mail": {
     "folders": "Folders",
@@ -1109,6 +1132,27 @@
       "confirm": "This deletes all mail, calendars, contacts and files of every member.",
       "typeName": "Type the workspace's name ({{name}}) to confirm",
       "password": "Your password"
+    }
+  },
+  "recovery": {
+    "backToSignIn": "Back to sign in",
+    "forgot": {
+      "title": "Reset your password",
+      "subtitle": "Enter the address you sign in with. We send a reset link to the recovery email you confirmed for it.",
+      "submit": "Send reset link",
+      "sent": "If {{email}} has a confirmed recovery email, a reset link is on its way there. It works for one hour.",
+      "noRecovery": "This works only if you confirmed a recovery email under Account → Security."
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "subtitle": "You will be signed out on every device, and app passwords stop working.",
+      "submit": "Set new password",
+      "done": "Your password was changed. Sign in with the new one."
+    },
+    "confirm": {
+      "title": "Confirm recovery email",
+      "done": "{{email}} is confirmed. You can use it to reset your password.",
+      "toSecurity": "Back to account security"
     }
   }
 }

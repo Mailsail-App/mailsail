@@ -170,6 +170,13 @@ export interface SendingSettings {
   new_until?: string;
 }
 
+// RecoveryInfo is the signed-in user's personal recovery address.
+export interface RecoveryInfo {
+  email: string;
+  verified: boolean;
+  sent?: boolean;
+}
+
 export interface WorkspaceInfo {
   name: string;
   hosted: boolean;

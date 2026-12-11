@@ -43,3 +43,41 @@ UPDATE users SET totp_last_counter = $2 WHERE id = $1 AND totp_last_counter < $2
 
 -- name: DeleteUser :execrows
 DELETE FROM users WHERE id = $1;
+
+-- name: SetRecoveryEmail :exec
+UPDATE users SET recovery_email = sqlc.narg(recovery_email), recovery_email_verified_at = NULL, updated_at = now()
+WHERE id = @id;
+
+-- name: VerifyRecoveryEmail :execrows
+UPDATE users SET recovery_email_verified_at = now(), updated_at = now()
+WHERE id = @id AND recovery_email = @recovery_email;
+
+-- name: CreateRecoveryToken :exec
+INSERT INTO recovery_tokens (id, tenant_id, user_id, kind, token_hash, email, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7);
+
+-- name: CountRecentRecoveryTokens :one
+SELECT count(*) FROM recovery_tokens WHERE user_id = @user_id AND kind = @kind AND created_at > @since;
+
+-- name: GetRecoveryTokenForUpdate :one
+SELECT * FROM recovery_tokens WHERE token_hash = $1 FOR UPDATE;
+
+-- name: UseRecoveryToken :exec
+UPDATE recovery_tokens SET used_at = now() WHERE id = $1;
+
+-- A new password makes every other outstanding reset link useless.
+-- name: UseUserRecoveryTokens :exec
+UPDATE recovery_tokens SET used_at = now() WHERE user_id = @user_id AND kind = @kind AND used_at IS NULL;
+
+-- name: DeleteOldRecoveryTokens :execrows
+DELETE FROM recovery_tokens WHERE expires_at < @before;
+
+-- The mailbox system mail to a user goes out under: the user's own on a
+-- verified domain if there is one, else the workspace's oldest.
+-- name: SystemMailbox :one
+SELECT m.* FROM mailboxes m
+JOIN domains d ON d.id = m.domain_id
+LEFT JOIN mailbox_members mm ON mm.mailbox_id = m.id AND mm.user_id = @user_id
+WHERE d.status = 'active' AND d.verified_at IS NOT NULL
+ORDER BY (mm.user_id IS NOT NULL) DESC, m.created_at, m.id
+LIMIT 1;

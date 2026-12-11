@@ -1,0 +1,74 @@
+package outbound
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/mail"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+)
+
+// SystemMail is a message Mailsail itself sends to a user, such as a
+// password reset link, to an address outside the workspace.
+type SystemMail struct {
+	TenantID uuid.UUID
+	// UserID picks the mailbox it goes out under (theirs, if any).
+	UserID  uuid.UUID
+	To      string
+	Subject string
+	Text    string
+}
+
+// SendSystem queues a system message. It goes out through the workspace's
+// default relay from no-reply@ one of its verified domains, so it needs
+// both; without them it returns ErrNotSent. It is not filed in Sent.
+func (s *Service) SendSystem(ctx context.Context, m SystemMail) error {
+	to := normalizeAddress(strings.TrimSpace(m.To))
+	if !validAddress(to) {
+		return ErrNotSent
+	}
+	var (
+		mb   dbgen.Mailbox
+		dom  dbgen.Domain
+		prov dbgen.SenderProvider
+	)
+	err := s.store.Tenant(ctx, m.TenantID, func(q *dbgen.Queries) error {
+		var err error
+		if mb, err = q.SystemMailbox(ctx, m.UserID); err != nil {
+			return err
+		}
+		if dom, err = q.GetDomain(ctx, mb.DomainID); err != nil {
+			return err
+		}
+		prov, err = q.DefaultSender(ctx)
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotSent
+	}
+	if err != nil {
+		return err
+	}
+	d := draft{
+		From: &mail.Address{Name: "Mailsail", Address: "no-reply@" + dom.Name}, To: []*mail.Address{{Address: to}},
+		Subject: strings.NewReplacer("\r", " ", "\n", " ").Replace(m.Subject), Text: m.Text, Date: s.now(),
+		MessageID: uuid.Must(uuid.NewV7()).String() + "@" + dom.Name,
+		Extra:     [][2]string{{"Auto-Submitted", "auto-generated"}, {"X-Auto-Response-Suppress", "All"}},
+	}
+	raw, err := d.build()
+	if err != nil {
+		return fmt.Errorf("build system mail: %w", err)
+	}
+	jobID, err := s.queueRaw(ctx, m.TenantID, mb, dom, prov, raw, []string{to}, d.MessageID)
+	if err != nil {
+		return err
+	}
+	s.m.Submitted.WithLabelValues("system").Inc()
+	s.logger.InfoContext(ctx, "system mail queued", "tenant_id", m.TenantID, "job_id", jobID, "relay", prov.Kind)
+	return nil
+}

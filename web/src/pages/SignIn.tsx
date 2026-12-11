@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 import { api, ApiError, errorText, type Session } from "../api";
 import { passkeysSupported, signInWithPasskey } from "../passkey";
@@ -9,7 +10,6 @@ import { Alert, Button, LanguageSwitch, Logo, TextField } from "../ui";
 
 export function SignIn() {
   const { t } = useTranslation();
-  const host = useSession().data?.host;
   const accept = useAcceptSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,6 +36,66 @@ export function SignIn() {
   const passkeyError = passkey.isError && !(passkey.error instanceof DOMException && passkey.error.name === "NotAllowedError");
 
   return (
+    <AuthLayout>
+      <h1 className="text-[28px] font-bold tracking-tight">{t("signIn.title")}</h1>
+      <p className="mt-1.5 text-[15px] text-text2">{t("signIn.subtitle")}</p>
+
+      <form onSubmit={submit} className="mt-7 flex flex-col gap-4">
+        <TextField label={t("common.email")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus autoComplete="username webauthn" />
+        <TextField label={t("common.password")} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+        {needsCode && (
+          <TextField
+            label={t("signIn.code")}
+            hint={t("signIn.codeHint")}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            required
+            autoFocus
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={7}
+            className="font-mono tracking-[0.3em]"
+          />
+        )}
+        {login.isError && !askingForCode && <Alert>{errorText(t, login.error)}</Alert>}
+        {askingForCode && <Alert tone="info">{t("errors.totp_required")}</Alert>}
+        <Button type="submit" size="lg" busy={login.isPending}>
+          {t("signIn.submit")}
+        </Button>
+      </form>
+
+      {passkeysSupported() && (
+        <>
+          <div className="my-5 flex items-center gap-3 text-[13px] text-text2">
+            <span className="h-px flex-1 bg-line" />
+            {t("signIn.or")}
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <Button variant="secondary" size="lg" busy={passkey.isPending} onClick={() => passkey.mutate()}>
+            {t("signIn.passkey")}
+          </Button>
+          {passkeyError && (
+            <div className="mt-4">
+              <Alert>{passkey.error instanceof ApiError ? errorText(t, passkey.error) : t("signIn.passkeyFailed")}</Alert>
+            </div>
+          )}
+        </>
+      )}
+      <p className="mt-8 text-[13px] text-text2">
+        <Link to="/forgot" className="font-semibold text-sail hover:underline">
+          {t("signIn.forgotLink")}
+        </Link>{" "}
+        {t("signIn.forgotHint")}
+      </p>
+    </AuthLayout>
+  );
+}
+
+// AuthLayout is the signed-out frame: the brand panel and a narrow column.
+export function AuthLayout({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const host = useSession().data?.host;
+  return (
     <div className="grid min-h-full lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <aside className="hidden flex-col justify-between bg-sail p-12 text-white lg:flex">
         <div className="flex items-center gap-3">
@@ -57,53 +117,7 @@ export function SignIn() {
           </div>
           <LanguageSwitch />
         </div>
-        <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-8">
-          <h1 className="text-[28px] font-bold tracking-tight">{t("signIn.title")}</h1>
-          <p className="mt-1.5 text-[15px] text-text2">{t("signIn.subtitle")}</p>
-
-          <form onSubmit={submit} className="mt-7 flex flex-col gap-4">
-            <TextField label={t("common.email")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus autoComplete="username webauthn" />
-            <TextField label={t("common.password")} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
-            {needsCode && (
-              <TextField
-                label={t("signIn.code")}
-                hint={t("signIn.codeHint")}
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                required
-                autoFocus
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={7}
-                className="font-mono tracking-[0.3em]"
-              />
-            )}
-            {login.isError && !askingForCode && <Alert>{errorText(t, login.error)}</Alert>}
-            {askingForCode && <Alert tone="info">{t("errors.totp_required")}</Alert>}
-            <Button type="submit" size="lg" busy={login.isPending}>
-              {t("signIn.submit")}
-            </Button>
-          </form>
-
-          {passkeysSupported() && (
-            <>
-              <div className="my-5 flex items-center gap-3 text-[13px] text-text2">
-                <span className="h-px flex-1 bg-line" />
-                {t("signIn.or")}
-                <span className="h-px flex-1 bg-line" />
-              </div>
-              <Button variant="secondary" size="lg" busy={passkey.isPending} onClick={() => passkey.mutate()}>
-                {t("signIn.passkey")}
-              </Button>
-              {passkeyError && (
-                <div className="mt-4">
-                  <Alert>{passkey.error instanceof ApiError ? errorText(t, passkey.error) : t("signIn.passkeyFailed")}</Alert>
-                </div>
-              )}
-            </>
-          )}
-          <p className="mt-8 text-[13px] text-text2">{t("signIn.forgot")}</p>
-        </div>
+        <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-8">{children}</div>
       </main>
     </div>
   );

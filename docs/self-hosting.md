@@ -231,6 +231,20 @@ API authenticates with the web session; scripts and mail apps use
 [JMAP](jmap.md) with an API key or app password instead.
 [testing-m3.md](testing-m3.md) shows a curl example.
 
+### Forgotten passwords
+
+Each user can add a personal recovery email under **Account → Security**.
+Mailsail sends it a link to confirm it. Once it is confirmed, **Forgot your
+password?** on the sign-in page sends a reset link there, valid for an
+hour. Setting a new password that way signs the user out everywhere and
+revokes their app passwords and device keys. Each user gets at most three
+links of each kind an hour. The page answers the same for every address,
+so it does not reveal who has an account.
+
+These messages come from `no-reply@` one of the workspace's active domains,
+through its default relay, so they need sending set up. Without it, the
+address is still saved, but no link goes out.
+
 ## Mail apps (JMAP)
 
 Mailsail serves JMAP at `/.well-known/jmap`, the standard discovery path.

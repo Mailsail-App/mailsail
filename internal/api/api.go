@@ -38,6 +38,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
+	"github.com/mailsail-app/mailsail/internal/recovery"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/version"
 )
@@ -88,6 +89,8 @@ type Deps struct {
 	Control *control.Handler
 	// Push sends notifications to the apps; nil turns push off.
 	Push *push.Service
+	// Recovery keeps recovery addresses and resets forgotten passwords.
+	Recovery *recovery.Service
 }
 
 const readyTimeout = 3 * time.Second

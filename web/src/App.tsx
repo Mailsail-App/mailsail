@@ -19,6 +19,7 @@ import { Members } from "./pages/admin/Members";
 import { Relays } from "./pages/admin/Relays";
 import { Sending } from "./pages/admin/Sending";
 import { Workspace } from "./pages/admin/Workspace";
+import { ConfirmRecovery, ForgotPassword, ResetPassword } from "./pages/Recovery";
 import { Setup } from "./pages/Setup";
 import { Shell } from "./pages/Shell";
 import { SignIn } from "./pages/SignIn";
@@ -42,11 +43,13 @@ export function App() {
     );
   }
 
-  // Share links open for anyone, signed in or not.
-  if (location.pathname.startsWith("/s/"))
+  // Share links and recovery links open for anyone, signed in or not.
+  if (location.pathname.startsWith("/s/") || location.pathname === "/recovery/confirm" || location.pathname === "/reset")
     return (
       <Routes>
         <Route path="/s/:token" element={<SharePage />} />
+        <Route path="/recovery/confirm" element={<ConfirmRecovery />} />
+        <Route path="/reset" element={<ResetPassword />} />
       </Routes>
     );
 
@@ -54,7 +57,10 @@ export function App() {
   // A fresh install shows the wizard and nothing else; the server redirects
   // page loads the same way.
   if (setupRequired) return location.pathname === "/setup" ? <Setup /> : <Navigate to="/setup" replace />;
-  if (!user) return location.pathname === "/sign-in" ? <SignIn /> : <Navigate to="/sign-in" replace />;
+  if (!user) {
+    if (location.pathname === "/forgot") return <ForgotPassword />;
+    return location.pathname === "/sign-in" ? <SignIn /> : <Navigate to="/sign-in" replace />;
+  }
 
   const isAdmin = user.role !== "member";
   return (

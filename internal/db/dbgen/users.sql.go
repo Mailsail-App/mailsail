@@ -7,6 +7,7 @@ package dbgen
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -40,10 +41,55 @@ func (q *Queries) CountOwners(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countRecentRecoveryTokens = `-- name: CountRecentRecoveryTokens :one
+SELECT count(*) FROM recovery_tokens WHERE user_id = $1 AND kind = $2 AND created_at > $3
+`
+
+type CountRecentRecoveryTokensParams struct {
+	UserID uuid.UUID
+	Kind   string
+	Since  time.Time
+}
+
+func (q *Queries) CountRecentRecoveryTokens(ctx context.Context, arg CountRecentRecoveryTokensParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecentRecoveryTokens, arg.UserID, arg.Kind, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createRecoveryToken = `-- name: CreateRecoveryToken :exec
+INSERT INTO recovery_tokens (id, tenant_id, user_id, kind, token_hash, email, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+`
+
+type CreateRecoveryTokenParams struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	UserID    uuid.UUID
+	Kind      string
+	TokenHash []byte
+	Email     string
+	ExpiresAt time.Time
+}
+
+func (q *Queries) CreateRecoveryToken(ctx context.Context, arg CreateRecoveryTokenParams) error {
+	_, err := q.db.Exec(ctx, createRecoveryToken,
+		arg.ID,
+		arg.TenantID,
+		arg.UserID,
+		arg.Kind,
+		arg.TokenHash,
+		arg.Email,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, tenant_id, email, display_name, role, password_hash)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences
+RETURNING id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at
 `
 
 type CreateUserParams struct {
@@ -79,8 +125,22 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Preferences,
+		&i.RecoveryEmail,
+		&i.RecoveryEmailVerifiedAt,
 	)
 	return i, err
+}
+
+const deleteOldRecoveryTokens = `-- name: DeleteOldRecoveryTokens :execrows
+DELETE FROM recovery_tokens WHERE expires_at < $1
+`
+
+func (q *Queries) DeleteOldRecoveryTokens(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldRecoveryTokens, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteUser = `-- name: DeleteUser :execrows
@@ -119,8 +179,29 @@ func (q *Queries) EnableUserTOTP(ctx context.Context, arg EnableUserTOTPParams) 
 	return err
 }
 
+const getRecoveryTokenForUpdate = `-- name: GetRecoveryTokenForUpdate :one
+SELECT id, tenant_id, user_id, kind, token_hash, email, expires_at, used_at, created_at FROM recovery_tokens WHERE token_hash = $1 FOR UPDATE
+`
+
+func (q *Queries) GetRecoveryTokenForUpdate(ctx context.Context, tokenHash []byte) (RecoveryToken, error) {
+	row := q.db.QueryRow(ctx, getRecoveryTokenForUpdate, tokenHash)
+	var i RecoveryToken
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UserID,
+		&i.Kind,
+		&i.TokenHash,
+		&i.Email,
+		&i.ExpiresAt,
+		&i.UsedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getUser = `-- name: GetUser :one
-SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences FROM users WHERE id = $1
+SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -140,12 +221,14 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Preferences,
+		&i.RecoveryEmail,
+		&i.RecoveryEmailVerifiedAt,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences FROM users WHERE email = $1
+SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at FROM users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -165,12 +248,14 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Preferences,
+		&i.RecoveryEmail,
+		&i.RecoveryEmailVerifiedAt,
 	)
 	return i, err
 }
 
 const getUserForUpdate = `-- name: GetUserForUpdate :one
-SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences FROM users WHERE id = $1 FOR UPDATE
+SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at FROM users WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetUserForUpdate(ctx context.Context, id uuid.UUID) (User, error) {
@@ -190,12 +275,14 @@ func (q *Queries) GetUserForUpdate(ctx context.Context, id uuid.UUID) (User, err
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Preferences,
+		&i.RecoveryEmail,
+		&i.RecoveryEmailVerifiedAt,
 	)
 	return i, err
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences FROM users ORDER BY created_at, id
+SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at FROM users ORDER BY created_at, id
 `
 
 func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
@@ -221,6 +308,8 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Preferences,
+			&i.RecoveryEmail,
+			&i.RecoveryEmailVerifiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -230,6 +319,21 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const setRecoveryEmail = `-- name: SetRecoveryEmail :exec
+UPDATE users SET recovery_email = $1, recovery_email_verified_at = NULL, updated_at = now()
+WHERE id = $2
+`
+
+type SetRecoveryEmailParams struct {
+	RecoveryEmail *string
+	ID            uuid.UUID
+}
+
+func (q *Queries) SetRecoveryEmail(ctx context.Context, arg SetRecoveryEmailParams) error {
+	_, err := q.db.Exec(ctx, setRecoveryEmail, arg.RecoveryEmail, arg.ID)
+	return err
 }
 
 const setUserTOTPSecret = `-- name: SetUserTOTPSecret :exec
@@ -245,6 +349,33 @@ type SetUserTOTPSecretParams struct {
 func (q *Queries) SetUserTOTPSecret(ctx context.Context, arg SetUserTOTPSecretParams) error {
 	_, err := q.db.Exec(ctx, setUserTOTPSecret, arg.ID, arg.TotpSecretEnc)
 	return err
+}
+
+const systemMailbox = `-- name: SystemMailbox :one
+SELECT m.id, m.tenant_id, m.domain_id, m.address, m.display_name, m.type, m.quota_bytes, m.created_at FROM mailboxes m
+JOIN domains d ON d.id = m.domain_id
+LEFT JOIN mailbox_members mm ON mm.mailbox_id = m.id AND mm.user_id = $1
+WHERE d.status = 'active' AND d.verified_at IS NOT NULL
+ORDER BY (mm.user_id IS NOT NULL) DESC, m.created_at, m.id
+LIMIT 1
+`
+
+// The mailbox system mail to a user goes out under: the user's own on a
+// verified domain if there is one, else the workspace's oldest.
+func (q *Queries) SystemMailbox(ctx context.Context, userID uuid.UUID) (Mailbox, error) {
+	row := q.db.QueryRow(ctx, systemMailbox, userID)
+	var i Mailbox
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.DomainID,
+		&i.Address,
+		&i.DisplayName,
+		&i.Type,
+		&i.QuotaBytes,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const updateUserPassword = `-- name: UpdateUserPassword :exec
@@ -264,7 +395,7 @@ func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPassword
 const updateUserProfile = `-- name: UpdateUserProfile :one
 UPDATE users SET display_name = $2, role = $3, status = $4, updated_at = now()
 WHERE id = $1
-RETURNING id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences
+RETURNING id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at
 `
 
 type UpdateUserProfileParams struct {
@@ -296,6 +427,50 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Preferences,
+		&i.RecoveryEmail,
+		&i.RecoveryEmailVerifiedAt,
 	)
 	return i, err
+}
+
+const useRecoveryToken = `-- name: UseRecoveryToken :exec
+UPDATE recovery_tokens SET used_at = now() WHERE id = $1
+`
+
+func (q *Queries) UseRecoveryToken(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, useRecoveryToken, id)
+	return err
+}
+
+const useUserRecoveryTokens = `-- name: UseUserRecoveryTokens :exec
+UPDATE recovery_tokens SET used_at = now() WHERE user_id = $1 AND kind = $2 AND used_at IS NULL
+`
+
+type UseUserRecoveryTokensParams struct {
+	UserID uuid.UUID
+	Kind   string
+}
+
+// A new password makes every other outstanding reset link useless.
+func (q *Queries) UseUserRecoveryTokens(ctx context.Context, arg UseUserRecoveryTokensParams) error {
+	_, err := q.db.Exec(ctx, useUserRecoveryTokens, arg.UserID, arg.Kind)
+	return err
+}
+
+const verifyRecoveryEmail = `-- name: VerifyRecoveryEmail :execrows
+UPDATE users SET recovery_email_verified_at = now(), updated_at = now()
+WHERE id = $1 AND recovery_email = $2
+`
+
+type VerifyRecoveryEmailParams struct {
+	ID            uuid.UUID
+	RecoveryEmail *string
+}
+
+func (q *Queries) VerifyRecoveryEmail(ctx context.Context, arg VerifyRecoveryEmailParams) (int64, error) {
+	result, err := q.db.Exec(ctx, verifyRecoveryEmail, arg.ID, arg.RecoveryEmail)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

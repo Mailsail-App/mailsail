@@ -56,6 +56,9 @@ const (
 	WorkspaceDelete   = "workspace.delete"
 	WorkspaceRestore  = "workspace.restore"
 	ExportStart       = "workspace.export"
+	RecoverySet       = "auth.recovery_set"
+	RecoveryVerified  = "auth.recovery_verified"
+	PasswordReset     = "auth.password_reset"
 )
 
 // Entry is one audit record. Detail must never hold secrets.

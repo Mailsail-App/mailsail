@@ -72,7 +72,8 @@
     "or": "或",
     "passkey": "使用通行密钥",
     "passkeyFailed": "通行密钥验证未成功，请重试或改用密码登录。",
-    "forgot": "忘记密码？请联系工作区管理员重置。"
+    "forgotLink": "忘记密码？",
+    "forgotHint": "重置链接会发到你已确认的找回邮箱。"
   },
   "admin": {
     "nav": {
@@ -378,7 +379,10 @@
       "operator_status": "服务方修改了状态",
       "operator_billing": "订阅状态已更新",
       "sending_paused": "发信已暂停",
-      "sending_resumed": "发信已恢复"
+      "sending_resumed": "发信已恢复",
+      "auth_recovery_set": "修改找回邮箱",
+      "auth_recovery_verified": "确认找回邮箱",
+      "auth_password_reset": "通过邮件重置密码"
     }
   },
   "security": {
@@ -463,6 +467,22 @@
       "expiresIn": "{{time}} 后过期",
       "newCode": "新二维码",
       "openOnMac": "在 Mac 应用中打开"
+    },
+    "recovery": {
+      "title": "找回邮箱",
+      "description": "本工作区之外的个人邮箱。忘记密码时，重置链接会发到这里。",
+      "confirmed": "已确认",
+      "unconfirmed": "未确认",
+      "none": "还没有设置找回邮箱。",
+      "add": "添加找回邮箱",
+      "change": "修改",
+      "email": "找回邮箱",
+      "emailHint": "例如你的个人 Gmail 或 Outlook 邮箱。",
+      "save": "保存并发送确认链接",
+      "remove": "移除",
+      "sent": "确认链接已发送到 {{email}}，请在 24 小时内打开。",
+      "notSent": "已保存，但确认邮件没能发出：这个工作区还没有发信中继。请联系管理员。",
+      "pending": "尚未确认。要重新获取确认链接，点\"修改\"后保存即可。"
     }
   },
   "errors": {
@@ -598,7 +618,10 @@
     "workspace_read_only": "本工作区为只读：可以查看和导出数据，但不能做任何修改。",
     "user_limit_reached": "工作区套餐的用户数已满。",
     "export_running": "已有一个导出正在准备中。",
-    "name_mismatch": "请准确输入工作区名称以确认。"
+    "name_mismatch": "请准确输入工作区名称以确认。",
+    "invalid_link": "链接已失效，请重新获取。",
+    "recovery_in_workspace": "请使用本工作区之外的地址，确保无法登录时也能收信。",
+    "too_many_links": "过去一小时发送的链接太多，请稍后再试。"
   },
   "mail": {
     "folders": "文件夹",
@@ -1108,6 +1131,27 @@
       "confirm": "这会删除所有成员的全部邮件、日历、联系人和文件。",
       "typeName": "输入工作区名称（{{name}}）以确认",
       "password": "你的密码"
+    }
+  },
+  "recovery": {
+    "backToSignIn": "返回登录",
+    "forgot": {
+      "title": "重置密码",
+      "subtitle": "输入你登录用的邮箱地址，我们会把重置链接发到你已确认的找回邮箱。",
+      "submit": "发送重置链接",
+      "sent": "如果 {{email}} 设置并确认了找回邮箱，重置链接已发出，1 小时内有效。",
+      "noRecovery": "只有在\"账户安全\"里确认过找回邮箱，才能这样重置密码。"
+    },
+    "reset": {
+      "title": "设置新密码",
+      "subtitle": "所有设备都会退出登录，应用专用密码也会失效。",
+      "submit": "设置新密码",
+      "done": "密码已修改，请用新密码登录。"
+    },
+    "confirm": {
+      "title": "确认找回邮箱",
+      "done": "{{email}} 已确认，忘记密码时可以用它重置。",
+      "toSecurity": "返回账户安全"
     }
   }
 }

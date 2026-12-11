@@ -15,10 +15,10 @@ import (
 const createHostedTenant = `-- name: CreateHostedTenant :one
 
 INSERT INTO tenants (id, name, plan, quota_users, quota_storage_bytes, daily_send_limit,
-                     billing_status, trial_ends_at, hosted_subdomain)
+                     billing_status, trial_ends_at, hosted_subdomain, team_size)
 VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8, $9)
-RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at
+        $7, $8, $9, $10)
+RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at, team_size
 `
 
 type CreateHostedTenantParams struct {
@@ -31,6 +31,7 @@ type CreateHostedTenantParams struct {
 	BillingStatus     string
 	TrialEndsAt       *time.Time
 	HostedSubdomain   *string
+	TeamSize          *string
 }
 
 // Control plane: system scope only.
@@ -45,6 +46,7 @@ func (q *Queries) CreateHostedTenant(ctx context.Context, arg CreateHostedTenant
 		arg.BillingStatus,
 		arg.TrialEndsAt,
 		arg.HostedSubdomain,
+		arg.TeamSize,
 	)
 	var i Tenant
 	err := row.Scan(
@@ -65,6 +67,7 @@ func (q *Queries) CreateHostedTenant(ctx context.Context, arg CreateHostedTenant
 		&i.StatusReason,
 		&i.HostedSubdomain,
 		&i.DeletedAt,
+		&i.TeamSize,
 	)
 	return i, err
 }
@@ -128,7 +131,7 @@ func (q *Queries) ListOperatorActions(ctx context.Context, arg ListOperatorActio
 }
 
 const listTenantsPage = `-- name: ListTenantsPage :many
-SELECT id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at FROM tenants
+SELECT id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at, team_size FROM tenants
 WHERE ($1::text = '' OR name ILIKE '%' || $1 || '%' OR hosted_subdomain ILIKE '%' || $1 || '%'
        OR id::text = $1)
   AND ($2::text = '' OR status = $2)
@@ -175,6 +178,7 @@ func (q *Queries) ListTenantsPage(ctx context.Context, arg ListTenantsPageParams
 			&i.StatusReason,
 			&i.HostedSubdomain,
 			&i.DeletedAt,
+			&i.TeamSize,
 		); err != nil {
 			return nil, err
 		}
@@ -189,7 +193,7 @@ func (q *Queries) ListTenantsPage(ctx context.Context, arg ListTenantsPageParams
 const markTenantDeleted = `-- name: MarkTenantDeleted :one
 UPDATE tenants SET status = 'deleted', status_reason = $1, deleted_at = now()
 WHERE id = $2 AND status <> 'deleted'
-RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at
+RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at, team_size
 `
 
 type MarkTenantDeletedParams struct {
@@ -218,6 +222,7 @@ func (q *Queries) MarkTenantDeleted(ctx context.Context, arg MarkTenantDeletedPa
 		&i.StatusReason,
 		&i.HostedSubdomain,
 		&i.DeletedAt,
+		&i.TeamSize,
 	)
 	return i, err
 }
@@ -260,7 +265,7 @@ func (q *Queries) RecordOperatorAction(ctx context.Context, arg RecordOperatorAc
 const restoreTenant = `-- name: RestoreTenant :one
 UPDATE tenants SET status = 'active', status_reason = '', deleted_at = NULL
 WHERE id = $1 AND status = 'deleted'
-RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at
+RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at, team_size
 `
 
 func (q *Queries) RestoreTenant(ctx context.Context, id uuid.UUID) (Tenant, error) {
@@ -284,6 +289,7 @@ func (q *Queries) RestoreTenant(ctx context.Context, id uuid.UUID) (Tenant, erro
 		&i.StatusReason,
 		&i.HostedSubdomain,
 		&i.DeletedAt,
+		&i.TeamSize,
 	)
 	return i, err
 }
@@ -294,7 +300,7 @@ UPDATE tenants SET
   trial_ends_at  = CASE WHEN $1 = 'trialing' THEN $2 ELSE trial_ends_at END,
   unpaid_since   = CASE WHEN $1 IN ('past_due', 'canceled') THEN COALESCE(unpaid_since, now()) ELSE NULL END
 WHERE id = $3
-RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at
+RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at, team_size
 `
 
 type SetTenantBillingParams struct {
@@ -326,12 +332,13 @@ func (q *Queries) SetTenantBilling(ctx context.Context, arg SetTenantBillingPara
 		&i.StatusReason,
 		&i.HostedSubdomain,
 		&i.DeletedAt,
+		&i.TeamSize,
 	)
 	return i, err
 }
 
 const setTenantStatus = `-- name: SetTenantStatus :one
-UPDATE tenants SET status = $1, status_reason = $2 WHERE id = $3 RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at
+UPDATE tenants SET status = $1, status_reason = $2 WHERE id = $3 RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at, team_size
 `
 
 type SetTenantStatusParams struct {
@@ -361,6 +368,7 @@ func (q *Queries) SetTenantStatus(ctx context.Context, arg SetTenantStatusParams
 		&i.StatusReason,
 		&i.HostedSubdomain,
 		&i.DeletedAt,
+		&i.TeamSize,
 	)
 	return i, err
 }
@@ -483,7 +491,7 @@ const updateTenantPlan = `-- name: UpdateTenantPlan :one
 UPDATE tenants SET plan = $1, quota_users = $2, quota_storage_bytes = $3,
   daily_send_limit = $4
 WHERE id = $5
-RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at
+RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at, team_size
 `
 
 type UpdateTenantPlanParams struct {
@@ -521,6 +529,7 @@ func (q *Queries) UpdateTenantPlan(ctx context.Context, arg UpdateTenantPlanPara
 		&i.StatusReason,
 		&i.HostedSubdomain,
 		&i.DeletedAt,
+		&i.TeamSize,
 	)
 	return i, err
 }

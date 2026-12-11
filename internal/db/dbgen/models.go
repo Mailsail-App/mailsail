@@ -518,6 +518,18 @@ type PushRegistration struct {
 	UpdatedAt    time.Time
 }
 
+type RecoveryToken struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	UserID    uuid.UUID
+	Kind      string
+	TokenHash []byte
+	Email     string
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+	CreatedAt time.Time
+}
+
 type SenderProvider struct {
 	ID        uuid.UUID
 	TenantID  uuid.UUID
@@ -570,6 +582,7 @@ type Tenant struct {
 	StatusReason        string
 	HostedSubdomain     *string
 	DeletedAt           *time.Time
+	TeamSize            *string
 }
 
 type Thread struct {
@@ -581,19 +594,21 @@ type Thread struct {
 }
 
 type User struct {
-	ID              uuid.UUID
-	TenantID        uuid.UUID
-	Email           string
-	DisplayName     string
-	Role            string
-	PasswordHash    string
-	TotpSecretEnc   []byte
-	TotpEnabledAt   *time.Time
-	TotpLastCounter int64
-	Status          string
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	Preferences     []byte
+	ID                      uuid.UUID
+	TenantID                uuid.UUID
+	Email                   string
+	DisplayName             string
+	Role                    string
+	PasswordHash            string
+	TotpSecretEnc           []byte
+	TotpEnabledAt           *time.Time
+	TotpLastCounter         int64
+	Status                  string
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
+	Preferences             []byte
+	RecoveryEmail           *string
+	RecoveryEmailVerifiedAt *time.Time
 }
 
 type VacationReply struct {

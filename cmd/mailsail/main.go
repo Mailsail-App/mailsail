@@ -54,6 +54,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/queue"
+	"github.com/mailsail-app/mailsail/internal/recovery"
 	"github.com/mailsail-app/mailsail/internal/secretbox"
 	"github.com/mailsail-app/mailsail/internal/storage"
 	"github.com/mailsail-app/mailsail/internal/tenant"
@@ -226,6 +227,8 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	receiver.SetPusher(pusher)
 	ctl := control.New(dbStore, domains, mailboxes, relays, cfg.HostedDomain, logger)
 	ctl.SetStorage(store)
+	recov := recovery.New(dbStore, sender, cfg.PublicURL.String(), logger)
+	ctl.SetRecovery(recov)
 	exports := export.New(dbStore, store, logger)
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){
@@ -281,6 +284,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		logger.InfoContext(ctx, "smtp receiving", "addr", smtpLn.Addr().String(), "hostname", cfg.SMTP.Hostname, "starttls", smtpCfg.TLS != nil)
 	}
 	go purgeSessions(ctx, authSvc, logger)
+	go purgeRecoveryLinks(ctx, recov, logger)
 
 	mail := jmap.New(dbStore, store, sender, cfg.PublicURL, logger)
 	imageKey := sha256.Sum256(append([]byte("mailsail image proxy\x00"), cfg.MasterKey...))
@@ -316,6 +320,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Contacts:       cards,
 		Drive:          files,
 		Exports:        exports,
+		Recovery:       recov,
 	}
 	if cfg.ControlKey != nil {
 		deps.Control = control.NewHandler(ctl, cfg.ControlKey, deps.ClientIP)
@@ -627,6 +632,25 @@ func purgeSessions(ctx context.Context, svc *auth.Service, logger *slog.Logger) 
 			logger.Warn("purge expired sessions", "error", err)
 		} else if n > 0 {
 			logger.Info("purged expired sessions", "count", n)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// purgeRecoveryLinks deletes recovery links a week after they expired, once
+// a day until ctx ends.
+func purgeRecoveryLinks(ctx context.Context, svc *recovery.Service, logger *slog.Logger) {
+	ticker := time.NewTicker(24 * time.Hour)
+	defer ticker.Stop()
+	for {
+		if n, err := svc.Cleanup(ctx); err != nil && ctx.Err() == nil {
+			logger.Warn("purge recovery links", "error", err)
+		} else if n > 0 {
+			logger.Info("purged recovery links", "count", n)
 		}
 		select {
 		case <-ctx.Done():

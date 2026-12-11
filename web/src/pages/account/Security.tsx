@@ -3,7 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, ApiError, errorText, type Credential, type User } from "../../api";
+import { api, ApiError, errorText, type Credential, type RecoveryInfo, type User } from "../../api";
 import { passkeysSupported, registerPasskey } from "../../passkey";
 import { sessionKey } from "../../session";
 import { Alert, Button, Card, Chip, CopyButton, Modal, PageHeader, SelectField, TextField, useDateFormat } from "../../ui";
@@ -29,6 +29,7 @@ export function Security({ user, minLength }: { user: User; minLength: number })
     <main className="mx-auto flex max-w-[760px] flex-col gap-4 px-6 pb-10">
       <PageHeader title={t("security.title")} description={t("security.description", { email: user.email })} />
       <Password minLength={minLength} />
+      <RecoveryEmail />
       <TwoStep user={user} />
       <Passkeys />
       <Devices />
@@ -66,6 +67,75 @@ function Password({ minLength }: { minLength: number }) {
           {t("security.password.submit")}
         </Button>
       </form>
+    </Section>
+  );
+}
+
+function RecoveryEmail() {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const info = useQuery({ queryKey: ["recovery"], queryFn: () => api<RecoveryInfo>("GET", "/account/recovery") });
+  const [editing, setEditing] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const save = useMutation({
+    mutationFn: (address: string) => api<RecoveryInfo>("PUT", "/account/recovery", { email: address, password }),
+    onSuccess: (v) => {
+      client.setQueryData(["recovery"], v);
+      setEditing(false);
+      setPassword("");
+    },
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    save.mutate(email);
+  };
+  const current = info.data;
+  const chip = current?.email ? <Chip tone={current.verified ? "pass" : "mismatch"}>{current.verified ? t("security.recovery.confirmed") : t("security.recovery.unconfirmed")}</Chip> : undefined;
+  return (
+    <Section title={t("security.recovery.title")} description={t("security.recovery.description")} aside={chip}>
+      {info.isError && <Alert>{errorText(t, info.error)}</Alert>}
+      {current && !editing && (
+        <div className="flex flex-col gap-3">
+          {current.email ? <p className="font-mono text-sm">{current.email}</p> : <p className="text-sm text-text2">{t("security.recovery.none")}</p>}
+          {save.isSuccess && save.data.email && !save.data.verified && (
+            <Alert tone={save.data.sent ? "info" : "warning"}>{save.data.sent ? t("security.recovery.sent", { email: save.data.email }) : t("security.recovery.notSent")}</Alert>
+          )}
+          {current.email && !current.verified && !save.isSuccess && <Alert tone="info">{t("security.recovery.pending")}</Alert>}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                save.reset();
+                setEmail(current.email);
+                setEditing(true);
+              }}
+            >
+              {current.email ? t("security.recovery.change") : t("security.recovery.add")}
+            </Button>
+          </div>
+        </div>
+      )}
+      {editing && (
+        <form onSubmit={submit} className="flex max-w-sm flex-col gap-4">
+          <TextField label={t("security.recovery.email")} hint={t("security.recovery.emailHint")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus autoComplete="email" />
+          <TextField label={t("security.password.current")} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+          {save.isError && <Alert>{errorText(t, save.error)}</Alert>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" busy={save.isPending && save.variables !== ""}>
+              {t("security.recovery.save")}
+            </Button>
+            {current?.email && (
+              <Button type="button" variant="secondary" busy={save.isPending && save.variables === ""} onClick={() => password && save.mutate("")}>
+                {t("security.recovery.remove")}
+              </Button>
+            )}
+            <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        </form>
+      )}
     </Section>
   );
 }
