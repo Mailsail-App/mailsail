@@ -201,6 +201,9 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		tenants.SetBilling(cfg.BillingURL, cfg.ControlKey)
 	}
 	domains := domain.New(dbStore, box, net.DefaultResolver, cfg.MailHost, logger)
+	if cfg.MultiTenant {
+		domains.SetHostedDomain(cfg.HostedDomain)
+	}
 	mailboxes := directory.New(dbStore)
 
 	reg := obs.NewRegistry()

@@ -44,6 +44,18 @@ type Service struct {
 	logger   *slog.Logger
 	dkimBits int
 	relays   RelayDomains
+	// hosted is the domain whose subdomains the hosted service hands out
+	// (acme.mailsail.app); those are verified by the service, not checked.
+	hosted string
+}
+
+// SetHostedDomain names the domain whose subdomains the hosted service hands
+// out to workspaces. Its own wildcard records cover them, so they are never
+// checked or marked failing, and the domain list marks them hosted.
+func (s *Service) SetHostedDomain(name string) { s.hosted = strings.ToLower(name) }
+
+func (s *Service) isHosted(name string) bool {
+	return s.hosted != "" && strings.HasSuffix(strings.ToLower(name), "."+s.hosted)
 }
 
 // RelayDomains asks a sending relay about a domain (the relay package).
@@ -110,6 +122,9 @@ type View struct {
 	// when they are not this server: the domain already receives mail
 	// there, and changing the MX moves all new mail here.
 	MailElsewhere []string `json:"mail_elsewhere"`
+	// Hosted is true for the free subdomain the hosted service gave the
+	// workspace: it needs no DNS from the workspace and is not listed.
+	Hosted bool `json:"hosted"`
 }
 
 func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sending) View {
@@ -118,7 +133,8 @@ func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sendin
 		byType[c.RecordType] = c
 	}
 	v := View{
-		ID: d.ID, Name: d.Name, Status: d.Status, VerifiedAt: d.VerifiedAt,
+		Hosted: s.isHosted(d.Name),
+		ID:     d.ID, Name: d.Name, Status: d.Status, VerifiedAt: d.VerifiedAt,
 		LastCheckedAt: d.LastCheckedAt, CreatedAt: d.CreatedAt, SendingRelay: snd.Kind,
 	}
 	if len(d.RelayStatus) > 0 && !snd.OwnDKIM() {
@@ -322,6 +338,16 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 		return err
 	}); err != nil {
 		return View{}, err
+	}
+	if s.isHosted(d.Name) {
+		// The hosted service's wildcard records cover it: keep it active.
+		if err := s.store.Tenant(ctx, tenantID, func(q *dbgen.Queries) error {
+			return q.SetDomainStatus(ctx, dbgen.SetDomainStatusParams{ID: d.ID, Status: Active, Verified: true})
+		}); err != nil {
+			return View{}, err
+		}
+		d.Status = Active
+		return s.view(d, nil, snd), nil
 	}
 
 	// DNS lookups and relay calls happen outside any transaction.
