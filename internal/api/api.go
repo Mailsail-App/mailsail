@@ -164,7 +164,8 @@ func NewRouter(d Deps) http.Handler {
 	if d.JMAP != nil && d.Auth != nil {
 		d.JMAP.Mount(r, jmap.HTTPOptions{
 			Auth: d.Auth, SessionCookie: sessionCookie,
-			ClientIP: func(req *http.Request) string { return clientIP(req, d.TrustedProxies) },
+			ClientIP:      func(req *http.Request) string { return clientIP(req, d.TrustedProxies) },
+			WorkspaceHost: func(host string) bool { return d.Tenants != nil && d.Tenants.IsWorkspaceHost(host) },
 		})
 	}
 	if d.DAV != nil && d.Auth != nil {

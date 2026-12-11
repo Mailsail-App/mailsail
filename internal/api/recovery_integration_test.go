@@ -319,6 +319,18 @@ func TestWorkspaceWebAddress(t *testing.T) {
 		t.Fatalf("after a check: %+v", doms[0])
 	}
 
+	// JMAP answers with URLs at the workspace's address, and accepts calls
+	// from a page served there.
+	var sess struct {
+		APIURL      string `json:"apiUrl"`
+		DownloadURL string `json:"downloadUrl"`
+	}
+	c.get("!/.well-known/jmap").want(200).decode(&sess)
+	if !strings.HasPrefix(sess.APIURL, "https://acme.hosted.test/") || !strings.HasPrefix(sess.DownloadURL, "https://acme.hosted.test/") {
+		t.Fatalf("jmap session: %+v", sess)
+	}
+	c.post("!/jmap/api", map[string]any{"using": []string{"urn:ietf:params:jmap:core"}, "methodCalls": []any{}}).want(200)
+
 	// Another workspace's address, or a look-alike, still cannot post here.
 	other := e.client()
 	other.host, other.origin = "acme.hosted.test", "https://nobody.hosted.test"
