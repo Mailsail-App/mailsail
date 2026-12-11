@@ -1088,6 +1088,11 @@
     "download": "Download"
   },
   "shell": {
+    "collapseMenu": "Collapse menu",
+    "expandMenu": "Expand menu",
+    "accountSecurity": "Account and security",
+    "dnsMissing": "DNS isn't set up for {{name}} yet. Mail to it won't arrive until the records are in place.",
+    "reviewDns": "Review DNS",
     "readOnly": "This workspace is read-only. You can read and export everything, but nothing can be changed until the subscription is paid."
   },
   "workspace": {

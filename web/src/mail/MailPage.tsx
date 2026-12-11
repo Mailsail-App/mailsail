@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 
-import { cx } from "../ui";
+import { TopSearch } from "../layout";
+import { cx, Loading } from "../ui";
 import { useCompose } from "./Compose";
 import { defaultPreferences, rolesOf, useAccounts, useMailboxes, usePreferences, usePush } from "./hooks";
 import { Icon, icons } from "./icons";
@@ -16,7 +17,7 @@ import { folderName, Sidebar } from "./Sidebar";
 export function MailHome() {
   const { t } = useTranslation();
   const { accounts, isPending, isError } = useAccounts();
-  if (isPending) return <p className="p-10 text-center text-sm text-text2">{t("common.loading")}</p>;
+  if (isPending) return <Loading />;
   if (isError) return <p className="p-10 text-center text-sm text-danger">{t("mail.loadFailed")}</p>;
   if (accounts.length === 0)
     return (
@@ -166,9 +167,9 @@ export function MailPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [prefs.keyboard_shortcuts, step, close, compose, account, accountId]);
 
-  if (isPending) return <p className="p-10 text-center text-sm text-text2">{t("common.loading")}</p>;
+  if (isPending) return <Loading />;
   if (!account) return <Navigate to="/mail" replace />;
-  if (!folder) return roles.inbox ? <Navigate to={`/mail/${accountId}/${roles.inbox}`} replace /> : <p className="p-10 text-center text-sm text-text2">{t("common.loading")}</p>;
+  if (!folder) return roles.inbox ? <Navigate to={`/mail/${accountId}/${roles.inbox}`} replace /> : <Loading />;
   if (folder !== "search" && folder !== "starred" && mailboxes.data && !mailbox) return <Navigate to={`/mail/${accountId}`} replace />;
 
   const collapse = prefs.conversation_view && folder !== roles.drafts;
@@ -178,8 +179,7 @@ export function MailPage() {
   return (
     <div className="flex h-full min-h-0">
       <Sidebar accountId={accountId} folder={folder} />
-      <section className={cx("my-3 flex min-w-0 flex-col overflow-hidden rounded-l-2xl border-r border-line bg-white", threadId ? "hidden lg:flex lg:w-[400px] lg:shrink-0" : "flex-1 lg:max-w-[440px]")} aria-label={title}>
-        <div className="flex flex-col gap-3.5 px-4 pb-3 pt-4">
+      <TopSearch>
           <form
             role="search"
             onSubmit={(e) => {
@@ -188,7 +188,7 @@ export function MailPage() {
               if (text) navigate(`/mail/${accountId}/search?q=${encodeURIComponent(text)}`);
               else if (folder === "search") navigate(`/mail/${accountId}`);
             }}
-            className="flex h-10 items-center gap-2 rounded-full bg-[#eef3fb] px-4 text-text2 focus-within:outline-3 focus-within:outline-blue-200"
+            className="flex h-11 items-center gap-3 rounded-full bg-white px-5 text-text2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/5 transition-shadow focus-within:shadow-md focus-within:ring-blue-200 dark:ring-white/10"
           >
             <Icon d={icons.search} />
             <input
@@ -198,9 +198,14 @@ export function MailPage() {
               placeholder={t("mail.searchPlaceholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="min-w-0 flex-1 border-0 bg-transparent text-ink outline-none"
+              className="min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-text2"
             />
+            <kbd className="hidden shrink-0 rounded-md bg-rail px-1.5 py-0.5 font-sans text-[11px] text-text2 sm:block">/</kbd>
           </form>
+      </TopSearch>
+      <div className="mb-3 mr-3 flex min-w-0 flex-1 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <section className={cx("flex min-w-0 flex-col overflow-hidden border-r border-line", threadId ? "hidden lg:flex lg:w-[380px] lg:shrink-0" : "flex-1 lg:max-w-[420px]")} aria-label={title}>
+        <div className="flex flex-col gap-2 border-b border-line px-4 pb-3 pt-4">
           <div className="flex items-baseline gap-2">
             <h1 className="truncate text-xl font-bold tracking-tight">{title}</h1>
             {unread > 0 && <span className="shrink-0 text-[13px] text-text2">{t("mail.unreadCount", { count: unread })}</span>}
@@ -233,7 +238,7 @@ export function MailPage() {
           />
         )}
       </section>
-      <main className={cx("my-3 mr-3 min-w-0 flex-1 flex-col overflow-hidden rounded-r-2xl bg-white", threadId ? "flex rounded-l-2xl lg:rounded-l-none" : "hidden lg:flex")}>
+      <main className={cx("min-w-0 flex-1 flex-col overflow-hidden", threadId ? "flex" : "hidden lg:flex")}>
         {threadId ? (
           <Reader
             key={threadId}
@@ -254,9 +259,13 @@ export function MailPage() {
             handle={reader}
           />
         ) : (
-          <div className="flex flex-1 items-center justify-center p-10 text-sm text-text2">{t("mail.selectMessage")}</div>
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-sm text-text2">
+            <Icon d={icons.inbox} />
+            {t("mail.selectMessage")}
+          </div>
         )}
       </main>
+      </div>
     </div>
   );
 }

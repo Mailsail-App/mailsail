@@ -24,14 +24,14 @@ import { Setup } from "./pages/Setup";
 import { Shell } from "./pages/Shell";
 import { SignIn } from "./pages/SignIn";
 import { useSession } from "./session";
-import { Alert, Button, Loading } from "./ui";
+import { Alert, Button, Splash } from "./ui";
 
 export function App() {
   const { t } = useTranslation();
   const session = useSession();
   const location = useLocation();
 
-  if (session.isPending) return <Loading />;
+  if (session.isPending) return <Splash />;
   if (session.isError) {
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 p-8">

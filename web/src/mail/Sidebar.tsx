@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { NavLink, useNavigate } from "react-router";
 
 import { useConfirm } from "../confirm";
+import { useShell } from "../layout";
 import { Alert, Button, cx, Modal, TextField } from "../ui";
 import { useCompose } from "./Compose";
 import { invalidateAccount, useAccounts, useMailboxes } from "./hooks";
@@ -34,6 +35,39 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
   const mailboxes = useMailboxes(accountId);
   const account = accounts.find((a) => a.id === accountId);
   const [editing, setEditing] = useState<Mailbox | "new" | null>(null);
+  const { navOpen } = useShell();
+
+  const list = mailboxes.data ?? [];
+  const standard = list.filter((m) => m.role);
+
+  if (!navOpen) {
+    // Icons only: compose and the standard folders, with an unread dot.
+    const rail = (active: boolean) =>
+      cx("relative flex size-10 items-center justify-center rounded-xl transition-colors", active ? "bg-sail-soft text-sail-deep" : "text-text2 hover:bg-white/70 hover:text-ink dark:hover:bg-white/10");
+    return (
+      <aside className="flex w-16 shrink-0 flex-col items-center gap-1 overflow-y-auto pb-3" aria-label={t("mail.folders")}>
+        <button
+          type="button"
+          disabled={!account || account.isReadOnly}
+          onClick={() => compose.open({ accountId })}
+          title={t("mail.compose.new")}
+          aria-label={t("mail.compose.new")}
+          className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-sail-soft text-blue-900 shadow-sm transition-colors hover:bg-blue-200 disabled:opacity-50"
+        >
+          <Icon d={icons.compose} />
+        </button>
+        {standard.map((m) => (
+          <NavLink key={m.id} to={`/mail/${accountId}/${m.id}`} title={folderName(t, m)} aria-label={folderName(t, m)} className={() => rail(folder === m.id)}>
+            <Icon d={roleIcon(m.role)} />
+            {m.role !== "sent" && m.role !== "trash" && m.role !== "drafts" && m.unreadEmails > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-sail ring-2 ring-rail" />}
+          </NavLink>
+        ))}
+        <NavLink to={`/mail/${accountId}/starred`} title={t("mail.starred")} aria-label={t("mail.starred")} className={() => rail(folder === "starred")}>
+          <Icon d={icons.star} />
+        </NavLink>
+      </aside>
+    );
+  }
 
   const item = (active: boolean) =>
     cx(
@@ -41,12 +75,10 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
       active ? "bg-sail-soft font-semibold text-sail-deep" : "text-ink hover:bg-white/70",
     );
 
-  const list = mailboxes.data ?? [];
-  const standard = list.filter((m) => m.role);
   const custom = tree(list.filter((m) => !m.role));
 
   return (
-    <aside className="flex w-[232px] shrink-0 flex-col gap-4 overflow-y-auto px-3 py-4" aria-label={t("mail.folders")}>
+    <aside className="flex w-[232px] shrink-0 flex-col gap-4 overflow-y-auto px-3 pb-4" aria-label={t("mail.folders")}>
       <button
         type="button"
         disabled={!account || account.isReadOnly}
