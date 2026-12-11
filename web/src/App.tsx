@@ -14,6 +14,7 @@ import { AdminLayout } from "./pages/admin/AdminLayout";
 import { AuditLog } from "./pages/admin/AuditLog";
 import { DomainDetail } from "./pages/admin/DomainDetail";
 import { Domains } from "./pages/admin/Domains";
+import { MailboxDetail } from "./pages/admin/MailboxDetail";
 import { Mailboxes } from "./pages/admin/Mailboxes";
 import { Members } from "./pages/admin/Members";
 import { Relays } from "./pages/admin/Relays";
@@ -91,6 +92,7 @@ export function App() {
             <Route path="domains" element={<Domains />} />
             <Route path="domains/:id" element={<DomainDetail />} />
             <Route path="mailboxes" element={<Mailboxes />} />
+            <Route path="mailboxes/:id" element={<MailboxDetail />} />
             <Route path="relays" element={hosted ? <Navigate to="/admin/domains" replace /> : <Relays />} />
             <Route path="receiving" element={<Navigate to={hosted ? "/admin/domains" : "/admin/relays"} replace />} />
             <Route path="sending" element={<Sending />} />
