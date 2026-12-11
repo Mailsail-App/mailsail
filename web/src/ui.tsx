@@ -1,11 +1,21 @@
-import { useEffect, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
+
+import { Alert as ShadAlert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button as ShadButton } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 import { languages, setLanguage, type Language } from "./i18n";
 
-export function cx(...parts: (string | false | null | undefined)[]) {
-  return parts.filter(Boolean).join(" ");
-}
+// The app's shared components, built on shadcn/ui (components/ui, Base UI underneath) in Mailsail's own look: the
+// tokens in index.css feed both. Pages use these; reach for components/ui directly for menus, popovers and tabs.
+
+/** Joins class names; later Tailwind classes win over earlier ones. */
+export const cx = cn;
 
 export function Logo({ className = "size-9" }: { className?: string }) {
   return (
@@ -20,12 +30,15 @@ export function Logo({ className = "size-9" }: { className?: string }) {
 
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 
-const variants: Record<Variant, string> = {
-  primary: "bg-sail text-white hover:bg-sail-deep",
-  secondary: "border border-slate-300 bg-white text-ink hover:bg-sail-tint",
-  danger: "border border-red-200 bg-white text-danger hover:bg-red-50",
-  ghost: "text-sail-deep hover:bg-sail-tint",
+// Mailsail's button looks, over shadcn's variants of the same role.
+const variants: Record<Variant, { base: "default" | "outline" | "destructive" | "ghost"; className: string }> = {
+  primary: { base: "default", className: "bg-sail text-white hover:bg-sail-deep" },
+  secondary: { base: "outline", className: "border-slate-300 bg-white text-ink hover:bg-sail-tint hover:text-ink" },
+  danger: { base: "destructive", className: "border-red-200 bg-white text-danger hover:bg-red-50" },
+  ghost: { base: "ghost", className: "text-sail-deep hover:bg-sail-tint hover:text-sail-deep" },
 };
+
+const buttonSizes = { sm: "h-9 px-3 text-[13px]", md: "h-11 px-4 text-sm", lg: "h-12 px-5 text-[15px]" };
 
 export function Button({
   variant = "primary",
@@ -33,38 +46,35 @@ export function Button({
   busy,
   className,
   children,
+  type = "button",
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md" | "lg"; busy?: boolean }) {
+  const v = variants[variant];
   return (
-    <button
-      type="button"
+    <ShadButton
+      type={type}
       {...rest}
+      variant={v.base}
       disabled={rest.disabled || busy}
-      className={cx(
-        "inline-flex shrink-0 items-center justify-center gap-2 rounded-button font-semibold transition-colors",
-        "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-300 disabled:cursor-not-allowed disabled:opacity-60",
-        size === "sm" ? "h-9 px-3 text-[13px]" : size === "lg" ? "h-12 px-5 text-[15px]" : "h-11 px-4 text-sm",
-        variants[variant],
-        className,
-      )}
+      className={cn("gap-2 rounded-button font-semibold disabled:cursor-not-allowed disabled:opacity-60", buttonSizes[size], v.className, className)}
     >
       {busy && <span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" />}
       {children}
-    </button>
+    </ShadButton>
   );
 }
 
 const fieldClass =
-  "h-[46px] w-full rounded-field border border-slate-300 bg-white px-3 text-[15px] text-ink placeholder:text-slate-400 " +
-  "focus:border-sail focus:outline-3 focus:outline-blue-200 disabled:bg-slate-50 disabled:text-text2";
+  "h-[46px] rounded-field border-slate-300 bg-white px-3 text-[15px] text-ink placeholder:text-slate-400 md:text-[15px] " +
+  "disabled:bg-slate-50 disabled:text-text2 disabled:opacity-100 dark:bg-white";
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-semibold text-ink">
+      <Label htmlFor={id} className="text-[13px] font-semibold text-ink">
         {label}
-      </label>
+      </Label>
       {children(id)}
       {hint && <p className="text-[13px] text-text2">{hint}</p>}
     </div>
@@ -72,14 +82,20 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 }
 
 export function TextField({ label, hint, className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode }) {
-  return <Field label={label} hint={hint}>{(id) => <input id={id} {...rest} className={cx(fieldClass, className)} />}</Field>;
+  return <Field label={label} hint={hint}>{(id) => <Input id={id} {...rest} className={cn(fieldClass, className)} />}</Field>;
 }
+
+// Selects stay native (shadcn's native-select look): the platform picker works best on phones, and callers keep
+// their <option> children and change events.
+const nativeSelect =
+  "w-full min-w-0 rounded-field border border-slate-300 bg-white " +
+  "text-ink outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60";
 
 export function SelectField({ label, hint, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; hint?: ReactNode }) {
   return (
     <Field label={label} hint={hint}>
       {(id) => (
-        <select id={id} {...rest} className={fieldClass}>
+        <select id={id} {...rest} className={cn(nativeSelect, "h-[46px] px-3 text-[15px]")}>
           {children}
         </select>
       )}
@@ -88,26 +104,31 @@ export function SelectField({ label, hint, children, ...rest }: SelectHTMLAttrib
 }
 
 export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={cx("h-9 rounded-field border border-slate-300 bg-white px-2 text-[13px] focus:border-sail focus:outline-3 focus:outline-blue-200", props.className)} />;
+  return <select {...props} className={cn(nativeSelect, "h-9 w-auto px-2 text-[13px]", props.className)} />;
 }
+
+const alertTones = {
+  danger: "border-red-200 bg-red-50 text-red-900",
+  warning: "border-amber-200 bg-amber-50 text-amber-900",
+  info: "border-blue-200 bg-sail-tint text-blue-900",
+  success: "border-green-200 bg-green-50 text-green-900",
+};
 
 export function Alert({ tone = "danger", children }: { tone?: "danger" | "warning" | "info" | "success"; children: ReactNode }) {
   if (!children) return null;
-  const tones = {
-    danger: "border-red-200 bg-red-50 text-red-900",
-    warning: "border-amber-200 bg-amber-50 text-amber-900",
-    info: "border-blue-200 bg-sail-tint text-blue-900",
-    success: "border-green-200 bg-green-50 text-green-900",
-  };
   return (
-    <div role={tone === "danger" ? "alert" : "status"} className={cx("rounded-field border px-3.5 py-3 text-sm", tones[tone])}>
+    <ShadAlert role={tone === "danger" ? "alert" : "status"} className={cn("block rounded-field px-3.5 py-3 text-sm", alertTones[tone])}>
       {children}
-    </div>
+    </ShadAlert>
   );
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cx("rounded-card border border-line bg-white", className)}>{children}</section>;
+  return (
+    <section data-slot="card" className={cn("rounded-card border border-border bg-card text-card-foreground", className)}>
+      {children}
+    </section>
+  );
 }
 
 export type ChipTone = "pass" | "mismatch" | "missing" | "neutral" | "info";
@@ -123,29 +144,21 @@ const chipTones: Record<ChipTone, [string, string]> = {
 export function Chip({ tone, children }: { tone: ChipTone; children: ReactNode }) {
   const [box, dot] = chipTones[tone];
   return (
-    <span className={cx("inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold", box)}>
-      <span className={cx("size-1.5 rounded-full", dot)} aria-hidden="true" />
+    <Badge className={cn("h-6 gap-1.5 rounded-full px-2.5 text-xs font-semibold", box)}>
+      <span className={cn("size-1.5 rounded-full", dot)} aria-hidden="true" />
       {children}
-    </span>
+    </Badge>
   );
 }
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const titleId = useId();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="max-h-full w-full max-w-md overflow-y-auto rounded-card bg-white p-6 shadow-xl">
-        <h2 id={titleId} className="mb-5 text-lg font-bold">
-          {title}
-        </h2>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent showCloseButton={false} className="block max-h-[calc(100%-2rem)] overflow-y-auto rounded-card bg-card p-6 text-base shadow-xl sm:max-w-md">
+        <DialogTitle className="mb-5 text-lg font-bold">{title}</DialogTitle>
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -198,7 +211,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
       <select
         value={i18n.resolvedLanguage}
         onChange={(e) => setLanguage(e.target.value as Language)}
-        className="h-8 rounded-field border border-slate-300 bg-white px-2 text-[13px] text-ink focus:border-sail focus:outline-3 focus:outline-blue-200"
+        className={cn(nativeSelect, "h-8 w-auto px-2 text-[13px]")}
       >
         {languages.map((lang) => (
           <option key={lang} value={lang}>
