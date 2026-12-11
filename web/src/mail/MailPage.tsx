@@ -1,18 +1,32 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Inbox, ListFilter, RefreshCw, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TopSearch } from "../layout";
-import { cx, Loading } from "../ui";
+import { cx, IconButton, Loading, ResizeHandle } from "../ui";
 import { useCompose } from "./Compose";
-import { defaultPreferences, rolesOf, useAccounts, useMailboxes, usePreferences, usePush } from "./hooks";
-import { Icon, icons } from "./icons";
+import { defaultPreferences, invalidateAccount, rolesOf, useAccounts, useMailboxes, usePreferences, usePush } from "./hooks";
 import type { Email } from "./jmap";
 import { MessageList } from "./MessageList";
-import { Reader, type ReaderAction, type ReaderHandle } from "./Reader";
 import { folderSlug, mailPath } from "./paths";
+import { Reader, type ReaderAction, type ReaderHandle } from "./Reader";
 import { parseSearch } from "./search";
 import { folderName, Sidebar } from "./Sidebar";
+
+const listWidthKey = "mailsail.mail.listWidth";
+
+function readListWidth(): number {
+  try {
+    const n = Number(localStorage.getItem(listWidthKey));
+    if (Number.isFinite(n) && n >= 280 && n <= 620) return n;
+  } catch {
+    // ignore storage errors
+  }
+  return 368;
+}
 
 /** /mail and /mail/<folder>: the first account, which needs no id in the path. */
 export function MailHome() {
@@ -32,6 +46,7 @@ export function MailHome() {
 
 export function MailPage() {
   const { t } = useTranslation();
+  const client = useQueryClient();
   const navigate = useNavigate();
   const compose = useCompose();
   const { accountId: accountParam, folder: folderParam = "", threadId } = useParams();
@@ -47,6 +62,10 @@ export function MailPage() {
   const folder = roles[folderParam] ?? folderParam;
   const [query, setQuery] = useState(q);
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [totalCount, setTotalCount] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [listWidth, setListWidth] = useState(readListWidth);
+  const dragStartWidth = useRef(listWidth);
   const ids = useRef<string[]>([]);
   const reader = useRef<ReaderHandle | null>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -103,20 +122,18 @@ export function MailPage() {
   }, []);
 
   // j/k move through the rows the list has loaded.
-  const step = useCallback(
-    (by: number) => {
-      const list = ids.current;
-      if (!list.length) return;
-      const cur = threadIndex.current;
-      const next = Math.min(list.length - 1, Math.max(0, cur < 0 ? 0 : cur + by));
-      const id = list[next];
-      if (id) {
-        threadIndex.current = next;
-        openById.current(id);
-      }
-    },
-    [],
-  );
+  const step = useCallback((by: number) => {
+    const list = ids.current;
+    if (!list.length) return;
+    const cur = threadIndex.current;
+    const next = Math.min(list.length - 1, Math.max(0, cur < 0 ? 0 : cur + by));
+    const id = list[next];
+    if (id) {
+      threadIndex.current = next;
+      openById.current(id);
+    }
+  }, []);
+
   // Keyboard shortcuts.
   useEffect(() => {
     if (!prefs.keyboard_shortcuts) return;
@@ -186,95 +203,172 @@ export function MailPage() {
   const showTo = folder === roles.sent || folder === roles.drafts;
   const unread = mailbox && mailbox.role !== "sent" && mailbox.role !== "drafts" ? mailbox.unreadEmails : 0;
 
+  const refresh = () => {
+    setRefreshing(true);
+    invalidateAccount(client, accountId);
+    setTimeout(() => setRefreshing(false), 500);
+  };
+
   return (
     <div className="flex h-full min-h-0">
       <Sidebar accountId={accountId} folder={folder} />
       <TopSearch>
-          <form
-            role="search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const text = query.trim();
-              if (text) navigate(`${mailPath(accountId, defaultId, "search")}?q=${encodeURIComponent(text)}`);
-              else if (folder === "search") navigate(mailPath(accountId, defaultId));
-            }}
-            className="flex h-11 items-center gap-3 rounded-full bg-white px-5 text-text2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/5 transition-shadow focus-within:shadow-md focus-within:ring-blue-200 dark:ring-white/10"
-          >
-            <Icon d={icons.search} />
-            <input
-              ref={search}
-              type="search"
-              aria-label={t("mail.search")}
-              placeholder={t("mail.searchPlaceholder")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-text2"
-            />
-            <kbd className="hidden shrink-0 rounded-md bg-rail px-1.5 py-0.5 font-sans text-[11px] text-text2 sm:block">/</kbd>
-          </form>
-      </TopSearch>
-      <div className="mb-3 mr-3 flex min-w-0 flex-1 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <section className={cx("flex min-w-0 flex-col overflow-hidden border-r border-line", threadId ? "hidden lg:flex lg:w-[380px] lg:shrink-0" : "flex-1 lg:max-w-[420px]")} aria-label={title}>
-        <div className="flex flex-col gap-2 border-b border-line px-4 pb-3 pt-4">
-          <div className="flex items-baseline gap-2">
-            <h1 className="truncate text-xl font-bold tracking-tight">{title}</h1>
-            {unread > 0 && <span className="shrink-0 text-[13px] text-text2">{t("mail.unreadCount", { count: unread })}</span>}
-            <button type="button" aria-pressed={unreadOnly} className={cx("ml-auto shrink-0 text-[13px] font-medium", unreadOnly ? "text-sail-deep underline" : "text-sail")} onClick={() => setUnreadOnly((v) => !v)}>
-              {t("mail.unreadOnly")}
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const text = query.trim();
+            if (text) navigate(`${mailPath(accountId, defaultId, "search")}?q=${encodeURIComponent(text)}`);
+            else if (folder === "search") navigate(mailPath(accountId, defaultId));
+          }}
+          className="flex h-11 items-center gap-2.5 rounded-full bg-accent-surface px-4 text-text2 transition-all focus-within:bg-surface focus-within:shadow-sm focus-within:ring-2 focus-within:ring-sail/25"
+        >
+          <Search className="size-[18px] shrink-0 text-text2" aria-hidden="true" />
+          <input
+            ref={search}
+            type="search"
+            aria-label={t("mail.search")}
+            placeholder={t("mail.searchPlaceholder")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="min-w-0 flex-1 border-0 bg-transparent text-sm text-ink outline-none placeholder:text-text2/80"
+          />
+          {query ? (
+            <button
+              type="button"
+              aria-label={t("mail.clearSearch")}
+              onClick={() => {
+                setQuery("");
+                if (folder === "search") navigate(mailPath(accountId, defaultId));
+              }}
+              className="flex size-6 items-center justify-center rounded-full text-text2 hover:bg-surface-muted hover:text-ink"
+            >
+              <X className="size-3.5" aria-hidden="true" />
             </button>
-          </div>
-          {folder === "search" && (
-            <button type="button" className="self-start text-[13px] text-sail" onClick={() => setParams({})}>
-              {t("mail.clearSearch")}
-            </button>
+          ) : (
+            <kbd className="hidden shrink-0 rounded-md border border-line/80 bg-surface/80 px-1.5 py-0.5 font-mono text-[11px] text-text2 sm:block">/</kbd>
           )}
-        </div>
-        {filter !== null && (
-          <MessageList
-            key={`${accountId}-${folder}-${q}-${unreadOnly}`}
-            accountId={accountId}
-            filter={filter}
-            collapse={collapse}
-            showTo={showTo}
-            selected={threadId ?? null}
-            timeZone={prefs.time_zone}
-            empty={folder === "search" ? t("mail.noResults") : t("mail.empty")}
-            onOpen={(e) => {
-              threadIndex.current = ids.current.indexOf(e.id);
-              open(e);
-            }}
-            onIds={onIds}
-            onEmails={onEmails}
-          />
-        )}
-      </section>
-      <main className={cx("min-w-0 flex-1 flex-col overflow-hidden", threadId ? "flex" : "hidden lg:flex")}>
-        {threadId ? (
-          <Reader
-            key={threadId}
-            accountId={accountId}
-            threadId={threadId}
-            mailboxId={mailbox?.id ?? null}
-            timeZone={prefs.time_zone}
-            onClose={close}
-            onGone={() => {
-              // Move on to the next message, as mail clients do.
-              const list = ids.current;
-              const i = threadIndex.current;
-              const next = list[i + 1] ?? list[i - 1];
-              const e = next ? emailsById.current.get(next) : undefined;
-              if (e && e.threadId !== threadId) open(e);
-              else close();
-            }}
-            handle={reader}
-          />
-        ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-sm text-text2">
-            <Icon d={icons.inbox} />
-            {t("mail.selectMessage")}
+        </form>
+      </TopSearch>
+      <div className="mx-2 mb-2 flex min-w-0 flex-1 overflow-hidden rounded-2xl bg-surface shadow-[0_1px_3px_rgba(15,23,42,0.05)] ring-1 ring-line/70 sm:mb-3 sm:ml-0 sm:mr-3 sm:rounded-3xl">
+        <section
+          className={cx(
+            "relative flex min-w-0 flex-col overflow-hidden border-r border-line-subtle lg:w-(--list-w) lg:flex-none lg:shrink-0",
+            threadId ? "hidden lg:flex" : "flex-1",
+          )}
+          style={{ "--list-w": `${listWidth}px` } as React.CSSProperties}
+          aria-label={title}
+        >
+          <div className="flex h-full min-h-0 flex-col">
+            <div className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line-subtle px-3.5">
+              <h1 className="min-w-0 truncate pl-1 text-[15px] font-semibold tracking-tight text-ink">{title}</h1>
+              {unread > 0 && (
+                <span className="shrink-0 rounded-full bg-sail-tint px-2 py-0.5 text-[11px] font-semibold text-sail-deep">
+                  {t("mail.unreadCount", { count: unread })}
+                </span>
+              )}
+              <div className="ml-auto flex shrink-0 items-center gap-1">
+                {totalCount !== null && totalCount > 0 && (
+                  <span className="hidden pr-1 text-xs tabular-nums text-text2 sm:inline">{t("mail.totalCount", { count: totalCount })}</span>
+                )}
+                <Tooltip>
+                  <TooltipTrigger render={<IconButton aria-label={t("mail.refresh")} onClick={refresh} />}>
+                    <RefreshCw className={cx("size-4", refreshing && "animate-spin")} aria-hidden="true" />
+                  </TooltipTrigger>
+                  <TooltipContent>{t("mail.refresh")}</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <IconButton
+                        aria-label={t("mail.unreadOnly")}
+                        aria-pressed={unreadOnly}
+                        onClick={() => setUnreadOnly((v) => !v)}
+                        className={cx(unreadOnly && "text-sail-deep before:scale-100 before:bg-sail-soft before:opacity-100")}
+                      />
+                    }
+                  >
+                    <ListFilter className="size-4" aria-hidden="true" />
+                  </TooltipTrigger>
+                  <TooltipContent>{t("mail.unreadOnly")}</TooltipContent>
+                </Tooltip>
+              </div>
+            </div>
+            {folder === "search" && (
+              <div className="flex items-center justify-between border-b border-line-subtle bg-surface-subtle px-4 py-1.5 text-xs">
+                <span className="truncate text-text2">{q}</span>
+                <button type="button" className="shrink-0 font-medium text-sail hover:underline" onClick={() => setParams({})}>
+                  {t("mail.clearSearch")}
+                </button>
+              </div>
+            )}
+            {filter !== null && (
+              <MessageList
+                key={`${accountId}-${folder}-${q}-${unreadOnly}`}
+                accountId={accountId}
+                filter={filter}
+                collapse={collapse}
+                showTo={showTo}
+                selected={threadId ?? null}
+                timeZone={prefs.time_zone}
+                empty={folder === "search" ? t("mail.noResults") : t("mail.empty")}
+                onOpen={(e) => {
+                  threadIndex.current = ids.current.indexOf(e.id);
+                  open(e);
+                }}
+                onIds={onIds}
+                onEmails={onEmails}
+                onTotal={setTotalCount}
+              />
+            )}
           </div>
-        )}
-      </main>
+          <ResizeHandle
+            label={t("mail.resizeList")}
+            onResizeStart={() => {
+              dragStartWidth.current = listWidth;
+            }}
+            onResize={(delta) => {
+              const next = Math.max(280, Math.min(620, dragStartWidth.current + delta));
+              setListWidth(next);
+            }}
+            onResizeEnd={() => {
+              try {
+                localStorage.setItem(listWidthKey, String(listWidth));
+              } catch {
+                // ignore storage errors
+              }
+            }}
+          />
+        </section>
+        <main className={cx("min-w-0 flex-1 flex-col overflow-hidden bg-surface", threadId ? "flex" : "hidden lg:flex")}>
+          {threadId ? (
+            <Reader
+              key={threadId}
+              accountId={accountId}
+              threadId={threadId}
+              mailboxId={mailbox?.id ?? null}
+              timeZone={prefs.time_zone}
+              onClose={close}
+              onGone={() => {
+                // Move on to the next message, as mail clients do.
+                const list = ids.current;
+                const i = threadIndex.current;
+                const next = list[i + 1] ?? list[i - 1];
+                const e = next ? emailsById.current.get(next) : undefined;
+                if (e && e.threadId !== threadId) open(e);
+                else close();
+              }}
+              handle={reader}
+            />
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-sm text-text2">
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-surface-muted text-text2/70">
+                <Inbox className="size-6" aria-hidden="true" />
+              </span>
+              {t("mail.selectMessage")}
+            </div>
+          )}
+        </main>
       </div>
     </div>
   );

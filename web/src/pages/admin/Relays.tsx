@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Server } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -35,7 +36,16 @@ export function Relays() {
 
   return (
     <>
-      <PageHeader title={t("relays.title")} description={t("relays.description")} action={<Button onClick={() => setAdding(true)}>{t("relays.add")}</Button>} />
+      <PageHeader
+        title={t("relays.title")}
+        description={t("relays.description")}
+        action={
+          <Button onClick={() => setAdding(true)}>
+            <Plus className="size-4" aria-hidden="true" />
+            {t("relays.add")}
+          </Button>
+        }
+      />
 
       {relays.data && !sending && (
         <div className="mb-6">
@@ -48,7 +58,7 @@ export function Relays() {
         </div>
       )}
 
-      <Card className="mb-6">
+      <Card className="mb-6 overflow-hidden rounded-3xl">
         {relays.isPending ? (
           <Loading />
         ) : relays.isError ? (
@@ -56,34 +66,37 @@ export function Relays() {
         ) : relays.data.length === 0 ? (
           <Empty>{t("relays.empty")}</Empty>
         ) : (
-          <ul>
+          <ul className="divide-y divide-line-subtle">
             {relays.data.map((r) => (
-              <li key={r.id} className="flex flex-col gap-3 border-b border-line px-5 py-4 last:border-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{r.name}</span>
+              <li key={r.id} className="flex flex-col gap-3 px-6 py-5">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-text2">
+                    <Server className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{r.name}</span>
                   {r.outbound && !r.is_default && (
-                    <Button variant="secondary" busy={makeDefault.isPending && makeDefault.variables.id === r.id} onClick={() => makeDefault.mutate(r)}>
+                    <Button variant="secondary" size="sm" busy={makeDefault.isPending && makeDefault.variables.id === r.id} onClick={() => makeDefault.mutate(r)}>
                       {t("relays.useForSending")}
                     </Button>
                   )}
-                  <Button variant="secondary" onClick={() => setDeleting(r)}>
+                  <Button variant="secondary" size="sm" onClick={() => setDeleting(r)}>
                     {t("common.delete")}
                   </Button>
                 </div>
-                <div className="-mt-1 flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Chip tone="neutral">{t(`relays.kinds.${r.kind}`)}</Chip>
                   {r.inbound && <Chip tone="pass">{t("relays.receives")}</Chip>}
                   {r.outbound && <Chip tone={r.is_default ? "pass" : "neutral"}>{r.is_default ? t("relays.defaultSender") : t("relays.sends")}</Chip>}
-                  <span className="text-[13px] text-text2">{t("relays.addedAt", { when: date(r.created_at) })}</span>
+                  <span className="text-xs text-text2">{t("relays.addedAt", { when: date(r.created_at) })}</span>
                 </div>
                 {r.webhook_url && (
-                  <div className="flex flex-col gap-1">
-                    <span className="text-[13px] font-medium text-text2">{t("relays.webhookUrl")}</span>
+                  <div className="flex flex-col gap-1.5 rounded-xl bg-surface-subtle p-3.5">
+                    <span className="text-xs font-medium text-text2">{t("relays.webhookUrl")}</span>
                     <div className="flex items-center gap-2">
-                      <code className="min-w-0 flex-1 truncate rounded-field bg-sail-tint px-3 py-2 font-mono text-[13px]">{r.webhook_url}</code>
+                      <code className="min-w-0 flex-1 truncate rounded-lg bg-surface px-3 py-1.5 font-mono text-xs ring-1 ring-line/70">{r.webhook_url}</code>
                       <CopyButton value={r.webhook_url} label={t("relays.copyWebhook")} />
                     </div>
-                    <span className="text-[13px] text-text2">{t(`relays.webhookHint.${r.kind}`)}</span>
+                    <span className="text-xs text-text2">{t(`relays.webhookHint.${r.kind}`)}</span>
                   </div>
                 )}
                 <Settings relay={r} />
@@ -93,10 +106,10 @@ export function Relays() {
         )}
       </Card>
 
-      <Card>
-        <div className="flex flex-col gap-2 px-5 py-4">
-          <h2 className="text-[15px] font-semibold">{t("relays.smtpTitle")}</h2>
-          <p className="text-[14px] text-text2">{t("relays.smtpBody")}</p>
+      <Card className="rounded-3xl">
+        <div className="flex flex-col gap-1.5 px-6 py-5">
+          <h2 className="text-base font-semibold text-ink">{t("relays.smtpTitle")}</h2>
+          <p className="text-sm text-text2">{t("relays.smtpBody")}</p>
         </div>
       </Card>
 

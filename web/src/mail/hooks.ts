@@ -64,6 +64,16 @@ export function useIdentities(accountId: string | undefined) {
   });
 }
 
+export function useAllIdentities(accountIds: string[]) {
+  const results = useQueries({
+    queries: accountIds.map((accountId) => ({
+      queryKey: [jmapKey, accountId, "identities"],
+      queryFn: async () => (await call<{ list: Identity[] }>("Identity/get", { accountId })).list,
+    })),
+  });
+  return accountIds.flatMap((accountId, i) => (results[i]?.data ?? []).map((identity) => ({ accountId, identity })));
+}
+
 export const listProperties = ["threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "subject", "preview", "hasAttachment"];
 export const PAGE = 50;
 

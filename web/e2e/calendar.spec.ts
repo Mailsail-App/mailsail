@@ -18,7 +18,8 @@ test("a weekly event with a guest: invitation, answer and a single-occurrence ed
   await dialog.getByLabel("Title").fill("Planning sync");
   await dialog.getByLabel("Starts").fill(`${today}T10:00`);
   await dialog.getByLabel("Ends").fill(`${today}T10:45`);
-  await dialog.getByLabel("Repeat").selectOption({ label: "Every week" });
+  await dialog.getByLabel("Repeat").click();
+  await harriet.getByRole("option", { name: "Every week" }).click();
   await dialog.getByLabel("Guests").fill("ana@northquay.co");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();

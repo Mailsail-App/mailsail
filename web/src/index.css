@@ -6,7 +6,7 @@
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
 
-/* Mailsail design tokens (see the Foundations page of the design system). */
+/* Mailsail design tokens — airy Workspace-inspired canvas + crisp white surfaces. */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -15,48 +15,47 @@
   --color-sail-deep: #1d4ed8;
   --color-sail-soft: #dbeafe;
   --color-sail-tint: #eff6ff;
-  --color-ink: #0f172a;
-  --color-text2: #475569;
-  --color-line: #e2e8f0;
-  --color-ground: #f3f6fc;
-  --color-rail: #e9eff9;
+  --color-ink: #202124;
+  --color-text2: #5f6368;
+  --color-line: #e5e7eb;
+  --color-line-subtle: #f1f3f5;
+  --color-ground: #f6f8fc;
+  --color-rail: #f6f8fc;
+  --color-canvas-hover: #edf2fa;
+  --color-accent-surface: #eaf1fb;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f8f9fa;
+  --color-surface-muted: #f1f3f4;
   --color-success: #15803d;
   --color-warning: #b45309;
-  --color-danger: #b91c1c;
+  --color-danger: #dc2626;
 
   --radius-field: 8px;
   --radius-button: 10px;
-  --radius-card: 14px;
+  --radius-card: 20px;
 }
 
 /* shadcn/ui variables (components/ui), drawn from the Mailsail tokens above so both look the same. */
 :root {
   --background: var(--color-ground);
   --foreground: var(--color-ink);
-  --card: #ffffff;
+  --card: var(--color-surface);
   --card-foreground: var(--color-ink);
-  --popover: #ffffff;
+  --popover: var(--color-surface);
   --popover-foreground: var(--color-ink);
   --primary: var(--color-sail);
   --primary-foreground: #ffffff;
   --secondary: var(--color-sail-tint);
   --secondary-foreground: var(--color-sail-deep);
-  --muted: var(--color-rail);
+  --muted: var(--color-surface-muted);
   --muted-foreground: var(--color-text2);
-  --accent: var(--color-sail-tint);
+  --accent: var(--color-surface-muted);
   --accent-foreground: var(--color-ink);
   --destructive: var(--color-danger);
   --border: var(--color-line);
-  --input: #cbd5e1;
+  --input: #d1d5db;
   --ring: var(--color-sail);
   --radius: 0.625rem;
-}
-
-.dark {
-  --card: #1f1f22;
-  --popover: #242428;
-  --input: #3f3f46;
-  --destructive: #f87171;
 }
 
 @theme inline {
@@ -97,27 +96,87 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Dark theme: the tokens swap, and the few literal colours follow. Mail
-   bodies stay light inside their frame, as senders designed them. */
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+/* Soft top/bottom fade on scrollable sidebar lists (Mailflare pattern). */
+.sidebar-scroll-fade {
+  scrollbar-gutter: stable;
+  mask-image: linear-gradient(to bottom, transparent, black 12px, black calc(100% - 12px), transparent);
+}
+
+/* Dark theme: Gmail-inspired charcoal neutrals & lifted accents.
+   Mail bodies stay light inside their iframe, as senders designed them. */
 .dark {
   color-scheme: dark;
-  --color-ink: #ececee;
-  --color-text2: #a1a1aa;
-  --color-line: #2e2e33;
-  --color-ground: #141416;
-  --color-rail: #161618;
-  --color-sail-tint: #1c2333;
-  --color-sail-soft: #233250;
-  --color-sail-deep: #93c5fd;
+  --color-ink: #e8eaed;
+  --color-text2: #9aa0a6;
+  --color-line: #3c4043;
+  --color-line-subtle: #303134;
+  --color-ground: #202124;
+  --color-rail: #202124;
+  --color-canvas-hover: #35363a;
+  --color-accent-surface: #303134;
+  --color-surface: #292a2d;
+  --color-surface-subtle: #303134;
+  --color-surface-muted: #35363a;
+  --color-sail-tint: #26354d;
+  --color-sail-soft: #31476b;
+  --color-sail-deep: #8ab4f8;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+
+  --card: #292a2d;
+  --popover: #2e3034;
+  --input: #5f6368;
+  --destructive: #f87171;
 }
-.dark .bg-white { background-color: #1f1f22; }
-.dark .border-slate-300 { border-color: #3f3f46; }
+
+.dark .bg-white { background-color: #292a2d; }
+.dark .bg-slate-50,
+.dark .bg-neutral-50 { background-color: #303134; }
+.dark .bg-slate-100,
+.dark .bg-neutral-100 { background-color: #35363a; }
+.dark .border-slate-300,
+.dark .border-neutral-300 { border-color: #5f6368; }
+.dark .border-slate-200,
+.dark .border-neutral-200 { border-color: #3c4043; }
 .dark .border-slate-100,
-.dark .border-t-slate-100 { border-color: #27272a; }
+.dark .border-neutral-100,
+.dark .border-t-slate-100 { border-color: #303134; }
 .dark .text-blue-900,
+.dark .text-blue-950 { color: #d2e3fc; }
 .dark .text-slate-700,
-.dark .text-slate-800 { color: #d4d4d8; }
+.dark .text-slate-800,
+.dark .text-neutral-700,
+.dark .text-neutral-800 { color: #dadce0; }
+.dark .text-neutral-900 { color: #f1f3f4; }
+.dark .bg-blue-100 { background-color: #31476b; }
+.dark .hover\:bg-blue-200:hover { background-color: #3b5580; }
+.dark .bg-blue-50 { background-color: #26354d; }
+.dark .border-blue-200 { border-color: rgba(96, 165, 250, 0.25); }
+.dark .bg-green-50 { background-color: #1c3326; }
+.dark .bg-green-100 { background-color: #224432; }
+.dark .text-green-900,
+.dark .text-green-800,
+.dark .text-green-700 { color: #86efac; }
+.dark .border-green-200 { border-color: #26533b; }
+.dark .bg-amber-50 { background-color: #362918; }
+.dark .bg-amber-100 { background-color: #4a371d; }
+.dark .text-amber-900,
+.dark .text-amber-800 { color: #fcd34d; }
+.dark .border-amber-200,
+.dark .border-amber-300 { border-color: #5c431f; }
+.dark .bg-red-50 { background-color: #3b1d20; }
+.dark .bg-red-100 { background-color: #4f2327; }
+.dark .text-red-900,
+.dark .text-red-800 { color: #fca5a5; }
+.dark .border-red-200 { border-color: #632b30; }
 .dark .hover\:bg-slate-50:hover,
-.dark .hover\:bg-white\/70:hover { background-color: #2a2a2e; }
-.dark .bg-\[\#eef3fb\] { background-color: #2a2a2e; }
+.dark .hover\:bg-neutral-50:hover,
+.dark .hover\:bg-white\/70:hover,
+.dark .hover\:bg-stone-200\/60:hover { background-color: #35363a; }
+.dark .bg-\[\#eef3fb\] { background-color: #303134; }
 .dark iframe { background-color: #fff; }

@@ -1,10 +1,12 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { Archive, Mail, MailOpen, Paperclip, Star, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { cx } from "../ui";
-import { useEmailList } from "./hooks";
-import { Icon, icons } from "./icons";
+import { cx, SkeletonRows } from "../ui";
+import { move, setKeyword } from "./actions";
+import { invalidateAccount, rolesOf, useAccounts, useEmailList, useMailboxes } from "./hooks";
 import { addressText, type Email } from "./jmap";
 
 const tints: [string, string][] = [
@@ -71,13 +73,20 @@ export interface ListProps {
   onIds: (ids: string[]) => void;
   /** Receives the loaded rows by email id. */
   onEmails: (emails: Map<string, Email>) => void;
+  /** Receives the total count of messages matching the filter. */
+  onTotal?: (total: number) => void;
   empty: string;
 }
 
 const ROW = 84;
 
-export function MessageList({ accountId, filter, collapse, showTo, selected, timeZone, onOpen, onIds, onEmails, empty }: ListProps) {
+export function MessageList({ accountId, filter, collapse, showTo, selected, timeZone, onOpen, onIds, onEmails, onTotal, empty }: ListProps) {
   const { t } = useTranslation();
+  const client = useQueryClient();
+  const { accounts } = useAccounts();
+  const mailboxes = useMailboxes(accountId);
+  const roles = rolesOf(mailboxes.data);
+  const readOnly = accounts.find((a) => a.id === accountId)?.isReadOnly ?? true;
   const scroller = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState({ start: 0, end: 30 });
   const list = useEmailList(accountId, filter, collapse, range);
@@ -90,6 +99,10 @@ export function MessageList({ accountId, filter, collapse, showTo, selected, tim
   useEffect(() => {
     setRange((r) => (r.start === start && r.end === end ? r : { start, end }));
   }, [start, end]);
+
+  useEffect(() => {
+    onTotal?.(list.total);
+  }, [list.total, onTotal]);
 
   const ids = list.ids().join(",");
   useEffect(() => {
@@ -113,18 +126,44 @@ export function MessageList({ accountId, filter, collapse, showTo, selected, tim
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
-  if (list.isPending) return <p className="px-5 py-10 text-center text-sm text-text2">{t("common.loading")}</p>;
+  const runQuick = async (e: Email, action: "star" | "toggleRead" | "archive" | "trash") => {
+    try {
+      if (action === "star") await setKeyword(accountId, [e], "$flagged", !e.keywords.$flagged);
+      else if (action === "toggleRead") await setKeyword(accountId, [e], "$seen", !e.keywords.$seen);
+      else if (action === "archive" && roles.archive) await move(accountId, [e], roles.archive);
+      else if (action === "trash" && roles.trash) await move(accountId, [e], roles.trash);
+      invalidateAccount(client, accountId);
+    } catch {
+      // ignore transient errors; reader/list refresh handles recovery
+    }
+  };
+
+  if (list.isPending) return <SkeletonRows count={8} />;
   if (list.isError) return <p className="px-5 py-10 text-center text-sm text-danger">{t("mail.loadFailed")}</p>;
-  if (list.total === 0) return <p className="px-5 py-10 text-center text-sm text-text2">{empty}</p>;
+  if (list.total === 0) return <p className="px-5 py-12 text-center text-sm text-text2">{empty}</p>;
 
   return (
-    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto" role="list" aria-label={t("mail.messages")}>
+    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" role="list" aria-label={t("mail.messages")}>
       <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
         {items.map((row) => {
           const e = list.at(row.index);
           return (
             <div key={row.key} role="listitem" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: row.size, transform: `translateY(${row.start}px)` }}>
-              {e ? <Row e={e} showTo={showTo} active={e.id === selected || e.threadId === selected} date={date(e.receivedAt)} onOpen={onOpen} /> : <div className="h-full border-t border-slate-100" />}
+              {e ? (
+                <Row
+                  e={e}
+                  showTo={showTo}
+                  active={e.id === selected || e.threadId === selected}
+                  date={date(e.receivedAt)}
+                  readOnly={readOnly}
+                  canArchive={Boolean(roles.archive && !e.mailboxIds[roles.archive])}
+                  canTrash={Boolean(roles.trash && !e.mailboxIds[roles.trash])}
+                  onOpen={onOpen}
+                  onQuick={runQuick}
+                />
+              ) : (
+                <div className="h-full border-b border-line-subtle" />
+              )}
             </div>
           );
         })}
@@ -133,37 +172,128 @@ export function MessageList({ accountId, filter, collapse, showTo, selected, tim
   );
 }
 
-function Row({ e, showTo, active, date, onOpen }: { e: Email; showTo: boolean; active: boolean; date: string; onOpen: (e: Email) => void }) {
+function Row({
+  e,
+  showTo,
+  active,
+  date,
+  readOnly,
+  canArchive,
+  canTrash,
+  onOpen,
+  onQuick,
+}: {
+  e: Email;
+  showTo: boolean;
+  active: boolean;
+  date: string;
+  readOnly: boolean;
+  canArchive: boolean;
+  canTrash: boolean;
+  onOpen: (e: Email) => void;
+  onQuick: (e: Email, action: "star" | "toggleRead" | "archive" | "trash") => Promise<void>;
+}) {
   const { t } = useTranslation();
+  const [hovered, setHovered] = useState(false);
   const unread = !e.keywords.$seen;
+  const starred = !!e.keywords.$flagged;
   const who = showTo ? (e.to ?? []) : (e.from ?? []);
-  const first = who[0];
   const label = showTo ? (who.length ? t("mail.toList", { names: addressText(who) }) : t("mail.noRecipients")) : addressText(who) || t("mail.unknownSender");
+
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(e)}
-      aria-current={active ? "true" : undefined}
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       className={cx(
-        "flex h-full w-full gap-3 border-t border-l-[3px] border-t-slate-100 px-4 py-3 text-left transition-colors",
-        active ? "border-l-sail bg-sail-tint" : "border-l-transparent bg-white hover:bg-slate-50",
+        "group relative flex h-full w-full items-stretch border-b border-l-2 border-b-line-subtle transition-colors",
+        active ? "border-l-sail bg-sail-tint" : "border-l-transparent bg-surface hover:bg-surface-subtle",
       )}
     >
-      <Avatar name={first?.name ?? ""} email={first?.email ?? "?"} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      {!readOnly && (
+        <div className="flex shrink-0 items-start pl-3 pt-3.5">
+          <button
+            type="button"
+            aria-label={starred ? t("mail.actions.unstar") : t("mail.actions.star")}
+            aria-pressed={starred}
+            onClick={(ev) => {
+              ev.stopPropagation();
+              void onQuick(e, "star");
+            }}
+            className={cx(
+              "flex size-6 items-center justify-center rounded-full transition-colors hover:bg-surface-muted",
+              starred ? "text-amber-400" : "text-text2/35 opacity-60 hover:text-text2 group-hover:opacity-100",
+            )}
+          >
+            <Star className={cx("size-3.5", starred && "fill-amber-400 text-amber-500")} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => onOpen(e)}
+        aria-current={active ? "true" : undefined}
+        className={cx("flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-2.5 pr-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sail", readOnly ? "pl-4" : "pl-2")}
+      >
         <span className="flex items-baseline gap-2">
-          <span className={cx("min-w-0 flex-1 truncate", unread && "font-semibold")}>{label}</span>
-          {e.keywords.$flagged && <Icon d={icons.star} className="size-3.5 fill-amber-400 text-amber-500" />}
-          {e.hasAttachment && <Icon d={icons.attach} className="size-3.5 text-text2" />}
-          <span className="shrink-0 text-xs text-text2">{date}</span>
+          <span className={cx("min-w-0 flex-1 truncate text-[13.5px]", unread ? "font-semibold text-ink" : "font-medium text-ink/85")}>{label}</span>
+          {e.hasAttachment && <Paperclip className="size-3 shrink-0 text-text2" aria-hidden="true" />}
+          <span className={cx("shrink-0 text-[11px] tabular-nums transition-opacity group-hover:opacity-0", unread ? "font-semibold text-ink" : "text-text2")}>{date}</span>
         </span>
-        <span className={cx("truncate", unread && "font-semibold")}>
-          {e.keywords.$draft && <span className="mr-1.5 text-danger">{t("mail.draft")}</span>}
-          {e.subject || t("mail.noSubject")}
+        <span className="flex items-center gap-2">
+          <span className={cx("min-w-0 flex-1 truncate text-[13px]", unread ? "font-semibold text-ink" : "text-ink/80")}>
+            {e.keywords.$draft && <span className="mr-1.5 font-medium text-danger">{t("mail.draft")}</span>}
+            {e.subject || t("mail.noSubject")}
+          </span>
+          {unread && <span className="size-2 shrink-0 rounded-full bg-sail" aria-hidden="true" />}
         </span>
-        <span className="truncate text-[13px] text-text2">{e.preview}</span>
-      </span>
-      {unread && <span className="sr-only">{t("mail.unread")}</span>}
-    </button>
+        <span className="truncate text-xs leading-4 text-text2">{e.preview}</span>
+        {unread && <span className="sr-only">{t("mail.unread")}</span>}
+      </button>
+
+      {!readOnly && hovered && (
+        <div className="absolute right-2.5 top-2.5 flex items-center gap-0.5 rounded-full bg-surface/95 p-0.5 shadow-xs ring-1 ring-line/80">
+          {canArchive && (
+            <button
+              type="button"
+              title={t("mail.actions.archive")}
+              aria-label={t("mail.actions.archive")}
+              onClick={(ev) => {
+                ev.stopPropagation();
+                void onQuick(e, "archive");
+              }}
+              className="flex size-7 items-center justify-center rounded-full text-text2 transition-colors hover:bg-surface-muted hover:text-ink"
+            >
+              <Archive className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
+          {canTrash && (
+            <button
+              type="button"
+              title={t("mail.actions.trash")}
+              aria-label={t("mail.actions.trash")}
+              onClick={(ev) => {
+                ev.stopPropagation();
+                void onQuick(e, "trash");
+              }}
+              className="flex size-7 items-center justify-center rounded-full text-text2 transition-colors hover:bg-red-50 hover:text-danger"
+            >
+              <Trash2 className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            title={unread ? t("mail.actions.markRead") : t("mail.actions.markUnread")}
+            aria-label={unread ? t("mail.actions.markRead") : t("mail.actions.markUnread")}
+            onClick={(ev) => {
+              ev.stopPropagation();
+              void onQuick(e, "toggleRead");
+            }}
+            className="flex size-7 items-center justify-center rounded-full text-text2 transition-colors hover:bg-surface-muted hover:text-ink"
+          >
+            {unread ? <MailOpen className="size-3.5" aria-hidden="true" /> : <Mail className="size-3.5" aria-hidden="true" />}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

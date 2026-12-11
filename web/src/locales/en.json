@@ -77,6 +77,10 @@
     "forgotHint": "We send a reset link to your confirmed recovery email."
   },
   "admin": {
+    "groups": {
+      "email": "Email",
+      "administration": "Administration"
+    },
     "nav": {
       "members": "Members",
       "domains": "Domains",
@@ -108,7 +112,10 @@
     "initialPassword": "Initial password",
     "initialPasswordHint": "At least {{count}} characters. Share it privately and ask them to change it.",
     "deleteTitle": "Delete this member?",
-    "deleteBody": "{{email}} will be signed out and can no longer sign in. This cannot be undone."
+    "deleteBody": "{{email}} will be signed out and can no longer sign in. This cannot be undone.",
+    "search": "Search members…",
+    "count_one": "{{count}} member",
+    "count_other": "{{count}} members"
   },
   "domains": {
     "title": "Domains",
@@ -219,7 +226,15 @@
     "catchAllOf": "Catch-all: everything else sent to @{{domain}}",
     "makeCatchAll": "Make this the catch-all for @{{domain}}",
     "deleteTitle": "Delete this mailbox?",
-    "deleteBody": "{{address}} and its aliases will be removed. This cannot be undone."
+    "deleteBody": "{{address}} and its aliases will be removed. This cannot be undone.",
+    "search": "Search mailboxes…",
+    "manage": "Manage",
+    "count_one": "{{count}} mailbox",
+    "count_other": "{{count}} mailboxes",
+    "memberCount_one": "{{count}} member",
+    "memberCount_other": "{{count}} members",
+    "aliasCount_one": "{{count}} alias",
+    "aliasCount_other": "{{count}} aliases"
   },
   "relays": {
     "title": "Relays",
@@ -682,6 +697,7 @@
       "star": "Star",
       "unstar": "Remove star",
       "markUnread": "Mark as unread",
+      "markRead": "Mark as read",
       "reply": "Reply",
       "replyAll": "Reply all",
       "forward": "Forward",
@@ -726,7 +742,11 @@
       "noRecipients": "Add at least one recipient.",
       "sendFailed": "The message could not be sent.",
       "tooLarge": "{{name}} is too large to attach.",
-      "uploadFailed": "{{name}} could not be uploaded."
+      "uploadFailed": "{{name}} could not be uploaded.",
+      "minimize": "Minimize",
+      "restore": "Restore",
+      "expand": "Full screen",
+      "shrink": "Exit full screen"
     },
     "undo": {
       "sending_one": "Sending in {{count}} second…",
@@ -747,11 +767,26 @@
     "confirmBlock": "Block {{address}}? Their mail will go to Spam from now on.",
     "saveToDrive": "Save to drive",
     "savedToDrive": "Saved to drive",
-    "toDrive": "Save"
+    "toDrive": "Save",
+    "refresh": "Refresh",
+    "resizeList": "Resize message list",
+    "totalCount_one": "{{count}} message",
+    "totalCount_other": "{{count}} messages",
+    "details": "Message details",
+    "detailsDate": "Date"
   },
   "settings": {
     "title": "Settings",
     "description": "How mail looks and works for you.",
+    "groups": {
+      "mail": "Mail",
+      "account": "Account"
+    },
+    "nav": {
+      "security": "Password & 2FA",
+      "devices": "Devices & apps",
+      "apiKeys": "API keys"
+    },
     "mailbox": "Mailbox",
     "saved": "Saved.",
     "general": {
@@ -1053,6 +1088,7 @@
     "deleted": "Deleted",
     "modified": "Modified",
     "actions": "Actions",
+    "moreActions": "More actions",
     "shared": "Shared",
     "restore": "Restore",
     "deleteConfirm": "Delete “{{name}}” for good? This cannot be undone.",
@@ -1091,6 +1127,8 @@
     "collapseMenu": "Collapse menu",
     "expandMenu": "Expand menu",
     "accountSecurity": "Account and security",
+    "inboxes": "Inboxes ({{count}})",
+    "sharedInbox": "Shared mailbox",
     "dnsMissing": "DNS isn't set up for {{name}} yet. Mail to it won't arrive until the records are in place.",
     "reviewDns": "Review DNS",
     "readOnly": "This workspace is read-only. You can read and export everything, but nothing can be changed until the subscription is paid."

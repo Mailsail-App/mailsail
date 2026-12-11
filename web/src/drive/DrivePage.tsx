@@ -1,20 +1,51 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  File,
+  FileArchive,
+  FileAudio,
+  FileImage,
+  FileText,
+  FileVideo,
+  Folder,
+  FolderInput,
+  FolderPlus,
+  HardDrive,
+  MoreVertical,
+  Pencil,
+  RotateCcw,
+  Search,
+  Share2,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, useNavigate, useParams } from "react-router";
 
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, ApiError, errorText } from "../api";
 import { useConfirm } from "../confirm";
-import { Alert, Button, CopyButton, cx, Empty, inputClass, Loading, Modal, TextField, useDateFormat } from "../ui";
+import { TopSearch, useShell } from "../layout";
+import { Alert, Button, CopyButton, cx, Empty, IconButton, Loading, Modal, TextField, useDateFormat } from "../ui";
 import { downloadUrl, driveKey, formatSize, shareLink, uploadFile, type DriveItem, type Listing, type Share, type Usage } from "./api";
-import { Input } from "@/components/ui/input";
 
 function FileIcon({ item }: { item: DriveItem }) {
-  return (
-    <svg viewBox="0 0 24 24" className={cx("size-5 shrink-0", item.kind === "folder" ? "text-sail" : "text-text2")} fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      {item.kind === "folder" ? <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> : <path d="M7 3h7l5 5v13H7zM14 3v5h5" />}
-    </svg>
-  );
+  if (item.kind === "folder") return <Folder className="size-[18px] shrink-0 fill-sail/15 text-sail" aria-hidden="true" />;
+  const ext = item.name.split(".").pop()?.toLowerCase() ?? "";
+  if (["png", "jpg", "jpeg", "gif", "webp", "svg", "heic", "avif"].includes(ext))
+    return <FileImage className="size-[18px] shrink-0 text-rose-500" aria-hidden="true" />;
+  if (["mp4", "mov", "webm", "mkv", "avi"].includes(ext))
+    return <FileVideo className="size-[18px] shrink-0 text-violet-500" aria-hidden="true" />;
+  if (["mp3", "wav", "m4a", "flac", "ogg"].includes(ext))
+    return <FileAudio className="size-[18px] shrink-0 text-amber-500" aria-hidden="true" />;
+  if (["zip", "tar", "gz", "7z", "rar"].includes(ext))
+    return <FileArchive className="size-[18px] shrink-0 text-orange-500" aria-hidden="true" />;
+  if (["pdf", "doc", "docx", "txt", "md", "csv", "xls", "xlsx", "ppt", "pptx"].includes(ext))
+    return <FileText className="size-[18px] shrink-0 text-sky-600" aria-hidden="true" />;
+  return <File className="size-[18px] shrink-0 text-text2" aria-hidden="true" />;
 }
 
 interface Transfer {
@@ -28,6 +59,7 @@ interface Transfer {
 export function DrivePage({ trash = false }: { trash?: boolean }) {
   const { t, i18n } = useTranslation();
   const confirm = useConfirm();
+  const { navOpen } = useShell();
   const { folderId } = useParams();
   const parent = trash ? null : (folderId ?? null);
   const client = useQueryClient();
@@ -79,42 +111,134 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
 
   return (
     <div className="flex h-full min-h-0">
-      <aside className="flex w-60 shrink-0 flex-col gap-1 border-r border-line p-4" aria-label={t("drive.title")}>
-        <h1 className="mb-3 px-2 text-xl font-bold">{t("drive.title")}</h1>
-        <SideLink to="/drive" end>
-          {t("drive.myDrive")}
-        </SideLink>
-        <SideLink to="/drive/trash">{t("drive.trash")}</SideLink>
-        <div className="flex-1" />
-        {usage.data && (
-          <div className="px-2 text-[13px] text-text2">
-            {usage.data.limit ? (
-              <>
-                <progress className="mb-1 h-1.5 w-full accent-sail" max={usage.data.limit} value={usage.data.used} aria-label={t("drive.storage")} />
-                {t("drive.usedOf", { used: formatSize(usage.data.used, lang), limit: formatSize(usage.data.limit, lang) })}
-              </>
-            ) : (
-              t("drive.used", { used: formatSize(usage.data.used, lang) })
+      {!trash && (
+        <TopSearch>
+          <div className="flex h-11 items-center gap-2.5 rounded-full bg-accent-surface px-4 text-text2 transition-all focus-within:bg-surface focus-within:shadow-sm focus-within:ring-2 focus-within:ring-sail/25">
+            <Search className="size-[18px] shrink-0 text-text2" aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("drive.search")}
+              aria-label={t("drive.search")}
+              className="min-w-0 flex-1 border-0 bg-transparent text-sm text-ink outline-none placeholder:text-text2/80"
+            />
+            {query && (
+              <button type="button" aria-label={t("common.close")} onClick={() => setQuery("")} className="flex size-6 items-center justify-center rounded-full text-text2 hover:bg-surface-muted hover:text-ink">
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
             )}
           </div>
-        )}
-      </aside>
-      <main className="flex min-w-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-3 border-b border-line px-6 py-4">
-          <nav aria-label={t("drive.path")} className="flex min-w-0 flex-1 items-center gap-1 text-[15px] font-semibold">
+        </TopSearch>
+      )}
+      {navOpen ? (
+        <aside className="flex w-[240px] shrink-0 flex-col pb-4 pr-3 pt-1" aria-label={t("drive.title")}>
+          {!trash && (
+            <div className="mb-3 flex items-center gap-2 pl-3">
+              <button
+                type="button"
+                onClick={() => fileInput.current?.click()}
+                className="flex h-11 items-center gap-2 rounded-2xl bg-surface px-4 text-sm font-semibold text-ink shadow-xs ring-1 ring-line/80 transition-all hover:bg-surface-subtle hover:shadow-sm"
+              >
+                <Upload className="size-4 text-sail" aria-hidden="true" />
+                {t("drive.upload")}
+              </button>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      onClick={() => setDialog({ kind: "folder" })}
+                      aria-label={t("drive.newFolder")}
+                      className="flex size-11 items-center justify-center rounded-2xl bg-surface text-text2 shadow-xs ring-1 ring-line/80 transition-all hover:bg-surface-subtle hover:text-ink"
+                    />
+                  }
+                >
+                  <FolderPlus className="size-4" aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent>{t("drive.newFolder")}</TooltipContent>
+              </Tooltip>
+            </div>
+          )}
+          <nav className="flex flex-col gap-0.5">
+            <SideLink to="/drive" end icon={<HardDrive className="size-[17px] shrink-0" aria-hidden="true" />}>
+              {t("drive.myDrive")}
+            </SideLink>
+            <SideLink to="/drive/trash" icon={<Trash2 className="size-[17px] shrink-0" aria-hidden="true" />}>
+              {t("drive.trash")}
+            </SideLink>
+          </nav>
+          <div className="flex-1" />
+          {usage.data && (
+            <div className="border-t border-line-subtle pl-6 pr-3 pt-3 text-xs text-text2">
+              {usage.data.limit ? (
+                <>
+                  <div className="mb-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+                    <div
+                      className="h-full rounded-full bg-sail transition-[width]"
+                      style={{ width: `${Math.min(100, Math.round((usage.data.used / usage.data.limit) * 100))}%` }}
+                    />
+                  </div>
+                  <span>{t("drive.usedOf", { used: formatSize(usage.data.used, lang), limit: formatSize(usage.data.limit, lang) })}</span>
+                </>
+              ) : (
+                <span>{t("drive.used", { used: formatSize(usage.data.used, lang) })}</span>
+              )}
+            </div>
+          )}
+        </aside>
+      ) : (
+        <aside className="flex w-16 shrink-0 flex-col items-center gap-1 pb-3 pt-1" aria-label={t("drive.title")}>
+          {!trash && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={t("drive.upload")}
+                    onClick={() => fileInput.current?.click()}
+                    className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-surface text-sail shadow-xs ring-1 ring-line/80 hover:bg-surface-subtle"
+                  />
+                }
+              >
+                <Upload className="size-4" aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent side="right">{t("drive.upload")}</TooltipContent>
+            </Tooltip>
+          )}
+          <NavLink
+            to="/drive"
+            end
+            aria-label={t("drive.myDrive")}
+            className={({ isActive }) => cx("flex size-10 items-center justify-center rounded-full transition-colors", isActive ? "bg-sail-soft text-sail-deep" : "text-text2 hover:bg-canvas-hover hover:text-ink")}
+          >
+            <HardDrive className="size-[17px]" aria-hidden="true" />
+          </NavLink>
+          <NavLink
+            to="/drive/trash"
+            aria-label={t("drive.trash")}
+            className={({ isActive }) => cx("flex size-10 items-center justify-center rounded-full transition-colors", isActive ? "bg-sail-soft text-sail-deep" : "text-text2 hover:bg-canvas-hover hover:text-ink")}
+          >
+            <Trash2 className="size-[17px]" aria-hidden="true" />
+          </NavLink>
+        </aside>
+      )}
+      <main className="mx-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface shadow-[0_1px_3px_rgba(15,23,42,0.05)] ring-1 ring-line/70 sm:mb-3 sm:ml-0 sm:mr-3 sm:rounded-3xl">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line-subtle px-6 py-3.5">
+          <nav aria-label={t("drive.path")} className="flex min-w-0 flex-1 items-center gap-1.5 text-lg font-semibold tracking-tight text-ink">
             {trash ? (
               <span>{t("drive.trash")}</span>
             ) : q ? (
               <span>{t("drive.results", { query: q })}</span>
             ) : (
               <>
-                <Link to="/drive" className="hover:underline">
+                <Link to="/drive" className="rounded-lg px-1.5 py-0.5 hover:bg-surface-muted">
                   {t("drive.myDrive")}
                 </Link>
                 {listing.data?.path.map((f) => (
-                  <span key={f.id} className="flex min-w-0 items-center gap-1">
-                    <span className="text-text2">/</span>
-                    <Link to={`/drive/f/${f.id}`} className="truncate hover:underline">
+                  <span key={f.id} className="flex min-w-0 items-center gap-1.5">
+                    <span className="text-text2/60">/</span>
+                    <Link to={`/drive/f/${f.id}`} className="truncate rounded-lg px-1.5 py-0.5 hover:bg-surface-muted">
                       {f.name}
                     </Link>
                   </span>
@@ -122,28 +246,12 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
               </>
             )}
           </nav>
-          {!trash && (
-            <Input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("drive.search")}
-              aria-label={t("drive.search")}
-              className={cx(inputClass, "h-9 w-56")}
-            />
-          )}
           {trash ? (
             <Button variant="danger" size="sm" disabled={!trashList.data?.length} onClick={async () => (await confirm(t("drive.emptyConfirm"), { action: t("drive.emptyTrash") })) && run.mutate(() => api("DELETE", "/drive/trash"))}>
               {t("drive.emptyTrash")}
             </Button>
           ) : (
             <>
-              <Button variant="secondary" size="sm" onClick={() => setDialog({ kind: "folder" })}>
-                {t("drive.newFolder")}
-              </Button>
-              <Button size="sm" onClick={() => fileInput.current?.click()}>
-                {t("drive.upload")}
-              </Button>
               <input
                 ref={fileInput}
                 id="drive-upload"
@@ -158,25 +266,25 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
             </>
           )}
         </div>
-        <div className="flex flex-col gap-3 px-6 pt-3 empty:hidden">
+        <div className="flex flex-col gap-2.5 px-6 pt-3 empty:hidden">
           <Alert>{error}</Alert>
-          {trash && <p className="text-[13px] text-text2">{t("drive.trashNote")}</p>}
+          {trash && <p className="text-xs text-text2">{t("drive.trashNote")}</p>}
           {transfers.map((x) => (
-            <div key={x.key} className="rounded-field border border-line px-3 py-2 text-sm">
+            <div key={x.key} className="rounded-xl border border-line bg-surface-subtle px-3.5 py-2.5 text-sm">
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate font-medium">{x.name}</span>
-                <span className="text-text2">{x.error ? "" : `${Math.floor((x.done / x.size) * 100)}%`}</span>
+                <span className="text-xs tabular-nums text-text2">{x.error ? "" : `${Math.floor((x.done / x.size) * 100)}%`}</span>
                 {x.error && (
                   <Button variant="ghost" size="sm" onClick={() => setTransfers((list) => list.filter((y) => y.key !== x.key))}>
                     {t("common.dismiss")}
                   </Button>
                 )}
               </div>
-              {x.error ? <p className="text-[13px] text-danger">{x.error}</p> : <progress className="mt-1 h-1.5 w-full accent-sail" max={x.size} value={x.done} />}
+              {x.error ? <p className="text-xs text-danger">{x.error}</p> : <progress className="mt-1.5 h-1.5 w-full accent-sail" max={x.size} value={x.done} />}
             </div>
           ))}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-3">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-2">
           {notFound ? (
             <Empty>{t("drive.folderGone")}</Empty>
           ) : pending ? (
@@ -185,63 +293,110 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
             <Empty>{trash ? t("drive.trashEmpty") : q ? t("drive.noMatches") : t("drive.empty")}</Empty>
           ) : (
             <table className="w-full text-sm">
-              <thead className="text-left text-[13px] text-text2">
-                <tr className="border-b border-line">
-                  <th className="py-2 font-medium">{t("drive.name")}</th>
-                  <th className="w-28 py-2 font-medium">{t("drive.size")}</th>
-                  <th className="w-48 py-2 font-medium">{trash ? t("drive.deleted") : t("drive.modified")}</th>
-                  <th className="w-64 py-2">
+              <thead className="text-left text-xs text-text2">
+                <tr className="border-b border-line-subtle">
+                  <th className="py-2.5 font-medium">{t("drive.name")}</th>
+                  <th className="w-44 py-2.5 font-medium">{trash ? t("drive.deleted") : t("drive.modified")}</th>
+                  <th className="w-28 py-2.5 font-medium">{t("drive.size")}</th>
+                  <th className="w-32 py-2.5">
                     <span className="sr-only">{t("drive.actions")}</span>
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-line-subtle">
                 {items.map((it) => (
-                  <tr key={it.id} className="border-b border-line hover:bg-sail-tint/50" data-testid="drive-row">
-                    <td className="py-2">
-                      <span className="flex min-w-0 items-center gap-2">
+                  <tr key={it.id} className="group transition-colors hover:bg-surface-subtle" data-testid="drive-row">
+                    <td className="py-2.5 pr-3">
+                      <span className="flex min-w-0 items-center gap-3">
                         <FileIcon item={it} />
                         {it.kind === "folder" && !trash ? (
-                          <Link to={`/drive/f/${it.id}`} onClick={() => setQuery("")} className="truncate font-medium hover:underline">
+                          <Link to={`/drive/f/${it.id}`} onClick={() => setQuery("")} className="truncate font-medium text-ink hover:text-sail hover:underline">
                             {it.name}
                           </Link>
                         ) : it.kind === "file" && !trash ? (
-                          <a href={downloadUrl(it.id)} className="truncate font-medium hover:underline">
+                          <a href={downloadUrl(it.id)} className="truncate font-medium text-ink hover:text-sail hover:underline">
                             {it.name}
                           </a>
                         ) : (
-                          <span className="truncate font-medium">{it.name}</span>
+                          <span className="truncate font-medium text-ink">{it.name}</span>
                         )}
-                        {it.shared && <span className="rounded-full bg-sail-soft px-2 text-xs font-semibold text-blue-900">{t("drive.shared")}</span>}
+                        {it.shared && <span className="shrink-0 rounded-full bg-sail-tint px-2 py-0.5 text-[11px] font-medium text-sail-deep">{t("drive.shared")}</span>}
                       </span>
                     </td>
-                    <td className="py-2 text-text2">{it.kind === "file" ? formatSize(it.size, lang) : "—"}</td>
-                    <td className="py-2 text-text2">{date(trash ? it.trashed_at : it.updated_at)}</td>
+                    <td className="py-2.5 text-xs tabular-nums text-text2">{date(trash ? it.trashed_at : it.updated_at)}</td>
+                    <td className="py-2.5 text-xs tabular-nums text-text2">{it.kind === "file" ? formatSize(it.size, lang) : "—"}</td>
                     <td className="py-2">
-                      <span className="flex justify-end gap-1">
+                      <span className="flex items-center justify-end gap-0.5">
                         {trash ? (
                           <>
-                            <Button variant="ghost" size="sm" onClick={() => run.mutate(() => api("POST", `/drive/trash/${it.id}/restore`))}>
-                              {t("drive.restore")}
-                            </Button>
-                            <Button variant="ghost" size="sm" onClick={async () => (await confirm(t("drive.deleteConfirm", { name: it.name }))) && run.mutate(() => api("DELETE", `/drive/trash/${it.id}`))}>
-                              {t("drive.deleteForever")}
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={<IconButton aria-label={t("drive.restore")} onClick={() => run.mutate(() => api("POST", `/drive/trash/${it.id}/restore`))} />}
+                              >
+                                <RotateCcw className="size-4" aria-hidden="true" />
+                              </TooltipTrigger>
+                              <TooltipContent>{t("drive.restore")}</TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <IconButton
+                                    aria-label={t("drive.deleteForever")}
+                                    className="hover:text-danger"
+                                    onClick={async () => (await confirm(t("drive.deleteConfirm", { name: it.name }))) && run.mutate(() => api("DELETE", `/drive/trash/${it.id}`))}
+                                  />
+                                }
+                              >
+                                <Trash2 className="size-4" aria-hidden="true" />
+                              </TooltipTrigger>
+                              <TooltipContent>{t("drive.deleteForever")}</TooltipContent>
+                            </Tooltip>
                           </>
                         ) : (
                           <>
-                            <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "share", item: it })}>
-                              {t("drive.share")}
-                            </Button>
-                            <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "rename", item: it })}>
-                              {t("drive.rename")}
-                            </Button>
-                            <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "move", item: it })}>
-                              {t("drive.move")}
-                            </Button>
-                            <Button variant="ghost" size="sm" aria-label={t("drive.delete", { name: it.name })} onClick={() => run.mutate(() => api("DELETE", `/drive/items/${it.id}`))}>
-                              {t("common.delete")}
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <IconButton
+                                    aria-label={t("drive.share")}
+                                    className="opacity-60 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                                    onClick={() => setDialog({ kind: "share", item: it })}
+                                  />
+                                }
+                              >
+                                <Share2 className="size-4" aria-hidden="true" />
+                              </TooltipTrigger>
+                              <TooltipContent>{t("drive.share")}</TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <IconButton
+                                    aria-label={t("drive.delete", { name: it.name })}
+                                    className="opacity-60 transition-opacity hover:text-danger group-hover:opacity-100 focus-visible:opacity-100"
+                                    onClick={() => run.mutate(() => api("DELETE", `/drive/items/${it.id}`))}
+                                  />
+                                }
+                              >
+                                <Trash2 className="size-4" aria-hidden="true" />
+                              </TooltipTrigger>
+                              <TooltipContent>{t("common.delete")}</TooltipContent>
+                            </Tooltip>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger render={<IconButton aria-label={t("drive.moreActions")} />}>
+                                <MoreVertical className="size-4" aria-hidden="true" />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="rounded-xl border-line/80 p-1 shadow-lg">
+                                <DropdownMenuItem onClick={() => setDialog({ kind: "rename", item: it })} className="gap-2 rounded-lg">
+                                  <Pencil className="size-3.5 text-text2" aria-hidden="true" />
+                                  {t("drive.rename")}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => setDialog({ kind: "move", item: it })} className="gap-2 rounded-lg">
+                                  <FolderInput className="size-3.5 text-text2" aria-hidden="true" />
+                                  {t("drive.move")}
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </>
                         )}
                       </span>
@@ -274,10 +429,20 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
   );
 }
 
-function SideLink({ to, end, children }: { to: string; end?: boolean; children: ReactNode }) {
+function SideLink({ to, end, icon, children }: { to: string; end?: boolean; icon: ReactNode; children: ReactNode }) {
   return (
-    <NavLink to={to} end={end} className={({ isActive }) => cx("rounded-field px-2 py-1.5 text-sm font-medium hover:bg-sail-tint", isActive && "bg-sail-tint text-sail-deep")}>
-      {children}
+    <NavLink
+      to={to}
+      end={end}
+      className={({ isActive }) =>
+        cx(
+          "flex h-8 items-center gap-3.5 rounded-r-full pl-6 pr-3 text-[13.5px] transition-colors",
+          isActive ? "bg-sail-soft font-semibold text-sail-deep" : "text-ink/85 hover:bg-canvas-hover",
+        )
+      }
+    >
+      {icon}
+      <span className="truncate">{children}</span>
     </NavLink>
   );
 }
@@ -342,11 +507,11 @@ function MoveDialog({ item, onClose, moved }: { item: DriveItem; onClose: () => 
             </span>
           ))}
         </p>
-        <ul className="max-h-60 overflow-y-auto rounded-field border border-line">
+        <ul className="max-h-60 overflow-y-auto rounded-xl border border-line">
           {folders.length === 0 && <li className="px-3 py-2 text-sm text-text2">{t("drive.noFolders")}</li>}
           {folders.map((f) => (
             <li key={f.id}>
-              <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-sail-tint" onClick={() => setAt(f.id)}>
+              <button type="button" className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-surface-subtle" onClick={() => setAt(f.id)}>
                 <FileIcon item={f} />
                 {f.name}
               </button>
@@ -403,7 +568,7 @@ function ShareDialog({ item, onClose, changed }: { item: DriveItem; onClose: () 
           <div className="flex flex-col gap-2">
             <Alert tone="success">{t("drive.linkMade")}</Alert>
             <div className="flex items-center gap-2">
-              <Input readOnly value={made} aria-label={t("drive.link")} className="h-9 min-w-0 flex-1 rounded-field border-slate-300 bg-white px-2 text-sm" onFocus={(e) => e.target.select()} />
+              <Input readOnly value={made} aria-label={t("drive.link")} className="h-9 min-w-0 flex-1 rounded-lg border-line bg-surface px-2.5 text-sm" onFocus={(e) => e.target.select()} />
               <CopyButton value={made} />
             </div>
           </div>
@@ -422,9 +587,9 @@ function ShareDialog({ item, onClose, changed }: { item: DriveItem; onClose: () 
         {!!shares.data?.length && (
           <div>
             <h3 className="mb-2 text-sm font-semibold">{t("drive.links")}</h3>
-            <ul className="divide-y divide-line rounded-field border border-line">
+            <ul className="divide-y divide-line-subtle rounded-xl border border-line">
               {shares.data.map((s) => (
-                <li key={s.id} className="flex items-center gap-2 px-3 py-2 text-[13px]">
+                <li key={s.id} className="flex items-center gap-2 px-3 py-2 text-xs">
                   <span className="min-w-0 flex-1">
                     {t("drive.linkMadeOn", { date: date(s.created_at) })}
                     {s.has_password && ` · ${t("drive.withPassword")}`}

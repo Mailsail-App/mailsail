@@ -59,7 +59,7 @@ export interface User {
 export interface Session {
   setup_required: boolean;
   user: User | null;
-  workspace: { name: string; read_only: boolean } | null;
+  workspace: { name: string; read_only: boolean; hosted?: boolean } | null;
   password_min_length: number;
   host: string;
   /** The workspace whose own web address this is, such as acme.mailsail.app. */

@@ -126,6 +126,9 @@ type (
 		// ReadOnly is true while the workspace can be read and exported
 		// but not changed.
 		ReadOnly bool `json:"read_only"`
+		// Hosted is true on a multi-tenant SaaS install, where outbound
+		// sending is managed centrally by the platform.
+		Hosted bool `json:"hosted,omitempty"`
 	}
 	sessionView struct {
 		// SetupRequired is true on a fresh install: the client must show
@@ -207,7 +210,7 @@ func (a *app) session(r *http.Request, id *auth.Identity) (*sessionView, error) 
 	}
 	if id != nil {
 		v.User = &userView{ID: id.UserID, Email: id.Email, DisplayName: id.DisplayName, Role: id.Role, TOTPEnabled: id.TOTPEnabled}
-		v.Workspace = &workspaceView{Name: id.TenantName, ReadOnly: id.WorkspaceReadOnly}
+		v.Workspace = &workspaceView{Name: id.TenantName, ReadOnly: id.WorkspaceReadOnly, Hosted: a.d.Tenants.IsHosted()}
 	}
 	return v, nil
 }
@@ -606,12 +609,19 @@ func (a *app) coreRoutes() []Route {
 			}},
 
 		// Admin: relays (third-party services that receive and send mail).
+		// On a hosted (SaaS) install, outbound mail uses the platform's unified relay.
 		{Method: "GET", Path: "/admin/relays", Summary: "List relays and their webhook URLs", Access: Admin, Response: []relay.View{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				if tn.IsHosted() {
+					return nil, apperr.ErrNotFound
+				}
 				return a.d.Relays.List(r.Context(), id)
 			}},
 		{Method: "POST", Path: "/admin/relays", Summary: "Add a relay (SMTP, Amazon SES, Resend or Postmark). Its settings are tested first; nothing is saved if the relay refuses them", Access: Admin, Request: relay.CreateInput{}, Response: relay.View{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				if tn.IsHosted() {
+					return nil, apperr.ErrNotFound
+				}
 				var in relay.CreateInput
 				if err := decode(r, &in); err != nil {
 					return nil, err
@@ -620,6 +630,9 @@ func (a *app) coreRoutes() []Route {
 			}},
 		{Method: "DELETE", Path: "/admin/relays/{id}", Summary: "Delete a relay", Access: Admin,
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				if tn.IsHosted() {
+					return nil, apperr.ErrNotFound
+				}
 				relayID, err := pathID(r, "id")
 				if err != nil {
 					return nil, err
@@ -628,6 +641,9 @@ func (a *app) coreRoutes() []Route {
 			}},
 		{Method: "POST", Path: "/admin/relays/{id}/default", Summary: "Send the workspace's mail through this relay", Access: Admin, Response: relay.View{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				if tn.IsHosted() {
+					return nil, apperr.ErrNotFound
+				}
 				relayID, err := pathID(r, "id")
 				if err != nil {
 					return nil, err

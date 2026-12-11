@@ -1,0 +1,95 @@
+/* Pre-React and session-loading splash screen (loaded externally to satisfy strict CSP). */
+html,
+body {
+  margin: 0;
+}
+
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  background: #f6f8fc;
+}
+
+.splash-logo {
+  width: 48px;
+  height: 48px;
+  display: block;
+  border-radius: 12px;
+  filter: drop-shadow(0 6px 16px rgba(37, 99, 235, 0.22));
+}
+
+.splash-track {
+  position: relative;
+  display: block;
+  width: 140px;
+  height: 3px;
+  border-radius: 9999px;
+  background: #dbe4f3;
+  overflow: hidden;
+}
+
+.splash-bar {
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  border-radius: 9999px;
+  background: #2563eb;
+  transform-origin: left;
+  animation: splash-slide 1.15s ease-in-out -0.25s infinite;
+}
+
+@keyframes splash-slide {
+  0% {
+    transform: translateX(-110%) scaleX(0.5);
+  }
+  50% {
+    transform: translateX(95%) scaleX(1);
+  }
+  100% {
+    transform: translateX(260%) scaleX(0.5);
+  }
+}
+
+html.dark .splash {
+  background: #202124;
+}
+
+html.dark .splash-logo {
+  filter: drop-shadow(0 8px 20px rgba(37, 99, 235, 0.35));
+}
+
+html.dark .splash-track {
+  background: #3c4043;
+}
+
+html.dark .splash-bar {
+  background: #3b82f6;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light) .splash {
+    background: #202124;
+  }
+  html:not(.light) .splash-logo {
+    filter: drop-shadow(0 8px 20px rgba(37, 99, 235, 0.35));
+  }
+  html:not(.light) .splash-track {
+    background: #3c4043;
+  }
+  html:not(.light) .splash-bar {
+    background: #3b82f6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-bar {
+    width: 100%;
+    animation: none;
+  }
+}

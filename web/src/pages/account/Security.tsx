@@ -40,7 +40,7 @@ export function Security({ user, minLength }: { user: User; minLength: number })
   );
 }
 
-function Password({ minLength }: { minLength: number }) {
+export function Password({ minLength }: { minLength: number }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [current, setCurrent] = useState("");
@@ -72,7 +72,7 @@ function Password({ minLength }: { minLength: number }) {
   );
 }
 
-function RecoveryEmail() {
+export function RecoveryEmail() {
   const { t } = useTranslation();
   const client = useQueryClient();
   const info = useQuery({ queryKey: ["recovery"], queryFn: () => api<RecoveryInfo>("GET", "/account/recovery") });
@@ -141,7 +141,7 @@ function RecoveryEmail() {
   );
 }
 
-function TwoStep({ user }: { user: User }) {
+export function TwoStep({ user }: { user: User }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [code, setCode] = useState("");
@@ -268,7 +268,7 @@ function CredentialList({ items, empty, onRemove, busy }: { items: Credential[] 
   );
 }
 
-function Passkeys() {
+export function Passkeys() {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [name, setName] = useState("");
@@ -331,7 +331,7 @@ interface Pairing {
   expires_at: string;
 }
 
-function Devices() {
+export function Devices() {
   const { t } = useTranslation();
   const confirm = useConfirm();
   const date = useDateFormat();
@@ -438,7 +438,7 @@ function PairDevice({ onClose }: { onClose: () => void }) {
   );
 }
 
-function AppPasswords() {
+export function AppPasswords() {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [name, setName] = useState("");
@@ -494,7 +494,7 @@ function AppPasswords() {
   );
 }
 
-function ApiKeys() {
+export function ApiKeys() {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [name, setName] = useState("");
