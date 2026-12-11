@@ -24,14 +24,14 @@ import { Setup } from "./pages/Setup";
 import { Shell } from "./pages/Shell";
 import { SignIn } from "./pages/SignIn";
 import { useSession } from "./session";
-import { Alert, Button, Loading } from "./ui";
+import { Alert, Button, Splash } from "./ui";
 
 export function App() {
   const { t } = useTranslation();
   const session = useSession();
   const location = useLocation();
 
-  if (session.isPending) return <Loading />;
+  if (session.isPending) return <Splash />;
   if (session.isError) {
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 p-8">
@@ -68,9 +68,11 @@ export function App() {
       <Routes>
       <Route element={<Shell session={session.data} />}>
         <Route path="/mail" element={<MailHome />} />
-        <Route path="/mail/:accountId" element={<MailPage />} />
-        <Route path="/mail/:accountId/:folder" element={<MailPage />} />
-        <Route path="/mail/:accountId/:folder/:threadId" element={<MailPage />} />
+        <Route path="/mail/:folder" element={<MailHome />} />
+        <Route path="/mail/:folder/:threadId" element={<MailHome />} />
+        <Route path="/mail/a/:accountId" element={<MailPage />} />
+        <Route path="/mail/a/:accountId/:folder" element={<MailPage />} />
+        <Route path="/mail/a/:accountId/:folder/:threadId" element={<MailPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/contacts" element={<ContactsPage />} />
         <Route path="/drive" element={<DrivePage />} />

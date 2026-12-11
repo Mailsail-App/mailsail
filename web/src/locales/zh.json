@@ -1087,6 +1087,11 @@
     "download": "下载"
   },
   "shell": {
+    "collapseMenu": "收起菜单",
+    "expandMenu": "展开菜单",
+    "accountSecurity": "账号与安全",
+    "dnsMissing": "{{name}} 的 DNS 还没有配置好，在记录生效之前，发到这个域名的邮件收不到。",
+    "reviewDns": "查看 DNS",
     "readOnly": "本工作区为只读状态。可以查看和导出全部数据，但在订阅付款之前不能做任何修改。"
   },
   "workspace": {

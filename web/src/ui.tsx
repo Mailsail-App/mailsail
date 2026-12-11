@@ -200,7 +200,23 @@ export function Empty({ children }: { children: ReactNode }) {
 
 export function Loading() {
   const { t } = useTranslation();
-  return <p className="px-5 py-10 text-center text-sm text-text2">{t("common.loading")}</p>;
+  return (
+    <p role="status" className="flex items-center justify-center gap-2.5 px-5 py-10 text-sm text-text2">
+      <span className="size-4 animate-spin rounded-full border-2 border-sail/25 border-t-sail" aria-hidden="true" />
+      {t("common.loading")}
+    </p>
+  );
+}
+
+/** The whole-page loading screen, the same as index.html's before the app starts. */
+export function Splash() {
+  const { t } = useTranslation();
+  return (
+    <div className="splash" role="status" aria-label={t("common.loading")}>
+      <Logo className="" />
+      <i />
+    </div>
+  );
 }
 
 export function CopyButton({ value, label }: { value: string; label?: string }) {

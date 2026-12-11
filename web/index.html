@@ -8,9 +8,20 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#2563eb" />
     <title>Mailsail</title>
+    <style>
+      /* Shown until the app starts; App renders the same splash while it signs in. */
+      .splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#f4f7fc}
+      .splash svg{width:56px;height:56px;animation:splash-float 1.6s ease-in-out infinite}
+      .splash i{display:block;width:120px;height:3px;border-radius:3px;background:#dbe4f3;overflow:hidden;position:relative}
+      .splash i::after{content:"";position:absolute;inset:0;width:40%;border-radius:3px;background:#2563eb;animation:splash-bar 1.1s ease-in-out infinite}
+      @keyframes splash-float{50%{transform:translateY(-4px)}}
+      @keyframes splash-bar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+      @media (prefers-color-scheme:dark){.splash{background:#0b1220}.splash i{background:#1e293b}}
+      @media (prefers-reduced-motion:reduce){.splash svg,.splash i::after{animation:none}}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="splash" role="status" aria-label="Loading"><svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="27" fill="#2563eb"/><path d="M40 18Q84 46 94 84H40Z" fill="#fff"/><path d="M40 18 66 58 40 84Z" fill="#bfdbfe"/><path d="M24 98q12-8 24 0t24 0 24 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg><i></i></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

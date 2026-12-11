@@ -4,7 +4,8 @@ import { signIn } from "./helpers";
 
 test("files upload into folders, are shared by a password link, and come back from the trash", async ({ browser }) => {
   const page = await signIn(browser, "ana@northquay.co");
-  await page.getByRole("link", { name: "Drive" }).click();
+  await page.getByRole("button", { name: "Apps" }).click();
+  await page.getByRole("menuitem", { name: "Drive" }).click();
   await expect(page).toHaveURL(/\/drive$/);
 
   // A folder, then a file uploaded into it.
