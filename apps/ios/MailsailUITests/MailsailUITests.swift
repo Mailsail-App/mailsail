@@ -102,12 +102,11 @@ final class MailsailUITests: XCTestCase {
         app.buttons["send"].tap()
         XCTAssertTrue(app.buttons["compose"].waitForExistence(timeout: 10))
         // Sent mail shows in Sent once the outbox is empty.
-        let drawerButton = app.buttons["menu"].exists ? app.buttons["menu"] : app.navigationBars.buttons["BackButton"]
-        tap(drawerButton, until: app.buttons["mailbox-sent"].firstMatch)
+        tap(app.navigationBars.buttons["BackButton"], until: app.buttons["mailbox-sent"].firstMatch)
         app.buttons["mailbox-sent"].firstMatch.tap()
         XCTAssertTrue(row("From the iPhone app").waitForExistence(timeout: 15))
 
-        tap(drawerButton, until: app.buttons["settings"])
+        tap(app.navigationBars.buttons["BackButton"], until: app.buttons["settings"])
         tap(app.buttons["settings"], until: app.switches["lockToggle"])
         app.buttons["deleteAccount"].tap()
         let pw = app.secureTextFields["deletePassword"]

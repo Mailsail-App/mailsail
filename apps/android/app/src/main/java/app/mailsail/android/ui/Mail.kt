@@ -6,24 +6,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -33,45 +27,32 @@ import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Drafts
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MarkEmailUnread
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material3.DrawerValue
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,16 +66,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -112,37 +90,29 @@ import kotlinx.coroutines.launch
 @Composable
 fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
     val nav = rememberNavController()
+    var openedInbox by rememberSaveable { mutableStateOf(false) }
     val mailboxes by account.mail.mailboxes().collectAsState(emptyList())
     val openEmail by activity.openEmail.collectAsState()
-    var activeMailboxId by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // Open the inbox at once, as a mail app does; the mailbox list is one step back.
     LaunchedEffect(mailboxes) {
-        if (activeMailboxId == null || mailboxes.none { it.id == activeMailboxId }) {
-            activeMailboxId = (mailboxes.firstOrNull { it.role == "inbox" } ?: mailboxes.firstOrNull())?.id
+        val inbox = mailboxes.firstOrNull { it.role == "inbox" } ?: return@LaunchedEffect
+        if (!openedInbox) {
+            openedInbox = true
+            nav.navigate("list/${inbox.id}")
         }
     }
-
+    // A tapped notification opens its message.
     LaunchedEffect(openEmail) {
         val id = openEmail ?: return@LaunchedEffect
         activity.openEmail.value = null
         nav.navigate("message/$id")
     }
 
-    NavHost(nav, startDestination = "home") {
-        composable("home") {
-            GmailHomeScreen(
-                account = account,
-                model = model,
-                mailboxes = mailboxes,
-                activeMailboxId = activeMailboxId,
-                onSelectMailbox = { activeMailboxId = it },
-                nav = nav,
-            )
-        }
-        composable("message/{id}") {
-            val activeMailbox = mailboxes.firstOrNull { it.id == activeMailboxId }
-            MessageScreen(account, model, nav, it.arguments?.getString("id") ?: "", activeMailbox?.let { mb -> mailboxName(mb) })
-        }
+    NavHost(nav, startDestination = "mailboxes") {
+        composable("mailboxes") { MailboxList(mailboxes, model, nav) }
+        composable("list/{id}") { MessageList(account, model, nav, it.arguments?.getString("id") ?: "") }
+        composable("message/{id}") { MessageScreen(account, model, nav, it.arguments?.getString("id") ?: "") }
         composable("compose/{account}?reply={reply}") {
             ComposeScreen(account, model, nav, it.arguments?.getString("account") ?: "", it.arguments?.getString("reply"))
         }
@@ -180,6 +150,42 @@ fun BackButton(nav: NavHostController) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MailboxList(mailboxes: List<Mailbox>, model: AccountModel, nav: NavHostController) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.mailboxes)) },
+                actions = {
+                    IconButton({ nav.navigate("settings") }, Modifier.testTag("settings")) {
+                        Icon(Icons.Default.Settings, stringResource(R.string.settings))
+                    }
+                },
+            )
+        },
+        bottomBar = { StatusBar(model) },
+    ) { pad ->
+        val syncing by model.syncing.collectAsState()
+        if (mailboxes.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
+                Text(stringResource(if (syncing) R.string.getting_mail else R.string.no_mail))
+            }
+            return@Scaffold
+        }
+        LazyColumn(Modifier.padding(pad)) {
+            items(mailboxes, key = { it.id }) { m ->
+                ListItem(
+                    modifier = Modifier.clickable { nav.navigate("list/${m.id}") }.testTag(m.role?.let { "mailbox-$it" } ?: "mailbox"),
+                    leadingContent = { Icon(mailboxIcon(m.role), null) },
+                    headlineContent = { Text(mailboxName(m)) },
+                    trailingContent = { if (m.unreadEmails > 0) Text("${m.unreadEmails}", color = MaterialTheme.colorScheme.primary) },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun StatusBar(model: AccountModel) {
     val online by model.online.collectAsState()
@@ -197,12 +203,7 @@ fun StatusBar(model: AccountModel) {
     }
     Text(
         text,
-        Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .testTag("status"),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp).testTag("status"),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -210,373 +211,43 @@ fun StatusBar(model: AccountModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GmailHomeScreen(
-    account: Account,
-    model: AccountModel,
-    mailboxes: List<Mailbox>,
-    activeMailboxId: String?,
-    onSelectMailbox: (String) -> Unit,
-    nav: NavHostController,
-) {
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
-    var searchText by rememberSaveable { mutableStateOf("") }
-    var showAccountSheet by remember { mutableStateOf(false) }
-
-    val activeMailbox = mailboxes.firstOrNull { it.id == activeMailboxId }
-    val emails by remember(activeMailboxId) {
-        if (activeMailboxId != null) account.mail.emails(activeMailboxId, 500)
-        else kotlinx.coroutines.flow.flowOf(null)
-    }.collectAsState(null)
+fun MessageList(account: Account, model: AccountModel, nav: NavHostController, mailboxId: String) {
+    val mailbox by remember(mailboxId) { account.mail.mailboxes() }.collectAsState(emptyList())
+    val m = mailbox.firstOrNull { it.id == mailboxId }
+    val emails by remember(mailboxId) { account.mail.emails(mailboxId, 500) }.collectAsState(null)
     val syncing by model.syncing.collectAsState()
-
-    val filtered = remember(emails, searchText) {
-        val list = emails ?: return@remember null
-        val q = searchText.trim().lowercase()
-        if (q.isEmpty()) list
-        else list.filter { e ->
-            (e.fromName?.lowercase()?.contains(q) == true) ||
-                (e.fromEmail?.lowercase()?.contains(q) == true) ||
-                e.subject.lowercase().contains(q) ||
-                e.preview.lowercase().contains(q)
-        }
-    }
-
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            ModalDrawerSheet(
-                drawerContainerColor = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.width(304.dp),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_sail),
-                        contentDescription = null,
-                        modifier = Modifier.size(28.dp),
-                        tint = Color.Unspecified,
-                    )
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(Modifier.height(8.dp))
-
-                Column(Modifier.verticalScroll(rememberScrollState()).weight(1f, fill = false)) {
-                    val grouped = remember(mailboxes) { mailboxes.groupBy { it.accountId } }
-                    val multiAccount = grouped.size > 1
-                    grouped.forEach { (_, list) ->
-                        if (multiAccount) {
-                            Spacer(Modifier.height(8.dp))
-                        }
-                        list.forEach { m ->
-                            val selected = m.id == activeMailboxId
-                            NavigationDrawerItem(
-                                label = {
-                                    Text(
-                                        mailboxName(m),
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                                icon = { Icon(mailboxIcon(m.role), null) },
-                                badge = {
-                                    if (m.unreadEmails > 0) {
-                                        Text(
-                                            "${m.unreadEmails}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        )
-                                    }
-                                },
-                                selected = selected,
-                                onClick = {
-                                    onSelectMailbox(m.id)
-                                    searchText = ""
-                                    scope.launch { drawerState.close() }
-                                },
-                                shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
-                                colors = NavigationDrawerItemDefaults.colors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    selectedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    selectedBadgeColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                ),
-                                modifier = Modifier
-                                    .padding(end = 14.dp, top = 1.dp, bottom = 1.dp)
-                                    .testTag(m.role?.let { "mailbox-$it" } ?: "mailbox"),
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 10.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.settings), fontWeight = FontWeight.Medium) },
-                        icon = { Icon(Icons.Default.Settings, null) },
-                        selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            nav.navigate("settings")
-                        },
-                        shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
-                        modifier = Modifier
-                            .padding(end = 14.dp)
-                            .testTag("settings"),
-                    )
-                    Spacer(Modifier.height(16.dp))
-                }
+    val scope = rememberCoroutineScope()
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(m?.let { mailboxName(it) } ?: "") },
+                navigationIcon = { BackButton(nav) },
+            )
+        },
+        floatingActionButton = {
+            if (m != null) {
+                ExtendedFloatingActionButton(
+                    onClick = { nav.navigate("compose/${m.accountId}") },
+                    icon = { Icon(Icons.Default.Edit, null) },
+                    text = { Text(stringResource(R.string.new_message)) },
+                    modifier = Modifier.testTag("compose"),
+                )
             }
         },
-    ) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            topBar = {
-                GmailSearchBar(
-                    query = searchText,
-                    onQueryChange = { searchText = it },
-                    userName = account.user.displayName ?: account.user.email,
-                    userEmail = account.user.email,
-                    onOpenDrawer = { scope.launch { drawerState.open() } },
-                    onOpenAccount = { showAccountSheet = true },
-                )
-            },
-            floatingActionButton = {
-                if (activeMailbox != null) {
-                    ExtendedFloatingActionButton(
-                        onClick = { nav.navigate("compose/${activeMailbox.accountId}") },
-                        icon = { Icon(Icons.Default.Edit, null) },
-                        text = { Text(stringResource(R.string.compose), fontWeight = FontWeight.SemiBold) },
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        shape = RoundedCornerShape(18.dp),
-                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
-                        modifier = Modifier.testTag("compose"),
-                    )
+        bottomBar = { StatusBar(model) },
+    ) { pad ->
+        PullToRefreshBox(syncing, { scope.launch { model.refresh() } }, Modifier.padding(pad).fillMaxSize()) {
+            val list = emails
+            if (list.isNullOrEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(stringResource(if (list == null || syncing) R.string.getting_mail else R.string.no_mail))
                 }
-            },
-            bottomBar = { StatusBar(model) },
-        ) { pad ->
-            PullToRefreshBox(
-                isRefreshing = syncing,
-                onRefresh = { scope.launch { model.refresh() } },
-                modifier = Modifier.padding(pad).fillMaxSize(),
-            ) {
-                val list = filtered
-                if (list.isNullOrEmpty()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            stringResource(
-                                when {
-                                    list == null || (syncing && emails.isNullOrEmpty()) -> R.string.getting_mail
-                                    searchText.isNotBlank() -> R.string.no_matches
-                                    else -> R.string.no_mail
-                                },
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            } else {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(list, key = { it.id }) { e ->
+                        SwipeRow(e, model) { nav.navigate("message/${e.id}") }
+                        HorizontalDivider()
                     }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 88.dp),
-                    ) {
-                        if (activeMailbox != null) {
-                            item(key = "section-header") {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(
-                                        text = mailboxName(activeMailbox).uppercase(),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = 0.8.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    if (activeMailbox.unreadEmails > 0) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.secondaryContainer,
-                                        ) {
-                                            Text(
-                                                text = "${activeMailbox.unreadEmails}",
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        items(list, key = { it.id }) { e ->
-                            SwipeRow(e, model) { nav.navigate("message/${e.id}") }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showAccountSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showAccountSheet = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        GmailAvatar(
-                            name = account.user.displayName ?: account.user.email,
-                            email = account.user.email,
-                            size = 48.dp,
-                        )
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = account.user.displayName?.takeIf { it.isNotBlank() } ?: account.user.email,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = account.user.email,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = account.server.host,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                            )
-                        }
-                        Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                showAccountSheet = false
-                                nav.navigate("settings")
-                            }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            text = stringResource(R.string.settings),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GmailSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    userName: String,
-    userEmail: String,
-    onOpenDrawer: () -> Unit,
-    onOpenAccount: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(
-                    onClick = onOpenDrawer,
-                    modifier = Modifier.testTag("back"),
-                ) {
-                    Icon(Icons.Default.Menu, stringResource(R.string.open_drawer))
-                }
-                Box(
-                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (query.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.search_in_mail),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    BasicTextField(
-                        value = query,
-                        onValueChange = onQueryChange,
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Default.Close, stringResource(R.string.cancel))
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .padding(end = 6.dp)
-                        .clickable(onClick = onOpenAccount),
-                ) {
-                    GmailAvatar(name = userName, email = userEmail, size = 32.dp)
                 }
             }
         }
@@ -597,111 +268,38 @@ fun SwipeRow(e: Email, model: AccountModel, open: () -> Unit) {
     SwipeToDismissBox(state, backgroundContent = {
         val left = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
         Box(
-            Modifier
-                .fillMaxSize()
-                .background(if (left) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                .padding(horizontal = 24.dp),
+            Modifier.fillMaxSize().background(if (left) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary).padding(horizontal = 24.dp),
             contentAlignment = if (left) Alignment.CenterEnd else Alignment.CenterStart,
         ) {
             Icon(
                 if (left) Icons.Default.Delete else if (e.isUnread) Icons.Default.MarkEmailRead else Icons.Default.MarkEmailUnread,
-                null,
-                tint = Color.White,
+                null, tint = Color.White,
             )
         }
     }) {
-        MessageRow(
-            e = e,
-            onToggleStar = { model.act { a -> a.sync.setFlagged(e, !e.isFlagged) } },
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.background)
-                .clickable(onClick = open)
-                .testTag("message"),
-        )
+        MessageRow(e, Modifier.background(MaterialTheme.colorScheme.background).clickable(onClick = open).testTag("message"))
     }
 }
 
 @Composable
-fun MessageRow(e: Email, onToggleStar: () -> Unit = {}, modifier: Modifier = Modifier) {
-    val senderWeight = if (e.isUnread) FontWeight.Bold else FontWeight.Normal
-    val subjectWeight = if (e.isUnread) FontWeight.SemiBold else FontWeight.Normal
-    val senderColor = MaterialTheme.colorScheme.onSurface
-    val subjectColor = if (e.isUnread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-
-    Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        GmailAvatar(
-            name = e.fromName ?: "",
-            email = e.fromEmail ?: e.from?.display ?: "",
-            size = 40.dp,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-        Spacer(Modifier.width(14.dp))
+fun MessageRow(e: Email, modifier: Modifier = Modifier) {
+    val weight = if (e.isUnread) FontWeight.SemiBold else FontWeight.Normal
+    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Box(Modifier.padding(top = 6.dp).size(8.dp).background(if (e.isUnread) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape))
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(e.from?.display ?: stringResource(R.string.no_sender), Modifier.weight(1f), fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (e.hasAttachment) Icon(Icons.Default.AttachFile, null, Modifier.size(14.dp))
+                if (e.isFlagged) Icon(Icons.Default.Flag, null, Modifier.size(14.dp), tint = Color(0xFFF59E0B))
+                Spacer(Modifier.width(6.dp))
                 Text(
-                    text = e.from?.display ?: stringResource(R.string.no_sender),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = senderWeight,
-                    color = senderColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (e.hasAttachment) {
-                    Icon(
-                        Icons.Default.AttachFile,
-                        null,
-                        Modifier.padding(end = 4.dp).size(15.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(
-                    text = DateUtils.formatSameDayTime(
-                        e.receivedAt,
-                        System.currentTimeMillis(),
-                        java.text.DateFormat.SHORT,
-                        java.text.DateFormat.SHORT,
-                    ).toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (e.isUnread) FontWeight.Bold else FontWeight.Normal,
-                    color = if (e.isUnread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    DateUtils.formatSameDayTime(e.receivedAt, System.currentTimeMillis(), java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).toString(),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.height(2.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = e.subject.ifEmpty { stringResource(R.string.no_subject) },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = subjectWeight,
-                        color = subjectColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = e.preview,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.width(4.dp))
-                IconButton(
-                    onClick = onToggleStar,
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        imageVector = if (e.isFlagged) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                        contentDescription = stringResource(if (e.isFlagged) R.string.unflag else R.string.flag),
-                        tint = if (e.isFlagged) StarGold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
+            Text(e.subject.ifEmpty { stringResource(R.string.no_subject) }, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(e.preview, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -716,16 +314,9 @@ fun stripHtml(html: String): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MessageScreen(
-    account: Account,
-    model: AccountModel,
-    nav: NavHostController,
-    id: String,
-    folderLabel: String? = null,
-) {
+fun MessageScreen(account: Account, model: AccountModel, nav: NavHostController, id: String) {
     val email by remember(id) { account.mail.email(id) }.collectAsState(null)
     var fetching by remember { mutableStateOf(false) }
-    var showDetails by remember { mutableStateOf(false) }
     LaunchedEffect(id) {
         val e = account.mail.email(id).first() ?: return@LaunchedEffect
         if (e.isUnread) model.act { it.sync.setUnread(e, false) }
@@ -737,14 +328,15 @@ fun MessageScreen(
     }
     val e = email
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {},
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = { BackButton(nav) },
                 actions = {
                     if (e != null) {
+                        IconButton({ model.act { it.sync.setFlagged(e, !e.isFlagged) } }) {
+                            Icon(if (e.isFlagged) Icons.Default.Flag else Icons.Outlined.Flag, stringResource(if (e.isFlagged) R.string.unflag else R.string.flag))
+                        }
                         IconButton({ model.act { it.sync.setUnread(e, true) }; nav.popBackStack() }) {
                             Icon(Icons.Default.MarkEmailUnread, stringResource(R.string.unread))
                         }
@@ -755,176 +347,37 @@ fun MessageScreen(
                 },
             )
         },
-        bottomBar = {
+        floatingActionButton = {
             if (e != null) {
-                Surface(
-                    color = MaterialTheme.colorScheme.background,
-                    tonalElevation = 1.dp,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = { nav.navigate("compose/${e.accountId}?reply=${e.id}") },
-                            shape = CircleShape,
-                            modifier = Modifier.fillMaxWidth().height(46.dp).testTag("reply"),
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.Reply, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.reply), fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
+                ExtendedFloatingActionButton(
+                    onClick = { nav.navigate("compose/${e.accountId}?reply=${e.id}") },
+                    icon = { Icon(Icons.AutoMirrored.Filled.Reply, null) },
+                    text = { Text(stringResource(R.string.reply)) },
+                    modifier = Modifier.testTag("reply"),
+                )
             }
         },
     ) { pad ->
         if (e == null) return@Scaffold
-        Column(
-            modifier = Modifier
-                .padding(pad)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            // Subject + folder pill + star
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = e.subject.ifEmpty { stringResource(R.string.no_subject) },
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    if (!folderLabel.isNullOrBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ) {
-                            Text(
-                                text = folderLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            )
-                        }
-                    }
-                }
-                IconButton({ model.act { it.sync.setFlagged(e, !e.isFlagged) } }) {
-                    Icon(
-                        if (e.isFlagged) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                        stringResource(if (e.isFlagged) R.string.unflag else R.string.flag),
-                        tint = if (e.isFlagged) StarGold else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(e.subject.ifEmpty { stringResource(R.string.no_subject) }, style = MaterialTheme.typography.headlineSmall)
+            Text(e.from?.let { "${it.display} <${it.email}>" } ?: stringResource(R.string.no_sender), fontWeight = FontWeight.SemiBold)
+            if (e.to.isNotEmpty()) {
+                Text(stringResource(R.string.to_list, e.to.joinToString { it.display }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-
-            // Sender header row
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                GmailAvatar(name = e.fromName ?: "", email = e.fromEmail ?: "", size = 42.dp)
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = e.from?.display ?: stringResource(R.string.no_sender),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Text(
-                            text = DateUtils.formatSameDayTime(
-                                e.receivedAt,
-                                System.currentTimeMillis(),
-                                java.text.DateFormat.SHORT,
-                                java.text.DateFormat.SHORT,
-                            ).toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.clickable { showDetails = !showDetails },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (e.to.isEmpty()) stringResource(R.string.to_me)
-                            else stringResource(R.string.to_list, e.to.joinToString { it.display }),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Icon(
-                            if (showDetails) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            null,
-                            Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                IconButton({ nav.navigate("compose/${e.accountId}?reply=${e.id}") }) {
-                    Icon(Icons.AutoMirrored.Filled.Reply, stringResource(R.string.reply), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            if (showDetails) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        e.fromEmail?.let { DetailLine(stringResource(R.string.from), it) }
-                        if (e.to.isNotEmpty()) DetailLine(stringResource(R.string.to), e.to.joinToString { it.email })
-                        if (e.cc.isNotEmpty()) DetailLine(stringResource(R.string.cc), e.cc.joinToString { it.email })
-                        DetailLine(
-                            stringResource(R.string.date),
-                            DateUtils.formatDateTime(null, e.receivedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR),
-                        )
-                    }
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
+            Text(
+                DateUtils.formatDateTime(null, e.receivedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             val body = e.bodyText?.takeIf { it.isNotBlank() } ?: e.bodyHtml?.let(::stripHtml)
             when {
-                body != null -> SelectionContainer {
-                    Text(
-                        text = body,
-                        style = MaterialTheme.typography.bodyLarge,
-                        lineHeight = 24.sp,
-                        modifier = Modifier.testTag("body"),
-                    )
-                }
-                fetching -> Text(stringResource(R.string.getting_mail), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                body != null -> SelectionContainer { Text(body, Modifier.testTag("body")) }
+                fetching -> Text(stringResource(R.string.getting_mail))
                 else -> Text(stringResource(R.string.not_stored), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.size(80.dp))
         }
-    }
-}
-
-@Composable
-private fun DetailLine(label: String, value: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(52.dp),
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
     }
 }
 
@@ -936,7 +389,6 @@ fun parseAddresses(text: String): List<Address> =
 fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController, accountId: String, replyId: String?) {
     var to by rememberSaveable { mutableStateOf("") }
     var cc by rememberSaveable { mutableStateOf("") }
-    var showCc by rememberSaveable { mutableStateOf(false) }
     var subject by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
     var filled by rememberSaveable { mutableStateOf(false) }
@@ -948,121 +400,37 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
         subject = if (r.subject.lowercase().startsWith("re:")) r.subject else "Re: ${r.subject}"
     }
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(if (replyId == null) R.string.compose else R.string.reply)) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                title = { Text(stringResource(if (replyId == null) R.string.new_message else R.string.reply)) },
                 navigationIcon = { BackButton(nav) },
                 actions = {
                     IconButton(
                         onClick = {
                             val recipients = parseAddresses(to)
+                            // The model's scope: this screen closes at once, and the send must outlive it.
                             model.scope.launch { model.send(accountId, recipients, parseAddresses(cc), subject, body) }
                             nav.popBackStack()
                         },
                         enabled = parseAddresses(to).isNotEmpty(),
                         modifier = Modifier.testTag("send"),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Send,
-                            stringResource(R.string.send),
-                            tint = if (parseAddresses(to).isNotEmpty()) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                        )
-                    }
+                    ) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send)) }
                 },
             )
         },
     ) { pad ->
-        Column(Modifier.padding(pad).imePadding().verticalScroll(rememberScrollState())) {
-            val emailKeyboard = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false)
-
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.from), Modifier.width(64.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(account.user.email, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.to), Modifier.width(64.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                BasicTextField(
-                    value = to,
-                    onValueChange = { to = it },
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = emailKeyboard,
-                    singleLine = true,
-                    modifier = Modifier.weight(1f).padding(vertical = 8.dp).testTag("to"),
-                )
-                IconButton({ showCc = !showCc }) {
-                    Icon(
-                        if (showCc) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        stringResource(R.string.cc),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            if (showCc) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.cc), Modifier.width(64.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    BasicTextField(
-                        value = cc,
-                        onValueChange = { cc = it },
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        keyboardOptions = emailKeyboard,
-                        singleLine = true,
-                        modifier = Modifier.weight(1f).testTag("cc"),
-                    )
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-
-            Box(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (subject.isEmpty()) {
-                    Text(stringResource(R.string.subject), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                BasicTextField(
-                    value = subject,
-                    onValueChange = { subject = it },
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("subjectField"),
-                )
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            Box(
-                Modifier.fillMaxWidth().padding(16.dp),
-                contentAlignment = Alignment.TopStart,
-            ) {
-                if (body.isEmpty()) {
-                    Text(stringResource(R.string.compose_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
-                }
-                BasicTextField(
-                    value = body,
-                    onValueChange = { body = it },
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, lineHeight = 24.sp),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth().height(280.dp).testTag("bodyField"),
-                )
-            }
+        Column(Modifier.padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            val email = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false)
+            OutlinedTextField(to, { to = it }, Modifier.fillMaxWidth().testTag("to"), label = { Text(stringResource(R.string.to)) }, keyboardOptions = email)
+            OutlinedTextField(cc, { cc = it }, Modifier.fillMaxWidth().testTag("cc"), label = { Text(stringResource(R.string.cc)) }, keyboardOptions = email)
+            OutlinedTextField(subject, { subject = it }, Modifier.fillMaxWidth().testTag("subjectField"), label = { Text(stringResource(R.string.subject)) }, singleLine = true)
+            TextField(
+                body, { body = it }, Modifier.fillMaxWidth().padding(top = 12.dp).testTag("bodyField"),
+                minLines = 10,
+                colors = androidx.compose.material3.TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                ),
+            )
         }
     }
 }

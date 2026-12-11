@@ -8,50 +8,29 @@ struct SettingsView: View {
     @Environment(AppLock.self) var lock
     @Environment(\.dismiss) var dismiss
     @State var confirmSignOut = false
+    @State var deleting = false
 
     var body: some View {
         @Bindable var lock = lock
         NavigationStack {
-            List {
-                Section {
-                    HStack(spacing: 14) {
-                        SenderAvatar(
-                            name: account.user.displayName ?? account.user.email,
-                            email: account.user.email,
-                            size: 48
-                        )
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(account.user.displayName?.isEmpty == false ? account.user.displayName! : account.user.email)
-                                .font(.headline)
-                            Text(account.user.email)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Text(account.server.host() ?? account.server.absoluteString)
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                } header: {
-                    Text("Account")
+            Form {
+                Section("Account") {
+                    LabeledContent("Email", value: account.user.email)
+                    LabeledContent("Server", value: account.server.host() ?? account.server.absoluteString)
                 }
-
                 Section {
                     Toggle(isOn: $lock.enabled) {
                         Label(Self.biometryName, systemImage: "faceid")
                     }
-                    .tint(GmailPalette.sailBlue)
                     .accessibilityIdentifier("lockToggle")
                 } footer: {
                     Text("Ask for \(Self.biometryName) or your passcode when Mailsail opens.")
                 }
-
                 Section {
                     LabeledContent("Waiting to send", value: model.outboxCount, format: .number)
                 } footer: {
                     Text("Mail from the last 30 days is kept on this device, encrypted, so you can read it offline.")
                 }
-
                 Section {
                     Button("Sign out of this device") { confirmSignOut = true }
                         .accessibilityIdentifier("signOut")
@@ -60,7 +39,6 @@ struct SettingsView: View {
                         .accessibilityIdentifier("deleteAccount")
                 }
             }
-            .listStyle(.insetGrouped)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
