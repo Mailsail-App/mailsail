@@ -12,3 +12,5 @@ release time this becomes docs/releases/vX.Y.Z.md and VERSION names X.Y.Z.
   account" in the account menu, switching between them, and signing out of
   one or all. On a hosted install each workspace opens at its own address
   with the account signed in to it; "Create a workspace" links to sign-up.
+- Calendar: saving an event no longer fails with "someone changed this" when
+  a guest's answer arrives at the same moment.
