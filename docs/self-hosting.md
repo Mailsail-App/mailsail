@@ -243,6 +243,12 @@ Calendars and contacts are served at `/dav/`, with discovery at
 these through with every request method (PROPFIND, REPORT, MKCALENDAR, …).
 See [calendars.md](calendars.md) for apps and the optional DNS records.
 
+## Drive
+
+Users keep files at `/drive` and share them by link; see [drive.md](drive.md).
+Uploads arrive in 8 MB parts, so a reverse proxy must allow request bodies of
+at least 8 MB (`client_max_body_size 9m;` in nginx).
+
 ## Importing mail
 
 Users import from Settings → Import mail; see [Importing mail](importing.md).

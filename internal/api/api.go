@@ -25,6 +25,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/contacts"
 	"github.com/mailsail-app/mailsail/internal/dav"
 	"github.com/mailsail-app/mailsail/internal/domain"
+	"github.com/mailsail-app/mailsail/internal/drive"
 	"github.com/mailsail-app/mailsail/internal/jmap"
 	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
@@ -75,6 +76,8 @@ type Deps struct {
 	Scheduler *itip.Scheduler
 	Blocklist *blocklist.Service
 	Contacts  *contacts.Service
+	// Drive is the file store (M7).
+	Drive *drive.Service
 	// Push sends notifications to the apps; nil turns push off.
 	Push *push.Service
 }

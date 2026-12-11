@@ -26,7 +26,8 @@
     "off": "未开启",
     "save": "保存",
     "close": "关闭",
-    "edit": "编辑"
+    "edit": "编辑",
+    "dismiss": "关闭"
   },
   "nav": {
     "apps": "应用",
@@ -36,7 +37,8 @@
     "mail": "邮件",
     "settings": "设置",
     "calendar": "日历",
-    "contacts": "联系人"
+    "contacts": "联系人",
+    "drive": "网盘"
   },
   "roles": {
     "owner": "所有者",
@@ -561,7 +563,19 @@
     "invitation_cancelled": "此日程已取消。",
     "not_invited": "你不在参与者名单中。",
     "invalid_pairing_code": "二维码已过期或已被使用，请在网页版中生成新的二维码。",
-    "device_signed_out": "此设备已退出登录，请重新登录。"
+    "device_signed_out": "此设备已退出登录，请重新登录。",
+    "quota_exceeded": "工作区存储空间已用完。请删除文件或清空回收站以腾出空间。",
+    "name_taken": "文件夹中已有同名项目。",
+    "invalid_item_name": "名称为 1 到 255 个字符，不能包含斜杠。",
+    "not_a_folder": "请选择一个文件夹。",
+    "invalid_move": "文件夹不能移到它自己里面。",
+    "invalid_size": "文件最大 5 GB。",
+    "invalid_expiry": "请选择一个将来的过期日期。",
+    "not_in_trash": "请先将项目移到回收站。",
+    "password_required": "请输入链接的密码。",
+    "not_a_file": "文件夹不能下载。",
+    "invalid_attachment": "无法保存该附件。",
+    "empty_attachment": "该附件是空的。"
   },
   "mail": {
     "folders": "文件夹",
@@ -682,7 +696,10 @@
       "invalidEmail": "邮件格式无效。",
       "accountReadOnly": "你对这个邮箱只有只读权限。"
     },
-    "confirmBlock": "屏蔽 {{address}}？以后来自该地址的邮件会直接进入垃圾邮件。"
+    "confirmBlock": "屏蔽 {{address}}？以后来自该地址的邮件会直接进入垃圾邮件。",
+    "saveToDrive": "保存到网盘",
+    "savedToDrive": "已保存到网盘",
+    "toDrive": "存网盘"
   },
   "settings": {
     "title": "设置",
@@ -963,5 +980,63 @@
       "birthday": "生日",
       "note": "备注"
     }
+  },
+  "drive": {
+    "title": "网盘",
+    "myDrive": "我的网盘",
+    "trash": "回收站",
+    "storage": "已用存储",
+    "usedOf": "已用 {{used}}，共 {{limit}}",
+    "used": "已用 {{used}}",
+    "path": "文件夹路径",
+    "results": "“{{query}}”的搜索结果",
+    "search": "搜索文件",
+    "emptyTrash": "清空回收站",
+    "emptyConfirm": "要永久删除回收站中的所有内容吗？此操作无法撤销。",
+    "newFolder": "新建文件夹",
+    "upload": "上传",
+    "trashNote": "回收站中的项目会在 30 天后永久删除。",
+    "folderGone": "这个文件夹已不存在。",
+    "trashEmpty": "回收站是空的。",
+    "noMatches": "没有匹配的文件。",
+    "empty": "这里还没有内容。上传文件或新建文件夹。",
+    "name": "名称",
+    "size": "大小",
+    "deleted": "删除时间",
+    "modified": "修改时间",
+    "actions": "操作",
+    "shared": "已共享",
+    "restore": "恢复",
+    "deleteConfirm": "要永久删除“{{name}}”吗？此操作无法撤销。",
+    "deleteForever": "永久删除",
+    "share": "共享",
+    "rename": "重命名",
+    "move": "移动",
+    "delete": "将 {{name}} 移到回收站",
+    "renameTitle": "重命名",
+    "moveTitle": "移动“{{name}}”",
+    "noFolders": "这里没有文件夹。",
+    "moveHere": "移到这里",
+    "shareTitle": "共享“{{name}}”",
+    "linkMade": "任何拿到此链接的人都能打开。请现在复制，之后不会再显示。",
+    "link": "链接",
+    "linkPassword": "密码（可选）",
+    "linkPasswordHint": "打开链接的人需要输入此密码。",
+    "linkExpires": "过期日期（可选）",
+    "linkExpiresHint": "链接在这一天结束时失效。",
+    "makeLink": "生成链接",
+    "links": "链接",
+    "linkMadeOn": "创建于 {{date}}",
+    "withPassword": "有密码",
+    "expired": "已过期",
+    "expires": "{{date}} 过期",
+    "turnOff": "停用"
+  },
+  "share": {
+    "title": "与你共享",
+    "gone": "此链接无法使用，可能已过期或被停用。",
+    "locked": "此链接受密码保护。",
+    "open": "打开",
+    "download": "下载"
   }
 }

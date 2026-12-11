@@ -34,6 +34,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/dav"
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/domain"
+	"github.com/mailsail-app/mailsail/internal/drive"
 	"github.com/mailsail-app/mailsail/internal/jmap"
 	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
@@ -190,6 +191,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	relays.SetEventSink(sender)
 	receiver.SetAutoReplier(sender)
 	imports := importer.New(dbStore, store, box, logger)
+	files := drive.New(dbStore, store, box, logger)
 	cals := calendar.New(dbStore, logger)
 	cards := contacts.New(dbStore)
 	davHandler := dav.New(dbStore, cals, cards, logger)
@@ -205,10 +207,11 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 			receiver.Register,
 			sender.Register,
 			imports.Register,
+			files.Register,
 			cals.Register,
 			pusher.RegisterWorkers,
 		},
-		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic()}, cals.Periodic()...),
+		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic(), drive.Periodic()}, cals.Periodic()...),
 	})
 	if err != nil {
 		return err
@@ -276,6 +279,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Push:           pusher,
 		Blocklist:      blocklist.New(dbStore),
 		Contacts:       cards,
+		Drive:          files,
 	}
 	if web, ok := webui.FS(); ok {
 		deps.Web = web

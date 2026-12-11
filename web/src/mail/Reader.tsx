@@ -1,8 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api } from "../api";
+import { api, errorText } from "../api";
 import { cx } from "../ui";
 import { destroy, inFolder, move, setKeyword } from "./actions";
 import { formatSize, useCompose } from "./Compose";
@@ -260,11 +260,11 @@ function Message({ accountId, email, expanded: initial, date, timeZone, onEditDr
       {files.length > 0 && (
         <ul className="flex flex-wrap gap-2.5">
           {files.map((a) => (
-            <li key={a.partId ?? a.blobId}>
+            <li key={a.partId ?? a.blobId} className="flex items-stretch overflow-hidden rounded-button border border-line bg-white">
               <a
                 href={downloadUrl(accountId, a.blobId!, a.name ?? "attachment", a.type)}
                 download={a.name ?? "attachment"}
-                className="flex items-center gap-2.5 rounded-button border border-line bg-white px-3.5 py-2.5 text-ink no-underline hover:bg-sail-tint"
+                className="flex items-center gap-2.5 px-3.5 py-2.5 text-ink no-underline hover:bg-sail-tint"
               >
                 <Icon d={icons.file} className="text-sail" />
                 <span>
@@ -272,6 +272,7 @@ function Message({ accountId, email, expanded: initial, date, timeZone, onEditDr
                   <span className="text-xs text-text2">{formatSize(a.size)}</span>
                 </span>
               </a>
+              {!email.keywords.$draft && <SaveToDrive emailId={email.id} blobId={a.blobId!} name={a.name || ""} />}
             </li>
           ))}
         </ul>
@@ -318,5 +319,24 @@ function Body({ accountId, emailId, images, onShowImages }: { accountId: string;
         }}
       />
     </>
+  );
+}
+
+/** Copies an attachment into the top of the user's drive. */
+function SaveToDrive({ emailId, blobId, name }: { emailId: string; blobId: string; name: string }) {
+  const { t } = useTranslation();
+  const save = useMutation({ mutationFn: () => api("POST", "/drive/attachments", { email_id: emailId, blob_id: blobId, name: name || undefined }) });
+  const label = save.isSuccess ? t("mail.savedToDrive") : save.isError ? errorText(t, save.error) : t("mail.saveToDrive");
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      disabled={save.isPending || save.isSuccess}
+      onClick={() => save.mutate()}
+      className={cx("border-l border-line px-2.5 text-xs font-semibold hover:bg-sail-tint disabled:cursor-default", save.isError ? "text-danger" : "text-sail-deep")}
+    >
+      {save.isSuccess ? "✓" : save.isError ? "!" : t("mail.toDrive")}
+    </button>
   );
 }

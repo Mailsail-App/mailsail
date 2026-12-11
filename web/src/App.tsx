@@ -3,6 +3,8 @@ import { Navigate, Route, Routes, useLocation } from "react-router";
 
 import { errorText } from "./api";
 import { CalendarPage } from "./calendar/CalendarPage";
+import { DrivePage } from "./drive/DrivePage";
+import { SharePage } from "./drive/SharePage";
 import { ContactsPage } from "./contacts/ContactsPage";
 import { ComposeProvider } from "./mail/Compose";
 import { MailHome, MailPage } from "./mail/MailPage";
@@ -39,6 +41,14 @@ export function App() {
     );
   }
 
+  // Share links open for anyone, signed in or not.
+  if (location.pathname.startsWith("/s/"))
+    return (
+      <Routes>
+        <Route path="/s/:token" element={<SharePage />} />
+      </Routes>
+    );
+
   const { setup_required: setupRequired, user } = session.data;
   // A fresh install shows the wizard and nothing else; the server redirects
   // page loads the same way.
@@ -56,6 +66,9 @@ export function App() {
         <Route path="/mail/:accountId/:folder/:threadId" element={<MailPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/contacts" element={<ContactsPage />} />
+        <Route path="/drive" element={<DrivePage />} />
+        <Route path="/drive/f/:folderId" element={<DrivePage key="folder" />} />
+        <Route path="/drive/trash" element={<DrivePage trash />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/account/security" element={<Security user={user} minLength={session.data.password_min_length} />} />
         {isAdmin && (

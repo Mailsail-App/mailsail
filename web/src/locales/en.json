@@ -26,7 +26,8 @@
     "off": "Off",
     "save": "Save",
     "close": "Close",
-    "edit": "Edit"
+    "edit": "Edit",
+    "dismiss": "Dismiss"
   },
   "nav": {
     "apps": "Apps",
@@ -36,7 +37,8 @@
     "mail": "Mail",
     "settings": "Settings",
     "calendar": "Calendar",
-    "contacts": "Contacts"
+    "contacts": "Contacts",
+    "drive": "Drive"
   },
   "roles": {
     "owner": "Owner",
@@ -562,7 +564,19 @@
     "invitation_cancelled": "This event was cancelled.",
     "not_invited": "You are not on the guest list.",
     "invalid_pairing_code": "This code has expired or was already used. Show a new one in the web app.",
-    "device_signed_out": "This device was signed out. Sign in again."
+    "device_signed_out": "This device was signed out. Sign in again.",
+    "quota_exceeded": "Your workspace is out of storage. Delete files or empty the trash to make room.",
+    "name_taken": "Something with this name is already in the folder.",
+    "invalid_item_name": "Names are 1 to 255 characters, without slashes.",
+    "not_a_folder": "Choose a folder.",
+    "invalid_move": "A folder cannot go inside itself.",
+    "invalid_size": "Files can be up to 5 GB.",
+    "invalid_expiry": "Choose an expiry date in the future.",
+    "not_in_trash": "Move the item to the trash first.",
+    "password_required": "Enter the link’s password.",
+    "not_a_file": "Folders cannot be downloaded.",
+    "invalid_attachment": "That attachment cannot be saved.",
+    "empty_attachment": "The attachment is empty."
   },
   "mail": {
     "folders": "Folders",
@@ -683,7 +697,10 @@
       "invalidEmail": "The message is not valid.",
       "accountReadOnly": "This mailbox is read-only for you."
     },
-    "confirmBlock": "Block {{address}}? Their mail will go to Spam from now on."
+    "confirmBlock": "Block {{address}}? Their mail will go to Spam from now on.",
+    "saveToDrive": "Save to drive",
+    "savedToDrive": "Saved to drive",
+    "toDrive": "Save"
   },
   "settings": {
     "title": "Settings",
@@ -964,5 +981,63 @@
       "birthday": "Birthday",
       "note": "Notes"
     }
+  },
+  "drive": {
+    "title": "Drive",
+    "myDrive": "My drive",
+    "trash": "Trash",
+    "storage": "Storage used",
+    "usedOf": "{{used}} of {{limit}} used",
+    "used": "{{used}} used",
+    "path": "Folder path",
+    "results": "Results for “{{query}}”",
+    "search": "Search files",
+    "emptyTrash": "Empty trash",
+    "emptyConfirm": "Delete everything in the trash for good? This cannot be undone.",
+    "newFolder": "New folder",
+    "upload": "Upload",
+    "trashNote": "Items in the trash are deleted for good after 30 days.",
+    "folderGone": "This folder is not there any more.",
+    "trashEmpty": "The trash is empty.",
+    "noMatches": "No files match.",
+    "empty": "Nothing here yet. Upload files or make a folder.",
+    "name": "Name",
+    "size": "Size",
+    "deleted": "Deleted",
+    "modified": "Modified",
+    "actions": "Actions",
+    "shared": "Shared",
+    "restore": "Restore",
+    "deleteConfirm": "Delete “{{name}}” for good? This cannot be undone.",
+    "deleteForever": "Delete for good",
+    "share": "Share",
+    "rename": "Rename",
+    "move": "Move",
+    "delete": "Move {{name}} to the trash",
+    "renameTitle": "Rename",
+    "moveTitle": "Move “{{name}}”",
+    "noFolders": "No folders here.",
+    "moveHere": "Move here",
+    "shareTitle": "Share “{{name}}”",
+    "linkMade": "Anyone with this link can open it. Copy it now: it is not shown again.",
+    "link": "Link",
+    "linkPassword": "Password (optional)",
+    "linkPasswordHint": "People who open the link must enter it.",
+    "linkExpires": "Expires (optional)",
+    "linkExpiresHint": "The link stops working at the end of this day.",
+    "makeLink": "Make link",
+    "links": "Links",
+    "linkMadeOn": "Made {{date}}",
+    "withPassword": "password",
+    "expired": "expired",
+    "expires": "expires {{date}}",
+    "turnOff": "Turn off"
+  },
+  "share": {
+    "title": "Shared with you",
+    "gone": "This link does not work. It may have expired or been turned off.",
+    "locked": "This link is protected by a password.",
+    "open": "Open",
+    "download": "Download"
   }
 }

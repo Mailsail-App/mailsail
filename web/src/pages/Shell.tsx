@@ -45,7 +45,7 @@ export function Shell({ session }: { session: Session }) {
   useTheme(prefs.data?.theme);
   useReminders();
   const path = useLocation().pathname;
-  const inMail = path.startsWith("/mail") || path.startsWith("/calendar") || path.startsWith("/contacts");
+  const inMail = path.startsWith("/mail") || path.startsWith("/calendar") || path.startsWith("/contacts") || path.startsWith("/drive");
   const client = useQueryClient();
   const user = session.user!;
   const logout = useMutation({
@@ -77,6 +77,11 @@ export function Shell({ session }: { session: Session }) {
           <Icon>
             <circle cx="12" cy="8" r="4" />
             <path d="M4 20c.8-3.6 4-6 8-6s7.2 2.4 8 6" />
+          </Icon>
+        </RailLink>
+        <RailLink to="/drive" label={t("nav.drive")}>
+          <Icon>
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
           </Icon>
         </RailLink>
         {user.role !== "member" && (

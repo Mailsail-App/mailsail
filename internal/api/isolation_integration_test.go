@@ -13,6 +13,7 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/domain"
+	"github.com/mailsail-app/mailsail/internal/drive"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
@@ -40,6 +41,8 @@ type world struct {
 	sent     outbound.SendResult
 	blocked  string // an address on the suppression list
 	device   *testDevice
+	// M7: a folder with a file in it, shared by link, and an upload under way.
+	folder, file, upload, share string
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
@@ -133,6 +136,19 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	dav.put("/dav/calendars/"+dav.id.String()+"/default/plans.ics", "text/calendar",
 		vevent("UID:plans@"+domainName+"\nDTSTART:20250601T100000Z\nSUMMARY:Secret plans of "+domainName), nil).want(201)
 	dav.put("/dav/addressbooks/"+dav.id.String()+"/default/c.vcf", "text/vcard", vcardText("c@"+domainName, "Contact of "+domainName, "c@"+domainName), nil).want(201)
+
+	var folder, file drive.Item
+	owner.post("/drive/folders", map[string]any{"name": "Plans of " + domainName}).want(200).decode(&folder)
+	w.folder = folder.ID.String()
+	file = owner.uploadFile(&folder.ID, "plans-"+domainName+".txt", []byte("the plans of "+domainName))
+	w.file = file.ID.String()
+	var share drive.ShareCreated
+	owner.post("/drive/items/"+w.folder+"/shares", map[string]any{}).want(200).decode(&share)
+	w.share = share.ID.String()
+	var up drive.Upload
+	owner.post("/drive/uploads", map[string]any{"name": "big-" + domainName + ".bin", "size": drive.PartSize + 1}).want(200).decode(&up)
+	w.upload = up.ID.String()
+	owner.do("PUT", "/drive/uploads/"+w.upload+"/parts/1", []byte("x")).want(200)
 	return w
 }
 
@@ -181,6 +197,16 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"id": b.book, "name": "c.vcf"}
 		case strings.HasPrefix(path, "/mail/imports"):
 			return map[string]string{"id": b.imp, "n": "0"}
+		case strings.HasPrefix(path, "/drive/items"), strings.HasPrefix(path, "/drive/trash"):
+			return map[string]string{"id": b.file}
+		case strings.HasPrefix(path, "/drive/uploads"):
+			return map[string]string{"id": b.upload, "n": "0"}
+		case strings.HasPrefix(path, "/drive/shares"):
+			return map[string]string{"id": b.share}
+		case strings.HasPrefix(path, "/shares/"):
+			// Links work across workspaces by design (anyone with the
+			// token); a token that names nothing must be 404.
+			return map[string]string{"token": "no-such-link"}
 		case strings.HasPrefix(path, "/admin/suppressions"):
 			return map[string]string{"address": b.blocked}
 		}
@@ -204,6 +230,9 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		"PATCH /addressbooks/{id}/contacts/{name}": map[string]any{"full_name": "x"},
 		"PUT /calendars/{id}/shares/{user_id}":     map[string]any{"access": "write"},
 		"POST /calendars/{id}/shares":              map[string]any{"email": "owner@northquay.co", "access": "write"},
+		"PATCH /drive/items/{id}":                  map[string]any{"name": "pwned"},
+		"POST /drive/items/{id}/shares":            map[string]any{},
+		"POST /shares/{token}/unlock":              map[string]any{"password": "x"},
 	}
 	tried := 0
 	for _, rt := range e.routes {
@@ -233,12 +262,21 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	// No importing into B's mailbox.
 	a.owner.post("/mail/imports/mbox", map[string]any{"mailbox_id": b.mailbox.ID, "filename": "x.mbox", "size": 10}).wantError(404, "not_found")
 	a.owner.post("/mail/imports/imap", map[string]any{"mailbox_id": b.mailbox.ID, "host": "imap.example.org", "username": "x", "password": "y"}).wantError(404, "not_found")
+	// No filing into B's folders, nor saving B's attachments.
+	a.owner.post("/drive/folders", map[string]any{"name": "x", "parent_id": b.folder}).wantError(404, "not_found")
+	a.owner.post("/drive/uploads", map[string]any{"name": "x", "size": 1, "parent_id": b.folder}).wantError(404, "not_found")
+	a.owner.do("PATCH", "/drive/items/"+a.file, map[string]any{"parent_id": b.folder}).wantError(404, "not_found")
+	var bAttachment uuid.UUID
+	if err := e.store.Pool().QueryRow(context.Background(), `SELECT a.id FROM attachments a JOIN messages m ON m.id = a.message_id WHERE m.mailbox_id = $1 LIMIT 1`, b.mailbox.ID).Scan(&bAttachment); err != nil {
+		t.Fatal(err)
+	}
+	a.owner.post("/drive/attachments", map[string]any{"attachment_id": bAttachment}).wantError(404, "not_found")
 
 	// Lists contain nothing of B's.
 	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
-		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z"} {
+		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}
@@ -254,6 +292,11 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		t.Fatalf("tenant B was modified: members=%+v mailboxes=%+v", members, boxes)
 	}
 	b.owner.get("/admin/domains/" + b.domain.ID.String()).want(200)
+	var bFile drive.Item
+	b.owner.get("/drive/items/" + b.file).want(200).decode(&bFile)
+	if bFile.Name != "plans-rival.example.txt" || bFile.ParentID == nil || bFile.ParentID.String() != b.folder {
+		t.Fatalf("tenant B's file was modified: %+v", bFile)
+	}
 	b.owner.get("/mail/messages/" + b.sent.MessageID.String() + "/delivery").want(200)
 	if sup := string(b.owner.get("/admin/suppressions").want(200).Body); !strings.Contains(sup, b.blocked) {
 		t.Fatalf("tenant B's suppression was removed: %s", sup)

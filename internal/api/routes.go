@@ -81,6 +81,9 @@ func (a *app) handler(rt Route) http.HandlerFunc {
 			a.writeError(w, r, err)
 			return
 		}
+		if _, ok := res.(responded); ok {
+			return
+		}
 		if res == nil {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -189,6 +192,9 @@ func (a *app) routes() []Route {
 	}
 	if a.d.Scheduler != nil && a.d.Blocklist != nil {
 		list = append(list, a.schedulingRoutes()...)
+	}
+	if a.d.Drive != nil {
+		list = append(list, a.driveRoutes()...)
 	}
 	return list
 }

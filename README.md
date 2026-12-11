@@ -63,6 +63,7 @@ pnpm --dir web dev
 - [JMAP for mail apps and scripts](docs/jmap.md)
 - [Importing mail from Gmail and other providers](docs/importing.md)
 - [Calendars and contacts (CalDAV / CardDAV)](docs/calendars.md)
+- [Drive: files, share links and the trash](docs/drive.md)
 - [Phone and Mac apps, notifications](docs/mobile.md)
 
 ## License

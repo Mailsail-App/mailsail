@@ -353,3 +353,28 @@ func (s *Service) Parsed(ctx context.Context, id *auth.Identity, messageID uuid.
 	}
 	return m, mailmime.ParseBytes(raw), nil
 }
+
+// OpenAttachment opens an attachment's content for a user who can read its
+// message: by its id, or by its message and stored blob (as JMAP names
+// it; attachmentID is then uuid.Nil). The caller closes the reader.
+func (s *Service) OpenAttachment(ctx context.Context, id *auth.Identity, attachmentID, messageID, blobID uuid.UUID) (AttachmentView, io.ReadCloser, error) {
+	var v AttachmentView
+	var key string
+	err := s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
+		var mailboxID uuid.UUID
+		err := tx.QueryRow(ctx, `
+			SELECT a.id, a.part_id, a.filename, a.content_type, a.content_id, a.size, a.is_inline, m.mailbox_id, b.storage_key
+			FROM attachments a JOIN messages m ON m.id = a.message_id JOIN blobs b ON b.id = a.blob_id
+			WHERE a.id = $1 OR (a.message_id = $2 AND a.blob_id = $3) LIMIT 1`, attachmentID, messageID, blobID).
+			Scan(&v.ID, &v.PartID, &v.Filename, &v.ContentType, &v.ContentID, &v.Size, &v.Inline, &mailboxID, &key)
+		if err != nil {
+			return apperr.From(err)
+		}
+		return canRead(ctx, dbgen.New(tx), mailboxID, id.UserID)
+	})
+	if err != nil {
+		return AttachmentView{}, nil, err
+	}
+	rc, err := s.blobs.Get(ctx, key)
+	return v, rc, err
+}

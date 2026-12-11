@@ -32,6 +32,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/domain/domaintest"
+	"github.com/mailsail-app/mailsail/internal/drive"
 	"github.com/mailsail-app/mailsail/internal/jmap"
 	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
@@ -73,6 +74,7 @@ type env struct {
 	sender  *outbound.Service
 	jmap    *jmap.Server
 	imports *importer.Service
+	drive   *drive.Service
 	cals    *calendar.Service
 	cards   *contacts.Service
 	sched   *itip.Scheduler
@@ -146,6 +148,8 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 	e.relay = startTestRelay(t)
 	e.jmap = jmap.New(e.store, blobs, e.sender, publicURL, logger)
 	e.imports = importer.New(e.store, blobs, box, logger)
+	e.drive = drive.New(e.store, blobs, box, logger)
+	e.drive.SetClock(e.clock)
 	e.cals = calendar.New(e.store, logger)
 	e.cards = contacts.New(e.store)
 	mailReader := reader.New(e.store, blobs)
@@ -198,6 +202,7 @@ func newEnvWith(t *testing.T, origin string, web fs.FS) *env {
 		Blocklist:      blocklist.New(e.store),
 		Contacts:       e.cards,
 		Push:           e.push,
+		Drive:          e.drive,
 	}
 	e.deps = deps
 	e.routes = (&app{d: deps}).routes()
