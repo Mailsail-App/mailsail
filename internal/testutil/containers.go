@@ -25,11 +25,21 @@ import (
 	"github.com/mailsail-app/mailsail/internal/config"
 )
 
-// Images under test. PostgreSQL 16 is the oldest version Mailsail supports.
+// Images under test. PostgreSQL 16 is the oldest version Mailsail supports;
+// MAILSAIL_TEST_POSTGRES_IMAGE runs the tests against another one (CI also
+// runs them on the newest release).
 const (
-	PostgresImage = "postgres:16-alpine"
-	MinioImage    = "cgr.dev/chainguard/minio:latest"
+	defaultPostgresImage = "postgres:16-alpine"
+	MinioImage           = "cgr.dev/chainguard/minio:latest"
 )
+
+// PostgresImage is the PostgreSQL image the tests run.
+func PostgresImage() string {
+	if img := os.Getenv("MAILSAIL_TEST_POSTGRES_IMAGE"); img != "" {
+		return img
+	}
+	return defaultPostgresImage
+}
 
 // Postgres is a running throwaway database.
 type Postgres struct {
@@ -41,7 +51,7 @@ type Postgres struct {
 func StartPostgres(t *testing.T) *Postgres {
 	t.Helper()
 	ctx := context.Background()
-	ctr, err := tcpostgres.Run(ctx, PostgresImage,
+	ctr, err := tcpostgres.Run(ctx, PostgresImage(),
 		tcpostgres.WithDatabase("mailsail"),
 		tcpostgres.WithUsername("mailsail"),
 		tcpostgres.WithPassword("mailsail"),
@@ -108,7 +118,7 @@ var (
 // empty, migrated database from NewDatabase.
 func RunWithPostgres(m *testing.M) int {
 	ctx := context.Background()
-	ctr, err := tcpostgres.Run(ctx, PostgresImage,
+	ctr, err := tcpostgres.Run(ctx, PostgresImage(),
 		tcpostgres.WithDatabase("mailsail"),
 		tcpostgres.WithUsername("mailsail"),
 		tcpostgres.WithPassword("mailsail"),

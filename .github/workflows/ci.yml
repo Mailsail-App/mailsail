@@ -37,6 +37,20 @@ jobs:
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
+  # The go job tests on PostgreSQL 16, the oldest supported version; this one
+  # runs the integration tests on the newest release.
+  postgres-latest:
+    name: Integration tests on PostgreSQL 18
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test -tags integration ./...
+        env:
+          MAILSAIL_TEST_POSTGRES_IMAGE: postgres:18-alpine
+
   web:
     name: Web (lint, typecheck, tests, audit)
     runs-on: ubuntu-latest

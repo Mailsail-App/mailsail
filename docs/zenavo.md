@@ -9,12 +9,13 @@ The button creates a project with the Mailsail image as its first service.
 Then:
 
 1. **Add a database.** In the project: **Add Service → Databases →
-   PostgreSQL** (16 or later). Name it `postgres`.
+   PostgreSQL**, version 18 (16 or later works). Keep the name
+   `postgresql`. With the CLI: `zenavo service add --database postgresql:18`.
 2. **Set Mailsail's variables** (the service's **Variables** tab, *Edit Raw
    Variables*):
 
    ```
-   MAILSAIL_DATABASE_URL=${POSTGRES_CONNECTION_STRING}
+   MAILSAIL_DATABASE_URL=${POSTGRESQL_CONNECTION_STRING}
    MAILSAIL_MASTER_KEY=${SECRET:base64:32}
    MAILSAIL_PUBLIC_URL=https://mail.example.com
    MAILSAIL_INBOUND_HTTP_SECRET=${SECRET:hex:32}
