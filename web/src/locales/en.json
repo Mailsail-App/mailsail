@@ -208,7 +208,8 @@
         "cloudflare_forbidden": "Cloudflare did not allow editing this domain's DNS. Allow DNS editing for it.",
         "cloudflare_error": "Cloudflare could not be reached or refused the request. Try again, or add the records by hand."
       }
-    }
+    },
+    "primary": "Primary"
   },
   "mailboxes": {
     "title": "Mailboxes and aliases",

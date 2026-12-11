@@ -207,7 +207,8 @@
         "cloudflare_forbidden": "Cloudflare 不允许修改该域名的 DNS,请授权 DNS 编辑权限。",
         "cloudflare_error": "无法连接 Cloudflare 或请求被拒绝。请重试,或在下方手动添加记录。"
       }
-    }
+    },
+    "primary": "主域名"
   },
   "mailboxes": {
     "title": "邮箱与别名",
