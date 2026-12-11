@@ -492,7 +492,9 @@ function Body({ accountId, emailId, images, onShowImages }: { accountId: string;
   const { t } = useTranslation();
   const dark = useDocumentDarkMode();
   const darkRef = useRef(dark);
-  darkRef.current = dark;
+  useEffect(() => {
+    darkRef.current = dark;
+  }, [dark]);
   const frame = useRef<HTMLIFrameElement>(null);
   const observer = useRef<ResizeObserver | null>(null);
   const [height, setHeight] = useState(0);
@@ -500,10 +502,13 @@ function Body({ accountId, emailId, images, onShowImages }: { accountId: string;
   const [richHtml, setRichHtml] = useState(false);
   const [blocked, setBlocked] = useState(0);
 
-  useEffect(() => {
+  // Another message starts unmeasured (reset while rendering, not in an effect).
+  const [shownId, setShownId] = useState(emailId);
+  if (shownId !== emailId) {
+    setShownId(emailId);
     setReady(false);
     setRichHtml(false);
-  }, [emailId]);
+  }
 
   useEffect(() => () => observer.current?.disconnect(), []);
 
