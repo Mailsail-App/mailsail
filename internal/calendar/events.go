@@ -433,6 +433,20 @@ func recurrenceTime(p *ics.Object, c *ical.Component) (time.Time, bool) {
 // UpdateEvent changes an event: the whole series, or with recurrenceID
 // one occurrence. Attendees hear about it when the change matters to them.
 func (s *Service) UpdateEvent(ctx context.Context, id *auth.Identity, calID uuid.UUID, name, recurrenceID, ifMatch string, in EventInput) (Event, error) {
+	if ifMatch != "" {
+		return s.updateEvent(ctx, id, calID, name, recurrenceID, ifMatch, in)
+	}
+	// Without a condition from the client the change applies to the event
+	// as it is: a write in between, such as a guest's answer, is read again.
+	for try := 1; ; try++ {
+		ev, err := s.updateEvent(ctx, id, calID, name, recurrenceID, "", in)
+		if !errors.Is(err, ErrPrecondition) || try == 3 {
+			return ev, err
+		}
+	}
+}
+
+func (s *Service) updateEvent(ctx context.Context, id *auth.Identity, calID uuid.UUID, name, recurrenceID, ifMatch string, in EventInput) (Event, error) {
 	if err := in.check(); err != nil {
 		return Event{}, err
 	}
