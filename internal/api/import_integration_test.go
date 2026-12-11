@@ -331,7 +331,7 @@ func TestImportGoogleTakeout(t *testing.T) {
 		"Takeout client":  {Folder: "Clients", Parent: "Work", Keywords: []string{"$flagged"}},
 		"Takeout spam":    {Role: "junk", Keywords: []string{"$seen"}},
 		"Takeout receipt": {Role: "trash", Keywords: []string{"$seen", "receipts"}},
-		"Takeout big":     {Role: "archive", Keywords: []string{"$seen"}},
+		"Takeout big":     {Role: "inbox", Keywords: []string{"$seen"}}, // no labels: as a plain mbox
 	} {
 		got := w.placed(subject)
 		if got.Role != want.Role || (want.Folder != "" && (got.Folder != want.Folder || got.Parent != want.Parent)) || !slices.Equal(got.Keywords, want.Keywords) {
@@ -362,6 +362,23 @@ func TestImportGoogleTakeout(t *testing.T) {
 	w.owner.post("/mail/imports/"+imp.ID.String()+"/start", nil).want(200)
 	if failed := w.owner.waitImport(imp.ID.String()); failed.Status != importer.StatusFailed || !strings.Contains(failed.Error, "not an mbox") {
 		t.Errorf("%+v", failed)
+	}
+
+	// An mbox from another mail app has no folders: what the mailbox sent
+	// goes to Sent, the rest to the Inbox.
+	plain := []byte("From a@b Tue Mar 04 10:00:00 2025\r\nFrom: Bob <bob@example.org>\r\nTo: harriet@northquay.co\r\nSubject: Plain received\r\nMessage-ID: <p1@x>\r\n\r\nhi\r\n\r\n" +
+		"From a@b Tue Mar 04 11:00:00 2025\r\nFrom: Harriet <Harriet@NorthQuay.co>\r\nTo: bob@example.org\r\nSubject: Plain sent\r\nMessage-ID: <p2@x>\r\n\r\nyo\r\n\r\n")
+	w.owner.post("/mail/imports/mbox", map[string]any{"mailbox_id": w.account, "filename": "Emails exported.mbox", "size": len(plain)}).want(200).decode(&imp)
+	w.owner.do("PUT", "/mail/imports/"+imp.ID.String()+"/parts/0", plain).want(200)
+	w.owner.post("/mail/imports/"+imp.ID.String()+"/start", nil).want(200)
+	if d := w.owner.waitImport(imp.ID.String()); d.Status != importer.StatusDone || d.Imported != 2 {
+		t.Fatalf("plain: %+v", d)
+	}
+	if p := w.placed("Plain received"); p.Role != "inbox" {
+		t.Errorf("plain received: %+v", p)
+	}
+	if p := w.placed("Plain sent"); p.Role != "sent" {
+		t.Errorf("plain sent: %+v", p)
 	}
 }
 

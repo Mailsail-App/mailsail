@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/mail"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -307,6 +308,10 @@ func (s *Service) workMbox(ctx context.Context, st *state, p *progress) (bool, e
 	pr := newPartsReader(ctx, s.blobs, parts, cur.Offset)
 	defer pr.Close()
 	sc := newMboxScanner(pr, cur.Offset, MaxMessageBytes)
+	own, err := s.ownAddresses(ctx, st)
+	if err != nil {
+		return false, err
+	}
 	p.save = func() error { return s.checkpoint(ctx, st, cur) }
 	// At least one message per run, so every run makes progress.
 	for first := true; first || p.more(); first = false {
@@ -328,8 +333,9 @@ func (s *Service) workMbox(ctx context.Context, st *state, p *progress) (bool, e
 			if labels != nil {
 				it.Place, it.Keywords = labels.Place, labels.Keywords
 			} else {
-				// A plain mbox: everything is old mail, already read.
-				it.Place, it.Keywords = placement{Role: "archive"}, []string{"$seen"}
+				// A plain mbox has no folders: what the mailbox sent goes to
+				// Sent, the rest to the Inbox, all of it already read.
+				it.Place, it.Keywords = plainPlacement(m.Raw, own), []string{"$seen"}
 			}
 			if labels != nil && labels.Skip {
 				o = skipped
@@ -346,8 +352,8 @@ func (s *Service) workMbox(ctx context.Context, st *state, p *progress) (bool, e
 	return false, p.save()
 }
 
-// gmailHeader maps the X-Gmail-Labels header, or returns nil without one.
-func gmailHeader(raw []byte) *gmailLabels {
+// header reads a message's header, or nil when it cannot be read.
+func header(raw []byte) mail.Header {
 	end := bytes.Index(raw, []byte("\n\r\n"))
 	if e := bytes.Index(raw, []byte("\n\n")); e >= 0 && (end < 0 || e < end) {
 		end = e
@@ -355,15 +361,62 @@ func gmailHeader(raw []byte) *gmailLabels {
 	if end < 0 {
 		end = len(raw)
 	}
-	msg, err := mail.ReadMessage(bytes.NewReader(append(bytes.Clone(raw[:end+1]), '\n')))
+	msg, err := mail.ReadMessage(bytes.NewReader(append(bytes.Clone(raw[:min(end+1, len(raw))]), '\n')))
 	if err != nil {
 		return nil
 	}
-	h := msg.Header.Get("X-Gmail-Labels")
-	if h == "" {
+	return msg.Header
+}
+
+// plainPlacement files a message from an mbox without folders: Sent when
+// one of own (the mailbox's addresses, lower case) wrote it, else Inbox.
+func plainPlacement(raw []byte, own map[string]bool) placement {
+	if h := header(raw); h != nil {
+		if from, err := mail.ParseAddress(h.Get("From")); err == nil && own[strings.ToLower(from.Address)] {
+			return placement{Role: "sent"}
+		}
+	}
+	return placement{Role: "inbox"}
+}
+
+// ownAddresses are the import's mailbox's address and aliases, lower case.
+func (s *Service) ownAddresses(ctx context.Context, st *state) (map[string]bool, error) {
+	own := map[string]bool{}
+	err := s.store.TenantTx(ctx, st.tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			SELECT m.address, d.name FROM mailboxes m JOIN domains d ON d.id = m.domain_id WHERE m.id = $1
+			UNION ALL
+			SELECT a.address, d.name FROM aliases a JOIN domains d ON d.id = a.domain_id WHERE a.mailbox_id = $1 AND NOT a.is_catch_all`, st.mailboxID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var addr, dom string
+			if err := rows.Scan(&addr, &dom); err != nil {
+				return err
+			}
+			if !strings.Contains(addr, "@") {
+				addr += "@" + dom
+			}
+			own[strings.ToLower(addr)] = true
+		}
+		return rows.Err()
+	})
+	return own, err
+}
+
+// gmailHeader maps the X-Gmail-Labels header, or returns nil without one.
+func gmailHeader(raw []byte) *gmailLabels {
+	h := header(raw)
+	if h == nil {
 		return nil
 	}
-	l := mapGmailLabels(h)
+	labels := h.Get("X-Gmail-Labels")
+	if labels == "" {
+		return nil
+	}
+	l := mapGmailLabels(labels)
 	return &l
 }
 

@@ -742,7 +742,8 @@
       "reply": "回复",
       "replyAll": "全部回复",
       "forward": "转发",
-      "block": "屏蔽发件人"
+      "block": "屏蔽发件人",
+      "moveToInbox": "移到收件箱"
     },
     "folder": {
       "new": "新建文件夹",
