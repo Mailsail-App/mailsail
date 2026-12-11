@@ -25,6 +25,9 @@ type Service struct {
 	// setUp latches to true once a tenant exists; setup can never be needed
 	// again after that, so the check stops hitting the database.
 	setUp atomic.Bool
+	// hosted is set in multi-tenant mode, where workspaces are created only
+	// through the control plane and the install wizard never opens.
+	hosted bool
 	// billingURL and billingKey sign links to the hosted service's billing
 	// page; empty when there is none.
 	billingURL string
@@ -34,9 +37,19 @@ type Service struct {
 // New creates the service.
 func New(store *db.Store) *Service { return &Service{store: store} }
 
+// SetHosted marks a multi-tenant install: workspaces come only from the
+// control plane, so the install wizard is closed even before the first one
+// exists. Without it, whoever reached the server first could create a
+// workspace outside sign-up and its limits.
+func (s *Service) SetHosted() { s.hosted = true }
+
+// ErrSetupClosed refuses the install wizard on a hosted install.
+var ErrSetupClosed = apperr.New(404, "setup_closed", "Workspaces on this server are created through sign-up.")
+
 // NeedsSetup reports whether this is a fresh install with no workspace yet.
+// A hosted install never needs it.
 func (s *Service) NeedsSetup(ctx context.Context) (bool, error) {
-	if s.setUp.Load() {
+	if s.hosted || s.setUp.Load() {
 		return false, nil
 	}
 	var n int64
@@ -66,6 +79,9 @@ var ErrAlreadySetUp = apperr.Conflict("already_set_up", "This server is already 
 
 // Setup creates the first workspace and its owner. It works exactly once.
 func (s *Service) Setup(ctx context.Context, in SetupInput, m auth.Meta) error {
+	if s.hosted {
+		return ErrSetupClosed
+	}
 	name := strings.TrimSpace(in.WorkspaceName)
 	if name == "" || len(name) > 100 {
 		return apperr.Invalid("invalid_workspace_name", "Enter a workspace name of up to 100 characters.")

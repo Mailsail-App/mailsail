@@ -464,3 +464,27 @@ func TestCrossSiteRequestsAreRefused(t *testing.T) {
 	c.post("/account/app-passwords", map[string]string{"name": strings.Repeat("x", 2<<20)}).wantError(413, "body_too_large")
 	c.post("/account/app-passwords", map[string]string{"name": strings.Repeat("x", 200)}).wantError(400, "invalid_name")
 }
+
+// On a hosted (multi-tenant) install, workspaces come only from the control
+// plane: the install wizard is closed even before the first one exists.
+func TestHostedInstallHasNoSetup(t *testing.T) {
+	e := newEnv(t)
+	e.tenants.SetHosted()
+	c := e.client()
+	var s sessionView
+	c.get("/session").want(200).decode(&s)
+	if s.SetupRequired {
+		t.Fatal("a hosted install asks for setup")
+	}
+	if r := c.page("/inbox"); r.Status == http.StatusFound && r.Header.Get("Location") == "/setup" {
+		t.Fatal("pages still lead to the install wizard")
+	}
+	c.post("/setup", map[string]string{
+		"workspace_name": "Squatter", "email": "me@squat.test", "password": testPassword,
+	}).want(404)
+	var n int64
+	_ = e.store.System(context.Background(), func(q *dbgen.Queries) (err error) { n, err = q.CountTenants(context.Background()); return })
+	if n != 0 {
+		t.Fatalf("%d workspaces exist after a refused setup", n)
+	}
+}
