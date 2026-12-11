@@ -3,7 +3,8 @@ import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, errorText } from "../api";
-import { cx } from "../ui";
+import { useConfirm } from "../confirm";
+import { Button, cx, IconButton } from "../ui";
 import { destroy, inFolder, move, setKeyword } from "./actions";
 import { formatSize, useCompose } from "./Compose";
 import { replyDraft, type Draft } from "./compose-model";
@@ -33,6 +34,7 @@ interface Props {
 
 export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGone, handle }: Props) {
   const { t, i18n } = useTranslation();
+  const confirm = useConfirm();
   const client = useQueryClient();
   const compose = useCompose();
   const thread = useThread(accountId, threadId);
@@ -91,14 +93,14 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
           break;
         case "block": {
           const sender = [...emails].reverse().find((e) => !e.keywords.$draft)?.from?.[0]?.email;
-          if (!sender || !window.confirm(t("mail.confirmBlock", { address: sender }))) return;
+          if (!sender || !(await confirm(t("mail.confirmBlock", { address: sender }), { action: t("mail.actions.block") }))) return;
           await api("POST", `/mail/mailboxes/${accountId}/blocked`, { address: sender });
           if (roles.junk && mailboxId !== roles.junk) await move(accountId, here, roles.junk);
           break;
         }
         case "trash":
           if (mailboxId && mailboxId === roles.trash) {
-            if (!window.confirm(t("mail.confirmDeleteForever"))) return;
+            if (!(await confirm(t("mail.confirmDeleteForever")))) return;
             await destroy(accountId, here);
           } else if (roles.trash) await move(accountId, here, roles.trash);
           break;
@@ -116,36 +118,35 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
   if (thread.isError || !latest) return <p className="p-8 text-sm text-danger">{t("mail.loadFailed")}</p>;
 
   const starred = emails.some((e) => e.keywords.$flagged);
-  const toolbarButton = "flex size-11 items-center justify-center rounded-field text-slate-700 hover:bg-sail-tint disabled:opacity-40";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-1 border-b border-line px-6 py-2.5">
-        <button type="button" aria-label={t("mail.actions.back")} title={t("mail.actions.back")} className={cx(toolbarButton, "lg:hidden")} onClick={onClose}>
+        <IconButton aria-label={t("mail.actions.back")} title={t("mail.actions.back")} className="lg:hidden" onClick={onClose}>
           <Icon d={icons.back} />
-        </button>
+        </IconButton>
         {!readOnly && (
           <>
             {mailboxId !== roles.archive && (
-              <button type="button" aria-label={t("mail.actions.archive")} title={`${t("mail.actions.archive")} (e)`} className={toolbarButton} onClick={() => void run("archive")}>
+              <IconButton aria-label={t("mail.actions.archive")} title={`${t("mail.actions.archive")} (e)`} onClick={() => void run("archive")}>
                 <Icon d={icons.archive} />
-              </button>
+              </IconButton>
             )}
-            <button type="button" aria-label={mailboxId === roles.trash ? t("mail.actions.deleteForever") : t("mail.actions.trash")} title={`${t("mail.actions.trash")} (#)`} className={toolbarButton} onClick={() => void run("trash")}>
+            <IconButton aria-label={mailboxId === roles.trash ? t("mail.actions.deleteForever") : t("mail.actions.trash")} title={`${t("mail.actions.trash")} (#)`} onClick={() => void run("trash")}>
               <Icon d={icons.trash} />
-            </button>
-            <button type="button" aria-label={mailboxId === roles.junk ? t("mail.actions.notJunk") : t("mail.actions.junk")} title={mailboxId === roles.junk ? t("mail.actions.notJunk") : t("mail.actions.junk")} className={toolbarButton} onClick={() => void run("junk")}>
+            </IconButton>
+            <IconButton aria-label={mailboxId === roles.junk ? t("mail.actions.notJunk") : t("mail.actions.junk")} title={mailboxId === roles.junk ? t("mail.actions.notJunk") : t("mail.actions.junk")} onClick={() => void run("junk")}>
               <Icon d={icons.junk} />
-            </button>
-            <button type="button" aria-label={t("mail.actions.block")} title={t("mail.actions.block")} className={toolbarButton} onClick={() => void run("block")}>
+            </IconButton>
+            <IconButton aria-label={t("mail.actions.block")} title={t("mail.actions.block")} onClick={() => void run("block")}>
               <Icon d={icons.block} />
-            </button>
-            <button type="button" aria-pressed={starred} aria-label={starred ? t("mail.actions.unstar") : t("mail.actions.star")} title={`${t("mail.actions.star")} (s)`} className={toolbarButton} onClick={() => void run("star")}>
+            </IconButton>
+            <IconButton aria-pressed={starred} aria-label={starred ? t("mail.actions.unstar") : t("mail.actions.star")} title={`${t("mail.actions.star")} (s)`} onClick={() => void run("star")}>
               <Icon d={icons.star} className={cx(starred && "fill-amber-400 text-amber-500")} />
-            </button>
-            <button type="button" aria-label={t("mail.actions.markUnread")} title={t("mail.actions.markUnread")} className={toolbarButton} onClick={() => void run("unread")}>
+            </IconButton>
+            <IconButton aria-label={t("mail.actions.markUnread")} title={t("mail.actions.markUnread")} onClick={() => void run("unread")}>
               <Icon d={icons.unread} />
-            </button>
+            </IconButton>
           </>
         )}
         <span className="ml-auto text-[13px] text-text2">{emails.length > 1 && t("mail.inConversation", { count: emails.length })}</span>
@@ -167,18 +168,18 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
           ))}
           {!readOnly && (
             <div className="flex flex-wrap gap-2.5 pt-2">
-              <button type="button" onClick={() => void run("reply")} className="flex h-11 items-center gap-2 rounded-button bg-sail px-[18px] font-semibold text-white hover:bg-sail-deep">
+              <Button onClick={() => void run("reply")} className="px-[18px]">
                 <Icon d={icons.reply} />
                 {t("mail.actions.reply")}
-              </button>
-              <button type="button" onClick={() => void run("replyAll")} className="flex h-11 items-center gap-2 rounded-button border border-slate-300 bg-white px-[18px] font-medium hover:bg-sail-tint">
+              </Button>
+              <Button variant="secondary" onClick={() => void run("replyAll")} className="px-[18px] font-medium">
                 <Icon d={icons.replyAll} />
                 {t("mail.actions.replyAll")}
-              </button>
-              <button type="button" onClick={() => void run("forward")} className="flex h-11 items-center gap-2 rounded-button border border-slate-300 bg-white px-[18px] font-medium hover:bg-sail-tint">
+              </Button>
+              <Button variant="secondary" onClick={() => void run("forward")} className="px-[18px] font-medium">
                 <Icon d={icons.forward} />
                 {t("mail.actions.forward")}
-              </button>
+              </Button>
             </div>
           )}
         </article>
@@ -250,9 +251,9 @@ function Message({ accountId, email, expanded: initial, date, timeZone, onEditDr
           </div>
         </div>
         {email.keywords.$draft && onEditDraft && (
-          <button type="button" className="rounded-button border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-sail-tint" onClick={onEditDraft}>
+          <Button variant="secondary" size="sm" className="font-medium" onClick={onEditDraft}>
             {t("mail.editDraft")}
-          </button>
+          </Button>
         )}
       </div>
       {invitation && <InvitationCard emailId={email.id} timeZone={timeZone} />}

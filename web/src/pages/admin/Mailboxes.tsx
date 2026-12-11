@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import { api, errorText, type Alias, type Domain, type Mailbox, type Member, type Permission } from "../../api";
-import { Alert, Button, Card, Chip, Empty, Loading, Modal, PageHeader, Select, SelectField, TextField } from "../../ui";
+import { Alert, Button, Card, Chip, cx, Empty, inputClass, Loading, Modal, PageHeader, Select, SelectField, TextField } from "../../ui";
+import { Input } from "@/components/ui/input";
 
 const permissions: Permission[] = ["owner", "write", "read"];
 
@@ -166,7 +167,7 @@ function MailboxCard({ mailbox: mb, users, domain, busy, run }: { mailbox: Mailb
             ))}
           </ul>
           <form onSubmit={addAlias} className="mt-3 flex flex-wrap items-center gap-2">
-            <input
+            <Input
               aria-label={t("mailboxes.aliasName")}
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
@@ -174,7 +175,7 @@ function MailboxCard({ mailbox: mb, users, domain, busy, run }: { mailbox: Mailb
               required
               spellCheck={false}
               autoCapitalize="none"
-              className="h-9 min-w-0 flex-1 rounded-field border border-slate-300 px-2 font-mono text-[13px] focus:border-sail focus:outline-3 focus:outline-blue-200"
+              className={cx(inputClass, "h-9 w-auto flex-1 px-2 font-mono text-[13px] md:text-[13px]")}
             />
             <span className="font-mono text-[13px] text-text2">@{domain}</span>
             <Button type="submit" variant="secondary" size="sm" disabled={busy}>

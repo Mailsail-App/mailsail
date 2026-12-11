@@ -116,7 +116,7 @@ func (s *Service) SendInvitation(ctx context.Context, inv Invitation) error {
 	if err != nil {
 		return fmt.Errorf("build invitation: %w", err)
 	}
-	jobID, err := s.queueRaw(ctx, inv.TenantID, mb, dom, prov, raw, rcpts, msgID)
+	jobID, err := s.queueRaw(ctx, inv.TenantID, mb, mb.Address, dom, prov, raw, rcpts, msgID)
 	if err != nil {
 		return err
 	}

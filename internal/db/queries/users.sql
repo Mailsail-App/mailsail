@@ -72,12 +72,18 @@ UPDATE recovery_tokens SET used_at = now() WHERE user_id = @user_id AND kind = @
 -- name: DeleteOldRecoveryTokens :execrows
 DELETE FROM recovery_tokens WHERE expires_at < @before;
 
--- The mailbox system mail to a user goes out under: the user's own on a
--- verified domain if there is one, else the workspace's oldest.
+-- The mailbox system mail to a user is recorded under: the user's own if
+-- there is one, else the workspace's oldest.
 -- name: SystemMailbox :one
 SELECT m.* FROM mailboxes m
-JOIN domains d ON d.id = m.domain_id
 LEFT JOIN mailbox_members mm ON mm.mailbox_id = m.id AND mm.user_id = @user_id
-WHERE d.status = 'active' AND d.verified_at IS NOT NULL
 ORDER BY (mm.user_id IS NOT NULL) DESC, m.created_at, m.id
+LIMIT 1;
+
+-- SystemDomain is the domain the workspace's system mail comes from: an
+-- active, verified one, the oldest first.
+-- name: SystemDomain :one
+SELECT * FROM domains
+WHERE status = 'active' AND verified_at IS NOT NULL
+ORDER BY created_at, id
 LIMIT 1;

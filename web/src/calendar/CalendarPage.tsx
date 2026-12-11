@@ -8,6 +8,7 @@ import { Alert, Button, cx, Modal, SelectField, TextField } from "../ui";
 import { colorOf, refreshCalendar, useCalendars, useEvents, type CalEvent, type Calendar, type ImportResult, type Share } from "./api";
 import { EventDialog, type DialogState } from "./EventDialog";
 import { browserZone, dayOf, daysCovered, fromZoned, inAllDayRow, layoutDay, parseDay, rangeOf, step, viewDays, zoned, type View } from "./model";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const hourHeight = 48;
 
@@ -364,14 +365,12 @@ function Sidebar({ calendars, hidden, onToggle, onNew }: { calendars: Calendar[]
           <section key={label} className="flex flex-col gap-1">
             <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-text2">{label}</h2>
             {list.map((c) => (
-              <div key={c.id} className="group flex items-center gap-2 rounded-button px-1 py-1 hover:bg-white">
-                <input
-                  type="checkbox"
+              <div key={c.id} className="group flex items-center gap-2 rounded-button px-1 py-1 hover:bg-card">
+                <Checkbox
                   checked={!hidden.has(c.id)}
-                  onChange={() => onToggle(c.id)}
+                  onCheckedChange={() => onToggle(c.id)}
                   aria-label={c.name}
-                  className="size-4"
-                  style={{ accentColor: colorOf(c) }}
+                  style={{ borderColor: colorOf(c), backgroundColor: hidden.has(c.id) ? undefined : colorOf(c) }}
                 />
                 <button type="button" className="min-w-0 flex-1 truncate text-left text-sm" onClick={() => setDialog(c.access === "owner" ? { edit: c } : null)} title={c.fetch_error || c.name}>
                   {c.name}

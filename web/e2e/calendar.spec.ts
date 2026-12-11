@@ -49,7 +49,7 @@ test("a weekly event with a guest: invitation, answer and a single-occurrence ed
   // Rename this week's occurrence only (the reload went back to this week).
   const edit = harriet.getByRole("dialog");
   await edit.getByLabel("Title").fill("Planning sync (moved room)");
-  await edit.getByLabel("This event only").check();
+  await edit.getByRole("radio", { name: "This event only" }).check();
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toBeHidden();
   await expect(event(harriet, "Planning sync (moved room)")).toHaveCount(1);
@@ -118,8 +118,8 @@ test("contacts: import a .vcf, add, search and delete", async ({ browser }) => {
   await page.getByLabel("Search contacts").fill("santiago");
   await expect(list.getByRole("button")).toHaveCount(1);
   await list.getByRole("button", { name: /Amy Santiago/ }).click();
-  page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await page.getByLabel("Search contacts").fill("");
   await expect(list.getByRole("button")).toHaveCount(2);
 });

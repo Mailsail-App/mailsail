@@ -192,9 +192,13 @@ type ProvisionInput struct {
 
 // Provisioned is the new workspace.
 type Provisioned struct {
-	Tenant     Tenant      `json:"tenant"`
-	OwnerID    uuid.UUID   `json:"owner_id"`
-	OwnerEmail string      `json:"owner_email"`
+	Tenant     Tenant    `json:"tenant"`
+	OwnerID    uuid.UUID `json:"owner_id"`
+	OwnerEmail string    `json:"owner_email"`
+	// OwnerAlias is the owner's address on the free subdomain when the
+	// workspace brought its own domain: it works at once, while the owner's
+	// own address waits for the domain's DNS records.
+	OwnerAlias string      `json:"owner_alias,omitempty"`
 	Domain     domain.View `json:"domain"`
 	// CustomDomain is the workspace's own domain, when one was given.
 	CustomDomain *domain.View `json:"custom_domain,omitempty"`
@@ -248,10 +252,27 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 	default:
 		return out, apperr.Invalid("invalid_billing_status", "A new workspace starts trialing or active.")
 	}
+	custom := ""
+	if strings.TrimSpace(in.Domain) != "" {
+		var err error
+		if custom, err = domain.NormalizeName(in.Domain); err != nil {
+			return out, err
+		}
+		if custom == s.hosted || strings.HasSuffix(custom, "."+s.hosted) {
+			return out, apperr.Invalid("invalid_domain", "Enter your own domain; the subdomain of %s comes with every workspace.", s.hosted)
+		}
+	}
 	domainName := sub + "." + s.hosted
-	email := auth.NormalizeEmail(strings.TrimSpace(in.Owner.LocalPart) + "@" + domainName)
-	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || strings.Contains(in.Owner.LocalPart, "@") {
+	// With its own domain, the owner's address is on it from the start and
+	// the free subdomain's address is an alias, which works until its DNS
+	// records are published.
+	hostedEmail := auth.NormalizeEmail(strings.TrimSpace(in.Owner.LocalPart) + "@" + domainName)
+	if a, err := mail.ParseAddress(hostedEmail); err != nil || a.Address != hostedEmail || strings.Contains(in.Owner.LocalPart, "@") {
 		return out, apperr.Invalid("invalid_email", "Choose a valid address for the owner.")
+	}
+	email := hostedEmail
+	if custom != "" {
+		email = auth.NormalizeEmail(strings.TrimSpace(in.Owner.LocalPart) + "@" + custom)
 	}
 	if err := auth.CheckPasswordPolicy(in.Owner.Password); err != nil {
 		return out, err
@@ -263,19 +284,9 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 		}
 		teamSize = &v
 	}
-	custom := ""
-	if strings.TrimSpace(in.Domain) != "" {
-		var err error
-		if custom, err = domain.NormalizeName(in.Domain); err != nil {
-			return out, err
-		}
-		if custom == s.hosted || strings.HasSuffix(custom, "."+s.hosted) {
-			return out, apperr.Invalid("invalid_domain", "Enter your own domain; the subdomain of %s comes with every workspace.", s.hosted)
-		}
-	}
 	recoveryEmail := auth.NormalizeEmail(in.Owner.RecoveryEmail)
 	if recoveryEmail != "" {
-		if a, err := mail.ParseAddress(recoveryEmail); err != nil || a.Address != recoveryEmail || recoveryEmail == email {
+		if a, err := mail.ParseAddress(recoveryEmail); err != nil || a.Address != recoveryEmail || recoveryEmail == email || recoveryEmail == hostedEmail {
 			return out, apperr.Invalid("invalid_recovery_email", "Enter a personal email address outside the workspace.")
 		}
 	}
@@ -322,22 +333,29 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 		if out.Domain, err = s.domains.AddHosted(ctx, t.ID, domainName); err != nil {
 			return err
 		}
-		if _, err = s.dir.CreateMailbox(ctx, owner, directory.CreateMailboxInput{
-			Address: email, DisplayName: strings.TrimSpace(in.Owner.DisplayName), Type: directory.TypePersonal, UserID: &ownerID,
-		}, meta); err != nil {
-			return err
-		}
-		if in.Relay != nil {
-			if _, err = s.relays.Create(ctx, owner, *in.Relay, meta); err != nil {
-				return err
-			}
-		}
 		if custom != "" {
 			d, err := s.domains.Add(ctx, owner, custom, meta)
 			if err != nil {
 				return err
 			}
 			out.CustomDomain = &d
+		}
+		box, err := s.dir.CreateMailbox(ctx, owner, directory.CreateMailboxInput{
+			Address: email, DisplayName: strings.TrimSpace(in.Owner.DisplayName), Type: directory.TypePersonal, UserID: &ownerID,
+		}, meta)
+		if err != nil {
+			return err
+		}
+		if email != hostedEmail {
+			if _, err = s.dir.CreateAlias(ctx, owner, directory.CreateAliasInput{MailboxID: box.ID, Address: hostedEmail}, meta); err != nil {
+				return err
+			}
+			out.OwnerAlias = hostedEmail
+		}
+		if in.Relay != nil {
+			if _, err = s.relays.Create(ctx, owner, *in.Relay, meta); err != nil {
+				return err
+			}
 		}
 		return nil
 	}()

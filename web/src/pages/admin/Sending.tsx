@@ -3,7 +3,8 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, errorText, type SendingSettings, type Suppression } from "../../api";
-import { Alert, Button, Card, Chip, Empty, Loading, Modal, PageHeader, TextField, useDateFormat } from "../../ui";
+import { Alert, Button, Card, Chip, cx, Empty, inputClass, Loading, Modal, PageHeader, TextField, useDateFormat } from "../../ui";
+import { Input } from "@/components/ui/input";
 
 export function Sending() {
   const { t } = useTranslation();
@@ -157,13 +158,13 @@ function Suppressions() {
           <h2 className="text-[15px] font-semibold">{t("sending.suppressionsTitle")}</h2>
           <p className="text-[13px] text-text2">{t("sending.suppressionsHint")}</p>
         </div>
-        <input
+        <Input
           type="search"
           aria-label={t("sending.search")}
           placeholder={t("sending.search")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-10 w-56 rounded-field border border-line bg-white px-3 text-sm focus-visible:outline-3 focus-visible:outline-blue-300"
+          className={cx(inputClass, "h-10 w-56")}
         />
         <Button onClick={() => setAdding(true)}>{t("sending.addSuppression")}</Button>
       </div>

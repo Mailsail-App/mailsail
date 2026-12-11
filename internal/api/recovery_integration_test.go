@@ -149,6 +149,25 @@ func TestControlProvisionWithDomainAndRecovery(t *testing.T) {
 	if p.Tenant.TeamSize == nil || *p.Tenant.TeamSize != "2-10" || p.Domain.Status != "active" || !p.RecoverySent {
 		t.Fatalf("tenant: %+v", p.Tenant)
 	}
+	// The owner's address is on the workspace's own domain; the free
+	// subdomain's address is an alias that receives at once.
+	if p.OwnerEmail != "ana@acme.example" || p.OwnerAlias != "ana@acme.hosted.test" {
+		t.Fatalf("owner %q alias %q", p.OwnerEmail, p.OwnerAlias)
+	}
+	e.deliver("From: Bob <bob@example.org>\r\nTo: ana@acme.hosted.test\r\nSubject: Early mail\r\n\r\nBefore DNS.\r\n", "ana@acme.hosted.test")
+	ana := e.client()
+	ana.login("ana@acme.example", testPassword).want(200)
+	var boxes []struct {
+		ID      string `json:"id"`
+		Address string `json:"address"`
+	}
+	ana.get("/mail/mailboxes").want(200).decode(&boxes)
+	if len(boxes) != 1 || boxes[0].Address != "ana@acme.example" {
+		t.Fatalf("%+v", boxes)
+	}
+	if ids, _ := ana.call("Email/query", map[string]any{"accountId": boxes[0].ID})["ids"].([]any); len(ids) != 1 {
+		t.Fatal("mail to the free address did not arrive")
+	}
 	// The confirmation goes out from the free subdomain at once.
 	token := e.waitLink("ana@personal.example", 1)
 	var v recovery.View
@@ -186,6 +205,10 @@ func TestControlProvisionWithDomainAndRecovery(t *testing.T) {
 	bad("domain", "not a domain", "invalid_domain")
 	bad("team_size", "lots", "invalid_team_size")
 	bad("recovery_email", "x@bad.hosted.test", "invalid_recovery_email")
+	// A domain nobody has verified yet does not block other workspaces, but
+	// an address already taken does, and nothing of the attempt is kept.
+	e.ctl("POST", "/tenants", map[string]any{"name": "Copy", "subdomain": "copy", "trial_ends_at": e.clock(), "domain": "acme.example",
+		"owner": map[string]any{"local_part": "ana", "password": testPassword}}).wantError(409, "email_taken")
 }
 
 // With a system sender set, Mailsail's own messages go out through Resend

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { api, errorText, type Relay, type RelayKind } from "../../api";
 import { Alert, Button, Card, Chip, CopyButton, Empty, Loading, Modal, PageHeader, SelectField, TextField, useDateFormat } from "../../ui";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const kinds: RelayKind[] = ["smtp", "ses", "resend", "postmark"];
 // Relays that can forward incoming mail to Mailsail.
@@ -149,7 +150,7 @@ function Settings({ relay: r }: { relay: Relay }) {
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex items-center gap-2 text-[15px]">
-      <input type="checkbox" className="size-4 accent-sail" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <Checkbox checked={checked} onCheckedChange={(v) => onChange(v)} />
       {label}
     </label>
   );

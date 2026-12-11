@@ -70,7 +70,7 @@ func (s *Service) SendAutoReply(ctx context.Context, r inbound.AutoReply) error 
 	if err != nil {
 		return fmt.Errorf("build auto-reply: %w", err)
 	}
-	jobID, err := s.queueRaw(ctx, r.TenantID, mb, dom, prov, raw, []string{to}, d.MessageID)
+	jobID, err := s.queueRaw(ctx, r.TenantID, mb, mb.Address, dom, prov, raw, []string{to}, d.MessageID)
 	if err != nil {
 		return err
 	}
@@ -81,8 +81,8 @@ func (s *Service) SendAutoReply(ctx context.Context, r inbound.AutoReply) error 
 
 // queueRaw signs and queues a message the system sends on a mailbox's
 // behalf (auto-replies, invitations): not filed in Sent, counted against
-// the daily limit.
-func (s *Service) queueRaw(ctx context.Context, tenantID uuid.UUID, mb dbgen.Mailbox, dom dbgen.Domain, prov dbgen.SenderProvider, raw []byte, rcpts []string, messageID string) (uuid.UUID, error) {
+// the daily limit. mailFrom is the envelope sender, on dom.
+func (s *Service) queueRaw(ctx context.Context, tenantID uuid.UUID, mb dbgen.Mailbox, mailFrom string, dom dbgen.Domain, prov dbgen.SenderProvider, raw []byte, rcpts []string, messageID string) (uuid.UUID, error) {
 	sender, err := s.relays.Sender(prov)
 	if err != nil {
 		return uuid.Nil, err
@@ -125,7 +125,7 @@ func (s *Service) queueRaw(ctx context.Context, tenantID uuid.UUID, mb dbgen.Mai
 		provID := prov.ID
 		if _, err := q.CreateOutboundJob(ctx, dbgen.CreateOutboundJobParams{
 			ID: jobID, TenantID: tenantID, MailboxID: mb.ID, ProviderID: &provID,
-			MailFrom: mb.Address, Recipients: rcpts, RawBlobID: blob.ID, MessageIDHdr: messageID,
+			MailFrom: mailFrom, Recipients: rcpts, RawBlobID: blob.ID, MessageIDHdr: messageID,
 			TraceID: trace.SpanContextFromContext(ctx).TraceID().String(),
 		}); err != nil {
 			return err

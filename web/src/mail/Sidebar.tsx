@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useNavigate } from "react-router";
 
+import { useConfirm } from "../confirm";
 import { Alert, Button, cx, Modal, TextField } from "../ui";
 import { useCompose } from "./Compose";
 import { invalidateAccount, useAccounts, useMailboxes } from "./hooks";
@@ -119,6 +120,7 @@ function Count({ m, active }: { m: Mailbox; active: boolean }) {
 
 function FolderDialog({ accountId, folder, folders, onClose }: { accountId: string; folder: Mailbox | null; folders: Mailbox[]; onClose: () => void }) {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const client = useQueryClient();
   const navigate = useNavigate();
   const [name, setName] = useState(folder?.name ?? "");
@@ -144,9 +146,9 @@ function FolderDialog({ accountId, folder, folders, onClose }: { accountId: stri
     const props = { name: name.trim(), parentId: parent || null };
     void run(folder ? { update: { [folder.id]: props } } : { create: { f: props } });
   };
-  const remove = () => {
+  const remove = async () => {
     if (!folder) return;
-    if (!window.confirm(t("mail.folder.confirmDelete", { name: folder.name }))) return;
+    if (!(await confirm(t("mail.folder.confirmDelete", { name: folder.name })))) return;
     void run({ destroy: [folder.id], onDestroyRemoveEmails: false }, () => navigate(`/mail/${accountId}`));
   };
 

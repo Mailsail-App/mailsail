@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, cx } from "../ui";
+import { Alert, Button, cx, IconButton } from "../ui";
 import { emptyDraft, toEmail, type Draft } from "./compose-model";
 import { defaultPreferences, invalidateAccount, rolesOf, useAccounts, useIdentities, useMailboxes, usePreferences } from "./hooks";
 import { Icon, icons } from "./icons";
@@ -283,9 +283,9 @@ function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accoun
         <div className="flex items-center gap-3 border-b border-line bg-[#eef3fb] py-2 pl-5 pr-3">
           <h2 className="flex-1 text-[15px] font-semibold">{d?.subject.trim() || t("mail.compose.title")}</h2>
           {savedAt && <span className="text-[13px] text-text2">{t("mail.compose.saved", { time: savedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span>}
-          <button type="button" aria-label={t("common.close")} className="flex size-11 items-center justify-center rounded-field text-slate-700 hover:bg-white/70" onClick={() => void close()}>
+          <IconButton aria-label={t("common.close")} className="hover:bg-white/70" onClick={() => void close()}>
             <Icon d={icons.close} />
-          </button>
+          </IconButton>
         </div>
         {!d ? (
           <p className="p-6 text-sm text-text2">{t("common.loading")}</p>
@@ -387,14 +387,14 @@ function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accoun
                 {t("mail.compose.send")}
               </Button>
               <input ref={fileInput} type="file" multiple hidden onChange={(e) => void attach(e.target.files).then(() => (e.target.value = ""))} />
-              <button type="button" aria-label={t("mail.compose.attach")} title={t("mail.compose.attach")} className="flex size-11 items-center justify-center rounded-field text-slate-700 hover:bg-sail-tint" onClick={() => fileInput.current?.click()}>
+              <IconButton aria-label={t("mail.compose.attach")} title={t("mail.compose.attach")} onClick={() => fileInput.current?.click()}>
                 <Icon d={icons.attach} />
-              </button>
+              </IconButton>
               <span className="flex-1" />
               {prefs.undo_send_seconds > 0 && <span className="text-[13px] text-text2">{t("mail.compose.undoHint", { count: prefs.undo_send_seconds })}</span>}
-              <button type="button" aria-label={t("mail.compose.discard")} title={t("mail.compose.discard")} className="flex size-11 items-center justify-center rounded-field text-slate-700 hover:bg-red-50 hover:text-danger" onClick={() => void discard()}>
+              <IconButton aria-label={t("mail.compose.discard")} title={t("mail.compose.discard")} className="hover:bg-red-50 hover:text-danger" onClick={() => void discard()}>
                 <Icon d={icons.trash} />
-              </button>
+              </IconButton>
             </div>
           </>
         )}

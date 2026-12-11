@@ -351,11 +351,37 @@ func (q *Queries) SetUserTOTPSecret(ctx context.Context, arg SetUserTOTPSecretPa
 	return err
 }
 
+const systemDomain = `-- name: SystemDomain :one
+SELECT id, tenant_id, name, status, verified_at, dkim_selector, dkim_private_key_enc, dkim_public_key, last_checked_at, created_at, relay_status FROM domains
+WHERE status = 'active' AND verified_at IS NOT NULL
+ORDER BY created_at, id
+LIMIT 1
+`
+
+// SystemDomain is the domain the workspace's system mail comes from: an
+// active, verified one, the oldest first.
+func (q *Queries) SystemDomain(ctx context.Context) (Domain, error) {
+	row := q.db.QueryRow(ctx, systemDomain)
+	var i Domain
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Name,
+		&i.Status,
+		&i.VerifiedAt,
+		&i.DkimSelector,
+		&i.DkimPrivateKeyEnc,
+		&i.DkimPublicKey,
+		&i.LastCheckedAt,
+		&i.CreatedAt,
+		&i.RelayStatus,
+	)
+	return i, err
+}
+
 const systemMailbox = `-- name: SystemMailbox :one
 SELECT m.id, m.tenant_id, m.domain_id, m.address, m.display_name, m.type, m.quota_bytes, m.created_at FROM mailboxes m
-JOIN domains d ON d.id = m.domain_id
 LEFT JOIN mailbox_members mm ON mm.mailbox_id = m.id AND mm.user_id = $1
-WHERE d.status = 'active' AND d.verified_at IS NOT NULL
 ORDER BY (mm.user_id IS NOT NULL) DESC, m.created_at, m.id
 LIMIT 1
 `

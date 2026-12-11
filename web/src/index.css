@@ -1,4 +1,8 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+/* Dark mode follows the .dark class Shell puts on <html> (the theme setting, or the system when automatic). */
+@custom-variant dark (&:is(.dark *));
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
 
@@ -23,6 +27,61 @@
   --radius-field: 8px;
   --radius-button: 10px;
   --radius-card: 14px;
+}
+
+/* shadcn/ui variables (components/ui), drawn from the Mailsail tokens above so both look the same. */
+:root {
+  --background: var(--color-ground);
+  --foreground: var(--color-ink);
+  --card: #ffffff;
+  --card-foreground: var(--color-ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-sail);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-sail-tint);
+  --secondary-foreground: var(--color-sail-deep);
+  --muted: var(--color-rail);
+  --muted-foreground: var(--color-text2);
+  --accent: var(--color-sail-tint);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-danger);
+  --border: var(--color-line);
+  --input: #cbd5e1;
+  --ring: var(--color-sail);
+  --radius: 0.625rem;
+}
+
+.dark {
+  --card: #0f172a;
+  --popover: #111a2c;
+  --input: #475569;
+  --destructive: #f87171;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 html,

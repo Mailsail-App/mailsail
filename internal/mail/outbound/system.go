@@ -49,7 +49,7 @@ func (s *Service) SendSystem(ctx context.Context, m SystemMail) error {
 		if mb, err = q.SystemMailbox(ctx, m.UserID); err != nil {
 			return err
 		}
-		if dom, err = q.GetDomain(ctx, mb.DomainID); err != nil {
+		if dom, err = q.SystemDomain(ctx); err != nil {
 			return err
 		}
 		prov, err = q.DefaultSender(ctx)
@@ -71,7 +71,7 @@ func (s *Service) SendSystem(ctx context.Context, m SystemMail) error {
 	if err != nil {
 		return fmt.Errorf("build system mail: %w", err)
 	}
-	jobID, err := s.queueRaw(ctx, m.TenantID, mb, dom, prov, raw, []string{to}, d.MessageID)
+	jobID, err := s.queueRaw(ctx, m.TenantID, mb, "no-reply@"+dom.Name, dom, prov, raw, []string{to}, d.MessageID)
 	if err != nil {
 		return err
 	}
