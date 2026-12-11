@@ -29,6 +29,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
+	"github.com/mailsail-app/mailsail/internal/mail/outbound/provider"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/store"
 	"github.com/mailsail-app/mailsail/internal/queue"
@@ -63,6 +64,16 @@ type Service struct {
 	// multiTenant forbids workspace admins from changing their own limit.
 	multiTenant bool
 	abuse       Abuse
+	// system, when set, sends Mailsail's own messages from systemFrom
+	// instead of through each workspace's relay.
+	system     provider.Sender
+	systemFrom *mail.Address
+}
+
+// SetSystemSender sends Mailsail's own messages, such as password reset
+// links, through one account from one address, for every workspace.
+func (s *Service) SetSystemSender(from *mail.Address, sender provider.Sender) {
+	s.systemFrom, s.system = from, sender
 }
 
 // Options configure the service.

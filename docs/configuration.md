@@ -22,6 +22,8 @@ every problem by name.
 | `MAILSAIL_CONTROL_KEY` / `MAILSAIL_CONTROL_KEY_FILE` | `control.key` / `control.key_file` | unset (off) | Signs requests to the hosted service's control-plane API; see [hosting.md](hosting.md) |
 | `MAILSAIL_HOSTED_DOMAIN` | `control.hosted_domain` | unset | Mail domain whose subdomains new hosted workspaces get |
 | `MAILSAIL_BILLING_URL` | `control.billing_url` | unset | Hosted service's billing page; owners get a signed link to it ([hosting.md](hosting.md#billing-links)) |
+| `MAILSAIL_SYSTEM_MAIL_FROM` | `system_mail.from` | unset | From address for Mailsail's own messages (recovery and password reset links), such as `Mailsail <no-reply@example.com>`. Set it with the key below; otherwise they go through each workspace's relay |
+| `MAILSAIL_SYSTEM_MAIL_RESEND_KEY` / `MAILSAIL_SYSTEM_MAIL_RESEND_KEY_FILE` | `system_mail.resend_key` / `system_mail.resend_key_file` | unset | Resend API key for those messages; a sending-only key on the From address's verified domain is enough |
 | `MAILSAIL_LOG_LEVEL` | `log.level` | `info` | `debug`, `info`, `warn` or `error` |
 | `MAILSAIL_LOG_FORMAT` | `log.format` | `json` | `json` or `text` |
 

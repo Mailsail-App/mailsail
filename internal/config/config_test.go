@@ -125,6 +125,8 @@ func TestLoadInvalidValues(t *testing.T) {
 		{"billing URL scheme", "MAILSAIL_BILLING_URL", "mailsail.app/billing", "must be an http(s) address"},
 		{"billing URL query", "MAILSAIL_BILLING_URL", "https://mailsail.app/billing?x=1", "without a query"},
 		{"billing URL without key", "MAILSAIL_BILLING_URL", "https://mailsail.app/billing", "needs MAILSAIL_CONTROL_KEY"},
+		{"system mail without key", "MAILSAIL_SYSTEM_MAIL_FROM", "no-reply@mailsail.app", "needs MAILSAIL_SYSTEM_MAIL_RESEND_KEY"},
+		{"system mail without from", "MAILSAIL_SYSTEM_MAIL_RESEND_KEY", "re_123", "needs MAILSAIL_SYSTEM_MAIL_FROM"},
 		{"bounce rate", "MAILSAIL_SEND_PAUSE_BOUNCE_RATE", "150%", "rate between 0 and 1"},
 		{"complaint rate", "MAILSAIL_SEND_PAUSE_COMPLAINT_RATE", "x", "rate between 0 and 1"},
 	}
@@ -396,5 +398,23 @@ func TestLoadControlPlane(t *testing.T) {
 	env["MAILSAIL_BILLING_URL"] = "https://mailsail.app/billing"
 	if cfg, err = Load(envOf(env), ""); err != nil || cfg.BillingURL != "https://mailsail.app/billing" {
 		t.Fatalf("billing: %q %v", cfg.BillingURL, err)
+	}
+}
+
+func TestSystemMail(t *testing.T) {
+	env := minimalEnv()
+	cfg, err := Load(envOf(env), "")
+	if err != nil || cfg.SystemMail.Enabled() {
+		t.Fatalf("default: %+v %v", cfg.SystemMail, err)
+	}
+	env["MAILSAIL_SYSTEM_MAIL_FROM"] = "Mailsail <No-Reply@Mailsail.app>"
+	env["MAILSAIL_SYSTEM_MAIL_RESEND_KEY"] = "re_123"
+	cfg, err = Load(envOf(env), "")
+	if err != nil || !cfg.SystemMail.Enabled() || cfg.SystemMail.From.String() != `"Mailsail" <no-reply@mailsail.app>` || cfg.SystemMail.ResendKey != "re_123" {
+		t.Fatalf("set: %+v %v", cfg.SystemMail, err)
+	}
+	env["MAILSAIL_SYSTEM_MAIL_FROM"] = "not an address"
+	if _, err := Load(envOf(env), ""); err == nil || !strings.Contains(err.Error(), "must be an address") {
+		t.Fatalf("bad from: %v", err)
 	}
 }

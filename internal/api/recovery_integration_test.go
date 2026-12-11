@@ -3,12 +3,19 @@
 package api
 
 import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/mail"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/mailsail-app/mailsail/internal/control"
+	"github.com/mailsail-app/mailsail/internal/mail/outbound/provider"
 	"github.com/mailsail-app/mailsail/internal/recovery"
 )
 
@@ -179,4 +186,62 @@ func TestControlProvisionWithDomainAndRecovery(t *testing.T) {
 	bad("domain", "not a domain", "invalid_domain")
 	bad("team_size", "lots", "invalid_team_size")
 	bad("recovery_email", "x@bad.hosted.test", "invalid_recovery_email")
+}
+
+// With a system sender set, Mailsail's own messages go out through Resend
+// from one address, even for a workspace without a relay of its own.
+func TestSystemMailThroughResend(t *testing.T) {
+	e := newEnv(t)
+	type sent struct {
+		Key  string
+		Body map[string]any
+	}
+	var (
+		mu  sync.Mutex
+		got []sent
+	)
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" || r.URL.Path != "/emails" || r.Header.Get("Authorization") != "Bearer re_test" {
+			http.Error(w, `{"name":"unexpected","message":"unexpected"}`, 400)
+			return
+		}
+		b, _ := io.ReadAll(r.Body)
+		var body map[string]any
+		_ = json.Unmarshal(b, &body)
+		mu.Lock()
+		got = append(got, sent{r.Header.Get("Idempotency-Key"), body})
+		mu.Unlock()
+		_, _ = w.Write([]byte(`{"id":"re-msg-1"}`))
+	}))
+	defer fake.Close()
+	e.sender.SetSystemSender(&mail.Address{Name: "Mailsail", Address: "no-reply@mailsail.test"}, provider.NewResend(provider.ResendConfig{APIKey: "re_test"}, fake.URL, nil))
+
+	var p control.Provisioned
+	e.ctl("POST", "/tenants", map[string]any{"name": "Plain", "subdomain": "plain", "trial_ends_at": e.clock().Add(time.Hour),
+		"owner": map[string]any{"local_part": "bo", "password": testPassword, "recovery_email": "bo@personal.example"}}).want(200).decode(&p)
+	if !p.RecoverySent {
+		t.Fatal("link not sent through the system sender")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 1 || got[0].Key == "" {
+		t.Fatalf("%+v", got)
+	}
+	b := got[0].Body
+	to, _ := b["to"].([]any)
+	if !strings.Contains(b["from"].(string), "no-reply@mailsail.test") || len(to) != 1 || to[0] != "bo@personal.example" || b["subject"] != "Confirm your recovery address" {
+		t.Fatalf("%v", b)
+	}
+	m := linkToken.FindStringSubmatch(b["text"].(string))
+	if m == nil {
+		t.Fatalf("no link: %v", b["text"])
+	}
+	var v recovery.View
+	e.client().post("/auth/recovery/confirm", map[string]string{"token": m[1]}).want(200).decode(&v)
+	if !v.Verified {
+		t.Fatalf("%+v", v)
+	}
+	if e.relay.count() != 0 {
+		t.Error("system mail also went through a workspace relay")
+	}
 }

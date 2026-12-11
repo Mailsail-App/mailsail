@@ -48,6 +48,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/inbound"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
+	"github.com/mailsail-app/mailsail/internal/mail/outbound/provider"
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
@@ -212,6 +213,10 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 			NewDailyPerUser: cfg.Abuse.NewDailyPerUser, NewFor: cfg.Abuse.NewFor, AutoPause: cfg.Abuse.AutoPause,
 			BounceRate: cfg.Abuse.BounceRate, ComplaintRate: cfg.Abuse.ComplaintRate, MinSent: cfg.Abuse.MinSent,
 		}})
+	if cfg.SystemMail.Enabled() {
+		sender.SetSystemSender(cfg.SystemMail.From, provider.NewResend(provider.ResendConfig{APIKey: cfg.SystemMail.ResendKey}, "", nil))
+		logger.Info("system mail goes through Resend", "from", cfg.SystemMail.From.Address)
+	}
 	relays.SetEventSink(sender)
 	receiver.SetAutoReplier(sender)
 	imports := importer.New(dbStore, store, box, logger)

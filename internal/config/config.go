@@ -14,6 +14,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/mail"
 	"net/netip"
 	"net/url"
 	"os"
@@ -34,6 +35,18 @@ const (
 )
 
 // Config is the validated runtime configuration.
+// SystemMail is the sender for Mailsail's own messages.
+type SystemMail struct {
+	// From is the From address, such as "Mailsail <no-reply@mailsail.app>",
+	// on a domain verified in the Resend account.
+	From *mail.Address
+	// ResendKey is the Resend API key; a sending-only key is enough.
+	ResendKey string
+}
+
+// Enabled reports whether system mail has its own sender.
+func (s SystemMail) Enabled() bool { return s.From != nil && s.ResendKey != "" }
+
 type Config struct {
 	HTTPAddr string
 	// PublicURL is the address users open in their browser. Passkeys and
@@ -65,6 +78,10 @@ type Config struct {
 	// BillingURL is the hosted service's billing page. When set, workspace
 	// owners get a link to it, signed with ControlKey; empty: no billing.
 	BillingURL string
+	// SystemMail sends Mailsail's own messages (recovery and password reset
+	// links) from one address through Resend, for every workspace. Empty:
+	// they go through each workspace's own relay instead.
+	SystemMail SystemMail
 	// Abuse holds the limits that protect the relays' reputation.
 	Abuse Abuse
 	// PushRelays are the push relays devices may register with; previews
@@ -162,7 +179,12 @@ type file struct {
 	MasterKeyFile string `yaml:"master_key_file"`
 	AutoMigrate   string `yaml:"auto_migrate"`
 	MultiTenant   string `yaml:"multi_tenant"`
-	Control       struct {
+	SystemMail    struct {
+		From          string `yaml:"from"`
+		ResendKey     string `yaml:"resend_key"`
+		ResendKeyFile string `yaml:"resend_key_file"`
+	} `yaml:"system_mail"`
+	Control struct {
 		Key          string `yaml:"key"`
 		KeyFile      string `yaml:"key_file"`
 		HostedDomain string `yaml:"hosted_domain"`
@@ -302,6 +324,7 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 			cfg.BillingURL = v
 		}
 	}
+	l.systemMail(f, cfg)
 	switch v := strings.TrimSpace(l.str("MAILSAIL_PUSH_RELAYS", "push.relays", f.Push.Relays, DefaultPushRelay)); strings.ToLower(v) {
 	case "off", "none", "disabled", "false", "":
 	default:
@@ -511,4 +534,38 @@ func (l *loader) controlKey(f file) []byte {
 		return nil
 	}
 	return raw
+}
+
+// systemMail reads the sender for Mailsail's own messages: both settings
+// or neither.
+func (l *loader) systemMail(f file, cfg *Config) {
+	from := l.lookup("MAILSAIL_SYSTEM_MAIL_FROM", f.SystemMail.From)
+	key := l.lookup("MAILSAIL_SYSTEM_MAIL_RESEND_KEY", f.SystemMail.ResendKey)
+	if key == "" {
+		if path := l.lookup("MAILSAIL_SYSTEM_MAIL_RESEND_KEY_FILE", f.SystemMail.ResendKeyFile); path != "" {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				l.fail("MAILSAIL_SYSTEM_MAIL_RESEND_KEY_FILE", "system_mail.resend_key_file", "cannot be read: "+err.Error())
+				return
+			}
+			key = strings.TrimSpace(string(data))
+		}
+	}
+	switch {
+	case from == "" && key == "":
+		return
+	case from == "":
+		l.fail("MAILSAIL_SYSTEM_MAIL_RESEND_KEY", "system_mail.resend_key", "needs MAILSAIL_SYSTEM_MAIL_FROM too, such as Mailsail <no-reply@example.com>")
+		return
+	case key == "":
+		l.fail("MAILSAIL_SYSTEM_MAIL_FROM", "system_mail.from", "needs MAILSAIL_SYSTEM_MAIL_RESEND_KEY too")
+		return
+	}
+	a, err := mail.ParseAddress(from)
+	if err != nil {
+		l.fail("MAILSAIL_SYSTEM_MAIL_FROM", "system_mail.from", "must be an address, such as Mailsail <no-reply@example.com>")
+		return
+	}
+	a.Address = strings.ToLower(a.Address)
+	cfg.SystemMail = SystemMail{From: a, ResendKey: key}
 }

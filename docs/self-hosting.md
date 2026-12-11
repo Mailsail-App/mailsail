@@ -243,7 +243,10 @@ so it does not reveal who has an account.
 
 These messages come from `no-reply@` one of the workspace's active domains,
 through its default relay, so they need sending set up. Without it, the
-address is still saved, but no link goes out.
+address is still saved, but no link goes out. To send them from one
+address of your own through Resend instead, for every workspace, set
+`MAILSAIL_SYSTEM_MAIL_FROM` and `MAILSAIL_SYSTEM_MAIL_RESEND_KEY`
+([configuration.md](configuration.md)).
 
 ## Mail apps (JMAP)
 

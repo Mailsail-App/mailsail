@@ -121,8 +121,11 @@ The rest is optional too:
 - `owner.recovery_email` is the owner's personal address, outside the
   workspace. Mailsail sends it a link to confirm it; `recovery_sent` in
   the answer says whether the link went out. It needs a sending relay, so
-  pass `relay` for it to go out at once. Otherwise the address is kept and
-  the owner sends the link later from **Account → Security**.
+  pass `relay` for it to go out at once, or better, give the server a
+  system sender (`MAILSAIL_SYSTEM_MAIL_FROM` and
+  `MAILSAIL_SYSTEM_MAIL_RESEND_KEY`): then every workspace's recovery mail
+  goes out from that one address. Otherwise the address is kept and the
+  owner sends the link later from **Account → Security**.
 - `team_size` is kept as given (a number or a range such as `2-10`) and
   shown with the workspace.
 

@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"net/mail"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/mail/outbound/provider"
 )
 
 // SystemMail is a message Mailsail itself sends to a user, such as a
@@ -24,13 +26,18 @@ type SystemMail struct {
 	Text    string
 }
 
-// SendSystem queues a system message. It goes out through the workspace's
+// SendSystem sends a system message. With a system sender set it goes out
+// through that at once. Otherwise it is queued through the workspace's
 // default relay from no-reply@ one of its verified domains, so it needs
 // both; without them it returns ErrNotSent. It is not filed in Sent.
 func (s *Service) SendSystem(ctx context.Context, m SystemMail) error {
 	to := normalizeAddress(strings.TrimSpace(m.To))
 	if !validAddress(to) {
 		return ErrNotSent
+	}
+	subject := strings.NewReplacer("\r", " ", "\n", " ").Replace(m.Subject)
+	if s.system != nil {
+		return s.sendSystemDirect(ctx, m, to, subject)
 	}
 	var (
 		mb   dbgen.Mailbox
@@ -56,7 +63,7 @@ func (s *Service) SendSystem(ctx context.Context, m SystemMail) error {
 	}
 	d := draft{
 		From: &mail.Address{Name: "Mailsail", Address: "no-reply@" + dom.Name}, To: []*mail.Address{{Address: to}},
-		Subject: strings.NewReplacer("\r", " ", "\n", " ").Replace(m.Subject), Text: m.Text, Date: s.now(),
+		Subject: subject, Text: m.Text, Date: s.now(),
 		MessageID: uuid.Must(uuid.NewV7()).String() + "@" + dom.Name,
 		Extra:     [][2]string{{"Auto-Submitted", "auto-generated"}, {"X-Auto-Response-Suppress", "All"}},
 	}
@@ -70,5 +77,33 @@ func (s *Service) SendSystem(ctx context.Context, m SystemMail) error {
 	}
 	s.m.Submitted.WithLabelValues("system").Inc()
 	s.logger.InfoContext(ctx, "system mail queued", "tenant_id", m.TenantID, "job_id", jobID, "relay", prov.Kind)
+	return nil
+}
+
+// systemSendTimeout bounds one direct send, so a slow relay does not hold
+// up the request that asked for it.
+const systemSendTimeout = 20 * time.Second
+
+func (s *Service) sendSystemDirect(ctx context.Context, m SystemMail, to, subject string) error {
+	domain := s.systemFrom.Address[strings.LastIndex(s.systemFrom.Address, "@")+1:]
+	id := uuid.Must(uuid.NewV7()).String()
+	d := draft{
+		From: s.systemFrom, To: []*mail.Address{{Address: to}}, Subject: subject, Text: m.Text, Date: s.now(),
+		MessageID: id + "@" + domain,
+		Extra:     [][2]string{{"Auto-Submitted", "auto-generated"}, {"X-Auto-Response-Suppress", "All"}},
+	}
+	raw, err := d.build()
+	if err != nil {
+		return fmt.Errorf("build system mail: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(ctx, systemSendTimeout)
+	defer cancel()
+	ref, err := s.system.Send(ctx, provider.Message{MailFrom: s.systemFrom.Address, Recipients: []string{to}, Raw: raw, IdempotencyKey: id})
+	if err != nil {
+		s.m.Submitted.WithLabelValues("system_failed").Inc()
+		return fmt.Errorf("send system mail: %w", err)
+	}
+	s.m.Submitted.WithLabelValues("system").Inc()
+	s.logger.InfoContext(ctx, "system mail sent", "tenant_id", m.TenantID, "relay_id", ref)
 	return nil
 }
