@@ -10,10 +10,11 @@ import { Icon, icons } from "./icons";
 import type { Email } from "./jmap";
 import { MessageList } from "./MessageList";
 import { Reader, type ReaderAction, type ReaderHandle } from "./Reader";
+import { folderSlug, mailPath } from "./paths";
 import { parseSearch } from "./search";
 import { folderName, Sidebar } from "./Sidebar";
 
-/** /mail: the first account's inbox. */
+/** /mail and /mail/<folder>: the first account, which needs no id in the path. */
 export function MailHome() {
   const { t } = useTranslation();
   const { accounts, isPending, isError } = useAccounts();
@@ -26,20 +27,24 @@ export function MailHome() {
         <p className="mt-2 text-sm text-text2">{t("mail.noMailbox.body")}</p>
       </div>
     );
-  return <Navigate to={`/mail/${accounts[0]!.id}`} replace />;
+  return <MailPage />;
 }
 
 export function MailPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const compose = useCompose();
-  const { accountId = "", folder = "", threadId } = useParams();
+  const { accountId: accountParam, folder: folderParam = "", threadId } = useParams();
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const { accounts, isPending } = useAccounts();
+  const defaultId = accounts[0]?.id;
+  const accountId = accountParam ?? defaultId ?? "";
   const mailboxes = useMailboxes(accountId);
   const prefs = usePreferences().data ?? defaultPreferences;
   const roles = rolesOf(mailboxes.data);
+  // The path names a folder by role (inbox, sent, …) or by id.
+  const folder = roles[folderParam] ?? folderParam;
   const [query, setQuery] = useState(q);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const ids = useRef<string[]>([]);
@@ -56,7 +61,7 @@ export function MailPage() {
 
   const account = accounts.find((a) => a.id === accountId);
   const mailbox = mailboxes.data?.find((m) => m.id === folder);
-  const base = `/mail/${accountId}/${folder}`;
+  const base = mailPath(accountId, defaultId, folderParam);
 
   // Which messages to list.
   let filter: unknown = null;
@@ -169,8 +174,13 @@ export function MailPage() {
 
   if (isPending) return <Loading />;
   if (!account) return <Navigate to="/mail" replace />;
-  if (!folder) return roles.inbox ? <Navigate to={`/mail/${accountId}/${roles.inbox}`} replace /> : <Loading />;
-  if (folder !== "search" && folder !== "starred" && mailboxes.data && !mailbox) return <Navigate to={`/mail/${accountId}`} replace />;
+  // An old address, /mail/<account id>/<folder id>/…, moves to the new one.
+  if (!accountParam && accounts.some((a) => a.id === folderParam)) return <Navigate to={mailPath(folderParam, defaultId)} replace />;
+  if (!folder) {
+    const first = mailboxes.data?.find((m) => m.role === "inbox") ?? mailboxes.data?.[0];
+    return first ? <Navigate to={mailPath(accountId, defaultId, folderSlug(first))} replace /> : <Loading />;
+  }
+  if (folder !== "search" && folder !== "starred" && mailboxes.data && !mailbox) return <Navigate to={mailPath(accountId, defaultId)} replace />;
 
   const collapse = prefs.conversation_view && folder !== roles.drafts;
   const showTo = folder === roles.sent || folder === roles.drafts;
@@ -185,8 +195,8 @@ export function MailPage() {
             onSubmit={(e) => {
               e.preventDefault();
               const text = query.trim();
-              if (text) navigate(`/mail/${accountId}/search?q=${encodeURIComponent(text)}`);
-              else if (folder === "search") navigate(`/mail/${accountId}`);
+              if (text) navigate(`${mailPath(accountId, defaultId, "search")}?q=${encodeURIComponent(text)}`);
+              else if (folder === "search") navigate(mailPath(accountId, defaultId));
             }}
             className="flex h-11 items-center gap-3 rounded-full bg-white px-5 text-text2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/5 transition-shadow focus-within:shadow-md focus-within:ring-blue-200 dark:ring-white/10"
           >

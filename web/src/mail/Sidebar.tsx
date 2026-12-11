@@ -10,6 +10,7 @@ import { useCompose } from "./Compose";
 import { invalidateAccount, useAccounts, useMailboxes } from "./hooks";
 import { Icon, icons, roleIcon } from "./icons";
 import { call, checkSet, JmapError, type Mailbox } from "./jmap";
+import { folderSlug, mailPath } from "./paths";
 
 export function folderName(t: (k: string) => string, m: Mailbox) {
   return m.role ? t(`mail.roles.${m.role}`) : m.name;
@@ -34,6 +35,7 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
   const { accounts } = useAccounts();
   const mailboxes = useMailboxes(accountId);
   const account = accounts.find((a) => a.id === accountId);
+  const defaultId = accounts[0]?.id;
   const [editing, setEditing] = useState<Mailbox | "new" | null>(null);
   const { navOpen } = useShell();
 
@@ -57,12 +59,12 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
           <Icon d={icons.compose} />
         </button>
         {standard.map((m) => (
-          <NavLink key={m.id} to={`/mail/${accountId}/${m.id}`} title={folderName(t, m)} aria-label={folderName(t, m)} className={() => rail(folder === m.id)}>
+          <NavLink key={m.id} to={mailPath(accountId, defaultId, folderSlug(m))} title={folderName(t, m)} aria-label={folderName(t, m)} className={() => rail(folder === m.id)}>
             <Icon d={roleIcon(m.role)} />
             {m.role !== "sent" && m.role !== "trash" && m.role !== "drafts" && m.unreadEmails > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-sail ring-2 ring-rail" />}
           </NavLink>
         ))}
-        <NavLink to={`/mail/${accountId}/starred`} title={t("mail.starred")} aria-label={t("mail.starred")} className={() => rail(folder === "starred")}>
+        <NavLink to={mailPath(accountId, defaultId, "starred")} title={t("mail.starred")} aria-label={t("mail.starred")} className={() => rail(folder === "starred")}>
           <Icon d={icons.star} />
         </NavLink>
       </aside>
@@ -90,19 +92,19 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
       </button>
       <nav className="flex flex-col gap-0.5" aria-label={t("mail.folders")}>
         {standard.map((m) => (
-          <NavLink key={m.id} to={`/mail/${accountId}/${m.id}`} className={() => item(folder === m.id)}>
+          <NavLink key={m.id} to={mailPath(accountId, defaultId, folderSlug(m))} className={() => item(folder === m.id)}>
             <Icon d={roleIcon(m.role)} />
             <span className="flex-1 truncate">{folderName(t, m)}</span>
             <Count m={m} active={folder === m.id} />
           </NavLink>
         ))}
-        <NavLink to={`/mail/${accountId}/starred`} className={() => item(folder === "starred")}>
+        <NavLink to={mailPath(accountId, defaultId, "starred")} className={() => item(folder === "starred")}>
           <Icon d={icons.star} />
           <span className="flex-1">{t("mail.starred")}</span>
         </NavLink>
         {custom.map(({ m, depth }) => (
           <div key={m.id} className="group relative">
-            <NavLink to={`/mail/${accountId}/${m.id}`} className={() => item(folder === m.id)} style={{ paddingLeft: 10 + depth * 14 }}>
+            <NavLink to={mailPath(accountId, defaultId, folderSlug(m))} className={() => item(folder === m.id)} style={{ paddingLeft: 10 + depth * 14 }}>
               <Icon d={icons.folder} />
               <span className="flex-1 truncate">{m.name}</span>
               <Count m={m} active={folder === m.id} />
@@ -130,7 +132,7 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
         <div className="flex flex-col gap-0.5">
           <div className="px-2.5 pb-1 text-xs font-semibold text-text2">{t("mail.mailboxes")}</div>
           {accounts.map((a, i) => (
-            <NavLink key={a.id} to={`/mail/${a.id}`} className={() => item(a.id === accountId)}>
+            <NavLink key={a.id} to={mailPath(a.id, defaultId)} className={() => item(a.id === accountId)}>
               <span className={cx("size-2 shrink-0 rounded-full", i === 0 ? "bg-sail" : "bg-amber-600")} />
               <span className="min-w-0 flex-1 truncate">{a.name}</span>
               {!a.isPersonal && <span className="rounded-md bg-line px-1.5 py-px text-[11px] text-slate-700">{t("mail.shared")}</span>}
@@ -155,6 +157,7 @@ function FolderDialog({ accountId, folder, folders, onClose }: { accountId: stri
   const confirm = useConfirm();
   const client = useQueryClient();
   const navigate = useNavigate();
+  const { accounts } = useAccounts();
   const [name, setName] = useState(folder?.name ?? "");
   const [parent, setParent] = useState(folder?.parentId ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -181,7 +184,7 @@ function FolderDialog({ accountId, folder, folders, onClose }: { accountId: stri
   const remove = async () => {
     if (!folder) return;
     if (!(await confirm(t("mail.folder.confirmDelete", { name: folder.name })))) return;
-    void run({ destroy: [folder.id], onDestroyRemoveEmails: false }, () => navigate(`/mail/${accountId}`));
+    void run({ destroy: [folder.id], onDestroyRemoveEmails: false }, () => navigate(mailPath(accountId, accounts[0]?.id)));
   };
 
   return (

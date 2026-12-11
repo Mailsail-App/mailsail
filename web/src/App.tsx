@@ -68,9 +68,11 @@ export function App() {
       <Routes>
       <Route element={<Shell session={session.data} />}>
         <Route path="/mail" element={<MailHome />} />
-        <Route path="/mail/:accountId" element={<MailPage />} />
-        <Route path="/mail/:accountId/:folder" element={<MailPage />} />
-        <Route path="/mail/:accountId/:folder/:threadId" element={<MailPage />} />
+        <Route path="/mail/:folder" element={<MailHome />} />
+        <Route path="/mail/:folder/:threadId" element={<MailHome />} />
+        <Route path="/mail/a/:accountId" element={<MailPage />} />
+        <Route path="/mail/a/:accountId/:folder" element={<MailPage />} />
+        <Route path="/mail/a/:accountId/:folder/:threadId" element={<MailPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/contacts" element={<ContactsPage />} />
         <Route path="/drive" element={<DrivePage />} />
