@@ -135,11 +135,14 @@ struct MessageRow: View {
 enum MessageText {
     /// The text to show; HTML-only mail is shown as text (no remote
     /// content, no scripts).
+    /// nil only while the body has not been fetched; a fetched message
+    /// with no body is "" (the sync stores "" for it), not still loading.
     static func plain(_ e: Email) -> String? {
         if let t = e.bodyText, !t.isEmpty {
             return t.contains("</") ? stripHTML(t) : t
         }
-        return e.bodyHTML.map(stripHTML)
+        if let h = e.bodyHTML { return stripHTML(h) }
+        return e.bodyText
     }
 
     static func stripHTML(_ html: String) -> String {
