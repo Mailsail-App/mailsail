@@ -28,9 +28,12 @@ import (
 	"github.com/emersion/go-smtp"
 	"github.com/riverqueue/river"
 
+	"github.com/mailsail-app/mailsail/internal/ai"
+	"github.com/mailsail-app/mailsail/internal/aitools"
 	"github.com/mailsail-app/mailsail/internal/api"
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/backup"
+	"github.com/mailsail-app/mailsail/internal/booking"
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/config"
@@ -52,6 +55,10 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
+	"github.com/mailsail-app/mailsail/internal/mail/snooze"
+	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
+	"github.com/mailsail-app/mailsail/internal/mail/templates"
+	"github.com/mailsail-app/mailsail/internal/mcp"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/queue"
@@ -60,6 +67,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/storage"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/version"
+	"github.com/mailsail-app/mailsail/internal/webhook"
 	"github.com/mailsail-app/mailsail/internal/webui"
 )
 
@@ -204,6 +212,10 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	if cfg.MultiTenant {
 		domains.SetHostedDomain(cfg.HostedDomain)
 	}
+	if cfg.PublicURL.Scheme == "https" {
+		// MTA-STS policies are served over HTTPS from the public host.
+		domains.SetWebHost(cfg.PublicURL.Hostname())
+	}
 	if c := cfg.Cloudflare; c.ClientID != "" {
 		domains.SetCloudflare(domain.Cloudflare{ClientID: c.ClientID, ClientSecret: c.ClientSecret, Scopes: c.Scopes,
 			AuthURL: c.AuthURL, TokenURL: c.TokenURL, RedirectURL: strings.TrimRight(cfg.PublicURL.String(), "/") + domain.CloudflareCallbackPath})
@@ -227,12 +239,16 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	}
 	relays.SetEventSink(sender)
 	receiver.SetAutoReplier(sender)
+	receiver.SetForwarder(sender)
+	receiver.SetForwardLimit(cfg.ForwardDailyLimit)
 	imports := importer.New(dbStore, store, box, logger)
 	files := drive.New(dbStore, store, box, logger)
 	cals := calendar.New(dbStore, logger)
 	cards := contacts.New(dbStore)
+	imports.SetTargets(cals, cards, files)
 	davHandler := dav.New(dbStore, cals, cards, logger)
 	mailReader := reader.New(dbStore, store)
+	blocks := blocklist.New(dbStore)
 	sched := itip.New(cals, sender, logger)
 	sched.SetMessages(mailReader)
 	receiver.SetScheduling(sched)
@@ -244,6 +260,16 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	ctl.SetRecovery(recov)
 	ctl.SetSignInLinks(authSvc)
 	exports := export.New(dbStore, store, logger)
+	hooks := webhook.New(dbStore, box, store, logger)
+	hooks.SetMailer(sender)
+	receiver.SetEvents(hooks)
+	sender.SetEvents(hooks)
+	mailboxes.SetEvents(hooks)
+	tenants.SetEvents(hooks)
+	domains.SetEvents(hooks)
+	snoozes := snooze.New(dbStore, logger)
+	backups := backup.NewService(pool, store, cfg.MasterKey, version.Version, logger)
+	backups.TempDir = os.TempDir()
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){
 			func(w *river.Workers) { river.AddWorker(w, &domain.Worker{Service: domains}) },
@@ -253,10 +279,13 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 			files.Register,
 			ctl.Register,
 			exports.Register,
+			backups.Register,
 			cals.Register,
 			pusher.RegisterWorkers,
+			hooks.Register,
+			snoozes.Register,
 		},
-		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic(), drive.Periodic(), control.Periodic(), export.Periodic()}, cals.Periodic()...),
+		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic(), drive.Periodic(), control.Periodic(), export.Periodic(), webhook.Periodic(), snooze.Periodic(), backup.Periodic()}, cals.Periodic()...),
 	})
 	if err != nil {
 		return err
@@ -265,7 +294,9 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	sender.SetQueue(q)
 	imports.SetQueue(q)
 	exports.SetQueue(q)
+	backups.SetQueue(q)
 	pusher.SetQueue(q)
+	hooks.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
 		return fmt.Errorf("start queue: %w", err)
 	}
@@ -303,6 +334,8 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	mail := jmap.New(dbStore, store, sender, cfg.PublicURL, logger)
 	imageKey := sha256.Sum256(append([]byte("mailsail image proxy\x00"), cfg.MasterKey...))
 	mail.SetImageKey(imageKey[:])
+	bookingKey := sha256.Sum256(append([]byte("mailsail booking form\x00"), cfg.MasterKey...))
+	bookings := booking.New(dbStore, cals, sender, tenants, cfg.PublicURL.String(), bookingKey[:], logger)
 	go mail.Hub().Run(ctx)
 	go mail.Maintain(ctx)
 
@@ -330,15 +363,28 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Calendars:      cals,
 		Scheduler:      sched,
 		Push:           pusher,
-		Blocklist:      blocklist.New(dbStore),
+		Blocklist:      blocks,
+		Subscriptions:  subscriptions.New(dbStore, sender, blocks, logger),
 		Contacts:       cards,
 		Drive:          files,
 		Exports:        exports,
 		Recovery:       recov,
+		Booking:        bookings,
+		Webhooks:       hooks,
+		Templates:      templates.New(dbStore),
+	}
+	if !cfg.MultiTenant {
+		deps.Backups = backups
 	}
 	if cfg.ControlKey != nil {
 		deps.Control = control.NewHandler(ctl, cfg.ControlKey, deps.ClientIP)
 	}
+	toolbox := aitools.New(dbStore, mailReader, mail, cals, sender)
+	deps.AI = ai.New(dbStore, box, toolbox, logger)
+	if cfg.MultiTenant {
+		deps.AI.SetMultiTenant()
+	}
+	deps.MCP = mcp.New(mcp.Options{Auth: authSvc, Tools: toolbox, Logger: logger, PublicURL: cfg.PublicURL, ClientIP: deps.ClientIP})
 	if web, ok := webui.FS(); ok {
 		deps.Web = web
 	}

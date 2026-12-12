@@ -69,6 +69,9 @@ type Config struct {
 	// SendDailyLimit is the default number of recipients a workspace may
 	// send to per UTC day; 0 means no limit.
 	SendDailyLimit int
+	// ForwardDailyLimit is how many copies a mailbox's rules may forward
+	// per 24 hours; 0 turns forwarding off.
+	ForwardDailyLimit int
 	// ControlKey signs requests to the control-plane API (/control/v1),
 	// which the hosted service's own systems use; nil turns the API off.
 	ControlKey []byte
@@ -166,6 +169,7 @@ type file struct {
 	} `yaml:"smtp"`
 	Send struct {
 		DailyLimit         string `yaml:"daily_limit"`
+		ForwardDailyLimit  string `yaml:"forward_daily_limit"`
 		NewDailyPerUser    string `yaml:"new_daily_per_user"`
 		NewDays            string `yaml:"new_days"`
 		AutoPause          string `yaml:"auto_pause"`
@@ -316,6 +320,14 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 			l.fail("MAILSAIL_SEND_DAILY_LIMIT", "send.daily_limit", "must be a whole number of recipients per day (0 for no limit)")
 		}
 		cfg.SendDailyLimit = n
+	}
+	cfg.ForwardDailyLimit = 100
+	if v := l.str("MAILSAIL_FORWARD_DAILY_LIMIT", "send.forward_daily_limit", f.Send.ForwardDailyLimit, ""); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			l.fail("MAILSAIL_FORWARD_DAILY_LIMIT", "send.forward_daily_limit", "must be a whole number of messages per day (0 turns forwarding off)")
+		}
+		cfg.ForwardDailyLimit = n
 	}
 	cfg.Abuse = l.abuse(f, cfg.MultiTenant)
 	cfg.ControlKey = l.controlKey(f)

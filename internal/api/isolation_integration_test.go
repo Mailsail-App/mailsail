@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -15,11 +16,13 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/drive"
+	"github.com/mailsail-app/mailsail/internal/events"
 	"github.com/mailsail-app/mailsail/internal/export"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/tenant"
+	"github.com/mailsail-app/mailsail/internal/webhook"
 )
 
 // world is one workspace with one of everything.
@@ -47,6 +50,14 @@ type world struct {
 	folder, file, upload, share string
 	// M7: a finished export of the workspace.
 	export string
+	// A newsletter sender, offering to unsubscribe.
+	sub string
+	// A booking type, booked once.
+	bookingType string
+	// A webhook endpoint and one delivery to it.
+	webhook, hookDelivery string
+	// A shared mail template.
+	template string
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
@@ -121,6 +132,24 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	owner.post("/mail/mailboxes/"+w.mailbox.ID.String()+"/blocked", map[string]string{"address": "pest@" + domainName}).want(200).decode(&entry)
 	w.blockedS = entry.ID
 
+	// Rules that reject and the Promotions folder; a newsletter that can
+	// be unsubscribed from.
+	owner.post("/mail/mailboxes/"+acct+"/rules", map[string]any{"name": "No spam", "enabled": true,
+		"conditions": []any{map[string]any{"field": "subject", "op": "contains", "value": "unwanted"}},
+		"actions":    []any{map[string]any{"type": "reject", "reason": "spam"}}}).want(200)
+	e.deliverFrom("From: pest@spam.example\r\nSubject: unwanted offer\r\n\r\nx\r\n", "pest@spam.example", "team@"+domainName)
+	owner.do("PUT", "/mail/mailboxes/"+acct+"/sorting", map[string]any{"promotions": true}).want(200)
+	e.deliverFrom("From: news@shop-"+domainName+".example\r\nSubject: deals\r\nList-Unsubscribe: <https://shop.example/u>\r\n\r\nx\r\n",
+		"news@shop.example", "team@"+domainName)
+	var subs []struct {
+		ID string `json:"id"`
+	}
+	owner.get("/mail/mailboxes/" + acct + "/subscriptions").want(200).decode(&subs)
+	if len(subs) != 1 {
+		e.t.Fatalf("subscriptions: %v", subs)
+	}
+	w.sub = subs[0].ID
+
 	// M5: a calendar shared with the member, an event and a contact over
 	// DAV (which also log changes).
 	var cals []struct {
@@ -157,9 +186,54 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	owner.post("/drive/uploads", map[string]any{"name": "big-" + domainName + ".bin", "size": drive.PartSize + 1}).want(200).decode(&up)
 	w.upload = up.ID.String()
 	owner.do("PUT", "/drive/uploads/"+w.upload+"/parts/1", []byte("x")).want(200)
+	// Deliverability: a DMARC aggregate report and a TLS report.
+	e.deliverReports(reportMail("dmarc-reports@"+domainName, "dmarc", "application/zip", "r.zip", zipped("r.xml", dmarcXML("google.com", "d-"+domainName, domainName))), "dmarc-reports@"+domainName)
+	e.deliverReports(reportMail("tls-reports@"+domainName, "tls", "application/tlsrpt+gzip", "r.json.gz", gzipped(tlsJSON("Google Inc.", "t-"+domainName, domainName))), "tls-reports@"+domainName)
+	// A shared template, and the received message snoozed.
+	var tpl map[string]any
+	owner.post("/mail/templates", map[string]any{"name": "Template of " + domainName, "body": "x", "shared": true}).want(200).decode(&tpl)
+	w.template = tpl["id"].(string)
+	owner.call("Email/set", map[string]any{"accountId": acct, "update": map[string]any{w.message.String(): map[string]any{
+		"snoozedUntil": time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339)}}})
+
 	var x export.Export
 	owner.post("/admin/exports", nil).want(200).decode(&x)
 	w.export = owner.waitExport(x.ID.String()).ID.String()
+
+	// The assistant: a model key, and a day of use.
+	owner.do("PUT", "/admin/ai", map[string]any{"provider": "anthropic", "api_key": "sk-key-of-" + domainName}).want(200)
+	if _, err := e.store.Pool().Exec(context.Background(), `INSERT INTO ai_usage (tenant_id, user_id, day, requests, model_calls, input_tokens, output_tokens)
+		SELECT tenant_id, id, current_date, 1, 2, 300, 40 FROM users WHERE tenant_id = $1`, tenantID); err != nil {
+		e.t.Fatal(err)
+	}
+	// Booking: a page, a type and a booking made on it.
+	pageSlug := strings.Split(domainName, ".")[0]
+	owner.do("PUT", "/booking/page", map[string]string{"slug": pageSlug}).want(200)
+	var bt struct {
+		ID string `json:"id"`
+	}
+	owner.post("/booking/types", map[string]any{"slug": "intro", "name": "Intro of " + domainName, "duration": 30, "time_zone": "UTC", "enabled": true,
+		"availability": []map[string]any{{"day": 0, "start": "00:00", "end": "24:00"}, {"day": 1, "start": "00:00", "end": "24:00"}, {"day": 2, "start": "00:00", "end": "24:00"},
+			{"day": 3, "start": "00:00", "end": "24:00"}, {"day": 4, "start": "00:00", "end": "24:00"}, {"day": 5, "start": "00:00", "end": "24:00"}, {"day": 6, "start": "00:00", "end": "24:00"}}}).
+		want(200).decode(&bt)
+	w.bookingType = bt.ID
+	var pub struct {
+		FormToken string `json:"form_token"`
+	}
+	visitor := e.client()
+	visitor.get("/public/booking/" + pageSlug + "/intro").want(200).decode(&pub)
+	later := time.Now().Add(10 * time.Second)
+	e.booking.SetClock(func() time.Time { return later })
+	visitor.post("/public/booking/"+pageSlug+"/intro", map[string]any{"start": time.Now().UTC().Truncate(time.Hour).Add(3 * time.Hour), "name": "Guest",
+		"email": "guest@" + domainName + ".example", "form_token": pub.FormToken}).want(200)
+	e.booking.SetClock(time.Now)
+	var hook webhook.Created
+	owner.post("/admin/webhooks", map[string]any{"url": "https://hooks." + domainName + ".example/in", "events": events.Types,
+		"mailbox_ids": []uuid.UUID{w.mailbox.ID}}).want(200).decode(&hook)
+	w.webhook = hook.ID.String()
+	var hd webhook.Delivery
+	owner.post("/admin/webhooks/"+w.webhook+"/test", nil).want(200).decode(&hd)
+	w.hookDelivery = hd.ID.String()
 	return w
 }
 
@@ -199,7 +273,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		case strings.HasPrefix(path, "/admin/relays"):
 			return map[string]string{"id": b.relay.ID.String()}
 		case strings.HasPrefix(path, "/mail/mailboxes"):
-			return map[string]string{"id": b.mailbox.ID.String(), "rule": b.rule, "entry": b.blockedS}
+			return map[string]string{"id": b.mailbox.ID.String(), "rule": b.rule, "entry": b.blockedS, "sub": b.sub}
 		case strings.HasPrefix(path, "/mail/messages"):
 			return map[string]string{"id": b.sent.MessageID.String()}
 		case strings.HasPrefix(path, "/calendars"):
@@ -216,36 +290,58 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"id": b.share}
 		case strings.HasPrefix(path, "/admin/exports"):
 			return map[string]string{"id": b.export}
+		case strings.HasPrefix(path, "/admin/backups"):
+			// Whole-install backups do not exist with more than one
+			// workspace.
+			return map[string]string{"id": uuid.NewString()}
 		case strings.HasPrefix(path, "/shares/"):
 			// Links work across workspaces by design (anyone with the
 			// token); a token that names nothing must be 404.
 			return map[string]string{"token": "no-such-link"}
+		case strings.HasPrefix(path, "/mail/templates"):
+			return map[string]string{"id": b.template}
 		case strings.HasPrefix(path, "/admin/suppressions"):
 			return map[string]string{"address": b.blocked}
+		case strings.HasPrefix(path, "/booking/types"):
+			return map[string]string{"id": b.bookingType}
+		case strings.HasPrefix(path, "/public/booking"):
+			// Public by design (anyone with the link); names that name
+			// nothing must be 404.
+			return map[string]string{"page": "no-such-page", "type": "intro", "token": "no-such-booking-token-0123456789abcdef"}
+		case strings.HasPrefix(path, "/admin/webhooks"):
+			return map[string]string{"id": b.webhook, "delivery": b.hookDelivery}
 		}
 		return nil
 	}
 	bodies := map[string]any{
 		"PATCH /admin/members/{id}":                   map[string]string{"role": "admin"},
+		"PUT /admin/domains/{id}/mta-sts":             map[string]string{"mode": "enforce"},
 		"PATCH /admin/mailboxes/{id}":                 map[string]string{"display_name": "pwned"},
 		"PUT /admin/mailboxes/{id}/members/{user_id}": map[string]string{"permission": "owner"},
 		"POST /mail/mailboxes/{id}/rules": map[string]any{"name": "x", "conditions": []any{map[string]any{"field": "from", "op": "contains", "value": "x"}},
 			"actions": []any{map[string]any{"type": "mark_read"}}},
 		"PUT /mail/mailboxes/{id}/rules/{rule}": map[string]any{"name": "x", "conditions": []any{map[string]any{"field": "from", "op": "contains", "value": "x"}},
 			"actions": []any{map[string]any{"type": "mark_read"}}},
-		"PUT /mail/mailboxes/{id}/rules-order":     map[string]any{"ids": []string{b.rule}},
-		"PATCH /calendars/{id}":                    map[string]any{"name": "pwned"},
-		"POST /mail/messages/{id}/invitation":      map[string]any{"status": "ACCEPTED"},
-		"POST /mail/mailboxes/{id}/blocked":        map[string]any{"address": "x@example.org"},
-		"POST /calendars/{id}/events":              map[string]any{"start": "2025-01-01T10:00:00Z", "end": "2025-01-01T11:00:00Z"},
-		"PATCH /calendars/{id}/events/{name}":      map[string]any{"start": "2025-01-01T10:00:00Z", "end": "2025-01-01T11:00:00Z"},
-		"POST /addressbooks/{id}/contacts":         map[string]any{"full_name": "x"},
-		"PATCH /addressbooks/{id}/contacts/{name}": map[string]any{"full_name": "x"},
-		"PUT /calendars/{id}/shares/{user_id}":     map[string]any{"access": "write"},
-		"POST /calendars/{id}/shares":              map[string]any{"email": "owner@northquay.co", "access": "write"},
-		"PATCH /drive/items/{id}":                  map[string]any{"name": "pwned"},
-		"POST /drive/items/{id}/shares":            map[string]any{},
-		"POST /shares/{token}/unlock":              map[string]any{"password": "x"},
+		"PUT /mail/mailboxes/{id}/rules-order":                      map[string]any{"ids": []string{b.rule}},
+		"PATCH /calendars/{id}":                                     map[string]any{"name": "pwned"},
+		"POST /mail/messages/{id}/invitation":                       map[string]any{"status": "ACCEPTED"},
+		"POST /mail/mailboxes/{id}/blocked":                         map[string]any{"address": "x@example.org"},
+		"PUT /mail/mailboxes/{id}/sorting":                          map[string]any{"promotions": false},
+		"POST /mail/mailboxes/{id}/subscriptions/{sub}/unsubscribe": map[string]any{"archive": true, "block": true},
+		"POST /calendars/{id}/events":                               map[string]any{"start": "2025-01-01T10:00:00Z", "end": "2025-01-01T11:00:00Z"},
+		"PATCH /calendars/{id}/events/{name}":                       map[string]any{"start": "2025-01-01T10:00:00Z", "end": "2025-01-01T11:00:00Z"},
+		"POST /addressbooks/{id}/contacts":                          map[string]any{"full_name": "x"},
+		"PATCH /addressbooks/{id}/contacts/{name}":                  map[string]any{"full_name": "x"},
+		"PUT /calendars/{id}/shares/{user_id}":                      map[string]any{"access": "write"},
+		"POST /calendars/{id}/shares":                               map[string]any{"email": "owner@northquay.co", "access": "write"},
+		"PATCH /drive/items/{id}":                                   map[string]any{"name": "pwned"},
+		"POST /drive/items/{id}/shares":                             map[string]any{},
+		"POST /shares/{token}/unlock":                               map[string]any{"password": "x"},
+		"PUT /booking/types/{id}":                                   map[string]any{"name": "pwned"},
+		"POST /public/booking/{page}/{type}":                        map[string]any{"name": "x"},
+		"POST /public/bookings/{token}/reschedule":                  map[string]any{"start": "2025-01-01T10:00:00Z"},
+		"PATCH /admin/webhooks/{id}":                                map[string]any{"description": "pwned"},
+		"PUT /mail/templates/{id}":                                  map[string]any{"name": "pwned"},
 	}
 	tried := 0
 	for _, rt := range e.routes {
@@ -287,9 +383,9 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 
 	// Lists contain nothing of B's.
 	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
-		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage"} {
+		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/mail/mailboxes/" + a.mailbox.ID.String() + "/subscriptions", "/mail/mailboxes/" + a.mailbox.ID.String() + "/rule-events", "/admin/ai", "/admin/ai/usage", "/ai/status", "/booking", "/booking/bookings", "/admin/webhooks", "/mail/templates"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.sub, b.webhook, b.hookDelivery, b.template} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}

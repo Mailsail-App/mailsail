@@ -25,7 +25,7 @@ func (q *Queries) CountDomainMailboxes(ctx context.Context, domainID uuid.UUID) 
 const createDomain = `-- name: CreateDomain :one
 INSERT INTO domains (id, tenant_id, name, dkim_selector, dkim_private_key_enc, dkim_public_key)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, tenant_id, name, status, verified_at, dkim_selector, dkim_private_key_enc, dkim_public_key, last_checked_at, created_at, relay_status
+RETURNING id, tenant_id, name, status, verified_at, dkim_selector, dkim_private_key_enc, dkim_public_key, last_checked_at, created_at, relay_status, mta_sts_mode
 `
 
 type CreateDomainParams struct {
@@ -59,6 +59,7 @@ func (q *Queries) CreateDomain(ctx context.Context, arg CreateDomainParams) (Dom
 		&i.LastCheckedAt,
 		&i.CreatedAt,
 		&i.RelayStatus,
+		&i.MtaStsMode,
 	)
 	return i, err
 }
@@ -76,7 +77,7 @@ func (q *Queries) DeleteDomain(ctx context.Context, id uuid.UUID) (int64, error)
 }
 
 const getDomain = `-- name: GetDomain :one
-SELECT id, tenant_id, name, status, verified_at, dkim_selector, dkim_private_key_enc, dkim_public_key, last_checked_at, created_at, relay_status FROM domains WHERE id = $1
+SELECT id, tenant_id, name, status, verified_at, dkim_selector, dkim_private_key_enc, dkim_public_key, last_checked_at, created_at, relay_status, mta_sts_mode FROM domains WHERE id = $1
 `
 
 func (q *Queries) GetDomain(ctx context.Context, id uuid.UUID) (Domain, error) {
@@ -94,12 +95,13 @@ func (q *Queries) GetDomain(ctx context.Context, id uuid.UUID) (Domain, error) {
 		&i.LastCheckedAt,
 		&i.CreatedAt,
 		&i.RelayStatus,
+		&i.MtaStsMode,
 	)
 	return i, err
 }
 
 const getDomainForUpdate = `-- name: GetDomainForUpdate :one
-SELECT id, tenant_id, name, status, verified_at, dkim_selector, dkim_private_key_enc, dkim_public_key, last_checked_at, created_at, relay_status FROM domains WHERE id = $1 FOR UPDATE
+SELECT id, tenant_id, name, status, verified_at, dkim_selector, dkim_private_key_enc, dkim_public_key, last_checked_at, created_at, relay_status, mta_sts_mode FROM domains WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetDomainForUpdate(ctx context.Context, id uuid.UUID) (Domain, error) {
@@ -117,6 +119,7 @@ func (q *Queries) GetDomainForUpdate(ctx context.Context, id uuid.UUID) (Domain,
 		&i.LastCheckedAt,
 		&i.CreatedAt,
 		&i.RelayStatus,
+		&i.MtaStsMode,
 	)
 	return i, err
 }
@@ -172,7 +175,7 @@ func (q *Queries) ListDomainDNSChecks(ctx context.Context, domainID uuid.UUID) (
 }
 
 const listDomains = `-- name: ListDomains :many
-SELECT id, tenant_id, name, status, verified_at, dkim_selector, dkim_private_key_enc, dkim_public_key, last_checked_at, created_at, relay_status FROM domains ORDER BY name
+SELECT id, tenant_id, name, status, verified_at, dkim_selector, dkim_private_key_enc, dkim_public_key, last_checked_at, created_at, relay_status, mta_sts_mode FROM domains ORDER BY name
 `
 
 func (q *Queries) ListDomains(ctx context.Context) ([]Domain, error) {
@@ -196,6 +199,7 @@ func (q *Queries) ListDomains(ctx context.Context) ([]Domain, error) {
 			&i.LastCheckedAt,
 			&i.CreatedAt,
 			&i.RelayStatus,
+			&i.MtaStsMode,
 		); err != nil {
 			return nil, err
 		}

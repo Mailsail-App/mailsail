@@ -199,8 +199,8 @@ export function MailPage() {
   }
   if (folder !== "search" && folder !== "starred" && mailboxes.data && !mailbox) return <Navigate to={mailPath(accountId, defaultId)} replace />;
 
-  const collapse = prefs.conversation_view && folder !== roles.drafts;
-  const showTo = folder === roles.sent || folder === roles.drafts;
+  const collapse = prefs.conversation_view && folder !== roles.drafts && folder !== roles.scheduled;
+  const showTo = folder === roles.sent || folder === roles.drafts || folder === roles.scheduled;
   const unread = mailbox && mailbox.role !== "sent" && mailbox.role !== "drafts" ? mailbox.unreadEmails : 0;
 
   const refresh = () => {

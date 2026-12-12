@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -18,8 +19,11 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"github.com/mailsail-app/mailsail/internal/ai"
 	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/backup"
+	"github.com/mailsail-app/mailsail/internal/booking"
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/contacts"
@@ -36,11 +40,15 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
+	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
+	"github.com/mailsail-app/mailsail/internal/mail/templates"
+	"github.com/mailsail-app/mailsail/internal/mcp"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/recovery"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/version"
+	"github.com/mailsail-app/mailsail/internal/webhook"
 )
 
 // Check is one readiness dependency.
@@ -71,7 +79,10 @@ type Deps struct {
 	InboundHTTP http.Handler
 	Sender      *outbound.Service
 	Rules       *rules.Service
-	Imports     *importer.Service
+	// Subscriptions lists newsletters, unsubscribes and keeps the
+	// Promotions setting.
+	Subscriptions *subscriptions.Service
+	Imports       *importer.Service
 	// JMAP is mounted at /.well-known/jmap and /jmap/ when set.
 	JMAP *jmap.Server
 	// DAV (CalDAV/CardDAV) is mounted at /dav/ and the well-known
@@ -85,12 +96,25 @@ type Deps struct {
 	Drive *drive.Service
 	// Exports builds zips of a workspace's data.
 	Exports *export.Service
+	// Backups makes and restores whole-install backups from the admin
+	// pages (self-hosted installs only).
+	Backups *backup.Service
 	// Control is the hosted service's control-plane API, at /control/v1.
 	Control *control.Handler
 	// Push sends notifications to the apps; nil turns push off.
 	Push *push.Service
 	// Recovery keeps recovery addresses and resets forgotten passwords.
 	Recovery *recovery.Service
+	// AI is the mail assistant and its settings; nil turns it off.
+	AI *ai.Service
+	// MCP is the Model Context Protocol endpoint, at /mcp; nil turns it off.
+	MCP http.Handler
+	// Booking runs public booking pages; nil turns them off.
+	Booking *booking.Service
+	// Webhooks sends workspace events to admins' endpoints.
+	Webhooks *webhook.Service
+	// Templates keeps saved message templates.
+	Templates *templates.Service
 }
 
 const readyTimeout = 3 * time.Second
@@ -100,6 +124,9 @@ func NewRouter(d Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(observe(d.Logger, obs.NewHTTPMetrics(d.Registry)))
 	r.Use(recoverer(d.Logger))
+	if d.Domains != nil {
+		r.Use(mtaSTSPolicy(d))
+	}
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -114,6 +141,14 @@ func NewRouter(d Deps) http.Handler {
 			if !ok {
 				var err error
 				if _, ok, err = d.Tenants.HostWorkspace(req.Context(), host); err != nil {
+					http.Error(w, "unavailable", http.StatusServiceUnavailable)
+					return
+				}
+			}
+			if !ok && d.Domains != nil {
+				// mta-sts.<domain> serves the domain's MTA-STS policy.
+				var err error
+				if ok, err = d.Domains.IsPolicyHost(req.Context(), host); err != nil {
 					http.Error(w, "unavailable", http.StatusServiceUnavailable)
 					return
 				}
@@ -170,6 +205,11 @@ func NewRouter(d Deps) http.Handler {
 			WorkspaceHost: func(host string) bool { return d.Tenants != nil && d.Tenants.IsWorkspaceHost(host) },
 		})
 	}
+	if d.MCP != nil {
+		// API keys only (Bearer), so no cookie and no same-origin check;
+		// the handler refuses other sites' browsers by their Origin.
+		r.Handle(mcp.Path, d.MCP)
+	}
 	if d.DAV != nil && d.Auth != nil {
 		d.DAV.Mount(r, dav.Options{Auth: d.Auth, ClientIP: func(req *http.Request) string { return clientIP(req, d.TrustedProxies) }})
 	}
@@ -190,6 +230,34 @@ func NewRouter(d Deps) http.Handler {
 		})
 	}
 	return r
+}
+
+// mtaSTSPolicy serves https://mta-sts.<domain>/.well-known/mta-sts.txt
+// for verified domains (RFC 8461 §3.3). Other requests to an mta-sts host
+// fall through to the usual routes.
+func mtaSTSPolicy(d Deps) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if req.URL.Path != domain.MTASTSWellKnown || !strings.HasPrefix(strings.ToLower(req.Host), "mta-sts.") ||
+				(req.Method != http.MethodGet && req.Method != http.MethodHead) {
+				next.ServeHTTP(w, req)
+				return
+			}
+			policy, err := d.Domains.PolicyForHost(req.Context(), req.Host)
+			if errors.Is(err, apperr.ErrNotFound) {
+				http.NotFound(w, req)
+				return
+			}
+			if err != nil {
+				d.Logger.WarnContext(req.Context(), "mta-sts policy", "host", req.Host, "error", err)
+				http.Error(w, "unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			w.Header().Set("Content-Type", "text/plain")
+			w.Header().Set("Cache-Control", "max-age=300")
+			_, _ = w.Write([]byte(policy))
+		})
+	}
 }
 
 func readyz(d Deps) http.HandlerFunc {

@@ -59,6 +59,15 @@ const (
 	RecoverySet       = "auth.recovery_set"
 	RecoveryVerified  = "auth.recovery_verified"
 	PasswordReset     = "auth.password_reset"
+	RuleForward       = "mail.rule_forward"
+	MailForwarded     = "mail.forwarded"
+	AISettingsChange  = "ai.settings_change"
+	AISettingsRemove  = "ai.settings_remove"
+	WebhookCreate     = "webhook.create"
+	WebhookUpdate     = "webhook.update"
+	WebhookDelete     = "webhook.delete"
+	WebhookRotate     = "webhook.rotate_secret"
+	WebhookDisabled   = "webhook.disabled"
 )
 
 // Entry is one audit record. Detail must never hold secrets.

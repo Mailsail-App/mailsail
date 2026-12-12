@@ -19,6 +19,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
+	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 )
 
@@ -185,8 +186,16 @@ type (
 	}
 	apiKeyRequest struct {
 		Name string `json:"name"`
-		// Scope is "mail" (read and send) or "mail:read".
+		// Scope is what the key may do with mail: "mail" (read, draft and
+		// send), "mail:draft" (read and draft), "mail:read", or empty for
+		// none.
 		Scope string `json:"scope"`
+		// Calendar is "calendar" (read and add events), "calendar:read",
+		// or empty for none. Calendar scopes are for the MCP endpoint.
+		Calendar string `json:"calendar,omitempty"`
+		// Mailboxes limits the key to these mailboxes; empty for all the
+		// caller's mailboxes.
+		Mailboxes []uuid.UUID `json:"mailboxes,omitempty"`
 	}
 	ruleOrder struct {
 		IDs []uuid.UUID `json:"ids"`
@@ -249,6 +258,21 @@ func (a *app) routes() []Route {
 	}
 	if a.d.Recovery != nil {
 		list = append(list, a.recoveryRoutes()...)
+	}
+	if a.d.AI != nil {
+		list = append(list, a.aiRoutes()...)
+	}
+	if a.d.Booking != nil {
+		list = append(list, a.bookingRoutes()...)
+	}
+	if a.d.Webhooks != nil {
+		list = append(list, a.webhookRoutes()...)
+	}
+	if a.d.Templates != nil {
+		list = append(list, a.templateRoutes()...)
+	}
+	if a.d.Backups != nil {
+		list = append(list, a.backupRoutes()...)
 	}
 	return list
 }
@@ -444,13 +468,17 @@ func (a *app) coreRoutes() []Route {
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				return au.ListCredentials(r.Context(), id, auth.KindAPIKey)
 			}},
-		{Method: "POST", Path: "/account/api-keys", Summary: "Create an API key for JMAP clients (Authorization: Bearer); the key is returned once", Access: Authenticated, Request: apiKeyRequest{}, Response: appPasswordCreated{},
+		{Method: "POST", Path: "/account/api-keys", Summary: "Create an API key for JMAP and MCP clients (Authorization: Bearer); the key is returned once", Access: Authenticated, Request: apiKeyRequest{}, Response: appPasswordCreated{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				var in apiKeyRequest
 				if err := decode(r, &in); err != nil {
 					return nil, err
 				}
-				secret, info, err := au.CreateAPIKey(r.Context(), id, in.Name, []string{in.Scope}, a.meta(r))
+				scopes := []string{in.Scope, in.Calendar}
+				for _, mb := range in.Mailboxes {
+					scopes = append(scopes, auth.MailboxScopePrefix+mb.String())
+				}
+				secret, info, err := au.CreateAPIKey(r.Context(), id, in.Name, scopes, a.meta(r))
 				if err != nil {
 					return nil, err
 				}
@@ -554,6 +582,27 @@ func (a *app) coreRoutes() []Route {
 				}
 				u, err := dm.CloudflareStart(r.Context(), id, domainID, a.pageURL(r, "/admin/domains/"+domainID.String()), in.Replace)
 				return cloudflareStart{URL: u}, err
+			}},
+		{Method: "GET", Path: "/admin/domains/{id}/reports", Summary: "Summarize the DMARC aggregate and SMTP TLS reports received for a domain over the last days (?days=, 30 by default)", Access: Admin, Response: domain.ReportsView{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				domainID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+				return dm.Reports(r.Context(), id, domainID, days)
+			}},
+		{Method: "PUT", Path: "/admin/domains/{id}/mta-sts", Summary: "Set the mode of the domain's MTA-STS policy: testing, enforce or none", Access: Admin, Request: mtaSTSModeBody{}, Response: domain.View{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				domainID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				var in mtaSTSModeBody
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return dm.SetMTASTSMode(r.Context(), id, domainID, in.Mode, a.meta(r))
 			}},
 		{Method: "DELETE", Path: "/admin/domains/{id}", Summary: "Delete a domain", Access: Admin,
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
@@ -819,6 +868,60 @@ func (a *app) coreRoutes() []Route {
 				}
 				return a.d.Rules.Reorder(r.Context(), id, mb, in.IDs)
 			}},
+		{Method: "GET", Path: "/mail/mailboxes/{id}/rule-events", Summary: "What rules recently forwarded or rejected, newest first", Access: Authenticated, Response: []rules.Event{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Rules.Events(r.Context(), id, mb)
+			}},
+		{Method: "GET", Path: "/mail/mailboxes/{id}/sorting", Summary: "A mailbox's built-in sorting (Promotions)", Access: Authenticated, Response: subscriptions.Sorting{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Subscriptions.GetSorting(r.Context(), id, mb)
+			}},
+		{Method: "PUT", Path: "/mail/mailboxes/{id}/sorting", Summary: "Turn filing newsletters and promotions in Promotions on or off", Access: Authenticated,
+			Request: subscriptions.Sorting{}, Response: subscriptions.Sorting{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				var in subscriptions.Sorting
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Subscriptions.SetSorting(r.Context(), id, mb, in)
+			}},
+		{Method: "GET", Path: "/mail/mailboxes/{id}/subscriptions", Summary: "Senders whose mail offers a way to unsubscribe, latest first", Access: Authenticated, Response: []subscriptions.Subscription{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Subscriptions.List(r.Context(), id, mb)
+			}},
+		{Method: "POST", Path: "/mail/mailboxes/{id}/subscriptions/{sub}/unsubscribe", Summary: "Unsubscribe: a one-click request, else a mail through the relay, else the sender's page to open. Optionally archive and block the sender",
+			Access: Authenticated, Request: subscriptions.UnsubscribeInput{}, Response: subscriptions.Result{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				sub, err := pathID(r, "sub")
+				if err != nil {
+					return nil, err
+				}
+				var in subscriptions.UnsubscribeInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Subscriptions.Unsubscribe(r.Context(), id, mb, sub, in)
+			}},
 		{Method: "GET", Path: "/mail/imports", Summary: "Mail imports the caller may see, newest first", Access: Authenticated, Response: []importer.Import{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				return a.d.Imports.List(r.Context(), id)
@@ -832,7 +935,7 @@ func (a *app) coreRoutes() []Route {
 				}
 				return a.d.Imports.StartIMAP(r.Context(), id, in)
 			}},
-		{Method: "POST", Path: "/mail/imports/mbox", Summary: "Announce an mbox file (e.g. Google Takeout) to upload in parts", Access: Authenticated,
+		{Method: "POST", Path: "/mail/imports/mbox", Summary: "Announce an upload to send in parts: one file or several back to back (listed in files) of .mbox, .eml, .ics, .vcf, or .zip such as a Google Takeout archive with mail, calendars, contacts and Drive", Access: Authenticated,
 			Request: importer.MboxInput{}, Response: importer.Import{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				var in importer.MboxInput
@@ -849,7 +952,7 @@ func (a *app) coreRoutes() []Route {
 				}
 				return a.d.Imports.Get(r.Context(), id, importID)
 			}},
-		{Method: "PUT", Path: "/mail/imports/{id}/parts/{n}", Summary: "Upload part n (from 0) of an mbox file as application/octet-stream; every part but the last is part_size bytes",
+		{Method: "PUT", Path: "/mail/imports/{id}/parts/{n}", Summary: "Upload part n (from 0) of an upload as application/octet-stream; every part but the last is part_size bytes",
 			Access: Authenticated, Response: importer.Import{}, MaxBody: importer.PartSize + 1,
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				importID, err := pathID(r, "id")
@@ -862,7 +965,7 @@ func (a *app) coreRoutes() []Route {
 				}
 				return a.d.Imports.UploadPart(r.Context(), id, importID, n, r.Body)
 			}},
-		{Method: "POST", Path: "/mail/imports/{id}/start", Summary: "Start importing an mbox file once every part is uploaded", Access: Authenticated, Response: importer.Import{},
+		{Method: "POST", Path: "/mail/imports/{id}/start", Summary: "Start importing an upload once every part is uploaded", Access: Authenticated, Response: importer.Import{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				importID, err := pathID(r, "id")
 				if err != nil {

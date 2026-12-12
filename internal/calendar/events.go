@@ -600,12 +600,25 @@ type ImportResult struct {
 	Created int `json:"created"`
 	Updated int `json:"updated"`
 	Skipped int `json:"skipped"`
+	// Existing counts events ImportMissing found already there.
+	Existing int `json:"existing,omitempty"`
 }
 
 // Import adds the events and tasks of an .ics file (such as a Google
 // Calendar export) to a calendar. Events already there (same UID) are
 // replaced; no invitations are sent.
 func (s *Service) Import(ctx context.Context, id *auth.Identity, calID uuid.UUID, data []byte) (ImportResult, error) {
+	return s.importFeed(ctx, id, calID, data, false)
+}
+
+// ImportMissing is Import that leaves events already there (same UID) as
+// they are, counting them in Existing: importing the same file again
+// changes nothing.
+func (s *Service) ImportMissing(ctx context.Context, id *auth.Identity, calID uuid.UUID, data []byte) (ImportResult, error) {
+	return s.importFeed(ctx, id, calID, data, true)
+}
+
+func (s *Service) importFeed(ctx context.Context, id *auth.Identity, calID uuid.UUID, data []byte, keep bool) (ImportResult, error) {
 	var res ImportResult
 	if len(data) > MaxFeedBytes {
 		return res, apperr.New(http.StatusRequestEntityTooLarge, "file_too_large", "The file is larger than 20 MB.")
@@ -624,6 +637,10 @@ func (s *Service) Import(ctx context.Context, id *auth.Identity, calID uuid.UUID
 	}
 	for name, o := range objs {
 		if existing, err := s.ObjectByUID(ctx, id, calID, o.parsed.UID); err == nil {
+			if keep {
+				res.Existing++
+				continue
+			}
 			name = existing.Name
 		}
 		_, created, err := s.Put(ctx, id, calID, name, o.data, PutOptions{NoScheduling: true})

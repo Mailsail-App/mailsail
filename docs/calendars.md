@@ -97,3 +97,35 @@ added.
 **Block sender** in the reader, or **Settings → Blocked senders**, sends
 all later mail from an address, or from a whole domain (`example.com`),
 straight to Spam. Rules, auto-replies and invitations are skipped for it.
+
+## Booking pages
+
+People outside the workspace can book time with you from a public page,
+without signing in. In **Settings → Booking page**:
+
+1. Choose **your link**, such as `harriet`. Links are unique in the
+   workspace; on a hosted install they live on the workspace's own address
+   (`https://acme.mailsail.app/book/harriet/…`), otherwise on the server's
+   public URL.
+2. Add a **meeting type**: a name and link (`/book/harriet/intro`), its
+   length, the calendar it checks for busy times and writes bookings to,
+   weekly hours in a time zone of your choice, free time before and after
+   each meeting, the minimum notice, how many days ahead people can book, an
+   optional daily limit and optional questions.
+
+Visitors see free times in their own time zone: your weekly hours, minus
+your busy events (events marked free or canceled do not count) and the
+times too soon or too far ahead. Daylight-saving changes on either side are
+taken into account.
+
+A booking adds an event to your calendar with the visitor as an attendee,
+sends them an invitation (from your first mailbox, like any invitation) with
+a private link to cancel or reschedule, and emails you a notice at your
+sign-in address. Cancelling removes the event and sends the cancellation;
+rescheduling moves it and sends the update. If you delete the event
+yourself, the time frees up again.
+
+Against abuse, each address can book, cancel or reschedule ten times an
+hour; the form must have been open for a few seconds and has a hidden field
+that bots fill in. Bookings for one person are checked and written one at a
+time, so the same slot can never be booked twice.

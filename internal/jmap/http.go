@@ -192,8 +192,14 @@ func (s *Server) accountsFor(ctx context.Context, id *auth.Identity) (map[uuid.U
 	if err != nil {
 		return nil, err
 	}
-	if id.ReadOnly() {
-		for _, a := range accts {
+	for mb, a := range accts {
+		// A key limited to some mailboxes, or with no mail scope, sees
+		// only those it reaches.
+		if !id.MayUseMailbox(mb) {
+			delete(accts, mb)
+			continue
+		}
+		if id.ReadOnly() {
 			a.Permission = "read"
 		}
 	}

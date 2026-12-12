@@ -26,14 +26,41 @@ func (s *Service) SendAutoReply(ctx context.Context, r inbound.AutoReply) error 
 	if !validAddress(to) {
 		return ErrNotSent
 	}
+	mb, dom, prov, err := s.sendingAs(ctx, r.TenantID, r.MailboxID, to)
+	if err != nil {
+		return err
+	}
+	d := draft{
+		From: &mail.Address{Name: mb.DisplayName, Address: mb.Address}, To: []*mail.Address{{Address: to}},
+		Subject: strings.NewReplacer("\r", " ", "\n", " ").Replace(r.Subject), Text: r.Text, HTML: r.HTML, Date: s.now(),
+		MessageID: uuid.Must(uuid.NewV7()).String() + "@" + dom.Name, InReplyTo: r.InReplyTo, References: r.References,
+		Extra: [][2]string{{"Auto-Submitted", "auto-replied"}, {"X-Auto-Response-Suppress", "All"}, {"Precedence", "bulk"}},
+	}
+	raw, err := d.build()
+	if err != nil {
+		return fmt.Errorf("build auto-reply: %w", err)
+	}
+	jobID, err := s.queueRaw(ctx, r.TenantID, mb, mb.Address, dom, prov, raw, []string{to}, d.MessageID)
+	if err != nil {
+		return err
+	}
+	s.m.Submitted.WithLabelValues("auto_reply").Inc()
+	s.logger.InfoContext(ctx, "auto-reply queued", "tenant_id", r.TenantID, "job_id", jobID, "relay", prov.Kind)
+	return nil
+}
+
+// sendingAs loads what a system message sent on a mailbox's behalf needs:
+// an active domain, the default relay and a recipient that is not
+// suppressed. It returns ErrNotSent when any is missing.
+func (s *Service) sendingAs(ctx context.Context, tenantID, mailboxID uuid.UUID, to string) (dbgen.Mailbox, dbgen.Domain, dbgen.SenderProvider, error) {
 	var (
 		mb   dbgen.Mailbox
 		dom  dbgen.Domain
 		prov dbgen.SenderProvider
 	)
-	err := s.store.Tenant(ctx, r.TenantID, func(q *dbgen.Queries) error {
+	err := s.store.Tenant(ctx, tenantID, func(q *dbgen.Queries) error {
 		var err error
-		if mb, err = q.GetMailbox(ctx, r.MailboxID); err != nil {
+		if mb, err = q.GetMailbox(ctx, mailboxID); err != nil {
 			return err
 		}
 		if dom, err = q.GetDomain(ctx, mb.DomainID); err != nil {
@@ -55,28 +82,9 @@ func (s *Service) SendAutoReply(ctx context.Context, r inbound.AutoReply) error 
 		return nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotSent
+		err = ErrNotSent
 	}
-	if err != nil {
-		return err
-	}
-	d := draft{
-		From: &mail.Address{Name: mb.DisplayName, Address: mb.Address}, To: []*mail.Address{{Address: to}},
-		Subject: strings.NewReplacer("\r", " ", "\n", " ").Replace(r.Subject), Text: r.Text, HTML: r.HTML, Date: s.now(),
-		MessageID: uuid.Must(uuid.NewV7()).String() + "@" + dom.Name, InReplyTo: r.InReplyTo, References: r.References,
-		Extra: [][2]string{{"Auto-Submitted", "auto-replied"}, {"X-Auto-Response-Suppress", "All"}, {"Precedence", "bulk"}},
-	}
-	raw, err := d.build()
-	if err != nil {
-		return fmt.Errorf("build auto-reply: %w", err)
-	}
-	jobID, err := s.queueRaw(ctx, r.TenantID, mb, mb.Address, dom, prov, raw, []string{to}, d.MessageID)
-	if err != nil {
-		return err
-	}
-	s.m.Submitted.WithLabelValues("auto_reply").Inc()
-	s.logger.InfoContext(ctx, "auto-reply queued", "tenant_id", r.TenantID, "job_id", jobID, "relay", prov.Kind)
-	return nil
+	return mb, dom, prov, err
 }
 
 // queueRaw signs and queues a message the system sends on a mailbox's

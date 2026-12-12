@@ -44,8 +44,9 @@ the public address.
 Point a wildcard A (or AAAA) record at the server, `*.mailsail.email`, and
 let the TLS proxy get certificates on demand. Before each one it should ask
 `GET /tls/allowed?domain=<host>`: Mailsail answers 200 for its public
-address and for each existing workspace's subdomain, and 404 for anything
-else. With Caddy:
+address, for each existing workspace's subdomain and for `mta-sts.<domain>`
+of each verified domain (its MTA-STS policy, see
+[deliverability.md](deliverability.md)), and 404 for anything else. With Caddy:
 
 ```
 {

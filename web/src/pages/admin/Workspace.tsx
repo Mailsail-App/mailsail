@@ -101,7 +101,7 @@ const exportStatus = {
   failed: "workspace.export.failed",
 } as const;
 
-function Exports() {
+export function Exports() {
   const { t, i18n } = useTranslation();
   const date = useDateFormat();
   const client = useQueryClient();

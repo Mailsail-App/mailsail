@@ -19,7 +19,9 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/events"
 	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
+	"github.com/mailsail-app/mailsail/internal/mail/bulk"
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
@@ -64,6 +66,18 @@ type prepared struct {
 	blocked map[uuid.UUID]bool
 	// pushes are the new inbox messages apps should hear about.
 	pushes []pushItem
+	// bulk is what the headers say about newsletters and unsubscribing.
+	bulk bulk.Info
+	// forwards are the copies rules asked for, sent after commit.
+	forwards []pendingForward
+	// received are all messages filed, for webhooks.
+	received []events.Event
+	// reportAddrs are the recipients that are a domain's report address;
+	// reports are what was read for them.
+	reportAddrs []Recipient
+	reports     parsedReports
+	// toMailboxes is false when the delivery went only to report addresses.
+	toMailboxes bool
 }
 
 type pushItem struct{ mailboxID, messageID uuid.UUID }
@@ -100,10 +114,14 @@ func (s *Service) process(ctx context.Context, job *river.Job[ProcessArgs]) erro
 	}
 
 	var filed []uuid.UUID
+	newReports := 0
 	err = s.store.TenantTx(ctx, args.TenantID, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
 		filed, err = s.file(ctx, tx, p)
 		if err != nil {
+			return err
+		}
+		if newReports, err = fileReports(ctx, q, d.TenantID, p.reportAddrs, p.reports); err != nil {
 			return err
 		}
 		if err := q.MarkDeliveryProcessed(ctx, d.ID); err != nil {
@@ -120,6 +138,11 @@ func (s *Service) process(ctx context.Context, job *river.Job[ProcessArgs]) erro
 		}
 		if _, err := tx.Exec(ctx, "RESET ROLE"); err != nil {
 			return err
+		}
+		if s.events != nil {
+			if err := s.events.EmitTx(ctx, tx, d.TenantID, p.received...); err != nil {
+				return err
+			}
 		}
 		if s.pusher != nil {
 			for _, it := range p.pushes {
@@ -139,11 +162,22 @@ func (s *Service) process(ctx context.Context, job *river.Job[ProcessArgs]) erro
 	if crashHook != nil {
 		crashHook("after-commit")
 	}
+	if len(p.reportAddrs) > 0 {
+		s.metrics.Messages.WithLabelValues(d.Source, "report").Inc()
+		s.logger.InfoContext(ctx, "inbound reports filed", "delivery_id", d.ID, "tenant_id", d.TenantID,
+			"dmarc", len(p.reports.dmarc), "tls", len(p.reports.tls), "new", newReports)
+		if !p.toMailboxes {
+			return nil
+		}
+	}
 	var wanted []uuid.UUID // filed and not blocked
 	for _, mb := range filed {
 		if !p.blocked[mb] {
 			wanted = append(wanted, mb)
 		}
+	}
+	if len(p.forwards) > 0 && s.forwarder != nil {
+		s.sendForwards(ctx, p)
 	}
 	if !p.verdict.Junk && s.replier != nil {
 		s.autoReply(ctx, p, wanted)
@@ -177,6 +211,19 @@ func (s *Service) prepare(ctx context.Context, d dbgen.InboundDelivery, blob dbg
 		return nil, fmt.Errorf("read message: %w", err)
 	}
 	p := &prepared{delivery: d, raw: raw, msg: mailmime.ParseBytes(raw)}
+	var rcpts []Recipient
+	if err := json.Unmarshal(d.Recipients, &rcpts); err != nil {
+		return nil, fmt.Errorf("recipients: %w", err)
+	}
+	var mailboxes []Recipient
+	mailboxes, p.reportAddrs = reportRecipients(rcpts)
+	p.toMailboxes = len(mailboxes) > 0
+	if len(p.reportAddrs) > 0 {
+		p.reports = s.readReports(ctx, d.ID, raw)
+		if !p.toMailboxes {
+			return p, nil // reports only: nothing to check or file as mail
+		}
+	}
 
 	fromDomain := ""
 	if p.msg.From != nil {
@@ -207,6 +254,7 @@ func (s *Service) prepare(ctx context.Context, d dbgen.InboundDelivery, blob dbg
 	}
 	signals.Auth = p.auth
 	p.verdict = msgauth.Evaluate(signals)
+	p.classify()
 
 	if p.attachments, err = store.PutAttachments(ctx, s.blobs, d.TenantID, p.msg); err != nil {
 		return nil, err
@@ -224,6 +272,9 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 	}
 	var mailboxes []uuid.UUID
 	for _, r := range rcpts {
+		if r.Report != "" {
+			continue // a report address: read as reports, not filed
+		}
 		if !slices.Contains(mailboxes, r.MailboxID) {
 			mailboxes = append(mailboxes, r.MailboxID)
 		}
@@ -263,14 +314,42 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 			if err != nil {
 				return nil, err
 			}
-			if out := rules.Evaluate(list, p.msg); len(out.Matched) > 0 {
+			out := rules.Evaluate(list, p.msg)
+			if len(out.Matched) > 0 {
 				if out.FolderID != nil {
 					msg.FolderID = *out.FolderID
 				}
 				msg.Keywords = append(slices.Clone(keywords), out.Keywords...)
-				slices.Sort(msg.Keywords)
-				msg.Keywords = slices.Compact(msg.Keywords)
 			}
+			if err := s.decideForwards(ctx, tx, p, mailboxID, out.Forwards); err != nil {
+				return nil, err
+			}
+			if out.Reject != nil {
+				reason := "rejected by rule"
+				if out.Reject.Reason != "" {
+					reason = out.Reject.Reason
+				}
+				if _, err := p.ruleEvent(ctx, tx, mailboxID, "reject", "rejected", out.Reject.Rule, "", reason); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			if p.bulk.Bulk {
+				// The built-in rule: newsletters and promotions are labelled,
+				// and filed in Promotions unless a rule chose a folder.
+				msg.Keywords = append(slices.Clone(msg.Keywords), bulk.Keyword)
+				if msg.FolderID == uuid.Nil {
+					folder, ok, err := promotionsFolder(ctx, tx, p.delivery.TenantID, mailboxID)
+					if err != nil {
+						return nil, err
+					}
+					if ok {
+						msg.FolderID = folder
+					}
+				}
+			}
+			slices.Sort(msg.Keywords)
+			msg.Keywords = slices.Compact(msg.Keywords)
 		}
 		msgID, err := store.File(ctx, q, msg)
 		if errors.Is(err, store.ErrAlreadyFiled) {
@@ -279,7 +358,13 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 		if err != nil {
 			return nil, err
 		}
+		if !p.verdict.Junk && !p.blocked[mailboxID] {
+			if err := p.recordSubscription(ctx, tx, mailboxID); err != nil {
+				return nil, err
+			}
+		}
 		filed = append(filed, mailboxID)
+		p.received = append(p.received, receivedEvent(p, mailboxID, msgID, msg))
 		if msg.Role == folders.Inbox && msg.FolderID == uuid.Nil {
 			p.pushes = append(p.pushes, pushItem{mailboxID: mailboxID, messageID: msgID})
 		}
@@ -314,4 +399,34 @@ func withTrace(ctx context.Context, traceID string) context.Context {
 	_, _ = rand.Read(sid[:])
 	sc := trace.NewSpanContext(trace.SpanContextConfig{TraceID: tid, SpanID: sid, TraceFlags: trace.FlagsSampled, Remote: true})
 	return trace.ContextWithRemoteSpanContext(ctx, sc)
+}
+
+// receivedEvent describes a filed message for webhooks: ids and headers,
+// never the body.
+func receivedEvent(p *prepared, mailboxID, messageID uuid.UUID, msg store.Message) events.Event {
+	to := make([]string, 0, len(p.msg.To))
+	for _, a := range p.msg.To {
+		to = append(to, a.Email)
+	}
+	from := ""
+	if p.msg.From != nil {
+		from = p.msg.From.Email
+	}
+	folder := msg.Role
+	if msg.FolderID != uuid.Nil {
+		folder = "" // filed by a rule into the user's own folder
+	}
+	return events.Event{Type: events.MessageReceived, MailboxID: &mailboxID, Data: map[string]any{
+		"mailbox_id":        mailboxID,
+		"message_id":        messageID,
+		"message_id_header": p.msg.MessageID,
+		"from":              from,
+		"to":                to,
+		"subject":           p.msg.Subject,
+		"size":              msg.RawSize,
+		"has_attachments":   len(p.attachments) > 0,
+		"folder":            folder,
+		"junk":              slices.Contains(msg.Keywords, "$junk"),
+		"received_at":       p.delivery.ReceivedAt.UTC(),
+	}}
 }

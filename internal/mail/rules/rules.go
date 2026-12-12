@@ -1,6 +1,7 @@
 // Package rules files incoming mail by the mailbox's own rules: when a
-// message matches a rule's conditions, its actions move it to a folder or
-// set keywords. Rules run in order; a rule may stop the ones after it.
+// message matches a rule's conditions, its actions move it to a folder,
+// set keywords, forward a copy or reject it. Rules run in order; a rule
+// may stop the ones after it.
 package rules
 
 import (
@@ -8,6 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/mail"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -16,8 +19,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mailsail-app/mailsail/internal/apperr"
+	"github.com/mailsail-app/mailsail/internal/audit"
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/db"
+	"github.com/mailsail-app/mailsail/internal/db/dbgen"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 )
 
@@ -43,7 +48,12 @@ const (
 	ActionMarkRead = "mark_read" // $seen
 	ActionStar     = "star"      // $flagged
 	ActionKeyword  = "keyword"   // Keyword
+	ActionForward  = "forward"   // a copy to To, through the relay
+	ActionReject   = "reject"    // don't store the message; Reason says why
 )
+
+// MaxForwards is how many forward actions one rule may have.
+const MaxForwards = 3
 
 // Condition is one test on a message.
 type Condition struct {
@@ -57,6 +67,10 @@ type Action struct {
 	Type     string     `json:"type"`
 	FolderID *uuid.UUID `json:"folder_id,omitempty"`
 	Keyword  string     `json:"keyword,omitempty"`
+	// To is where a forward goes.
+	To string `json:"to,omitempty"`
+	// Reason is the user's note on a reject, kept with the record of it.
+	Reason string `json:"reason,omitempty"`
 }
 
 // Rule is a mailbox's rule.
@@ -79,6 +93,22 @@ type Outcome struct {
 	Keywords []string
 	// Matched lists the names of the rules that matched.
 	Matched []string
+	// Forwards are the copies to send, in order, each address once.
+	Forwards []Forward
+	// Reject, when set, means the message is not stored.
+	Reject *Rejection
+}
+
+// Forward is a copy a rule asks for.
+type Forward struct {
+	Rule string
+	To   string
+}
+
+// Rejection says which rule discarded a message, and why.
+type Rejection struct {
+	Rule   string
+	Reason string
 }
 
 func fieldText(m *mailmime.Message, field string) []string {
@@ -193,6 +223,19 @@ func Evaluate(list []Rule, m *mailmime.Message) Outcome {
 				out.Keywords = append(out.Keywords, "$flagged")
 			case ActionKeyword:
 				out.Keywords = append(out.Keywords, strings.ToLower(a.Keyword))
+			case ActionForward:
+				to := strings.ToLower(strings.TrimSpace(a.To))
+				dup := false
+				for _, f := range out.Forwards {
+					dup = dup || f.To == to
+				}
+				if to != "" && !dup {
+					out.Forwards = append(out.Forwards, Forward{Rule: r.Name, To: to})
+				}
+			case ActionReject:
+				if out.Reject == nil {
+					out.Reject = &Rejection{Rule: r.Name, Reason: a.Reason}
+				}
 			}
 		}
 		if r.Stop {
@@ -311,6 +354,7 @@ func (in *Input) check(ctx context.Context, tx pgx.Tx, mailboxID uuid.UUID) erro
 	if len(in.Actions) == 0 || len(in.Actions) > 10 {
 		return apperr.Invalid("invalid_rule_actions", "A rule needs between 1 and 10 actions.")
 	}
+	forwards := 0
 	for i, a := range in.Actions {
 		switch a.Type {
 		case ActionMove:
@@ -331,11 +375,77 @@ func (in *Input) check(ctx context.Context, tx pgx.Tx, mailboxID uuid.UUID) erro
 				return apperr.Invalid("invalid_rule_actions", "Labels are one word of at most 64 characters.")
 			}
 			in.Actions[i].Keyword = k
+		case ActionForward:
+			forwards++
+			if forwards > MaxForwards {
+				return apperr.Invalid("invalid_rule_actions", "A rule forwards to at most %d addresses.", MaxForwards)
+			}
+			to, err := forwardAddress(a.To)
+			if err != nil {
+				return err
+			}
+			var own bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM mailboxes WHERE id = $1 AND address = $2)
+				OR EXISTS (SELECT 1 FROM aliases WHERE mailbox_id = $1 AND address = $2)`, mailboxID, to).Scan(&own); err != nil {
+				return err
+			}
+			if own {
+				return apperr.Invalid("invalid_forward_address", "A mailbox cannot forward to its own address.")
+			}
+			in.Actions[i] = Action{Type: ActionForward, To: to}
+		case ActionReject:
+			reason := strings.TrimSpace(a.Reason)
+			if utf8.RuneCountInString(reason) > 200 {
+				return apperr.Invalid("invalid_rule_actions", "Keep the reason under 200 characters.")
+			}
+			in.Actions[i] = Action{Type: ActionReject, Reason: reason}
 		default:
 			return apperr.Invalid("invalid_rule_actions", "Unknown action %q.", a.Type)
 		}
 	}
 	return nil
+}
+
+// forwardAddress checks a forwarding address: one plain address.
+func forwardAddress(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	a, err := mail.ParseAddress(s)
+	if err != nil || a.Name != "" || strings.ContainsAny(s, "<>,; \t\r\n") || len(s) > 254 {
+		return "", apperr.Invalid("invalid_forward_address", "Enter one address like name@example.com to forward to.")
+	}
+	local, domain, ok := strings.Cut(strings.ToLower(a.Address), "@")
+	if !ok || local == "" || !strings.Contains(domain, ".") || strings.HasPrefix(domain, ".") || strings.HasSuffix(domain, ".") {
+		return "", apperr.Invalid("invalid_forward_address", "Enter one address like name@example.com to forward to.")
+	}
+	return local + "@" + domain, nil
+}
+
+// forwardsOf lists the addresses a rule's actions forward to.
+func forwardsOf(acts []Action) []string {
+	var out []string
+	for _, a := range acts {
+		if a.Type == ActionForward {
+			out = append(out, a.To)
+		}
+	}
+	return out
+}
+
+// auditForwards records rules that send mail out of the workspace: a
+// mailbox's mail leaving is worth an administrator's attention.
+func auditForwards(ctx context.Context, tx pgx.Tx, id *auth.Identity, mailboxID uuid.UUID, name string, before, after []string) error {
+	var added []string
+	for _, a := range after {
+		if !slices.Contains(before, a) {
+			added = append(added, a)
+		}
+	}
+	if len(added) == 0 {
+		return nil
+	}
+	actor := id.UserID
+	return audit.Record(ctx, dbgen.New(tx), audit.Entry{TenantID: id.TenantID, ActorID: &actor, Action: audit.RuleForward,
+		Target: mailboxID.String(), Detail: map[string]any{"rule": name, "to": added}})
 }
 
 // Create adds a rule at the end of the list.
@@ -363,8 +473,10 @@ func (s *Service) Create(ctx context.Context, id *auth.Identity, mailboxID uuid.
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectExactlyOneRow(rows, scan)
-		return err
+		if out, err = pgx.CollectExactlyOneRow(rows, scan); err != nil {
+			return err
+		}
+		return auditForwards(ctx, tx, id, mailboxID, out.Name, nil, forwardsOf(out.Actions))
 	})
 	return out, err
 }
@@ -379,6 +491,16 @@ func (s *Service) Update(ctx context.Context, id *auth.Identity, mailboxID, rule
 		if err := in.check(ctx, tx, mailboxID); err != nil {
 			return err
 		}
+		var before []Action
+		var raw []byte
+		err := tx.QueryRow(ctx, `SELECT actions FROM mail_rules WHERE id = $1 AND mailbox_id = $2`, ruleID, mailboxID).Scan(&raw)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		_ = json.Unmarshal(raw, &before)
 		conds, _ := json.Marshal(in.Conditions)
 		acts, _ := json.Marshal(in.Actions)
 		rows, err := tx.Query(ctx, `UPDATE mail_rules SET name = $3, enabled = $4, match_all = $5, conditions = $6, actions = $7, stop = $8
@@ -390,7 +512,10 @@ func (s *Service) Update(ctx context.Context, id *auth.Identity, mailboxID, rule
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.ErrNotFound
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return auditForwards(ctx, tx, id, mailboxID, out.Name, forwardsOf(before), forwardsOf(out.Actions))
 	})
 	return out, err
 }
@@ -429,4 +554,41 @@ func (s *Service) Reorder(ctx context.Context, id *auth.Identity, mailboxID uuid
 		return nil, err
 	}
 	return s.List(ctx, id, mailboxID)
+}
+
+// Event is something a rule did with mail that did not simply land in the
+// mailbox: a forwarded copy (or one that was not sent, and why) or a
+// rejected message.
+type Event struct {
+	ID      uuid.UUID `json:"id"`
+	Kind    string    `json:"kind"`   // forward, reject
+	Status  string    `json:"status"` // forwarded, skipped, rejected
+	Rule    string    `json:"rule"`
+	Target  string    `json:"target"`
+	Sender  string    `json:"sender"`
+	Subject string    `json:"subject"`
+	// Reason is the user's own note for a rejection, and for a forward
+	// that was not sent a code: no_sender, unauthenticated, too_large,
+	// too_many_hops, off, self, loop, daily_limit, cannot_send, send_failed.
+	Reason    string    `json:"reason"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// Events returns a mailbox's latest rule events, newest first.
+func (s *Service) Events(ctx context.Context, id *auth.Identity, mailboxID uuid.UUID) ([]Event, error) {
+	out := []Event{}
+	err := s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
+		if err := access(ctx, tx, id, mailboxID, false); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT id, kind, status, rule_name, target, sender, subject, reason, created_at
+			FROM mail_rule_events WHERE mailbox_id = $1 ORDER BY created_at DESC, id DESC LIMIT 100`, mailboxID)
+		if err != nil {
+			return err
+		}
+		list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Event])
+		out = append(out, list...)
+		return err
+	})
+	return out, err
 }

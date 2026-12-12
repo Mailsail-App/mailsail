@@ -31,7 +31,10 @@ to answers `accountNotFound`.
 Create credentials under **Security** in the web client:
 
 - **API key** (`msak_…`), sent as `Authorization: Bearer <key>`. Choose
-  **Read and send** or **Read only**. Best for scripts.
+  **Read and send**, **Read and draft** or **Read only** (the last two
+  cannot change mail over JMAP), and optionally limit it to some
+  mailboxes; the others are not listed. Best for scripts. The same keys
+  connect AI clients to the [MCP server](mcp.md).
 - **App password** (`msap_…`), sent as HTTP Basic with your email address
   as the user name. For mail apps that only know user name and password.
 
@@ -61,6 +64,23 @@ search the full text, in English and Chinese alike.
 Sent. Undo send uses the `HOLDFOR` parameter (RFC 4865): the submission waits
 that many seconds and can be cancelled meanwhile by setting its
 `undoStatus` to `canceled`.
+
+Scheduled send uses `HOLDUNTIL` with a UTC date up to a year ahead
+(`maxDelayedSend` in the submission capability). File the message in the
+mailbox with role `scheduled` (instead of Sent) in `onSuccessUpdateEmail`:
+the server moves it to Sent once it goes out, and back to Drafts, as a
+draft again, when the submission is cancelled. Pending scheduled sends are
+`EmailSubmission/query` with `{"undoStatus": "pending"}`.
+
+## Snooze
+
+Every account has a mailbox with role `snoozed`. Setting an email's
+`snoozedUntil` (a UTC date in the future; a Mailsail extension to the Email
+object, returned only when asked for in `properties`) moves it there and
+adds the `$snoozed` keyword. When the time comes the server puts it back in
+the Inbox, unread, with `receivedAt` set to that time so it sorts first.
+Setting `snoozedUntil` to `null` brings it back at once; moving it out of
+Snoozed by hand ends the snooze.
 
 ## Syncing
 

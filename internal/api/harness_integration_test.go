@@ -23,7 +23,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
+	"github.com/mailsail-app/mailsail/internal/ai"
+	"github.com/mailsail-app/mailsail/internal/aitools"
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/backup"
+	"github.com/mailsail-app/mailsail/internal/booking"
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/contacts"
@@ -45,6 +49,10 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
+	"github.com/mailsail-app/mailsail/internal/mail/snooze"
+	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
+	"github.com/mailsail-app/mailsail/internal/mail/templates"
+	"github.com/mailsail-app/mailsail/internal/mcp"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/queue"
@@ -53,6 +61,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/storage"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/testutil"
+	"github.com/mailsail-app/mailsail/internal/webhook"
 )
 
 func TestMain(m *testing.M) { os.Exit(testutil.RunWithPostgres(m)) }
@@ -78,16 +87,22 @@ type env struct {
 	routes   []Route
 	inbound  *inbound.Service
 	sender   *outbound.Service
+	subs     *subscriptions.Service
 	jmap     *jmap.Server
 	imports  *importer.Service
 	drive    *drive.Service
 	control  *control.Service
 	recovery *recovery.Service
+	booking  *booking.Service
+	webhooks *webhook.Service
 	exports  *export.Service
+	snoozes  *snooze.Service
+	backups  *backup.Service
 	blobs    storage.Store
 	blobDir  string
 	cals     *calendar.Service
 	cards    *contacts.Service
+	ai       *ai.Service
 	sched    *itip.Scheduler
 	push     *push.Service
 	relayer  *fakePushRelay
@@ -170,6 +185,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.sender = outbound.New(e.store, blobs, box, relays, outbound.NewMetrics(reg), logger, outbound.Options{})
 	relays.SetEventSink(e.sender)
 	e.inbound.SetAutoReplier(e.sender)
+	e.inbound.SetForwarder(e.sender)
 	e.relay = startTestRelay(t)
 	e.jmap = jmap.New(e.store, blobs, e.sender, publicURL, logger)
 	e.imports = importer.New(e.store, blobs, box, logger)
@@ -178,9 +194,17 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.exports = export.New(e.store, blobs, logger)
 	e.exports.TempDir = t.TempDir()
 	e.exports.SetClock(e.clock)
+	e.backups = backup.NewService(pool, blobs, bytes.Repeat([]byte{3}, 32), "test", logger)
+	e.backups.TempDir = t.TempDir()
+	e.backups.SetClock(e.clock)
 	e.cals = calendar.New(e.store, logger)
+	e.snoozes = snooze.New(e.store, logger)
+	e.snoozes.SetClock(e.clock)
 	e.cards = contacts.New(e.store)
+	e.imports.SetTargets(e.cals, e.cards, e.drive)
 	mailReader := reader.New(e.store, blobs)
+	blocks := blocklist.New(e.store)
+	e.subs = subscriptions.New(e.store, e.sender, blocks, logger)
 	e.sched = itip.New(e.cals, e.sender, logger)
 	e.sched.SetMessages(mailReader)
 	e.inbound.SetScheduling(e.sched)
@@ -188,10 +212,14 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.official = startOfficialRelay(t)
 	e.push = push.New(e.store, []string{e.relayer.URL(), e.official.URL()}, logger, reg)
 	e.inbound.SetPusher(e.push)
+	e.webhooks = webhook.New(e.store, box, blobs, logger)
+	e.webhooks.SetMailer(e.sender)
+	e.inbound.SetEvents(e.webhooks)
+	e.sender.SetEvents(e.webhooks)
 	hubCtx, stopHub := context.WithCancel(context.Background())
 	t.Cleanup(stopHub)
 	go e.jmap.Hub().Run(hubCtx)
-	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register, e.cals.Register, e.push.RegisterWorkers, e.exports.Register}})
+	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register, e.cals.Register, e.push.RegisterWorkers, e.exports.Register, e.webhooks.Register, e.snoozes.Register, e.backups.Register}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +227,9 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.sender.SetQueue(q)
 	e.imports.SetQueue(q)
 	e.exports.SetQueue(q)
+	e.backups.SetQueue(q)
 	e.push.SetQueue(q)
+	e.webhooks.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +239,11 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 		_ = q.Stop(c)
 	})
 
+	dir := directory.New(e.store)
+	dir.SetEvents(e.webhooks)
 	e.tenants = tenant.New(e.store)
+	e.tenants.SetEvents(e.webhooks)
+	e.domains.SetEvents(e.webhooks)
 	deps := Deps{
 		Logger:         logger,
 		Registry:       reg,
@@ -219,7 +253,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 		Auth:           e.auth,
 		Tenants:        e.tenants,
 		Domains:        e.domains,
-		Directory:      directory.New(e.store),
+		Directory:      dir,
 		Reader:         mailReader,
 		Relays:         relays,
 		InboundHTTP:    e.inbound.NewHTTPReceiver(testInboundSecret, "mx.test", 1<<20),
@@ -230,11 +264,15 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 		DAV:            dav.New(e.store, e.cals, e.cards, logger),
 		Calendars:      e.cals,
 		Scheduler:      e.sched,
-		Blocklist:      blocklist.New(e.store),
+		Blocklist:      blocks,
+		Subscriptions:  e.subs,
 		Contacts:       e.cards,
 		Push:           e.push,
 		Drive:          e.drive,
 		Exports:        e.exports,
+		Webhooks:       e.webhooks,
+		Templates:      templates.New(e.store),
+		Backups:        e.backups,
 	}
 	e.control = control.New(e.store, e.domains, deps.Directory, relays, "hosted.test", logger)
 	e.control.SetClock(e.clock)
@@ -243,6 +281,13 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.control.SetRecovery(e.recovery)
 	e.control.SetSignInLinks(e.auth)
 	deps.Recovery = e.recovery
+	toolbox := aitools.New(e.store, mailReader, e.jmap, e.cals, e.sender)
+	e.ai = ai.New(e.store, box, toolbox, logger)
+	e.ai.SetClock(e.clock)
+	deps.AI = e.ai
+	deps.MCP = mcp.New(mcp.Options{Auth: e.auth, Tools: toolbox, Logger: logger, PublicURL: publicURL, ClientIP: deps.ClientIP})
+	e.booking = booking.New(e.store, e.cals, e.sender, e.tenants, origin, []byte("booking-form-test-key"), logger)
+	deps.Booking = e.booking
 	deps.Control = control.NewHandler(e.control, testControlKey, deps.ClientIP)
 	e.deps = deps
 	e.routes = (&app{d: deps}).routes()

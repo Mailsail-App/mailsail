@@ -100,8 +100,8 @@ export interface Member {
 export type RecordStatus = "pass" | "missing" | "mismatch" | "error";
 
 export interface DnsRecord {
-  type: "mx" | "spf" | "dkim" | "dmarc";
-  dns_type: "MX" | "TXT";
+  type: "mx" | "spf" | "dkim" | "dmarc" | "mta_sts" | "mta_sts_host" | "tls_rpt";
+  dns_type: "MX" | "TXT" | "CNAME";
   host: string;
   expected: string;
   required: boolean;
@@ -128,6 +128,56 @@ export interface Domain {
   hosted?: boolean;
   /** MX hosts other than this server that receive the domain's mail now. */
   mail_elsewhere: string[];
+  /** Optional records for deliverability reports: MTA-STS and TLS-RPT. */
+  reporting: DnsRecord[];
+  mta_sts_mode: MtaStsMode;
+}
+
+export type MtaStsMode = "testing" | "enforce" | "none";
+
+/** What a domain's DMARC aggregate and SMTP TLS reports say over a period. */
+export interface DomainReports {
+  days: number;
+  dmarc_address: string;
+  tls_address: string;
+  dmarc: {
+    messages: number;
+    passed: number;
+    daily: { day: string; passed: number; failed: number }[];
+    failing: {
+      source_ip: string;
+      messages: number;
+      reporters: string[];
+      header_from: string;
+      spf_domain: string;
+      dkim_domain: string;
+      disposition: string;
+    }[];
+    reports: { id: string; org_name: string; org_email: string; report_id: string; begin: string; end: string; policy: string; messages: number; passed: number; received_at: string }[];
+  };
+  tls: {
+    success: number;
+    failure: number;
+    daily: { day: string; success: number; failure: number }[];
+    reports: {
+      id: string;
+      org_name: string;
+      report_id: string;
+      begin: string;
+      end: string;
+      success: number;
+      failure: number;
+      received_at: string;
+      policies: {
+        type: string;
+        domain: string;
+        mx_hosts?: string[];
+        success: number;
+        failure: number;
+        failures?: { result_type: string; sending_ip?: string; receiving_mx?: string; receiving_ip?: string; count: number; failure_reason?: string }[];
+      }[];
+    }[];
+  };
 }
 
 export interface RelayDomainStatus {
@@ -158,6 +208,58 @@ export interface Mailbox {
   created_at: string;
   members: { user_id: string; email: string; display_name: string; permission: Permission }[];
   aliases: Alias[];
+}
+
+export type WebhookEvent =
+  | "message.received"
+  | "message.sent"
+  | "message.bounced"
+  | "mailbox.created"
+  | "mailbox.deleted"
+  | "user.created"
+  | "user.deleted"
+  | "domain.verified";
+
+/** An outgoing webhook endpoint (its secret is only shown when created or rotated). */
+export interface Webhook {
+  id: string;
+  url: string;
+  description: string;
+  events: WebhookEvent[];
+  /** Empty: message events of every mailbox. */
+  mailbox_ids: string[];
+  include_body: boolean;
+  enabled: boolean;
+  disabled_reason: string;
+  disabled_at: string | null;
+  consecutive_failures: number;
+  last_success_at: string | null;
+  last_failure_at: string | null;
+  previous_secret_until: string | null;
+  created_at: string;
+}
+
+export interface WebhookCreated extends Webhook {
+  secret: string;
+}
+
+export interface WebhookDelivery {
+  id: string;
+  endpoint_id: string;
+  event_id: string;
+  event_type: string;
+  data: unknown;
+  status: "pending" | "succeeded" | "failed" | "cancelled";
+  attempts: number;
+  response_status: number | null;
+  response_body: string;
+  error: string;
+  duration_ms: number | null;
+  next_attempt_at: string | null;
+  redelivery_of: string | null;
+  occurred_at: string;
+  created_at: string;
+  finished_at: string | null;
 }
 
 export type RelayKind = "smtp" | "ses" | "resend" | "postmark";
@@ -231,6 +333,37 @@ export interface ExportInfo {
   created_at: string;
   finished_at: string | null;
   expires_at: string | null;
+}
+
+export interface BackupInfo {
+  id: string;
+  status: "queued" | "running" | "done" | "failed";
+  origin: "manual" | "scheduled" | "uploaded";
+  size: number;
+  error?: string;
+  mailsail_version?: string;
+  restorable: boolean;
+  problem?: "schema" | "key";
+  requested_by?: string;
+  taken_at: string | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export interface BackupSettings {
+  schedule: "off" | "daily" | "weekly";
+  keep: number;
+  next_run: string | null;
+}
+
+export interface RestoreRun {
+  id: string;
+  backup_id: string;
+  status: "running" | "done" | "failed";
+  error?: string;
+  requested_by: string;
+  started_at: string;
+  finished_at: string | null;
 }
 
 export interface Suppression {

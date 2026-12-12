@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, FileText, Folder, Inbox, MoreHorizontal, Pencil, Plus, Send, ShieldAlert, Star, Trash2 } from "lucide-react";
+import { AlarmClock, Archive, CalendarClock, FileText, Folder, Inbox, MoreHorizontal, Pencil, Plus, Send, ShieldAlert, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useNavigate } from "react-router";
@@ -14,7 +14,9 @@ import { call, checkSet, JmapError, type Mailbox } from "./jmap";
 import { folderSlug, mailPath } from "./paths";
 
 export function folderName(t: (k: string) => string, m: Mailbox) {
-  return m.role ? t(`mail.roles.${m.role}`) : m.name;
+  if (m.role) return t(`mail.roles.${m.role}`);
+  // The folder the built-in Promotions rule makes.
+  return m.name === "Promotions" && !m.parentId ? t("mail.promotions") : m.name;
 }
 
 function RoleIcon({ role, active }: { role: string | null; active?: boolean }) {
@@ -32,6 +34,10 @@ function RoleIcon({ role, active }: { role: string | null; active?: boolean }) {
       return <ShieldAlert className={cls} aria-hidden="true" />;
     case "trash":
       return <Trash2 className={cls} aria-hidden="true" />;
+    case "scheduled":
+      return <CalendarClock className={cls} aria-hidden="true" />;
+    case "snoozed":
+      return <AlarmClock className={cls} aria-hidden="true" />;
     default:
       return <Folder className={cls} aria-hidden="true" />;
   }
@@ -174,13 +180,13 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
                   style={{ paddingLeft: 24 + depth * 14 }}
                 >
                   <Folder className={cx("size-[17px] shrink-0", folder === m.id ? "text-sail-deep" : "text-text2")} aria-hidden="true" />
-                  <span className="flex-1 truncate">{m.name}</span>
+                  <span className="flex-1 truncate">{folderName(t, m)}</span>
                   <Count m={m} active={folder === m.id} />
                 </NavLink>
                 {!account?.isReadOnly && (
                   <button
                     type="button"
-                    aria-label={t("mail.folder.edit", { name: m.name })}
+                    aria-label={t("mail.folder.edit", { name: folderName(t, m) })}
                     className="absolute right-1.5 top-1 hidden size-6 items-center justify-center rounded-full text-text2 hover:bg-surface hover:text-ink group-hover:flex focus:flex"
                     onClick={() => setEditing(m)}
                   >
@@ -199,7 +205,7 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
 
 function Count({ m, active }: { m: Mailbox; active: boolean }) {
   // Drafts show how many there are; other folders how many are unread.
-  const n = m.role === "drafts" ? m.totalEmails : m.role === "sent" || m.role === "trash" ? 0 : m.unreadEmails;
+  const n = m.role === "drafts" || m.role === "scheduled" ? m.totalEmails : m.role === "sent" || m.role === "trash" ? 0 : m.unreadEmails;
   if (!n) return null;
   return (
     <span className={cx("text-xs tabular-nums", active ? "font-semibold text-sail-deep" : "font-medium text-text2")}>

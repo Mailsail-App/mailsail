@@ -355,8 +355,8 @@ func TestSMTPResponseCodes(t *testing.T) {
 		t.Errorf("oversized message stored")
 	}
 	// Standard folders were created on first delivery.
-	if n := e.count(`SELECT count(*) FROM folders WHERE mailbox_id = $1`, e.alice); n != 6 {
-		t.Errorf("alice has %d folders, want 6", n)
+	if n := e.count(`SELECT count(*) FROM folders WHERE mailbox_id = $1`, e.alice); n != 8 {
+		t.Errorf("alice has %d folders, want 8", n)
 	}
 }
 

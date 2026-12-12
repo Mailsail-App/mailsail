@@ -14,8 +14,8 @@ every problem by name.
 | `MAILSAIL_MASTER_KEY` | `master_key` | **required**¹ | 32 random bytes, base64. Encrypts secrets stored in the database. Generate with `mailsail admin genkey` |
 | `MAILSAIL_MASTER_KEY_FILE` | `master_key_file` | – | ¹Alternative to the above: path of a file containing the key |
 | `MAILSAIL_HTTP_ADDR` | `http.addr` | `:8080` | Listen address for the web UI and all HTTP APIs |
-| `MAILSAIL_PUBLIC_URL` | `http.public_url` | `http://localhost:8080` | The address people type to reach Mailsail, e.g. `https://mail.example.com`. No path. Passkeys are bound to this host name, and requests from any other origin are refused, so set it before anyone signs in |
-| `MAILSAIL_MAIL_HOST` | `mail.host` | host of the public URL | Host name your domains' MX records must point at. Shown on the DNS setup page |
+| `MAILSAIL_PUBLIC_URL` | `http.public_url` | `http://localhost:8080` | The address people type to reach Mailsail, e.g. `https://mail.example.com`. No path. Passkeys are bound to this host name, and requests from any other origin are refused, so set it before anyone signs in. With `https`, domains' `mta-sts.<domain>` records point at this host, which serves their MTA-STS policies ([deliverability.md](deliverability.md)) |
+| `MAILSAIL_MAIL_HOST` | `mail.host` | host of the public URL | Host name your domains' MX records must point at. Shown on the DNS setup page, and named as the only MX in domains' MTA-STS policies |
 | `MAILSAIL_TRUSTED_PROXIES` | `http.trusted_proxies` | – | Comma-separated IPs or CIDR ranges of your reverse proxies. `X-Forwarded-For` is only believed when the request comes from one of them. Needed for per-IP sign-in limits and audit-log addresses to show real client IPs |
 | `MAILSAIL_AUTO_MIGRATE` | `auto_migrate` | `true` | Apply pending database migrations when `serve` starts |
 | `MAILSAIL_MULTI_TENANT` | `multi_tenant` | `false` | SaaS mode. Self-hosted installs keep one default tenant |
@@ -30,6 +30,12 @@ every problem by name.
 | `MAILSAIL_CLOUDFLARE_AUTH_URL` / `MAILSAIL_CLOUDFLARE_TOKEN_URL` | `cloudflare.auth_url` / `cloudflare.token_url` | `https://dash.cloudflare.com/oauth2/auth` / `…/oauth2/token` | Cloudflare's OAuth endpoints, if they differ |
 | `MAILSAIL_LOG_LEVEL` | `log.level` | `info` | `debug`, `info`, `warn` or `error` |
 | `MAILSAIL_LOG_FORMAT` | `log.format` | `json` | `json` or `text` |
+
+The AI assistant has no setting here: each workspace's admin enters its own
+model key in the web client, stored encrypted with the master key (see
+[ai.md](ai.md)). On a multi-tenant install the provider address must be
+`https://` and public. The MCP server is always on at `/mcp` and takes API
+keys only (see [mcp.md](mcp.md)).
 
 Losing the master key makes encrypted secrets unrecoverable. `genkey --out`
 never overwrites an existing key file.
@@ -52,6 +58,7 @@ connections per minute per client IP (`451` beyond that).
 | Environment variable | YAML key | Default | Description |
 | --- | --- | --- | --- |
 | `MAILSAIL_SEND_DAILY_LIMIT` | `send.daily_limit` | `0` (no limit) | Recipients each workspace may send to per UTC day, unless an admin sets the workspace's own limit under **Admin → Sending**. On a multi-tenant install the plan sets it and admins cannot change it |
+| `MAILSAIL_FORWARD_DAILY_LIMIT` | `send.forward_daily_limit` | `100` | Messages each mailbox's rules may forward per 24 hours. Forwarded copies also count against the workspace's sending limits. `0` turns rule forwarding off |
 | `MAILSAIL_SEND_NEW_DAILY_PER_USER` | `send.new_daily_per_user` | `50` multi-tenant, `0` otherwise | Recipients each user of a new workspace may send to per UTC day; `0` for no cap |
 | `MAILSAIL_SEND_NEW_DAYS` | `send.new_days` | `7` | How many days from its creation a workspace counts as new |
 | `MAILSAIL_SEND_AUTO_PAUSE` | `send.auto_pause` | `true` multi-tenant, `false` otherwise | Pause a workspace's sending when its bounce or complaint rate is too high. Mail still arrives; on a self-hosted install an admin resumes it under **Admin → Sending** |

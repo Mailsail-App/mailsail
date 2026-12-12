@@ -23,7 +23,7 @@
 ---
 
 > [!NOTE]
-> **0.0.10 is an early release.** Everything below works and is tested, but
+> **0.0.11 is an early release.** Everything below works and is tested, but
 > expect rough edges and breaking changes before 1.0.
 
 ## Features
@@ -35,7 +35,8 @@
   bounce handling, a suppression list and sending limits.
 - SPF, DKIM and DMARC checks, junk filtering, threads, rules, vacation
   replies, and full-text search (Chinese and Japanese included).
-- Import from Gmail (Google Takeout) or any IMAP server.
+- Import from Google Takeout (mail, calendars, contacts and Drive), .mbox,
+  .eml, .ics and .vcf files, or any IMAP server.
 
 **Beyond mail**
 - Calendars with invitations, shared calendars and reminders; contacts.
@@ -43,7 +44,9 @@
 - Drive: files with share links and a trash.
 
 **Clients**
-- A fast web client, in English and Chinese.
+- A fast web client in 12 languages: English, Simplified and Traditional
+  Chinese, Japanese, Korean, German, Spanish, French, Italian, Brazilian
+  Portuguese, Russian and Turkish.
 - Native iPhone, Android and Mac apps with push notifications. They go
   through a relay that holds none of your keys.
 - [JMAP](https://jmap.io) for other mail apps and for scripts.
@@ -68,7 +71,7 @@ git clone https://github.com/Mailsail-App/mailsail.git && cd mailsail
 Start Mailsail and PostgreSQL with the released image:
 
 ```bash
-MAILSAIL_IMAGE=ghcr.io/mailsail-app/mailsail:0.0.10 docker compose up -d
+MAILSAIL_IMAGE=ghcr.io/mailsail-app/mailsail:0.0.11 docker compose up -d
 ```
 
 Open http://localhost:8080. The setup wizard creates your workspace and the
@@ -83,8 +86,8 @@ Leave out `MAILSAIL_IMAGE=…` to build the image from source instead.
 | Where | How |
 | --- | --- |
 | Your own server | Docker Compose, as above: [self-hosting guide](docs/self-hosting.md) |
-| Kubernetes | `helm install mailsail oci://ghcr.io/mailsail-app/charts/mailsail --version 0.0.10`: [chart README](deploy/helm/mailsail/README.md) |
-| Zenavo | [![Deploy on Zenavo](https://zenavo.app/deploy-button.svg)](https://zenavo.app/deploy?image=ghcr.io/mailsail-app/mailsail:0.0.10) [guide](docs/zenavo.md) |
+| Kubernetes | `helm install mailsail oci://ghcr.io/mailsail-app/charts/mailsail --version 0.0.11`: [chart README](deploy/helm/mailsail/README.md) |
+| Zenavo | [![Deploy on Zenavo](https://zenavo.app/deploy-button.svg)](https://zenavo.app/deploy?image=ghcr.io/mailsail-app/mailsail:0.0.11) [guide](docs/zenavo.md) |
 | Cloudflare | [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Mailsail-App/mailsail/tree/main/deploy/cloudflare) [guide](docs/cloudflare.md) |
 | Anything else | Binaries for Linux and macOS, and the image `ghcr.io/mailsail-app/mailsail` (amd64, arm64), on the [releases page](https://github.com/Mailsail-App/mailsail/releases) |
 
@@ -98,7 +101,7 @@ need a PostgreSQL database, a master key and a few steps after deploying.
 | --- | --- |
 | Running it | [Self-hosting](docs/self-hosting.md) · [Configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) · [Performance](docs/performance.md) |
 | Platforms | [Zenavo](docs/zenavo.md) · [Cloudflare](docs/cloudflare.md) · [Kubernetes](deploy/helm/mailsail/README.md) |
-| Using it | [Importing mail](docs/importing.md) · [Calendars and contacts](docs/calendars.md) · [Drive](docs/drive.md) · [Phone and Mac apps](docs/mobile.md) |
+| Using it | [Importing mail](docs/importing.md) · [Calendars and contacts](docs/calendars.md) · [Drive](docs/drive.md) · [Phone and Mac apps](docs/mobile.md) · [Webhooks](docs/webhooks.md) |
 | Building on it | [JMAP for apps and scripts](docs/jmap.md) · [Hosted service and control-plane API](docs/hosting.md) |
 
 ## Development

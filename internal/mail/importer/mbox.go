@@ -109,14 +109,18 @@ func newMboxScanner(r io.Reader, offset int64, max int64) *mboxScanner {
 	return &mboxScanner{r: bufio.NewReaderSize(r, 256<<10), pos: offset, max: max}
 }
 
-// line reads one line, of any length, with its line ending.
+// line reads one line, with its line ending. A line longer than the
+// message limit is cut short (its message is too large anyway), so a
+// file without line breaks cannot fill the memory.
 func (m *mboxScanner) line() ([]byte, error) {
 	var buf []byte
 	for {
 		chunk, err := m.r.ReadSlice('\n')
 		m.pos += int64(len(chunk))
 		if errors.Is(err, bufio.ErrBufferFull) {
-			buf = append(buf, chunk...)
+			if int64(len(buf)) <= m.max {
+				buf = append(buf, chunk...)
+			}
 			continue
 		}
 		if buf != nil {

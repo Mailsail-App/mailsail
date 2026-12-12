@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Addressbook struct {
@@ -22,6 +23,27 @@ type Addressbook struct {
 	SyncSeq     int64
 	DeadProps   []byte
 	CreatedAt   time.Time
+}
+
+type AiSetting struct {
+	TenantID     uuid.UUID
+	Provider     string
+	Model        string
+	BaseUrl      string
+	ApiKeySealed []byte
+	KeyHint      string
+	UpdatedBy    *uuid.UUID
+	UpdatedAt    time.Time
+}
+
+type AiUsage struct {
+	TenantID     uuid.UUID
+	UserID       uuid.UUID
+	Day          pgtype.Date
+	Requests     int32
+	ModelCalls   int32
+	InputTokens  int64
+	OutputTokens int64
 }
 
 type Alias struct {
@@ -58,6 +80,39 @@ type AuditLog struct {
 	CreatedAt time.Time
 }
 
+type Backup struct {
+	ID              uuid.UUID
+	Status          string
+	Origin          string
+	ObjectKey       *string
+	Size            int64
+	Error           string
+	MailsailVersion string
+	SchemaVersion   int64
+	KeyCheck        string
+	TakenAt         *time.Time
+	RequestedBy     string
+	CreatedAt       time.Time
+	FinishedAt      *time.Time
+}
+
+type BackupRestore struct {
+	ID          uuid.UUID
+	BackupID    uuid.UUID
+	Status      string
+	Error       string
+	RequestedBy string
+	StartedAt   time.Time
+	FinishedAt  *time.Time
+}
+
+type BackupSetting struct {
+	ID        bool
+	Schedule  string
+	Keep      int32
+	UpdatedAt time.Time
+}
+
 type Blob struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID
@@ -74,6 +129,58 @@ type BlockedSender struct {
 	MailboxID uuid.UUID
 	Address   string
 	CreatedAt time.Time
+}
+
+type Booking struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	TypeID        uuid.UUID
+	UserID        uuid.UUID
+	CalendarID    uuid.UUID
+	ObjectName    string
+	Uid           string
+	StartsAt      time.Time
+	EndsAt        time.Time
+	GuestName     string
+	GuestEmail    string
+	GuestTimeZone string
+	Answers       []byte
+	TokenHash     []byte
+	Status        string
+	CreatedAt     time.Time
+	CancelledAt   *time.Time
+}
+
+type BookingPage struct {
+	UserID    uuid.UUID
+	TenantID  uuid.UUID
+	Slug      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type BookingType struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	UserID          uuid.UUID
+	CalendarID      uuid.UUID
+	Slug            string
+	Name            string
+	Description     string
+	Location        string
+	DurationMinutes int32
+	IntervalMinutes int32
+	TimeZone        string
+	Availability    []byte
+	BufferBefore    int32
+	BufferAfter     int32
+	MinNotice       int32
+	MaxDaysAhead    int32
+	DailyLimit      int32
+	Questions       []byte
+	Enabled         bool
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 type Calendar struct {
@@ -187,6 +294,39 @@ type DevicePairing struct {
 	CreatedAt time.Time
 }
 
+type DmarcReport struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	DomainID     uuid.UUID
+	OrgName      string
+	OrgEmail     string
+	ExternalID   string
+	DateBegin    time.Time
+	DateEnd      time.Time
+	PolicyDomain string
+	Policy       string
+	Messages     int64
+	Passed       int64
+	Truncated    bool
+	ReceivedAt   time.Time
+}
+
+type DmarcReportRecord struct {
+	ReportID    uuid.UUID
+	TenantID    uuid.UUID
+	Position    int32
+	SourceIp    netip.Addr
+	Count       int64
+	Disposition string
+	Dkim        string
+	Spf         string
+	HeaderFrom  string
+	DkimDomain  string
+	DkimResult  string
+	SpfDomain   string
+	SpfResult   string
+}
+
 type Domain struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
@@ -199,6 +339,7 @@ type Domain struct {
 	LastCheckedAt     *time.Time
 	CreatedAt         time.Time
 	RelayStatus       []byte
+	MtaStsMode        string
 }
 
 type DomainDnsCheck struct {
@@ -392,6 +533,8 @@ type MailImport struct {
 	CreatedAt    time.Time
 	StartedAt    *time.Time
 	FinishedAt   *time.Time
+	Files        []byte
+	Counts       []byte
 }
 
 type MailImportPart struct {
@@ -416,6 +559,50 @@ type MailRule struct {
 	CreatedAt  time.Time
 }
 
+type MailRuleEvent struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	MailboxID  uuid.UUID
+	DeliveryID *uuid.UUID
+	Kind       string
+	Status     string
+	RuleName   string
+	Target     string
+	Sender     string
+	Subject    string
+	Reason     string
+	CreatedAt  time.Time
+}
+
+type MailSubscription struct {
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	MailboxID         uuid.UUID
+	Sender            string
+	SenderName        string
+	ListID            string
+	UnsubscribeUrl    string
+	UnsubscribeMail   string
+	OneClick          bool
+	Messages          int32
+	LastSubject       string
+	LastSeenAt        time.Time
+	UnsubscribedAt    *time.Time
+	UnsubscribeMethod string
+	CreatedAt         time.Time
+}
+
+type MailTemplate struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	UserID    *uuid.UUID
+	Name      string
+	Subject   string
+	Body      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type Mailbox struct {
 	ID          uuid.UUID
 	TenantID    uuid.UUID
@@ -432,6 +619,14 @@ type MailboxMember struct {
 	UserID     uuid.UUID
 	TenantID   uuid.UUID
 	Permission string
+}
+
+type MailboxSorting struct {
+	MailboxID          uuid.UUID
+	TenantID           uuid.UUID
+	Promotions         bool
+	PromotionsFolderID *uuid.UUID
+	UpdatedAt          time.Time
 }
 
 type Message struct {
@@ -555,6 +750,23 @@ type Session struct {
 	LastSeenAt time.Time
 }
 
+type SignInLink struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	UserID    uuid.UUID
+	TokenHash []byte
+	ExpiresAt time.Time
+	CreatedAt time.Time
+}
+
+type Snooze struct {
+	MessageID uuid.UUID
+	TenantID  uuid.UUID
+	MailboxID uuid.UUID
+	Until     time.Time
+	CreatedAt time.Time
+}
+
 type Suppression struct {
 	TenantID  uuid.UUID
 	Address   string
@@ -593,6 +805,20 @@ type Thread struct {
 	LastMessageAt time.Time
 }
 
+type TlsReport struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	DomainID   uuid.UUID
+	OrgName    string
+	ExternalID string
+	DateBegin  time.Time
+	DateEnd    time.Time
+	Success    int64
+	Failure    int64
+	Policies   []byte
+	ReceivedAt time.Time
+}
+
 type User struct {
 	ID                      uuid.UUID
 	TenantID                uuid.UUID
@@ -628,4 +854,47 @@ type VacationResponse struct {
 	TextBody  *string
 	HtmlBody  *string
 	UpdatedAt time.Time
+}
+
+type WebhookDelivery struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	EndpointID     uuid.UUID
+	EventID        uuid.UUID
+	EventType      string
+	Data           []byte
+	MailboxID      *uuid.UUID
+	Status         string
+	Attempts       int32
+	ResponseStatus *int32
+	ResponseBody   string
+	Error          string
+	DurationMs     *int32
+	NextAttemptAt  *time.Time
+	RedeliveryOf   *uuid.UUID
+	OccurredAt     time.Time
+	CreatedAt      time.Time
+	FinishedAt     *time.Time
+}
+
+type WebhookEndpoint struct {
+	ID                   uuid.UUID
+	TenantID             uuid.UUID
+	Url                  string
+	Description          string
+	Events               []string
+	MailboxIds           []uuid.UUID
+	IncludeBody          bool
+	SecretSealed         []byte
+	PreviousSecretSealed []byte
+	PreviousUntil        *time.Time
+	Enabled              bool
+	DisabledReason       string
+	DisabledAt           *time.Time
+	ConsecutiveFailures  int32
+	LastSuccessAt        *time.Time
+	LastFailureAt        *time.Time
+	CreatedBy            *uuid.UUID
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
 }

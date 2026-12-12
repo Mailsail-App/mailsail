@@ -14,6 +14,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/events"
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound/provider"
@@ -126,18 +127,26 @@ func (s *Service) attempt(ctx context.Context, tenantID, jobID uuid.UUID) error 
 	if crashHook != nil {
 		crashHook("after-send")
 	}
-	err = s.store.Tenant(ctx, job.TenantID, func(q *dbgen.Queries) error {
+	err = s.store.TenantTx(ctx, job.TenantID, func(tx pgx.Tx) error {
+		q := dbgen.New(tx)
 		if job.ProviderID == nil || *job.ProviderID != prov.ID {
 			if err := q.SetOutboundProvider(ctx, dbgen.SetOutboundProviderParams{ID: job.ID, ProviderID: &prov.ID}); err != nil {
 				return err
 			}
 		}
-		return q.MarkOutboundSent(ctx, dbgen.MarkOutboundSentParams{ID: job.ID, ProviderMsgID: &providerMsgID})
+		if err := q.MarkOutboundSent(ctx, dbgen.MarkOutboundSentParams{ID: job.ID, ProviderMsgID: &providerMsgID}); err != nil {
+			return err
+		}
+		return leaveScheduled(ctx, tx, job.MessageID, folders.Sent)
 	})
 	if err != nil {
 		return err
 	}
 	s.m.Sent.WithLabelValues(prov.Kind, "sent").Inc()
+	events.Emit(ctx, s.events, job.TenantID, events.Event{Type: events.MessageSent, MailboxID: &job.MailboxID, Data: map[string]any{
+		"mailbox_id": job.MailboxID, "message_id": job.MessageID, "outbound_id": job.ID, "message_id_header": job.MessageIDHdr,
+		"from": job.MailFrom, "recipients": job.Recipients, "sent_at": s.now().UTC(),
+	}})
 	s.logger.InfoContext(ctx, "outbound message sent", "tenant_id", job.TenantID, "job_id", job.ID,
 		"relay", prov.Kind, "attempt", job.Attempts, "recipients", len(job.Recipients))
 	return nil
@@ -240,6 +249,9 @@ func (s *Service) fail(ctx context.Context, job dbgen.OutboundJob, relayKind, re
 		if err := q.MarkOutboundFailed(ctx, dbgen.MarkOutboundFailedParams{ID: job.ID, LastError: truncate(reason)}); err != nil {
 			return err
 		}
+		if err := leaveScheduled(ctx, tx, job.MessageID, folders.Sent); err != nil {
+			return err
+		}
 		for _, r := range job.Recipients {
 			if _, err := q.InsertDeliveryEvent(ctx, dbgen.InsertDeliveryEventParams{
 				ID: uuid.Must(uuid.NewV7()), TenantID: job.TenantID, OutboundJobID: job.ID, Recipient: r,
@@ -267,6 +279,9 @@ func (s *Service) fail(ctx context.Context, job dbgen.OutboundJob, relayKind, re
 		relayKind = "unknown"
 	}
 	s.m.Sent.WithLabelValues(relayKind, "failed").Inc()
+	for _, r := range job.Recipients {
+		s.emitBounce(ctx, job, r, "failed", reason, s.now())
+	}
 	s.logger.WarnContext(ctx, "outbound message failed", "tenant_id", job.TenantID, "job_id", job.ID,
 		"attempts", job.Attempts, "reason", truncate(reason))
 	return nil
@@ -326,4 +341,28 @@ func truncate(s string) string {
 		return strings.ToValidUTF8(s[:1000], "") + "…"
 	}
 	return s
+}
+
+// emitBounce reports one recipient the message did not reach: kind is
+// "hard" or "soft" (the relay's report) or "failed" (Mailsail gave up).
+func (s *Service) emitBounce(ctx context.Context, job dbgen.OutboundJob, rcpt, kind, detail string, at time.Time) {
+	events.Emit(ctx, s.events, job.TenantID, events.Event{Type: events.MessageBounced, MailboxID: &job.MailboxID, Data: map[string]any{
+		"mailbox_id": job.MailboxID, "message_id": job.MessageID, "outbound_id": job.ID, "message_id_header": job.MessageIDHdr,
+		"recipient": rcpt, "bounce_type": kind, "detail": truncate(detail), "occurred_at": at.UTC(),
+	}})
+}
+
+// leaveScheduled moves a message waiting in the Scheduled folder to the
+// folder with role: Sent once its send is over, or Drafts (as a draft
+// again) when the send is cancelled. A message the user has moved
+// elsewhere stays where it is.
+func leaveScheduled(ctx context.Context, tx pgx.Tx, messageID *uuid.UUID, role string) error {
+	if messageID == nil {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `UPDATE messages m SET folder_id = t.id,
+			keywords = CASE WHEN $2 = 'drafts' THEN ARRAY(SELECT DISTINCT k FROM unnest(m.keywords || '{$draft}'::text[]) AS k ORDER BY k) ELSE m.keywords END
+		FROM folders f, folders t
+		WHERE m.id = $1 AND f.id = m.folder_id AND f.role = 'scheduled' AND t.mailbox_id = m.mailbox_id AND t.role = $2`, *messageID, role)
+	return err
 }

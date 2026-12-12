@@ -25,9 +25,19 @@ export interface MailImport {
   skipped: number;
   failed: number;
   bytes_done: number;
+  /** An upload's files, when it has more than one. */
+  files?: { name: string; size: number }[];
+  /** What an upload brought besides mail. */
+  counts?: Record<"events" | "contacts" | "files", Tally>;
   error?: string;
   created_at: string;
   finished_at: string | null;
+}
+
+interface Tally {
+  imported: number;
+  skipped: number;
+  failed: number;
 }
 
 const active = (i: MailImport) => i.status === "uploading" || i.status === "queued" || i.status === "running";
@@ -132,13 +142,20 @@ function TakeoutUpload({ mailbox, imports }: { mailbox: string; imports: MailImp
   const pending = imports.find((i) => i.mailbox_id === mailbox && i.status === "uploading");
   const blocked = imports.some((i) => i.mailbox_id === mailbox && (i.status === "queued" || i.status === "running"));
 
-  const upload = async (file: File) => {
+  const upload = async (picked: File[]) => {
     setError(null);
     try {
-      // The same file picked again resumes the unfinished upload.
-      let imp = pending && pending.filename === file.name && pending.upload_size === file.size ? pending : null;
+      // Several files go up as one stream, in the order picked; the server
+      // splits them again by their sizes.
+      const [first, ...rest] = picked;
+      if (!first) return;
+      const file = rest.length === 0 ? first : new Blob(picked);
+      const filename = (rest.length === 0 ? first.name : t("settings.import.moreFiles", { name: first.name, count: rest.length })).slice(0, 200);
+      const files = rest.length > 0 ? picked.map((f) => ({ name: f.name, size: f.size })) : undefined;
+      // The same files picked again resume the unfinished upload.
+      let imp = pending && pending.filename === filename && pending.upload_size === file.size ? pending : null;
       if (pending && !imp) await api("POST", `/mail/imports/${pending.id}/cancel`);
-      imp ??= await api<MailImport>("POST", "/mail/imports/mbox", { mailbox_id: mailbox, filename: file.name, size: file.size });
+      imp ??= await api<MailImport>("POST", "/mail/imports/mbox", { mailbox_id: mailbox, filename, size: file.size, files });
       const size = imp.part_size!;
       const count = Math.ceil(file.size / size);
       setProgress({ done: imp.next_part * size, total: file.size });
@@ -169,13 +186,29 @@ function TakeoutUpload({ mailbox, imports }: { mailbox: string; imports: MailImp
       )}
       {error !== null && <Alert>{errorText(t, error)}</Alert>}
       <div>
-        <input ref={input} type="file" accept=".mbox,application/mbox,text/plain" className="sr-only" id="takeout-file" disabled={!!progress || blocked} onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+        <input
+          ref={input}
+          type="file"
+          multiple
+          accept=".zip,.mbox,.eml,.ics,.vcf,application/zip,application/mbox,message/rfc822,text/calendar,text/vcard,text/plain"
+          className="sr-only"
+          id="takeout-file"
+          disabled={!!progress || blocked}
+          onChange={(e) => e.target.files?.length && void upload([...e.target.files])}
+        />
         <Button type="button" disabled={!!progress || blocked} onClick={() => input.current?.click()}>
           {pending ? t("settings.import.chooseAgain") : t("settings.import.choose")}
         </Button>
       </div>
     </div>
   );
+}
+
+/** The kinds besides mail an import has brought anything of, in a fixed order. */
+function kindCounts(i: MailImport): ["events" | "contacts" | "files", Tally][] {
+  return (["events", "contacts", "files"] as const)
+    .map((k) => [k, i.counts?.[k] ?? { imported: 0, skipped: 0, failed: 0 }] as ["events" | "contacts" | "files", Tally])
+    .filter(([, c]) => c.imported + c.skipped + c.failed > 0);
 }
 
 const tones = { uploading: "neutral", queued: "neutral", running: "info", done: "pass", failed: "missing", canceled: "neutral" } as const;
@@ -201,10 +234,18 @@ function ImportList({ imports }: { imports: MailImport[] }) {
                 {t("settings.import.into")} {i.mailbox_address} ·{" "}
                 {i.status === "uploading"
                   ? t("settings.import.uploaded", { percent: Math.floor((i.uploaded / (i.upload_size || 1)) * 100) })
-                  : t("settings.import.counts", { imported: i.imported, skipped: i.skipped, failed: i.failed })}
-                {i.kind === "mbox" && i.status === "running" && i.upload_size ? ` · ${Math.floor((i.bytes_done / i.upload_size) * 100)}%` : ""}
+                  : kindCounts(i).length > 0
+                    ? t("settings.import.kindCounts", { kind: t("settings.import.kinds.mail"), imported: i.imported, skipped: i.skipped, failed: i.failed })
+                    : t("settings.import.counts", { imported: i.imported, skipped: i.skipped, failed: i.failed })}
+                {i.kind === "mbox" && i.status === "running" && i.upload_size ? ` · ${t("settings.import.percentDone", { percent: Math.floor((i.bytes_done / i.upload_size) * 100) })}` : ""}
                 {i.kind === "imap" && i.status === "running" && i.total ? ` · ${Math.floor(((i.imported + i.skipped + i.failed) / i.total) * 100)}%` : ""}
               </p>
+              {i.status !== "uploading" &&
+                kindCounts(i).map(([kind, c]) => (
+                  <p key={kind} className="text-[13px] text-text2">
+                    {t("settings.import.kindCounts", { kind: t(`settings.import.kinds.${kind}`), imported: c.imported, skipped: c.skipped, failed: c.failed })}
+                  </p>
+                ))}
               {i.error && <p className="text-[13px] text-danger">{i.error}</p>}
             </div>
             {active(i) ? (

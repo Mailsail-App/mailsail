@@ -7,6 +7,8 @@ import { api, ApiError, errorText, type Credential, type RecoveryInfo, type User
 import { passkeysSupported, registerPasskey } from "../../passkey";
 import { sessionKey } from "../../session";
 import { useConfirm } from "../../confirm";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useAccounts } from "../../mail/hooks";
 import { Alert, Button, Card, Chip, CopyButton, Modal, PageHeader, SelectField, TextField, useDateFormat } from "../../ui";
 
 function Section({ title, description, aside, children }: { title: string; description: string; aside?: ReactNode; children: ReactNode }) {
@@ -237,6 +239,23 @@ export function TwoStep({ user }: { user: User }) {
   );
 }
 
+const scopeLabels: Record<string, string> = {
+  mail: "security.apiKeys.scopes.mail",
+  "mail:read": "security.apiKeys.scopes.read",
+  "mail:draft": "security.apiKeys.scopes.draft",
+  calendar: "security.apiKeys.calendarScopes.calendar",
+  "calendar:read": "security.apiKeys.calendarScopes.read",
+};
+
+/** What a key may do, as chips: its mail and calendar access, and how many mailboxes it is limited to. */
+function scopeChips(scopes: string[] | undefined): { key: string; count?: number }[] {
+  if (!scopes) return [];
+  const out: { key: string; count?: number }[] = scopes.filter((s) => scopeLabels[s]).map((s) => ({ key: scopeLabels[s]! }));
+  const boxes = scopes.filter((s) => s.startsWith("mailbox:")).length;
+  if (boxes) out.push({ key: "security.apiKeys.limitedTo", count: boxes });
+  return out;
+}
+
 function CredentialList({ items, empty, onRemove, busy }: { items: Credential[] | undefined; empty: string; onRemove: (id: string) => void; busy: boolean }) {
   const { t } = useTranslation();
   const date = useDateFormat();
@@ -249,9 +268,9 @@ function CredentialList({ items, empty, onRemove, busy }: { items: Credential[] 
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 truncate text-sm font-semibold">
               {c.name || t("security.unnamed")}
-              {c.scopes?.map((s) => (
-                <Chip key={s} tone="neutral">
-                  {t(`security.apiKeys.scopes.${s === "mail:read" ? "read" : "mail"}`)}
+              {scopeChips(c.scopes).map((label) => (
+                <Chip key={label.key} tone="neutral">
+                  {t(label.key, { count: label.count })}
                 </Chip>
               ))}
             </p>
@@ -497,43 +516,90 @@ export function AppPasswords() {
 export function ApiKeys() {
   const { t } = useTranslation();
   const client = useQueryClient();
+  const { accounts } = useAccounts();
   const [name, setName] = useState("");
   const [scope, setScope] = useState("mail");
+  const [calendar, setCalendar] = useState("");
+  const [limit, setLimit] = useState(false);
+  const [mailboxes, setMailboxes] = useState<string[]>([]);
   const [created, setCreated] = useState<(Credential & { secret: string }) | null>(null);
   const list = useQuery({ queryKey: ["api-keys"], queryFn: () => api<Credential[]>("GET", "/account/api-keys") });
   const refresh = () => client.invalidateQueries({ queryKey: ["api-keys"] });
   const create = useMutation({
-    mutationFn: () => api<Credential & { secret: string }>("POST", "/account/api-keys", { name: name.trim(), scope }),
+    mutationFn: () =>
+      api<Credential & { secret: string }>("POST", "/account/api-keys", {
+        name: name.trim(),
+        scope,
+        calendar,
+        mailboxes: scope && limit ? mailboxes : [],
+      }),
     onSuccess: (c) => {
       setCreated(c);
       setName("");
+      setLimit(false);
+      setMailboxes([]);
     },
     onSettled: refresh,
   });
   const remove = useMutation({ mutationFn: (id: string) => api("DELETE", `/account/api-keys/${id}`), onSettled: refresh });
+  const origin = window.location.origin;
 
   return (
-    <Section title={t("security.apiKeys.title")} description={t("security.apiKeys.description", { url: `${window.location.origin}/.well-known/jmap` })}>
+    <Section title={t("security.apiKeys.title")} description={t("security.apiKeys.description", { url: `${origin}/.well-known/jmap`, mcp: `${origin}/mcp` })}>
       <CredentialList items={list.data} empty={t("security.apiKeys.empty")} busy={remove.isPending} onRemove={(id) => remove.mutate(id)} />
       <form
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate();
         }}
-        className="mt-4 flex flex-wrap items-end gap-3"
+        className="mt-4 flex flex-col gap-3"
       >
-        <div className="min-w-[200px] flex-1">
-          <TextField label={t("security.apiKeys.name")} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("security.apiKeys.namePlaceholder")} required maxLength={100} />
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-[200px] flex-1">
+            <TextField label={t("security.apiKeys.name")} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("security.apiKeys.namePlaceholder")} required maxLength={100} />
+          </div>
+          <div className="w-44">
+            <SelectField label={t("security.apiKeys.scope")} value={scope} onChange={(e) => setScope(e.target.value)}>
+              <option value="mail">{t("security.apiKeys.scopes.mail")}</option>
+              <option value="mail:draft">{t("security.apiKeys.scopes.draft")}</option>
+              <option value="mail:read">{t("security.apiKeys.scopes.read")}</option>
+              <option value="">{t("security.apiKeys.scopes.none")}</option>
+            </SelectField>
+          </div>
+          <div className="w-44">
+            <SelectField label={t("security.apiKeys.calendar")} value={calendar} onChange={(e) => setCalendar(e.target.value)}>
+              <option value="">{t("security.apiKeys.calendarScopes.none")}</option>
+              <option value="calendar:read">{t("security.apiKeys.calendarScopes.read")}</option>
+              <option value="calendar">{t("security.apiKeys.calendarScopes.calendar")}</option>
+            </SelectField>
+          </div>
         </div>
-        <div className="w-44">
-          <SelectField label={t("security.apiKeys.scope")} value={scope} onChange={(e) => setScope(e.target.value)}>
-            <option value="mail">{t("security.apiKeys.scopes.mail")}</option>
-            <option value="mail:read">{t("security.apiKeys.scopes.read")}</option>
-          </SelectField>
+        {scope && accounts.length > 1 && (
+          <div className="flex flex-col gap-2">
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={limit} onCheckedChange={(v) => setLimit(!!v)} />
+              {t("security.apiKeys.limit")}
+            </label>
+            {limit && (
+              <div className="flex flex-wrap gap-x-5 gap-y-2 pl-6">
+                {accounts.map((a) => (
+                  <label key={a.id} className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={mailboxes.includes(a.id)}
+                      onCheckedChange={(v) => setMailboxes((list) => (v ? [...list, a.id] : list.filter((id) => id !== a.id)))}
+                    />
+                    {a.name}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        <div className="flex justify-end">
+          <Button type="submit" busy={create.isPending} disabled={(!scope && !calendar) || (!!scope && limit && mailboxes.length === 0)}>
+            {t("security.apiKeys.add")}
+          </Button>
         </div>
-        <Button type="submit" busy={create.isPending} className="mb-px">
-          {t("security.apiKeys.add")}
-        </Button>
       </form>
       {create.isError && (
         <div className="mt-3">

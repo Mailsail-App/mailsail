@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 
 import { errorText } from "./api";
+import { BookingPage, ManageBooking } from "./booking/BookingPage";
 import { CalendarPage } from "./calendar/CalendarPage";
 import { DrivePage } from "./drive/DrivePage";
 import { SharePage } from "./drive/SharePage";
@@ -12,6 +13,7 @@ import { Security } from "./pages/account/Security";
 import { Settings } from "./pages/account/Settings";
 import { AdminLayout } from "./pages/admin/AdminLayout";
 import { AuditLog } from "./pages/admin/AuditLog";
+import { Backups } from "./pages/admin/Backups";
 import { DomainDetail } from "./pages/admin/DomainDetail";
 import { Domains } from "./pages/admin/Domains";
 import { MailboxDetail } from "./pages/admin/MailboxDetail";
@@ -19,6 +21,8 @@ import { Mailboxes } from "./pages/admin/Mailboxes";
 import { Members } from "./pages/admin/Members";
 import { Relays } from "./pages/admin/Relays";
 import { Sending } from "./pages/admin/Sending";
+import { AI } from "./pages/admin/AI";
+import { Webhooks } from "./pages/admin/Webhooks";
 import { Workspace } from "./pages/admin/Workspace";
 import { ConfirmRecovery, ForgotPassword, ResetPassword } from "./pages/Recovery";
 import { Setup } from "./pages/Setup";
@@ -44,11 +48,13 @@ export function App() {
     );
   }
 
-  // Share links and recovery links open for anyone, signed in or not.
-  if (location.pathname.startsWith("/s/") || location.pathname === "/recovery/confirm" || location.pathname === "/reset")
+  // Share links, booking pages and recovery links open for anyone, signed in or not.
+  if (location.pathname.startsWith("/s/") || location.pathname.startsWith("/book/") || location.pathname === "/recovery/confirm" || location.pathname === "/reset")
     return (
       <Routes>
         <Route path="/s/:token" element={<SharePage />} />
+        <Route path="/book/manage/:token" element={<ManageBooking />} />
+        <Route path="/book/:page/:type" element={<BookingPage />} />
         <Route path="/recovery/confirm" element={<ConfirmRecovery />} />
         <Route path="/reset" element={<ResetPassword />} />
       </Routes>
@@ -97,6 +103,9 @@ export function App() {
             <Route path="receiving" element={<Navigate to={hosted ? "/admin/domains" : "/admin/relays"} replace />} />
             <Route path="sending" element={<Sending />} />
             <Route path="workspace" element={<Workspace />} />
+            <Route path="ai" element={<AI />} />
+            <Route path="webhooks" element={<Webhooks />} />
+            <Route path="backups" element={<Backups hosted={hosted} me={user} workspace={session.data.workspace?.name ?? ""} />} />
             <Route path="audit-log" element={<AuditLog />} />
           </Route>
         )}

@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
 	"net/mail"
 	"strings"
 	"time"
@@ -101,15 +99,21 @@ func (s *Service) Cleanup(ctx context.Context) error {
 // state is an import as a run sees it.
 type state struct {
 	tenantID, id, mailboxID uuid.UUID
+	createdBy               *uuid.UUID
 	kind                    string
-	host, security, user    string
-	port                    int
-	password                []byte
-	cursor                  json.RawMessage
-	uploadSize              int64
-	total, imported         int
-	skipped, failed         int
-	bytesDone               int64
+	filename                string
+	files                   []UploadFile
+	counts                  Counts
+	// note is a message for the user when the import ends.
+	note                 string
+	host, security, user string
+	port                 int
+	password             []byte
+	cursor               json.RawMessage
+	uploadSize           int64
+	total, imported      int
+	skipped, failed      int
+	bytesDone            int64
 }
 
 // leaseFor is how long a run holds an import; longer than a run lasts.
@@ -152,7 +156,7 @@ func (s *Service) run(ctx context.Context, tenantID, importID uuid.UUID, lastAtt
 		return err
 	case finished:
 		s.logger.Info("import done", "import_id", importID, "imported", st.imported, "skipped", st.skipped, "failed", st.failed)
-		return s.end(ctx, st, StatusDone, "")
+		return s.end(ctx, st, StatusDone, st.note)
 	default:
 		if err := s.release(ctx, st); err != nil {
 			return err
@@ -170,10 +174,10 @@ func (s *Service) claim(ctx context.Context, tenantID, importID uuid.UUID) (*sta
 		err := tx.QueryRow(ctx, `
 			UPDATE mail_imports SET status = 'running', started_at = coalesce(started_at, $2), lease_until = $3
 			WHERE id = $1 AND status IN ('queued', 'running') AND (lease_until IS NULL OR lease_until < $2)
-			RETURNING mailbox_id, kind, imap_host, imap_port, imap_security, imap_username, imap_password, cursor,
+			RETURNING mailbox_id, created_by, kind, filename, files, counts, imap_host, imap_port, imap_security, imap_username, imap_password, cursor,
 			          upload_size, total, imported, skipped, failed, bytes_done`,
 			importID, s.now(), s.now().Add(s.leaseFor())).Scan(
-			&st.mailboxID, &st.kind, &st.host, &st.port, &st.security, &st.user, &st.password, &st.cursor,
+			&st.mailboxID, &st.createdBy, &st.kind, &st.filename, &st.files, &st.counts, &st.host, &st.port, &st.security, &st.user, &st.password, &st.cursor,
 			&st.uploadSize, &st.total, &st.imported, &st.skipped, &st.failed, &st.bytesDone)
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
@@ -206,9 +210,9 @@ func (s *Service) checkpoint(ctx context.Context, st *state, cursor any) error {
 	st.cursor = raw
 	return s.store.TenantTx(ctx, st.tenantID, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
-			UPDATE mail_imports SET cursor = $2, total = $3, imported = $4, skipped = $5, failed = $6, bytes_done = $7, lease_until = $8
+			UPDATE mail_imports SET cursor = $2, total = $3, imported = $4, skipped = $5, failed = $6, bytes_done = $7, lease_until = $8, counts = $9
 			WHERE id = $1 AND status = 'running'`,
-			st.id, raw, st.total, st.imported, st.skipped, st.failed, st.bytesDone, s.now().Add(s.leaseFor()))
+			st.id, raw, st.total, st.imported, st.skipped, st.failed, st.bytesDone, s.now().Add(s.leaseFor()), st.counts)
 		if err == nil && tag.RowsAffected() == 0 {
 			return errCanceled
 		}
@@ -227,9 +231,9 @@ func (s *Service) end(ctx context.Context, st *state, status, msg string) error 
 	err := s.store.TenantTx(ctx, st.tenantID, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
 			UPDATE mail_imports SET status = $2, error = $3, finished_at = $4, lease_until = NULL, imap_password = NULL,
-			       imported = $5, skipped = $6, failed = $7, bytes_done = $8, total = greatest(total, $5::int + $6::int + $7::int)
+			       imported = $5, skipped = $6, failed = $7, bytes_done = $8, total = greatest(total, $5::int + $6::int + $7::int), counts = $9
 			WHERE id = $1 AND status = 'running'`,
-			st.id, status, msg, s.now(), st.imported, st.skipped, st.failed, st.bytesDone)
+			st.id, status, msg, s.now(), st.imported, st.skipped, st.failed, st.bytesDone, st.counts)
 		return err
 	})
 	if err == nil {
@@ -269,6 +273,18 @@ func (p *progress) done(o outcome) error {
 	return p.save()
 }
 
+// tally counts a calendar event, contact or Drive file, saving like done.
+func (p *progress) tally(t *Tally, imported, skipped, failed int) error {
+	t.Imported += imported
+	t.Skipped += skipped
+	t.Failed += failed
+	if p.svc.now().Sub(p.last) < time.Second {
+		return nil
+	}
+	p.last = p.svc.now()
+	return p.save()
+}
+
 func (p *progress) more() bool { return p.svc.now().Before(p.deadline) && p.ctx.Err() == nil }
 
 // work runs the import until it is finished or the deadline passes.
@@ -276,80 +292,11 @@ func (s *Service) work(ctx context.Context, st *state, deadline time.Time) (bool
 	p := &progress{svc: s, ctx: ctx, st: st, t: &target{tenantID: st.tenantID, mailboxID: st.mailboxID}, deadline: deadline}
 	switch st.kind {
 	case "mbox":
-		return s.workMbox(ctx, st, p)
+		return s.workUpload(ctx, st, p)
 	case "imap":
 		return s.workIMAP(ctx, st, p)
 	}
 	return false, &permanentError{msg: "Unknown import kind."}
-}
-
-type mboxCursor struct {
-	Offset int64 `json:"offset"`
-}
-
-func (s *Service) workMbox(ctx context.Context, st *state, p *progress) (bool, error) {
-	var cur mboxCursor
-	_ = json.Unmarshal(st.cursor, &cur)
-	var parts []part
-	err := s.store.TenantTx(ctx, st.tenantID, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT storage_key, size FROM mail_import_parts WHERE import_id = $1 ORDER BY n`, st.id)
-		if err != nil {
-			return err
-		}
-		parts, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (part, error) {
-			var v part
-			return v, r.Scan(&v.Key, &v.Size)
-		})
-		return err
-	})
-	if err != nil {
-		return false, err
-	}
-	pr := newPartsReader(ctx, s.blobs, parts, cur.Offset)
-	defer pr.Close()
-	sc := newMboxScanner(pr, cur.Offset, MaxMessageBytes)
-	own, err := s.ownAddresses(ctx, st)
-	if err != nil {
-		return false, err
-	}
-	p.save = func() error { return s.checkpoint(ctx, st, cur) }
-	// At least one message per run, so every run makes progress.
-	for first := true; first || p.more(); first = false {
-		m, err := sc.Next()
-		if errors.Is(err, io.EOF) {
-			st.bytesDone = st.uploadSize
-			return true, p.save()
-		}
-		if errors.Is(err, errNotMbox) {
-			return false, &permanentError{msg: "This is not an mbox file. In Google Takeout, choose Mail and download the .mbox file."}
-		}
-		if err != nil {
-			return false, fmt.Errorf("read mbox: %w", err)
-		}
-		o := rejected
-		if !m.TooLarge {
-			it := item{Raw: m.Raw, Received: m.From}
-			labels := gmailHeader(m.Raw)
-			if labels != nil {
-				it.Place, it.Keywords = labels.Place, labels.Keywords
-			} else {
-				// A plain mbox has no folders: what the mailbox sent goes to
-				// Sent, the rest to the Inbox, all of it already read.
-				it.Place, it.Keywords = plainPlacement(m.Raw, own), []string{"$seen"}
-			}
-			if labels != nil && labels.Skip {
-				o = skipped
-			} else if o, err = p.file(it); err != nil {
-				return false, err
-			}
-		}
-		cur.Offset = m.End
-		st.bytesDone = m.End
-		if err := p.done(o); err != nil {
-			return false, err
-		}
-	}
-	return false, p.save()
 }
 
 // header reads a message's header, or nil when it cannot be read.

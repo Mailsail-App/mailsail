@@ -8,6 +8,7 @@ import { call, checkSet, type Vacation } from "../../mail/jmap";
 import { folderName } from "../../mail/Sidebar";
 import { Alert, Button, Card, Chip, cx, inputClass, LanguageSwitch, Modal, PageHeader, Select, SelectField, SettingRow, TextField, textareaClass } from "../../ui";
 import { Imports } from "./Import";
+import { Templates } from "./Templates";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -31,6 +32,8 @@ export function Settings() {
       <General />
       <AutoReply />
       <Rules />
+      <Subscriptions />
+      <Templates />
       <Blocked />
       <Imports />
     </main>
@@ -222,6 +225,8 @@ interface Action {
   type: string;
   folder_id?: string;
   keyword?: string;
+  to?: string;
+  reason?: string;
 }
 interface Rule {
   id: string;
@@ -236,7 +241,19 @@ type RuleInput = Omit<Rule, "id">;
 
 const fields = ["from", "to", "subject", "body", "list_id", "has_attachment"];
 const ops = ["contains", "not_contains", "equals", "starts_with", "ends_with"];
-const actionTypes = ["move", "mark_read", "star", "keyword"];
+const actionTypes = ["move", "mark_read", "star", "keyword", "forward", "reject"];
+
+interface RuleEvent {
+  id: string;
+  kind: "forward" | "reject";
+  status: "forwarded" | "skipped" | "rejected";
+  rule: string;
+  target: string;
+  sender: string;
+  subject: string;
+  reason: string;
+  created_at: string;
+}
 
 interface BlockedEntry {
   id: string;
@@ -317,6 +334,20 @@ export function Rules() {
     const f = folders.find((m) => m.id === id);
     return f ? folderName(t, f) : "?";
   };
+  const actionSummary = (a: Action) => {
+    switch (a.type) {
+      case "move":
+        return t("settings.rules.moveTo", { folder: moveTo(a.folder_id ?? "") });
+      case "keyword":
+        return t("settings.rules.label", { keyword: a.keyword });
+      case "forward":
+        return t("settings.rules.forwardTo", { to: a.to });
+      case "reject":
+        return a.reason ? t("settings.rules.rejectBecause", { reason: a.reason }) : t("settings.rules.actions.reject");
+      default:
+        return t(`settings.rules.actions.${a.type}`);
+    }
+  };
   const swap = (i: number, j: number) => {
     const ids = list.map((r) => r.id);
     [ids[i], ids[j]] = [ids[j]!, ids[i]!];
@@ -339,7 +370,7 @@ export function Rules() {
                 <p className="text-[13px] text-text2">
                   {r.conditions.map((c) => t("settings.rules.summary", { field: t(`settings.rules.fields.${c.field}`), op: t(`settings.rules.ops.${c.op}`), value: c.value })).join(r.match_all ? ` ${t("settings.rules.and")} ` : ` ${t("settings.rules.or")} `)}
                   {" → "}
-                  {r.actions.map((a) => (a.type === "move" ? t("settings.rules.moveTo", { folder: moveTo(a.folder_id ?? "") }) : a.type === "keyword" ? t("settings.rules.label", { keyword: a.keyword }) : t(`settings.rules.actions.${a.type}`))).join(", ")}
+                  {r.actions.map((a) => actionSummary(a)).join(", ")}
                 </p>
               </div>
               <Button variant="ghost" size="sm" disabled={i === 0 || reorder.isPending} aria-label={t("settings.rules.up", { name: r.name })} onClick={() => swap(i, i - 1)}>
@@ -363,6 +394,7 @@ export function Rules() {
           {t("settings.rules.add")}
         </Button>
       </div>
+      <RuleActivity accountId={accountId} />
       {editing && (
         <RuleDialog
           accountId={accountId}
@@ -447,7 +479,7 @@ function RuleDialog({ accountId, rule, folders, defaultFolder, onClose, onSaved 
           <legend className="mb-1 text-sm font-semibold">{t("settings.rules.then")}</legend>
           {r.actions.map((a, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
-              <Select className="h-9" value={a.type} onChange={(e) => setAct(i, { type: e.target.value, folder_id: e.target.value === "move" ? defaultFolder : undefined, keyword: undefined })} aria-label={t("settings.rules.action")}>
+              <Select className="h-9" value={a.type} onChange={(e) => setAct(i, { type: e.target.value, folder_id: e.target.value === "move" ? defaultFolder : undefined, keyword: undefined, to: undefined, reason: undefined })} aria-label={t("settings.rules.action")}>
                 {actionTypes.map((x) => (
                   <option key={x} value={x}>
                     {t(`settings.rules.actions.${x}`)}
@@ -464,6 +496,12 @@ function RuleDialog({ accountId, rule, folders, defaultFolder, onClose, onSaved 
                 </Select>
               )}
               {a.type === "keyword" && <Input className={cx(inputClass, "h-9 min-w-0 flex-1")} required value={a.keyword ?? ""} onChange={(e) => setAct(i, { keyword: e.target.value })} aria-label={t("settings.rules.keyword")} />}
+              {a.type === "forward" && (
+                <Input className={cx(inputClass, "h-9 min-w-0 flex-1")} type="email" required placeholder="name@example.com" value={a.to ?? ""} onChange={(e) => setAct(i, { to: e.target.value })} aria-label={t("settings.rules.forwardAddress")} />
+              )}
+              {a.type === "reject" && (
+                <Input className={cx(inputClass, "h-9 min-w-0 flex-1")} maxLength={200} placeholder={t("settings.rules.reasonPlaceholder")} value={a.reason ?? ""} onChange={(e) => setAct(i, { reason: e.target.value })} aria-label={t("settings.rules.reason")} />
+              )}
               {r.actions.length > 1 && (
                 <Button variant="ghost" size="sm" aria-label={t("common.remove")} onClick={() => setR({ ...r, actions: r.actions.filter((_, j) => j !== i) })}>
                   ×
@@ -474,6 +512,8 @@ function RuleDialog({ accountId, rule, folders, defaultFolder, onClose, onSaved 
           <Button variant="ghost" size="sm" className="self-start" onClick={() => setR({ ...r, actions: [...r.actions, { type: "mark_read" }] })}>
             {t("settings.rules.addAction")}
           </Button>
+          {r.actions.some((a) => a.type === "forward") && <p className="text-[13px] text-text2">{t("settings.rules.forwardNote")}</p>}
+          {r.actions.some((a) => a.type === "reject") && <p className="text-[13px] text-text2">{t("settings.rules.rejectNote")}</p>}
         </fieldset>
         <Toggle checked={r.enabled} onChange={(v) => setR({ ...r, enabled: v })} label={t("settings.rules.enabled")} />
         <Toggle checked={r.stop} onChange={(v) => setR({ ...r, stop: v })} label={t("settings.rules.stop")} />
@@ -487,6 +527,177 @@ function RuleDialog({ accountId, rule, folders, defaultFolder, onClose, onSaved 
           </Button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+/** What rules recently forwarded or rejected. */
+function RuleActivity({ accountId }: { accountId: string }) {
+  const { t, i18n } = useTranslation();
+  const events = useQuery({ queryKey: ["rule-events", accountId], queryFn: () => api<RuleEvent[]>("GET", `/mail/mailboxes/${accountId}/rule-events`) });
+  const list = events.data ?? [];
+  if (list.length === 0) return null;
+  const when = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <div className="mt-6">
+      <h3 className="mb-2 text-sm font-semibold">{t("settings.rules.activity")}</h3>
+      <ul className="divide-y divide-line rounded-field border border-line" aria-label={t("settings.rules.activity")}>
+        {list.slice(0, 20).map((e) => (
+          <li key={e.id} className="flex flex-col gap-0.5 px-4 py-2.5 text-[13px]">
+            <p className="flex flex-wrap items-center gap-2">
+              <Chip tone={e.status === "forwarded" ? "pass" : e.status === "rejected" ? "info" : "neutral"}>{t(`settings.rules.events.${e.status}`)}</Chip>
+              <span className="min-w-0 flex-1 truncate font-medium">{e.subject || t("settings.rules.noSubject")}</span>
+              <span className="text-text2">{when.format(new Date(e.created_at))}</span>
+            </p>
+            <p className="truncate text-text2">
+              {t("settings.rules.eventDetail", { sender: e.sender, rule: e.rule })}
+              {e.kind === "forward" && ` → ${e.target}`}
+              {e.reason && ` · ${e.kind === "forward" ? t(`settings.rules.skip.${e.reason}`, { defaultValue: e.reason }) : e.reason}`}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+interface Subscription {
+  id: string;
+  sender: string;
+  sender_name: string;
+  list_id: string;
+  messages: number;
+  last_subject: string;
+  last_seen_at: string;
+  methods: ("post" | "mail" | "browser")[];
+  unsubscribed_at: string | null;
+  unsubscribe_method?: string;
+}
+
+interface UnsubscribeResult {
+  method: "post" | "mail" | "browser";
+  url?: string;
+  archived: number;
+  blocked: boolean;
+}
+
+interface Sorting {
+  promotions: boolean;
+  folder_id: string | null;
+}
+
+/** Newsletters the mailbox gets, with one-click unsubscribe, and the Promotions setting. */
+export function Subscriptions() {
+  const { t, i18n } = useTranslation();
+  const client = useQueryClient();
+  const writable = useWritable();
+  const [account, setAccount] = useState("");
+  const accountId = account || writable[0]?.id || "";
+  const key = ["subscriptions", accountId];
+  const subs = useQuery({ queryKey: key, enabled: !!accountId, queryFn: () => api<Subscription[]>("GET", `/mail/mailboxes/${accountId}/subscriptions`) });
+  const sorting = useQuery({ queryKey: ["sorting", accountId], enabled: !!accountId, queryFn: () => api<Sorting>("GET", `/mail/mailboxes/${accountId}/sorting`) });
+  const setSorting = useMutation({
+    mutationFn: (promotions: boolean) => api<Sorting>("PUT", `/mail/mailboxes/${accountId}/sorting`, { promotions }),
+    onSuccess: (saved) => {
+      client.setQueryData(["sorting", accountId], saved);
+      void client.invalidateQueries({ queryKey: ["mailboxes", accountId] });
+    },
+  });
+  const [leaving, setLeaving] = useState<Subscription | null>(null);
+  if (!accountId) return null;
+  const list = subs.data ?? [];
+  const day = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
+  return (
+    <Section title={t("settings.subscriptions.title")} description={t("settings.subscriptions.description")}>
+      <AccountPicker value={accountId} onChange={setAccount} />
+      {sorting.data && (
+        <div className="mb-5">
+          <Toggle checked={sorting.data.promotions} onChange={(v) => setSorting.mutate(v)} label={t("settings.subscriptions.promotions")} hint={t("settings.subscriptions.promotionsHint")} />
+          {setSorting.isError && <Alert>{errorText(t, setSorting.error)}</Alert>}
+        </div>
+      )}
+      {list.length === 0 ? (
+        <p className="text-sm text-text2">{t("settings.subscriptions.empty")}</p>
+      ) : (
+        <ul className="divide-y divide-line rounded-field border border-line" aria-label={t("settings.subscriptions.title")}>
+          {list.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">{s.sender_name || s.sender}</p>
+                <p className="truncate text-[13px] text-text2">
+                  {s.sender_name ? `${s.sender} · ` : ""}
+                  {t("settings.subscriptions.seen", { count: s.messages, date: day.format(new Date(s.last_seen_at)) })}
+                </p>
+              </div>
+              {s.unsubscribed_at ? (
+                <Chip tone="neutral">{t("settings.subscriptions.left", { date: day.format(new Date(s.unsubscribed_at)) })}</Chip>
+              ) : (
+                <Button variant="secondary" size="sm" disabled={s.methods.length === 0} onClick={() => setLeaving(s)}>
+                  {t("settings.subscriptions.unsubscribe")}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {leaving && <UnsubscribeDialog accountId={accountId} sub={leaving} onClose={() => setLeaving(null)} onDone={() => void client.invalidateQueries({ queryKey: key })} />}
+    </Section>
+  );
+}
+
+function UnsubscribeDialog({ accountId, sub, onClose, onDone }: { accountId: string; sub: Subscription; onClose: () => void; onDone: () => void }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [archive, setArchive] = useState(true);
+  const [block, setBlock] = useState(false);
+  const run = useMutation({
+    mutationFn: () => api<UnsubscribeResult>("POST", `/mail/mailboxes/${accountId}/subscriptions/${sub.id}/unsubscribe`, { archive, block }),
+    onSuccess: (r) => {
+      if (r.method === "browser" && r.url) window.open(r.url, "_blank", "noopener,noreferrer");
+      if (r.archived > 0) void client.invalidateQueries({ queryKey: ["mailboxes", accountId] });
+      if (r.blocked) void client.invalidateQueries({ queryKey: ["blocked", accountId] });
+      onDone();
+    },
+  });
+  const r = run.data;
+  return (
+    <Modal title={t("settings.subscriptions.confirmTitle", { sender: sub.sender_name || sub.sender })} onClose={onClose}>
+      {r ? (
+        <div className="flex flex-col gap-4 text-sm">
+          <p>{t(`settings.subscriptions.done.${r.method}`)}</p>
+          {r.method === "browser" && r.url && (
+            <a className="break-all text-sail-deep underline" href={r.url} target="_blank" rel="noopener noreferrer">
+              {r.url}
+            </a>
+          )}
+          {r.archived > 0 && <p className="text-text2">{t("settings.subscriptions.archived", { count: r.archived })}</p>}
+          {r.blocked && <p className="text-text2">{t("settings.subscriptions.blocked")}</p>}
+          <div className="flex justify-end">
+            <Button onClick={onClose}>{t("common.close")}</Button>
+          </div>
+        </div>
+      ) : (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run.mutate();
+          }}
+        >
+          <p className="text-sm text-text2">{t(`settings.subscriptions.how.${sub.methods[0] ?? "browser"}`)}</p>
+          <Toggle checked={archive} onChange={setArchive} label={t("settings.subscriptions.archive")} />
+          <Toggle checked={block} onChange={setBlock} label={t("settings.subscriptions.block")} />
+          {run.isError && <Alert>{errorText(t, run.error)}</Alert>}
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" busy={run.isPending}>
+              {t("settings.subscriptions.unsubscribe")}
+            </Button>
+          </div>
+        </form>
+      )}
     </Modal>
   );
 }
