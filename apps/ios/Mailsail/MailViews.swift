@@ -387,6 +387,7 @@ struct GmailDrawer: View {
                                         topTrailingRadius: 24
                                     )
                                 )
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .padding(.trailing, 14)
@@ -410,6 +411,7 @@ struct GmailDrawer: View {
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 11)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("settings")
@@ -499,6 +501,7 @@ struct AccountSwitcherSheet: View {
                                     }
                                     .padding(.horizontal, 16)
                                     .padding(.vertical, 10)
+                                    .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -524,6 +527,7 @@ struct AccountSwitcherSheet: View {
                     }
                     .padding(16)
                     .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
 
