@@ -19,6 +19,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/events"
 	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
@@ -64,6 +65,8 @@ type prepared struct {
 	blocked map[uuid.UUID]bool
 	// pushes are the new inbox messages apps should hear about.
 	pushes []pushItem
+	// received are all messages filed, for webhooks.
+	received []events.Event
 }
 
 type pushItem struct{ mailboxID, messageID uuid.UUID }
@@ -120,6 +123,11 @@ func (s *Service) process(ctx context.Context, job *river.Job[ProcessArgs]) erro
 		}
 		if _, err := tx.Exec(ctx, "RESET ROLE"); err != nil {
 			return err
+		}
+		if s.events != nil {
+			if err := s.events.EmitTx(ctx, tx, d.TenantID, p.received...); err != nil {
+				return err
+			}
 		}
 		if s.pusher != nil {
 			for _, it := range p.pushes {
@@ -280,6 +288,7 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 			return nil, err
 		}
 		filed = append(filed, mailboxID)
+		p.received = append(p.received, receivedEvent(p, mailboxID, msgID, msg))
 		if msg.Role == folders.Inbox && msg.FolderID == uuid.Nil {
 			p.pushes = append(p.pushes, pushItem{mailboxID: mailboxID, messageID: msgID})
 		}
@@ -314,4 +323,34 @@ func withTrace(ctx context.Context, traceID string) context.Context {
 	_, _ = rand.Read(sid[:])
 	sc := trace.NewSpanContext(trace.SpanContextConfig{TraceID: tid, SpanID: sid, TraceFlags: trace.FlagsSampled, Remote: true})
 	return trace.ContextWithRemoteSpanContext(ctx, sc)
+}
+
+// receivedEvent describes a filed message for webhooks: ids and headers,
+// never the body.
+func receivedEvent(p *prepared, mailboxID, messageID uuid.UUID, msg store.Message) events.Event {
+	to := make([]string, 0, len(p.msg.To))
+	for _, a := range p.msg.To {
+		to = append(to, a.Email)
+	}
+	from := ""
+	if p.msg.From != nil {
+		from = p.msg.From.Email
+	}
+	folder := msg.Role
+	if msg.FolderID != uuid.Nil {
+		folder = "" // filed by a rule into the user's own folder
+	}
+	return events.Event{Type: events.MessageReceived, MailboxID: &mailboxID, Data: map[string]any{
+		"mailbox_id":        mailboxID,
+		"message_id":        messageID,
+		"message_id_header": p.msg.MessageID,
+		"from":              from,
+		"to":                to,
+		"subject":           p.msg.Subject,
+		"size":              msg.RawSize,
+		"has_attachments":   len(p.attachments) > 0,
+		"folder":            folder,
+		"junk":              slices.Contains(msg.Keywords, "$junk"),
+		"received_at":       p.delivery.ReceivedAt.UTC(),
+	}}
 }

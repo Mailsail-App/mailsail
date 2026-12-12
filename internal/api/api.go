@@ -41,6 +41,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/recovery"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/version"
+	"github.com/mailsail-app/mailsail/internal/webhook"
 )
 
 // Check is one readiness dependency.
@@ -91,6 +92,8 @@ type Deps struct {
 	Push *push.Service
 	// Recovery keeps recovery addresses and resets forgotten passwords.
 	Recovery *recovery.Service
+	// Webhooks sends workspace events to admins' endpoints.
+	Webhooks *webhook.Service
 }
 
 const readyTimeout = 3 * time.Second

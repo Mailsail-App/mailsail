@@ -28,6 +28,17 @@ func (s *Service) RecordEvents(ctx context.Context, p dbgen.SenderProvider, evs 
 		byMsg[e.ProviderMessageID] = append(byMsg[e.ProviderMessageID], e)
 	}
 	reported := map[uuid.UUID]bool{} // workspaces with new bounces or complaints
+	type bounce struct {
+		job                dbgen.OutboundJob
+		rcpt, kind, detail string
+		at                 time.Time
+	}
+	var bounces []bounce
+	defer func() {
+		for _, b := range bounces {
+			s.emitBounce(ctx, b.job, b.rcpt, b.kind, b.detail, b.at)
+		}
+	}()
 	defer func() {
 		for t := range reported {
 			if err := s.checkReputation(ctx, t); err != nil {
@@ -52,7 +63,9 @@ func (s *Service) RecordEvents(ctx context.Context, p dbgen.SenderProvider, evs 
 		if job.TenantID != p.TenantID {
 			continue // cannot happen: provider ids are per workspace
 		}
+		var found []bounce
 		err = s.store.Tenant(ctx, job.TenantID, func(q *dbgen.Queries) error {
+			found = found[:0]
 			for _, e := range list {
 				rcpt := strings.ToLower(strings.TrimSpace(e.Recipient))
 				if rcpt == "" {
@@ -77,6 +90,12 @@ func (s *Service) RecordEvents(ctx context.Context, p dbgen.SenderProvider, evs 
 					continue // a repeat
 				}
 				s.m.Events.WithLabelValues(e.Type).Inc()
+				switch e.Type {
+				case relay.EventBouncedHard:
+					found = append(found, bounce{job, rcpt, "hard", e.Detail, at})
+				case relay.EventBouncedSoft:
+					found = append(found, bounce{job, rcpt, "soft", e.Detail, at})
+				}
 				reason := ""
 				switch e.Type {
 				case relay.EventBouncedHard:
@@ -98,6 +117,7 @@ func (s *Service) RecordEvents(ctx context.Context, p dbgen.SenderProvider, evs 
 		if err != nil {
 			return err
 		}
+		bounces = append(bounces, found...)
 	}
 	return nil
 }

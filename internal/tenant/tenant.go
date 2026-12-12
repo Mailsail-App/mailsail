@@ -17,6 +17,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/events"
 )
 
 // Service manages tenants and members.
@@ -35,6 +36,14 @@ type Service struct {
 	// hostedDomain is the domain whose subdomains are workspaces' web
 	// addresses; empty off a hosted install.
 	hostedDomain string
+	events       events.Sink
+}
+
+// SetEvents reports created and deleted users (webhooks).
+func (s *Service) SetEvents(sink events.Sink) { s.events = sink }
+
+func userEvent(typ string, u dbgen.User) events.Event {
+	return events.Event{Type: typ, Data: map[string]any{"user_id": u.ID, "email": u.Email, "role": u.Role}}
 }
 
 // New creates the service.
@@ -251,6 +260,9 @@ func (s *Service) CreateMember(ctx context.Context, id *auth.Identity, in Create
 	if apperr.IsUniqueViolation(err, "users_email_key") {
 		return out, apperr.Conflict("email_taken", "That email address is already in use.")
 	}
+	if err == nil {
+		events.Emit(ctx, s.events, id.TenantID, userEvent(events.UserCreated, dbgen.User{ID: out.ID, Email: out.Email, Role: out.Role}))
+	}
 	return out, err
 }
 
@@ -343,8 +355,9 @@ func (s *Service) DeleteMember(ctx context.Context, id *auth.Identity, userID uu
 	if userID == id.UserID {
 		return apperr.Invalid("cannot_delete_self", "You cannot delete your own account.")
 	}
-	return s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
-		u, err := q.GetUserForUpdate(ctx, userID)
+	var u dbgen.User
+	err := s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) (err error) {
+		u, err = q.GetUserForUpdate(ctx, userID)
 		if err != nil {
 			return apperr.From(err)
 		}
@@ -365,15 +378,23 @@ func (s *Service) DeleteMember(ctx context.Context, id *auth.Identity, userID uu
 			TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.UserDelete, Target: u.Email, IP: m.IP,
 		})
 	})
+	if err == nil {
+		events.Emit(ctx, s.events, id.TenantID, userEvent(events.UserDeleted, u))
+	}
+	return err
 }
 
 // DeleteOwnAccount deletes the caller's own user after checking their
 // password, with the personal mailboxes nobody else can open. The last
 // active owner of a workspace cannot leave it this way.
 func (s *Service) DeleteOwnAccount(ctx context.Context, id *auth.Identity, password string, m auth.Meta) error {
-	return s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
+	var (
+		u     dbgen.User
+		boxes []dbgen.Mailbox
+	)
+	err := s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) (err error) {
 		q := dbgen.New(tx)
-		u, err := q.GetUserForUpdate(ctx, id.UserID)
+		u, err = q.GetUserForUpdate(ctx, id.UserID)
 		if err != nil {
 			return apperr.From(err)
 		}
@@ -389,11 +410,19 @@ func (s *Service) DeleteOwnAccount(ctx context.Context, id *auth.Identity, passw
 				return apperr.Conflict("last_owner", "You are the workspace's only owner. Make someone else an owner, or delete the workspace, in the web app first.")
 			}
 		}
-		if _, err := tx.Exec(ctx, `
+		rows, err := tx.Query(ctx, `
 			DELETE FROM mailboxes mb
 			WHERE mb.type = 'personal'
 			  AND EXISTS (SELECT 1 FROM mailbox_members mm WHERE mm.mailbox_id = mb.id AND mm.user_id = $1)
-			  AND NOT EXISTS (SELECT 1 FROM mailbox_members mm WHERE mm.mailbox_id = mb.id AND mm.user_id <> $1)`, u.ID); err != nil {
+			  AND NOT EXISTS (SELECT 1 FROM mailbox_members mm WHERE mm.mailbox_id = mb.id AND mm.user_id <> $1)
+			RETURNING mb.id, mb.address, mb.type, mb.domain_id`, u.ID)
+		if err != nil {
+			return err
+		}
+		if boxes, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (dbgen.Mailbox, error) {
+			var b dbgen.Mailbox
+			return b, r.Scan(&b.ID, &b.Address, &b.Type, &b.DomainID)
+		}); err != nil {
 			return err
 		}
 		if _, err := q.DeleteUser(ctx, u.ID); err != nil {
@@ -403,6 +432,15 @@ func (s *Service) DeleteOwnAccount(ctx context.Context, id *auth.Identity, passw
 			TenantID: id.TenantID, Action: audit.AccountDelete, Target: u.Email, IP: m.IP,
 		})
 	})
+	if err == nil {
+		for _, b := range boxes {
+			events.Emit(ctx, s.events, id.TenantID, events.Event{Type: events.MailboxDeleted, MailboxID: &b.ID, Data: map[string]any{
+				"mailbox_id": b.ID, "address": b.Address, "type": b.Type, "domain_id": b.DomainID,
+			}})
+		}
+		events.Emit(ctx, s.events, id.TenantID, userEvent(events.UserDeleted, u))
+	}
+	return err
 }
 
 // AuditEntry is one row of the audit log.

@@ -30,6 +30,7 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/events"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
 	"github.com/mailsail-app/mailsail/internal/mail/store"
@@ -91,6 +92,7 @@ type Service struct {
 	replier AutoReplier
 	sched   Scheduling
 	pusher  Pusher
+	events  events.Sink
 }
 
 // Scheduling applies calendar invitations, replies and cancellations that
@@ -106,6 +108,9 @@ type Pusher interface {
 
 // SetPusher enables push notifications for new inbox mail.
 func (s *Service) SetPusher(p Pusher) { s.pusher = p }
+
+// SetEvents reports each filed message as message.received.
+func (s *Service) SetEvents(sink events.Sink) { s.events = sink }
 
 // SetScheduling enables applying calendar scheduling messages.
 func (s *Service) SetScheduling(sc Scheduling) { s.sched = sc }

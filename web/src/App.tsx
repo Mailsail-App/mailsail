@@ -19,6 +19,7 @@ import { Mailboxes } from "./pages/admin/Mailboxes";
 import { Members } from "./pages/admin/Members";
 import { Relays } from "./pages/admin/Relays";
 import { Sending } from "./pages/admin/Sending";
+import { Webhooks } from "./pages/admin/Webhooks";
 import { Workspace } from "./pages/admin/Workspace";
 import { ConfirmRecovery, ForgotPassword, ResetPassword } from "./pages/Recovery";
 import { Setup } from "./pages/Setup";
@@ -97,6 +98,7 @@ export function App() {
             <Route path="receiving" element={<Navigate to={hosted ? "/admin/domains" : "/admin/relays"} replace />} />
             <Route path="sending" element={<Sending />} />
             <Route path="workspace" element={<Workspace />} />
+            <Route path="webhooks" element={<Webhooks />} />
             <Route path="audit-log" element={<AuditLog />} />
           </Route>
         )}

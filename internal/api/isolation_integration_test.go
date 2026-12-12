@@ -15,11 +15,13 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/drive"
+	"github.com/mailsail-app/mailsail/internal/events"
 	"github.com/mailsail-app/mailsail/internal/export"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/tenant"
+	"github.com/mailsail-app/mailsail/internal/webhook"
 )
 
 // world is one workspace with one of everything.
@@ -47,6 +49,8 @@ type world struct {
 	folder, file, upload, share string
 	// M7: a finished export of the workspace.
 	export string
+	// A webhook endpoint and one delivery to it.
+	webhook, hookDelivery string
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
@@ -160,6 +164,14 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	var x export.Export
 	owner.post("/admin/exports", nil).want(200).decode(&x)
 	w.export = owner.waitExport(x.ID.String()).ID.String()
+
+	var hook webhook.Created
+	owner.post("/admin/webhooks", map[string]any{"url": "https://hooks." + domainName + ".example/in", "events": events.Types,
+		"mailbox_ids": []uuid.UUID{w.mailbox.ID}}).want(200).decode(&hook)
+	w.webhook = hook.ID.String()
+	var hd webhook.Delivery
+	owner.post("/admin/webhooks/"+w.webhook+"/test", nil).want(200).decode(&hd)
+	w.hookDelivery = hd.ID.String()
 	return w
 }
 
@@ -222,6 +234,8 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"token": "no-such-link"}
 		case strings.HasPrefix(path, "/admin/suppressions"):
 			return map[string]string{"address": b.blocked}
+		case strings.HasPrefix(path, "/admin/webhooks"):
+			return map[string]string{"id": b.webhook, "delivery": b.hookDelivery}
 		}
 		return nil
 	}
@@ -246,6 +260,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		"PATCH /drive/items/{id}":                  map[string]any{"name": "pwned"},
 		"POST /drive/items/{id}/shares":            map[string]any{},
 		"POST /shares/{token}/unlock":              map[string]any{"password": "x"},
+		"PATCH /admin/webhooks/{id}":               map[string]any{"description": "pwned"},
 	}
 	tried := 0
 	for _, rt := range e.routes {
@@ -286,10 +301,10 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	a.owner.post("/drive/attachments", map[string]any{"attachment_id": bAttachment}).wantError(404, "not_found")
 
 	// Lists contain nothing of B's.
-	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
+	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/admin/webhooks", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
 		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.webhook, b.hookDelivery} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}

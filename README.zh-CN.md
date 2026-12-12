@@ -97,7 +97,7 @@ PostgreSQL 数据库、一个主密钥，部署后还有几步设置。
 | --- | --- |
 | 运行 | [自托管](docs/self-hosting.md) · [配置项](docs/configuration.md) · [故障排查](docs/troubleshooting.md) · [性能](docs/performance.md) |
 | 平台 | [Zenavo](docs/zenavo.md) · [Cloudflare](docs/cloudflare.md) · [Kubernetes](deploy/helm/mailsail/README.md) |
-| 使用 | [导入邮件](docs/importing.md) · [日历和通讯录](docs/calendars.md) · [网盘](docs/drive.md) · [手机和 Mac 应用](docs/mobile.md) |
+| 使用 | [导入邮件](docs/importing.md) · [日历和通讯录](docs/calendars.md) · [网盘](docs/drive.md) · [手机和 Mac 应用](docs/mobile.md) · [Webhook](docs/webhooks.md) |
 | 二次开发 | [JMAP：给客户端和脚本](docs/jmap.md) · [托管服务与控制面 API](docs/hosting.md) |
 
 ## 开发
