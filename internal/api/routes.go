@@ -185,8 +185,16 @@ type (
 	}
 	apiKeyRequest struct {
 		Name string `json:"name"`
-		// Scope is "mail" (read and send) or "mail:read".
+		// Scope is what the key may do with mail: "mail" (read, draft and
+		// send), "mail:draft" (read and draft), "mail:read", or empty for
+		// none.
 		Scope string `json:"scope"`
+		// Calendar is "calendar" (read and add events), "calendar:read",
+		// or empty for none. Calendar scopes are for the MCP endpoint.
+		Calendar string `json:"calendar,omitempty"`
+		// Mailboxes limits the key to these mailboxes; empty for all the
+		// caller's mailboxes.
+		Mailboxes []uuid.UUID `json:"mailboxes,omitempty"`
 	}
 	ruleOrder struct {
 		IDs []uuid.UUID `json:"ids"`
@@ -249,6 +257,9 @@ func (a *app) routes() []Route {
 	}
 	if a.d.Recovery != nil {
 		list = append(list, a.recoveryRoutes()...)
+	}
+	if a.d.AI != nil {
+		list = append(list, a.aiRoutes()...)
 	}
 	return list
 }
@@ -444,13 +455,17 @@ func (a *app) coreRoutes() []Route {
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				return au.ListCredentials(r.Context(), id, auth.KindAPIKey)
 			}},
-		{Method: "POST", Path: "/account/api-keys", Summary: "Create an API key for JMAP clients (Authorization: Bearer); the key is returned once", Access: Authenticated, Request: apiKeyRequest{}, Response: appPasswordCreated{},
+		{Method: "POST", Path: "/account/api-keys", Summary: "Create an API key for JMAP and MCP clients (Authorization: Bearer); the key is returned once", Access: Authenticated, Request: apiKeyRequest{}, Response: appPasswordCreated{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				var in apiKeyRequest
 				if err := decode(r, &in); err != nil {
 					return nil, err
 				}
-				secret, info, err := au.CreateAPIKey(r.Context(), id, in.Name, []string{in.Scope}, a.meta(r))
+				scopes := []string{in.Scope, in.Calendar}
+				for _, mb := range in.Mailboxes {
+					scopes = append(scopes, auth.MailboxScopePrefix+mb.String())
+				}
+				secret, info, err := au.CreateAPIKey(r.Context(), id, in.Name, scopes, a.meta(r))
 				if err != nil {
 					return nil, err
 				}

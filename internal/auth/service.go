@@ -76,10 +76,25 @@ type Identity struct {
 	DeviceID uuid.UUID
 }
 
-// API key scopes.
+// API key scopes. A key has at most one mail scope and at most one
+// calendar scope, and at least one of the two. Keys with a mail scope may
+// also be limited to some mailboxes with "mailbox:<id>" entries.
 const (
-	ScopeMail     = "mail"
+	// ScopeMail reads, drafts and sends mail.
+	ScopeMail = "mail"
+	// ScopeMailRead only reads mail.
 	ScopeMailRead = "mail:read"
+	// ScopeMailDraft reads mail and saves drafts, but does not send. Over
+	// JMAP such a key is read-only; drafts are saved through the MCP
+	// endpoint.
+	ScopeMailDraft = "mail:draft"
+	// ScopeCalendar reads calendars and adds events; ScopeCalendarRead
+	// only reads them. Calendar scopes are for the MCP endpoint: CalDAV
+	// does not take API keys.
+	ScopeCalendar     = "calendar"
+	ScopeCalendarRead = "calendar:read"
+	// MailboxScopePrefix limits a key to one mailbox: "mailbox:<id>".
+	MailboxScopePrefix = "mailbox:"
 )
 
 // ReadOnly is true for API keys that may only read.
@@ -89,6 +104,61 @@ func (i *Identity) ReadOnly() bool {
 
 // ViaKey is true when the caller used an API key, not a session.
 func (i *Identity) ViaKey() bool { return len(i.Scopes) > 0 }
+
+// hasAny reports whether the caller holds one of the scopes; sessions,
+// app passwords and device keys hold them all.
+func (i *Identity) hasAny(scopes ...string) bool {
+	if !i.ViaKey() {
+		return true
+	}
+	for _, s := range scopes {
+		if slices.Contains(i.Scopes, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// MayReadMail reports whether the caller may read mail at all.
+func (i *Identity) MayReadMail() bool { return i.hasAny(ScopeMail, ScopeMailRead, ScopeMailDraft) }
+
+// MayDraft reports whether the caller may save drafts.
+func (i *Identity) MayDraft() bool {
+	return !i.WorkspaceReadOnly && i.hasAny(ScopeMail, ScopeMailDraft)
+}
+
+// MaySend reports whether the caller may send mail.
+func (i *Identity) MaySend() bool { return !i.WorkspaceReadOnly && i.hasAny(ScopeMail) }
+
+// MayReadCalendar reports whether the caller may read calendars.
+func (i *Identity) MayReadCalendar() bool { return i.hasAny(ScopeCalendar, ScopeCalendarRead) }
+
+// MayWriteCalendar reports whether the caller may add events.
+func (i *Identity) MayWriteCalendar() bool { return !i.WorkspaceReadOnly && i.hasAny(ScopeCalendar) }
+
+// MailboxLimit lists the mailboxes an API key is limited to; empty when
+// it is not limited.
+func (i *Identity) MailboxLimit() []uuid.UUID {
+	var out []uuid.UUID
+	for _, s := range i.Scopes {
+		if rest, ok := strings.CutPrefix(s, MailboxScopePrefix); ok {
+			if id, err := uuid.Parse(rest); err == nil {
+				out = append(out, id)
+			}
+		}
+	}
+	return out
+}
+
+// MayUseMailbox reports whether the caller's key reaches the mailbox. It
+// does not check membership: the caller's own permissions still apply.
+func (i *Identity) MayUseMailbox(mailboxID uuid.UUID) bool {
+	if !i.MayReadMail() {
+		return false
+	}
+	limit := i.MailboxLimit()
+	return len(limit) == 0 || slices.Contains(limit, mailboxID)
+}
 
 // IsAdmin reports whether the caller may use the admin API.
 func (i *Identity) IsAdmin() bool { return i.Role == RoleOwner || i.Role == RoleAdmin }
@@ -576,15 +646,72 @@ func (s *Service) VerifyAppPassword(ctx context.Context, email, secret string, m
 	return id, nil
 }
 
-// CreateAPIKey makes an API key for the caller with the given scopes
-// (ScopeMail or ScopeMailRead). The returned secret is shown once.
+// errInvalidScope is answered for a key with no usable scope.
+var errInvalidScope = apperr.Invalid("invalid_scope", "Choose what the key may do with mail, calendars or both.")
+
+// checkScopes validates and normalises a new key's scopes: at most one
+// mail scope, at most one calendar scope, at least one of them, and
+// mailbox limits only with a mail scope.
+func checkScopes(scopes []string) ([]string, []uuid.UUID, error) {
+	var mail, cal string
+	var boxes []uuid.UUID
+	for _, sc := range scopes {
+		sc = strings.TrimSpace(sc)
+		switch sc {
+		case "":
+		case ScopeMail, ScopeMailRead, ScopeMailDraft:
+			if mail != "" && mail != sc {
+				return nil, nil, errInvalidScope
+			}
+			mail = sc
+		case ScopeCalendar, ScopeCalendarRead:
+			if cal != "" && cal != sc {
+				return nil, nil, errInvalidScope
+			}
+			cal = sc
+		default:
+			rest, ok := strings.CutPrefix(sc, MailboxScopePrefix)
+			mb, err := uuid.Parse(rest)
+			if !ok || err != nil {
+				return nil, nil, apperr.Invalid("invalid_scope", "%q is not a scope.", sc)
+			}
+			if !slices.Contains(boxes, mb) {
+				boxes = append(boxes, mb)
+			}
+		}
+	}
+	if mail == "" && cal == "" {
+		return nil, nil, errInvalidScope
+	}
+	if len(boxes) > 0 && mail == "" {
+		return nil, nil, apperr.Invalid("invalid_scope", "Mailbox limits need a mail scope.")
+	}
+	if len(boxes) > 100 {
+		return nil, nil, apperr.Invalid("invalid_scope", "A key can be limited to at most 100 mailboxes.")
+	}
+	out := []string{}
+	for _, sc := range []string{mail, cal} {
+		if sc != "" {
+			out = append(out, sc)
+		}
+	}
+	for _, mb := range boxes {
+		out = append(out, MailboxScopePrefix+mb.String())
+	}
+	return out, boxes, nil
+}
+
+// CreateAPIKey makes an API key for the caller with the given scopes (see
+// ScopeMail and the other scope constants). Mailbox limits must name
+// mailboxes the caller is a member of. The returned secret is shown once.
 func (s *Service) CreateAPIKey(ctx context.Context, id *Identity, name string, scopes []string, m Meta) (secret string, info CredentialInfo, err error) {
 	name, err = cleanName(name, "API key")
 	if err != nil {
 		return "", info, err
 	}
-	if len(scopes) != 1 || (scopes[0] != ScopeMail && scopes[0] != ScopeMailRead) {
-		return "", info, apperr.Invalid("invalid_scope", "Choose what the key may do: read mail, or read and send mail.")
+	scopes, boxes, err := checkScopes(scopes)
+	if err != nil {
+		return "", info, err
 	}
 	if id.ViaKey() {
 		return "", info, apperr.ErrForbidden
@@ -594,6 +721,17 @@ func (s *Service) CreateAPIKey(ctx context.Context, id *Identity, name string, s
 		return "", info, err
 	}
 	err = s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
+		if len(boxes) > 0 {
+			mine, err := q.MailboxesForUser(ctx, id.UserID)
+			if err != nil {
+				return err
+			}
+			for _, mb := range boxes {
+				if !slices.ContainsFunc(mine, func(r dbgen.MailboxesForUserRow) bool { return r.ID == mb }) {
+					return apperr.ErrNotFound
+				}
+			}
+		}
 		row, err := q.CreateCredential(ctx, dbgen.CreateCredentialParams{
 			ID: uuid.Must(uuid.NewV7()), TenantID: id.TenantID, UserID: id.UserID,
 			Kind: KindAPIKey, Name: name, SecretHash: hashToken(secret), Scopes: scopes,

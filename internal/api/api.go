@@ -18,6 +18,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"github.com/mailsail-app/mailsail/internal/ai"
 	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/calendar"
@@ -36,6 +37,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
+	"github.com/mailsail-app/mailsail/internal/mcp"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/recovery"
@@ -91,6 +93,10 @@ type Deps struct {
 	Push *push.Service
 	// Recovery keeps recovery addresses and resets forgotten passwords.
 	Recovery *recovery.Service
+	// AI is the mail assistant and its settings; nil turns it off.
+	AI *ai.Service
+	// MCP is the Model Context Protocol endpoint, at /mcp; nil turns it off.
+	MCP http.Handler
 }
 
 const readyTimeout = 3 * time.Second
@@ -169,6 +175,11 @@ func NewRouter(d Deps) http.Handler {
 			ClientIP:      func(req *http.Request) string { return clientIP(req, d.TrustedProxies) },
 			WorkspaceHost: func(host string) bool { return d.Tenants != nil && d.Tenants.IsWorkspaceHost(host) },
 		})
+	}
+	if d.MCP != nil {
+		// API keys only (Bearer), so no cookie and no same-origin check;
+		// the handler refuses other sites' browsers by their Origin.
+		r.Handle(mcp.Path, d.MCP)
 	}
 	if d.DAV != nil && d.Auth != nil {
 		d.DAV.Mount(r, dav.Options{Auth: d.Auth, ClientIP: func(req *http.Request) string { return clientIP(req, d.TrustedProxies) }})

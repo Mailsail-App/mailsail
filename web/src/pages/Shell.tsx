@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
 
+import { AssistantButton, AssistantPanel, AssistantProvider } from "../ai/Assistant";
 import { api, type Domain, type Session } from "../api";
 import { useReminders } from "../calendar/reminders";
 import {
@@ -155,6 +156,7 @@ export function Shell({ session }: { session: Session }) {
 
   return (
     <ShellContext.Provider value={frame}>
+      <AssistantProvider>
       <div className="flex h-dvh flex-col overflow-hidden bg-rail">
         <header className="flex h-16 shrink-0 items-center gap-2 pl-3 pr-4">
           <div className={cx("flex shrink-0 items-center gap-2 transition-[width] duration-200", navOpen ? "md:w-[228px]" : "w-auto")}>
@@ -181,6 +183,7 @@ export function Shell({ session }: { session: Session }) {
           </div>
           <div ref={setSearchSlot} className="min-w-0 max-w-2xl flex-1" />
           <div className="ml-auto flex shrink-0 items-center gap-1">
+            <AssistantButton className={roundButton} />
             <Tooltip>
               <TooltipTrigger render={<button type="button" onClick={() => openSettings("general")} aria-label={t("nav.settings")} aria-haspopup="dialog" aria-expanded={settingsTab !== null} className={roundButton} />}>
                 <Settings className="size-[19px]" aria-hidden="true" />
@@ -223,11 +226,15 @@ export function Shell({ session }: { session: Session }) {
             </NavLink>
           </div>
         )}
-        <div className={cx("min-h-0 flex-1", inApp ? "overflow-hidden" : "overflow-y-auto overscroll-contain")}>
-          <Outlet />
+        <div className="flex min-h-0 flex-1">
+          <div className={cx("min-h-0 min-w-0 flex-1", inApp ? "overflow-hidden" : "overflow-y-auto overscroll-contain")}>
+            <Outlet />
+          </div>
+          <AssistantPanel />
         </div>
         <SettingsModal tab={settingsTab} session={session} onSelect={openSettings} onClose={closeSettings} />
       </div>
+      </AssistantProvider>
     </ShellContext.Provider>
   );
 }

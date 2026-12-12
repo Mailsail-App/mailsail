@@ -160,6 +160,13 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	var x export.Export
 	owner.post("/admin/exports", nil).want(200).decode(&x)
 	w.export = owner.waitExport(x.ID.String()).ID.String()
+
+	// The assistant: a model key, and a day of use.
+	owner.do("PUT", "/admin/ai", map[string]any{"provider": "anthropic", "api_key": "sk-key-of-" + domainName}).want(200)
+	if _, err := e.store.Pool().Exec(context.Background(), `INSERT INTO ai_usage (tenant_id, user_id, day, requests, model_calls, input_tokens, output_tokens)
+		SELECT tenant_id, id, current_date, 1, 2, 300, 40 FROM users WHERE tenant_id = $1`, tenantID); err != nil {
+		e.t.Fatal(err)
+	}
 	return w
 }
 
@@ -287,7 +294,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 
 	// Lists contain nothing of B's.
 	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
-		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage"} {
+		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/admin/ai", "/admin/ai/usage", "/ai/status"} {
 		body := string(a.owner.get(path).want(200).Body)
 		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share} {
 			if strings.Contains(strings.ToLower(body), secret) {
