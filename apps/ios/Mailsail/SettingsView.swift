@@ -27,8 +27,8 @@ struct SettingsView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Text(account.server.host() ?? account.server.absoluteString)
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     .padding(.vertical, 4)
@@ -40,7 +40,7 @@ struct SettingsView: View {
                     Toggle(isOn: $lock.enabled) {
                         Label(Self.biometryName, systemImage: "faceid")
                     }
-                    .tint(GmailPalette.sailBlue)
+                    .tint(GmailPalette.accent)
                     .accessibilityIdentifier("lockToggle")
                 } footer: {
                     Text("Ask for \(Self.biometryName) or your passcode when Mailsail opens.")

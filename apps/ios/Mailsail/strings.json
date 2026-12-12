@@ -72,5 +72,21 @@
   "Offline. Showing mail stored on this device.": "离线。正在显示本设备上保存的邮件。",
   "Sending %lld…": "正在发送 %lld 封…",
   "Saving recent mail for offline reading…": "正在保存最近的邮件以便离线阅读…",
-  "New mail": "新邮件"
+  "New mail": "新邮件",
+  "New mail will show up here.": "新邮件会显示在这里。",
+  "No mail in %@": "%@中没有邮件",
+  "Archived mail will show up here.": "归档的邮件会显示在这里。",
+  "No drafts": "没有草稿",
+  "No sent mail": "没有已发送的邮件",
+  "Mail you send will show up here.": "你发送的邮件会显示在这里。",
+  "No junk mail": "没有垃圾邮件",
+  "Trash is empty": "废纸篓是空的",
+  "Nothing in this mailbox matches “%@”.": "此邮箱中没有与“%@”匹配的邮件。",
+  "No matches": "没有匹配的邮件",
+  "Close": "关闭",
+  "Clear": "清除",
+  "Star": "加星标",
+  "Unstar": "取消星标",
+  "Mark as unread": "标为未读",
+  "Move to Trash": "移到废纸篓"
 }

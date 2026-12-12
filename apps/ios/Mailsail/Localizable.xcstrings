@@ -386,6 +386,22 @@
         }
       }
     },
+    "Archived mail will show up here." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archived mail will show up here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "归档的邮件会显示在这里。"
+          }
+        }
+      }
+    },
     "Ask for %@ or your passcode when Mailsail opens." : {
       "localizations" : {
         "de" : {
@@ -765,6 +781,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇信箱"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
           }
         }
       }
@@ -2531,6 +2579,22 @@
         }
       }
     },
+    "Mail you send will show up here." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mail you send will show up here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你发送的邮件会显示在这里。"
+          }
+        }
+      }
+    },
     "Mailboxes" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2760,6 +2824,38 @@
         }
       }
     },
+    "Mark as unread" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as unread"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标为未读"
+          }
+        }
+      }
+    },
+    "Move to Trash" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to Trash"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移到废纸篓"
+          }
+        }
+      }
+    },
     "New mail" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2833,6 +2929,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新郵件"
+          }
+        }
+      }
+    },
+    "New mail will show up here." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New mail will show up here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新邮件会显示在这里。"
           }
         }
       }
@@ -2914,6 +3026,38 @@
         }
       }
     },
+    "No drafts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No drafts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有草稿"
+          }
+        }
+      }
+    },
+    "No junk mail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No junk mail"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有垃圾邮件"
+          }
+        }
+      }
+    },
     "No mail" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2987,6 +3131,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有郵件"
+          }
+        }
+      }
+    },
+    "No mail in %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No mail in %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@中没有邮件"
           }
         }
       }
@@ -3140,6 +3300,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未選擇郵件"
+          }
+        }
+      }
+    },
+    "No sent mail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sent mail"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有已发送的邮件"
+          }
+        }
+      }
+    },
+    "Nothing in this mailbox matches “%@”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing in this mailbox matches “%@”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此邮箱中没有与“%@”匹配的邮件。"
           }
         }
       }
@@ -4758,6 +4950,22 @@
         }
       }
     },
+    "Star" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Star"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加星标"
+          }
+        }
+      }
+    },
     "Subject" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5447,6 +5655,22 @@
         }
       }
     },
+    "Trash is empty" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trash is empty"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "废纸篓是空的"
+          }
+        }
+      }
+    },
     "Unflag" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5750,6 +5974,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未讀"
+          }
+        }
+      }
+    },
+    "Unstar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unstar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消星标"
           }
         }
       }

@@ -40,7 +40,7 @@ struct OnboardingView: View {
 
                     if let reason = model.signedOutReason {
                         HStack(spacing: 10) {
-                            Image(systemName: "info.circle.fill").foregroundStyle(GmailPalette.sailBlue)
+                            Image(systemName: "info.circle.fill").foregroundStyle(GmailPalette.accent)
                             Text(reason.message).font(.footnote).foregroundStyle(.primary)
                             Spacer()
                         }
@@ -96,14 +96,15 @@ struct OnboardingView: View {
                                 Task { await signIn(server) }
                             } label: {
                                 HStack(spacing: 8) {
-                                    if busy { ProgressView().tint(.white) }
+                                    if busy { ProgressView().tint(GmailPalette.onAccent) }
                                     Text("Sign in").font(.subheadline.weight(.semibold))
                                 }
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 48)
+                                .foregroundStyle(busy || email.isEmpty || password.isEmpty ? Color.secondary : GmailPalette.onAccent)
                             }
                             .buttonStyle(.borderedProminent)
-                            .tint(GmailPalette.sailBlue)
+                            .tint(GmailPalette.accent)
                             .clipShape(Capsule())
                             .disabled(busy || email.isEmpty || password.isEmpty)
                             .accessibilityIdentifier("signIn")
@@ -122,14 +123,15 @@ struct OnboardingView: View {
                                 Task { await connect() }
                             } label: {
                                 HStack(spacing: 8) {
-                                    if busy { ProgressView().tint(.white) }
+                                    if busy { ProgressView().tint(GmailPalette.onAccent) }
                                     Text("Continue").font(.subheadline.weight(.semibold))
                                 }
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 48)
+                                .foregroundStyle(busy || address.isEmpty ? Color.secondary : GmailPalette.onAccent)
                             }
                             .buttonStyle(.borderedProminent)
-                            .tint(GmailPalette.sailBlue)
+                            .tint(GmailPalette.accent)
                             .clipShape(Capsule())
                             .disabled(busy || address.isEmpty)
                             .accessibilityIdentifier("continue")
