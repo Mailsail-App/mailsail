@@ -55,7 +55,9 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
+	"github.com/mailsail-app/mailsail/internal/mail/snooze"
 	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
+	"github.com/mailsail-app/mailsail/internal/mail/templates"
 	"github.com/mailsail-app/mailsail/internal/mcp"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
@@ -265,6 +267,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	mailboxes.SetEvents(hooks)
 	tenants.SetEvents(hooks)
 	domains.SetEvents(hooks)
+	snoozes := snooze.New(dbStore, logger)
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){
 			func(w *river.Workers) { river.AddWorker(w, &domain.Worker{Service: domains}) },
@@ -277,8 +280,9 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 			cals.Register,
 			pusher.RegisterWorkers,
 			hooks.Register,
+			snoozes.Register,
 		},
-		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic(), drive.Periodic(), control.Periodic(), export.Periodic(), webhook.Periodic()}, cals.Periodic()...),
+		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic(), drive.Periodic(), control.Periodic(), export.Periodic(), webhook.Periodic(), snooze.Periodic()}, cals.Periodic()...),
 	})
 	if err != nil {
 		return err
@@ -363,6 +367,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Recovery:       recov,
 		Booking:        bookings,
 		Webhooks:       hooks,
+		Templates:      templates.New(dbStore),
 	}
 	if cfg.ControlKey != nil {
 		deps.Control = control.NewHandler(ctl, cfg.ControlKey, deps.ClientIP)

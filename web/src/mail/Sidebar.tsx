@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, FileText, Folder, Inbox, MoreHorizontal, Pencil, Plus, Send, ShieldAlert, Star, Trash2 } from "lucide-react";
+import { AlarmClock, Archive, CalendarClock, FileText, Folder, Inbox, MoreHorizontal, Pencil, Plus, Send, ShieldAlert, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useNavigate } from "react-router";
@@ -34,6 +34,10 @@ function RoleIcon({ role, active }: { role: string | null; active?: boolean }) {
       return <ShieldAlert className={cls} aria-hidden="true" />;
     case "trash":
       return <Trash2 className={cls} aria-hidden="true" />;
+    case "scheduled":
+      return <CalendarClock className={cls} aria-hidden="true" />;
+    case "snoozed":
+      return <AlarmClock className={cls} aria-hidden="true" />;
     default:
       return <Folder className={cls} aria-hidden="true" />;
   }
@@ -201,7 +205,7 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
 
 function Count({ m, active }: { m: Mailbox; active: boolean }) {
   // Drafts show how many there are; other folders how many are unread.
-  const n = m.role === "drafts" ? m.totalEmails : m.role === "sent" || m.role === "trash" ? 0 : m.unreadEmails;
+  const n = m.role === "drafts" || m.role === "scheduled" ? m.totalEmails : m.role === "sent" || m.role === "trash" ? 0 : m.unreadEmails;
   if (!n) return null;
   return (
     <span className={cx("text-xs tabular-nums", active ? "font-semibold text-sail-deep" : "font-medium text-text2")}>

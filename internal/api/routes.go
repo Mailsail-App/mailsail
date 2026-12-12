@@ -268,6 +268,9 @@ func (a *app) routes() []Route {
 	if a.d.Webhooks != nil {
 		list = append(list, a.webhookRoutes()...)
 	}
+	if a.d.Templates != nil {
+		list = append(list, a.templateRoutes()...)
+	}
 	return list
 }
 

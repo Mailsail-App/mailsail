@@ -127,13 +127,17 @@ func (s *Service) attempt(ctx context.Context, tenantID, jobID uuid.UUID) error 
 	if crashHook != nil {
 		crashHook("after-send")
 	}
-	err = s.store.Tenant(ctx, job.TenantID, func(q *dbgen.Queries) error {
+	err = s.store.TenantTx(ctx, job.TenantID, func(tx pgx.Tx) error {
+		q := dbgen.New(tx)
 		if job.ProviderID == nil || *job.ProviderID != prov.ID {
 			if err := q.SetOutboundProvider(ctx, dbgen.SetOutboundProviderParams{ID: job.ID, ProviderID: &prov.ID}); err != nil {
 				return err
 			}
 		}
-		return q.MarkOutboundSent(ctx, dbgen.MarkOutboundSentParams{ID: job.ID, ProviderMsgID: &providerMsgID})
+		if err := q.MarkOutboundSent(ctx, dbgen.MarkOutboundSentParams{ID: job.ID, ProviderMsgID: &providerMsgID}); err != nil {
+			return err
+		}
+		return leaveScheduled(ctx, tx, job.MessageID, folders.Sent)
 	})
 	if err != nil {
 		return err
@@ -245,6 +249,9 @@ func (s *Service) fail(ctx context.Context, job dbgen.OutboundJob, relayKind, re
 		if err := q.MarkOutboundFailed(ctx, dbgen.MarkOutboundFailedParams{ID: job.ID, LastError: truncate(reason)}); err != nil {
 			return err
 		}
+		if err := leaveScheduled(ctx, tx, job.MessageID, folders.Sent); err != nil {
+			return err
+		}
 		for _, r := range job.Recipients {
 			if _, err := q.InsertDeliveryEvent(ctx, dbgen.InsertDeliveryEventParams{
 				ID: uuid.Must(uuid.NewV7()), TenantID: job.TenantID, OutboundJobID: job.ID, Recipient: r,
@@ -343,4 +350,19 @@ func (s *Service) emitBounce(ctx context.Context, job dbgen.OutboundJob, rcpt, k
 		"mailbox_id": job.MailboxID, "message_id": job.MessageID, "outbound_id": job.ID, "message_id_header": job.MessageIDHdr,
 		"recipient": rcpt, "bounce_type": kind, "detail": truncate(detail), "occurred_at": at.UTC(),
 	}})
+}
+
+// leaveScheduled moves a message waiting in the Scheduled folder to the
+// folder with role: Sent once its send is over, or Drafts (as a draft
+// again) when the send is cancelled. A message the user has moved
+// elsewhere stays where it is.
+func leaveScheduled(ctx context.Context, tx pgx.Tx, messageID *uuid.UUID, role string) error {
+	if messageID == nil {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `UPDATE messages m SET folder_id = t.id,
+			keywords = CASE WHEN $2 = 'drafts' THEN ARRAY(SELECT DISTINCT k FROM unnest(m.keywords || '{$draft}'::text[]) AS k ORDER BY k) ELSE m.keywords END
+		FROM folders f, folders t
+		WHERE m.id = $1 AND f.id = m.folder_id AND f.role = 'scheduled' AND t.mailbox_id = m.mailbox_id AND t.role = $2`, *messageID, role)
+	return err
 }

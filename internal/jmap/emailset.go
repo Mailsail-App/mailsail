@@ -686,6 +686,7 @@ func updateEmail(ctx context.Context, tx pgx.Tx, a *Account, rawID string, patch
 		kw[k] = true
 	}
 	boxes := map[string]bool{folder.String(): true}
+	var snooze *snoozeChange
 	for path, v := range p {
 		switch {
 		case path == "keywords":
@@ -732,24 +733,99 @@ func updateEmail(ctx context.Context, tx pgx.Tx, a *Account, rawID string, patch
 			} else {
 				boxes[k] = true
 			}
+		case path == "snoozedUntil":
+			var str *string
+			if err := json.Unmarshal(v, &str); err != nil {
+				return fail(invalidProps("snoozedUntil is a date or null", path))
+			}
+			snooze = &snoozeChange{}
+			if str != nil {
+				t, ok := parseUTCDate(*str)
+				if !ok || !t.After(c.s.now()) {
+					return fail(invalidProps("snoozedUntil is a date in the future", path))
+				}
+				snooze.until = &t
+			}
 		default:
 			return fail(invalidProps("this property cannot be changed", path))
 		}
-	}
-	newKW, ok := keywordList(kw)
-	if !ok {
-		return fail(invalidProps("not valid keywords", "keywords"))
 	}
 	newFolder, se := singleFolder(ctx, tx, a, boxes, c)
 	if se != nil {
 		return fail(se)
 	}
+	snoozeChanged, err := applySnooze(ctx, tx, a, id, &newFolder, kw, snooze)
+	if err != nil {
+		return err
+	}
+	newKW, ok := keywordList(kw)
+	if !ok {
+		return fail(invalidProps("not valid keywords", "keywords"))
+	}
 	sort.Strings(keywords)
 	if newFolder == folder && slices.Equal(newKW, keywords) {
-		return nil
+		if snoozeChanged {
+			// Only the wake-up time changed: no trigger sees that.
+			_, err = tx.Exec(ctx, `SELECT jmap_record($1, $2, 'Email', $3, 'u', false)`, a.TenantID, a.ID, id)
+		}
+		return err
 	}
 	_, err = tx.Exec(ctx, `UPDATE messages SET folder_id = $2, keywords = $3 WHERE id = $1`, id, newFolder, newKW)
 	return err
+}
+
+// snoozeChange is a patch to snoozedUntil: a time, or nil to unsnooze.
+type snoozeChange struct{ until *time.Time }
+
+// KeywordSnoozed marks a message that is snoozed.
+const KeywordSnoozed = "$snoozed"
+
+// applySnooze adjusts an Email/set update for snoozing. Snoozing moves the
+// message to the Snoozed folder and adds $snoozed; unsnoozing moves it
+// from there back to the Inbox. Moving a snoozed message out of the
+// Snoozed folder by hand ends its snooze. It reports whether the stored
+// wake-up time changed.
+func applySnooze(ctx context.Context, tx pgx.Tx, a *Account, id uuid.UUID, newFolder *uuid.UUID, kw map[string]bool, ch *snoozeChange) (bool, error) {
+	var snoozed, inbox *uuid.UUID
+	var current *time.Time
+	err := tx.QueryRow(ctx, `SELECT (SELECT id FROM folders WHERE mailbox_id = $1 AND role = 'snoozed'),
+			(SELECT id FROM folders WHERE mailbox_id = $1 AND role = 'inbox'),
+			(SELECT until FROM snoozes WHERE message_id = $2)`, a.ID, id).Scan(&snoozed, &inbox, &current)
+	if err != nil {
+		return false, err
+	}
+	if snoozed == nil && ch != nil && ch.until != nil {
+		if err := folders.Ensure(ctx, dbgen.New(tx), a.TenantID, a.ID); err != nil {
+			return false, err
+		}
+		if err := tx.QueryRow(ctx, `SELECT id FROM folders WHERE mailbox_id = $1 AND role = 'snoozed'`, a.ID).Scan(&snoozed); err != nil {
+			return false, err
+		}
+	}
+	inSnoozed := func(f uuid.UUID) bool { return snoozed != nil && f == *snoozed }
+	switch {
+	case ch != nil && ch.until != nil:
+		*newFolder = *snoozed
+		kw[KeywordSnoozed] = true
+		if current != nil && current.Equal(*ch.until) {
+			return false, nil
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO snoozes (message_id, tenant_id, mailbox_id, until) VALUES ($1, $2, $3, $4)
+			ON CONFLICT (message_id) DO UPDATE SET until = EXCLUDED.until`, id, a.TenantID, a.ID, *ch.until)
+		return true, err
+	case ch != nil || (current != nil && !inSnoozed(*newFolder)):
+		// Unsnoozed, or moved out of Snoozed by hand.
+		if ch != nil && inSnoozed(*newFolder) && inbox != nil {
+			*newFolder = *inbox
+		}
+		delete(kw, KeywordSnoozed)
+		if current == nil {
+			return false, nil
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM snoozes WHERE message_id = $1`, id)
+		return true, err
+	}
+	return false, nil
 }
 
 func unescapePointer(s string) string {

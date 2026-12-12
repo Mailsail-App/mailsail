@@ -50,3 +50,15 @@ release time this becomes docs/releases/vX.Y.Z.md and VERSION names X.Y.Z.
   `.ics`/`.vcf` files, can be imported too. Re-imports skip what is already
   there (Message-ID or content, event UID, contact UID or email, file name),
   and the import list shows counts for each kind.
+- Send later: schedule a message from the composer for tomorrow morning,
+  Monday or any date and time in your time zone. It waits in the new
+  Scheduled folder, where you can edit it or cancel it back to Drafts, and
+  moves to Sent when it goes out. Over JMAP this is `HOLDUNTIL`, now up to
+  a year ahead.
+- Snooze: snooze a conversation until later today, tomorrow, the weekend,
+  next week or a time you pick. It waits in the new Snoozed folder and
+  comes back to the top of the Inbox, unread, when the time comes. Apps can
+  use it over JMAP (`snoozedUntil` and the `$snoozed` keyword).
+- Templates: save messages you send often under Settings → Templates and
+  insert them from the composer. Admins can add workspace templates that
+  everyone can use.

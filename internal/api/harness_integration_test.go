@@ -48,7 +48,9 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
+	"github.com/mailsail-app/mailsail/internal/mail/snooze"
 	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
+	"github.com/mailsail-app/mailsail/internal/mail/templates"
 	"github.com/mailsail-app/mailsail/internal/mcp"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
@@ -93,6 +95,7 @@ type env struct {
 	booking  *booking.Service
 	webhooks *webhook.Service
 	exports  *export.Service
+	snoozes  *snooze.Service
 	blobs    storage.Store
 	blobDir  string
 	cals     *calendar.Service
@@ -190,6 +193,8 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.exports.TempDir = t.TempDir()
 	e.exports.SetClock(e.clock)
 	e.cals = calendar.New(e.store, logger)
+	e.snoozes = snooze.New(e.store, logger)
+	e.snoozes.SetClock(e.clock)
 	e.cards = contacts.New(e.store)
 	e.imports.SetTargets(e.cals, e.cards, e.drive)
 	mailReader := reader.New(e.store, blobs)
@@ -209,7 +214,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	hubCtx, stopHub := context.WithCancel(context.Background())
 	t.Cleanup(stopHub)
 	go e.jmap.Hub().Run(hubCtx)
-	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register, e.cals.Register, e.push.RegisterWorkers, e.exports.Register, e.webhooks.Register}})
+	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register, e.cals.Register, e.push.RegisterWorkers, e.exports.Register, e.webhooks.Register, e.snoozes.Register}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,6 +265,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 		Drive:          e.drive,
 		Exports:        e.exports,
 		Webhooks:       e.webhooks,
+		Templates:      templates.New(e.store),
 	}
 	e.control = control.New(e.store, e.domains, deps.Directory, relays, "hosted.test", logger)
 	e.control.SetClock(e.clock)

@@ -1,4 +1,4 @@
-import { Ban, CalendarClock, CalendarPlus, MailMinus, KeyRound, Route, ShieldCheck, SlidersHorizontal, Smartphone, Upload, X, type LucideIcon } from "lucide-react";
+import { Ban, CalendarClock, CalendarPlus, KeyRound, LayoutTemplate, MailMinus, Route, ShieldCheck, SlidersHorizontal, Smartphone, Upload, X, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -8,10 +8,11 @@ import { cx, IconButton } from "../../ui";
 import { Imports } from "./Import";
 import { ApiKeys, AppPasswords, Devices, Passkeys, Password, RecoveryEmail, TwoStep } from "./Security";
 import { AutoReply, Blocked, General, Rules, Subscriptions } from "./Settings";
+import { Templates } from "./Templates";
 
-export type SettingsTab = "general" | "auto-reply" | "rules" | "subscriptions" | "blocked" | "import" | "booking" | "security" | "devices" | "api-keys";
+export type SettingsTab = "general" | "auto-reply" | "rules" | "templates" | "subscriptions" | "blocked" | "import" | "booking" | "security" | "devices" | "api-keys";
 
-const validTabs = new Set<SettingsTab>(["general", "auto-reply", "rules", "subscriptions", "blocked", "import", "booking", "security", "devices", "api-keys"]);
+const validTabs = new Set<SettingsTab>(["general", "auto-reply", "rules", "templates", "subscriptions", "blocked", "import", "booking", "security", "devices", "api-keys"]);
 
 export function parseSettingsTab(raw: string | null): SettingsTab | null {
   if (raw === null) return null;
@@ -31,6 +32,7 @@ const navGroups: NavGroup[] = [
       { id: "auto-reply", labelKey: "settings.autoReply.title", Icon: CalendarClock },
       { id: "rules", labelKey: "settings.rules.title", Icon: Route },
       { id: "subscriptions", labelKey: "settings.subscriptions.title", Icon: MailMinus },
+      { id: "templates", labelKey: "settings.templates.title", Icon: LayoutTemplate },
       { id: "blocked", labelKey: "settings.blocked.title", Icon: Ban },
       { id: "import", labelKey: "settings.import.title", Icon: Upload },
     ],
@@ -116,6 +118,7 @@ export function SettingsModal({
                 {active === "auto-reply" && <AutoReply />}
                 {active === "rules" && <Rules />}
                 {active === "subscriptions" && <Subscriptions />}
+                {active === "templates" && <Templates />}
                 {active === "blocked" && <Blocked />}
                 {active === "import" && <Imports />}
                 {active === "booking" && <BookingSettings />}

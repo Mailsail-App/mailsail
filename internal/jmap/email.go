@@ -17,7 +17,8 @@ import (
 
 var emailProps = []string{"id", "blobId", "threadId", "mailboxIds", "keywords", "size", "receivedAt",
 	"messageId", "inReplyTo", "references", "sender", "from", "to", "cc", "bcc", "replyTo", "subject",
-	"sentAt", "hasAttachment", "preview", "headers", "bodyStructure", "bodyValues", "textBody", "htmlBody", "attachments"}
+	"sentAt", "hasAttachment", "preview", "headers", "bodyStructure", "bodyValues", "textBody", "htmlBody", "attachments",
+	"snoozedUntil"}
 
 var defaultEmailProps = []string{"id", "blobId", "threadId", "mailboxIds", "keywords", "size", "receivedAt",
 	"messageId", "inReplyTo", "references", "sender", "from", "to", "cc", "bcc", "replyTo", "subject",
@@ -47,6 +48,9 @@ type emailRow struct {
 	SentOffset    *int16 // minutes east of UTC, from the Date header
 	HasAttachment bool
 	Preview       string
+	// SnoozedUntil is when a snoozed message returns to the Inbox (only
+	// loaded when asked for).
+	SnoozedUntil *time.Time
 }
 
 const emailColumns = `m.id, m.raw_blob_id, m.thread_id, m.folder_id, m.keywords, m.size, m.received_at,
@@ -160,6 +164,11 @@ func (s *Server) renderEmail(v emailView, emailID uuid.UUID, stored map[string]u
 		}
 		out["to"], out["cc"], out["bcc"], out["replyTo"] = addrList(r.To), addrList(r.Cc), addrList(r.Bcc), addrList(r.ReplyTo)
 		out["subject"] = r.Subject
+		if r.SnoozedUntil != nil {
+			out["snoozedUntil"] = utcDate(*r.SnoozedUntil)
+		} else {
+			out["snoozedUntil"] = nil
+		}
 		if r.SentAt != nil {
 			t := *r.SentAt
 			if r.SentOffset != nil {
@@ -342,6 +351,11 @@ func (s *Server) emailGet(c *call) (any, error) {
 		}
 		if rows, err = loadEmails(c.ctx, tx, a.ID, ids); err != nil {
 			return err
+		}
+		if want["snoozedUntil"] {
+			if err := loadSnoozes(c.ctx, tx, rows); err != nil {
+				return err
+			}
 		}
 		if needRaw {
 			stored, err = attachmentBlobs(c.ctx, tx, ids)
@@ -532,4 +546,28 @@ func (s *Server) readBlob(ctx context.Context, a *Account, id string) (blobInfo,
 	defer r.Close()
 	info.data, err = io.ReadAll(io.LimitReader(r, maxSizeUpload+1))
 	return info, err
+}
+
+// loadSnoozes fills in when each snoozed message wakes.
+func loadSnoozes(ctx context.Context, tx pgx.Tx, rows map[uuid.UUID]emailRow) error {
+	ids := make([]uuid.UUID, 0, len(rows))
+	for id := range rows {
+		ids = append(ids, id)
+	}
+	res, err := tx.Query(ctx, `SELECT message_id, until FROM snoozes WHERE message_id = ANY ($1)`, ids)
+	if err != nil {
+		return err
+	}
+	defer res.Close()
+	for res.Next() {
+		var id uuid.UUID
+		var until time.Time
+		if err := res.Scan(&id, &until); err != nil {
+			return err
+		}
+		r := rows[id]
+		r.SnoozedUntil = &until
+		rows[id] = r
+	}
+	return res.Err()
 }

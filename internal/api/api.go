@@ -40,6 +40,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
 	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
+	"github.com/mailsail-app/mailsail/internal/mail/templates"
 	"github.com/mailsail-app/mailsail/internal/mcp"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
@@ -108,6 +109,8 @@ type Deps struct {
 	Booking *booking.Service
 	// Webhooks sends workspace events to admins' endpoints.
 	Webhooks *webhook.Service
+	// Templates keeps saved message templates.
+	Templates *templates.Service
 }
 
 const readyTimeout = 3 * time.Second
