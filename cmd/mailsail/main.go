@@ -31,6 +31,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/api"
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/backup"
+	"github.com/mailsail-app/mailsail/internal/booking"
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/config"
@@ -303,6 +304,8 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	mail := jmap.New(dbStore, store, sender, cfg.PublicURL, logger)
 	imageKey := sha256.Sum256(append([]byte("mailsail image proxy\x00"), cfg.MasterKey...))
 	mail.SetImageKey(imageKey[:])
+	bookingKey := sha256.Sum256(append([]byte("mailsail booking form\x00"), cfg.MasterKey...))
+	bookings := booking.New(dbStore, cals, sender, tenants, cfg.PublicURL.String(), bookingKey[:], logger)
 	go mail.Hub().Run(ctx)
 	go mail.Maintain(ctx)
 
@@ -335,6 +338,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Drive:          files,
 		Exports:        exports,
 		Recovery:       recov,
+		Booking:        bookings,
 	}
 	if cfg.ControlKey != nil {
 		deps.Control = control.NewHandler(ctl, cfg.ControlKey, deps.ClientIP)

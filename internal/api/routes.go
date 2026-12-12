@@ -250,6 +250,9 @@ func (a *app) routes() []Route {
 	if a.d.Recovery != nil {
 		list = append(list, a.recoveryRoutes()...)
 	}
+	if a.d.Booking != nil {
+		list = append(list, a.bookingRoutes()...)
+	}
 	return list
 }
 

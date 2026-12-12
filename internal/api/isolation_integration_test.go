@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -47,6 +48,8 @@ type world struct {
 	folder, file, upload, share string
 	// M7: a finished export of the workspace.
 	export string
+	// A booking type, booked once.
+	bookingType string
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
@@ -160,6 +163,28 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	var x export.Export
 	owner.post("/admin/exports", nil).want(200).decode(&x)
 	w.export = owner.waitExport(x.ID.String()).ID.String()
+
+	// Booking: a page, a type and a booking made on it.
+	pageSlug := strings.Split(domainName, ".")[0]
+	owner.do("PUT", "/booking/page", map[string]string{"slug": pageSlug}).want(200)
+	var bt struct {
+		ID string `json:"id"`
+	}
+	owner.post("/booking/types", map[string]any{"slug": "intro", "name": "Intro of " + domainName, "duration": 30, "time_zone": "UTC", "enabled": true,
+		"availability": []map[string]any{{"day": 0, "start": "00:00", "end": "24:00"}, {"day": 1, "start": "00:00", "end": "24:00"}, {"day": 2, "start": "00:00", "end": "24:00"},
+			{"day": 3, "start": "00:00", "end": "24:00"}, {"day": 4, "start": "00:00", "end": "24:00"}, {"day": 5, "start": "00:00", "end": "24:00"}, {"day": 6, "start": "00:00", "end": "24:00"}}}).
+		want(200).decode(&bt)
+	w.bookingType = bt.ID
+	var pub struct {
+		FormToken string `json:"form_token"`
+	}
+	visitor := e.client()
+	visitor.get("/public/booking/" + pageSlug + "/intro").want(200).decode(&pub)
+	later := time.Now().Add(10 * time.Second)
+	e.booking.SetClock(func() time.Time { return later })
+	visitor.post("/public/booking/"+pageSlug+"/intro", map[string]any{"start": time.Now().UTC().Truncate(time.Hour).Add(3 * time.Hour), "name": "Guest",
+		"email": "guest@" + domainName + ".example", "form_token": pub.FormToken}).want(200)
+	e.booking.SetClock(time.Now)
 	return w
 }
 
@@ -222,6 +247,12 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"token": "no-such-link"}
 		case strings.HasPrefix(path, "/admin/suppressions"):
 			return map[string]string{"address": b.blocked}
+		case strings.HasPrefix(path, "/booking/types"):
+			return map[string]string{"id": b.bookingType}
+		case strings.HasPrefix(path, "/public/booking"):
+			// Public by design (anyone with the link); names that name
+			// nothing must be 404.
+			return map[string]string{"page": "no-such-page", "type": "intro", "token": "no-such-booking-token-0123456789abcdef"}
 		}
 		return nil
 	}
@@ -246,6 +277,9 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		"PATCH /drive/items/{id}":                  map[string]any{"name": "pwned"},
 		"POST /drive/items/{id}/shares":            map[string]any{},
 		"POST /shares/{token}/unlock":              map[string]any{"password": "x"},
+		"PUT /booking/types/{id}":                  map[string]any{"name": "pwned"},
+		"POST /public/booking/{page}/{type}":       map[string]any{"name": "x"},
+		"POST /public/bookings/{token}/reschedule": map[string]any{"start": "2025-01-01T10:00:00Z"},
 	}
 	tried := 0
 	for _, rt := range e.routes {
@@ -287,7 +321,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 
 	// Lists contain nothing of B's.
 	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
-		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage"} {
+		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/booking", "/booking/bookings"} {
 		body := string(a.owner.get(path).want(200).Body)
 		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share} {
 			if strings.Contains(strings.ToLower(body), secret) {

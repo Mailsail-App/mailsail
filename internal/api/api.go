@@ -20,6 +20,7 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/booking"
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/contacts"
@@ -91,6 +92,8 @@ type Deps struct {
 	Push *push.Service
 	// Recovery keeps recovery addresses and resets forgotten passwords.
 	Recovery *recovery.Service
+	// Booking runs public booking pages; nil turns them off.
+	Booking *booking.Service
 }
 
 const readyTimeout = 3 * time.Second

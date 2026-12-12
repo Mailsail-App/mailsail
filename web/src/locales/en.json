@@ -680,7 +680,26 @@
     "name_mismatch": "Type the workspace's name exactly to confirm.",
     "invalid_link": "This link is not valid any more. Ask for a new one.",
     "recovery_in_workspace": "Use an address outside this workspace: one you can still read if you cannot sign in.",
-    "too_many_links": "Too many links were sent in the last hour. Try again later."
+    "too_many_links": "Too many links were sent in the last hour. Try again later.",
+    "slug_taken": "This link is already taken. Pick another.",
+    "slot_unavailable": "This time is no longer available. Pick another.",
+    "too_fast": "That was quick. Wait a moment and try again.",
+    "rejected": "This booking could not be made.",
+    "invalid_form": "Reload the page and try again.",
+    "booking_cancelled": "This booking was canceled.",
+    "booking_past": "This booking has already started.",
+    "invalid_answers": "Answer the required questions.",
+    "invalid_availability": "Each available time needs a day and a start before its end.",
+    "invalid_booking_type": "Give the meeting a name of up to 200 characters.",
+    "invalid_duration": "Meetings last 5 minutes to 12 hours.",
+    "invalid_buffer": "Free time before or after is up to 12 hours.",
+    "invalid_notice": "The minimum notice is up to a year.",
+    "invalid_horizon": "People can book 1 to 365 days ahead.",
+    "invalid_daily_limit": "The daily limit is up to 100.",
+    "invalid_questions": "Ask at most 10 questions, each with a text.",
+    "invalid_calendar": "Bookings go to one of your own calendars.",
+    "invalid_slug": "Links use lower-case letters, digits and '-'.",
+    "invalid_range": "Ask for a shorter range of dates."
   },
   "mail": {
     "folders": "Folders",
@@ -823,7 +842,8 @@
     "description": "How mail looks and works for you.",
     "groups": {
       "mail": "Mail",
-      "account": "Account"
+      "account": "Account",
+      "calendar": "Calendar"
     },
     "nav": {
       "security": "Password & 2FA",
@@ -1244,6 +1264,100 @@
       "title": "Confirm recovery email",
       "done": "{{email}} is confirmed. You can use it to reset your password.",
       "toSecurity": "Back to account security"
+    }
+  },
+  "booking": {
+    "settings": {
+      "nav": "Booking page",
+      "title": "Booking page",
+      "description": "People outside your workspace can book time with you from a public page, without signing in. Bookings go on your calendar and the visitor gets an invitation.",
+      "handle": "Your link",
+      "handleHint": "Your meetings will be at {{url}}…"
+    },
+    "types": {
+      "title": "Meeting types",
+      "description": "Each kind of meeting has its own link, length and hours.",
+      "add": "New meeting type",
+      "needHandle": "Choose your link above to share your meeting types.",
+      "empty": "No meeting types yet.",
+      "on": "On",
+      "off": "Off",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "copyLink": "Copy the link",
+      "enabled": "People can book this",
+      "confirmDelete": "Delete “{{name}}”? Meetings already booked stay on your calendar."
+    },
+    "editor": {
+      "newTitle": "New meeting type",
+      "editTitle": "Edit meeting type",
+      "name": "Name",
+      "slug": "Link",
+      "duration": "Length",
+      "interval": "Start times",
+      "intervalSame": "One after another",
+      "every_one": "Every {{count}} minute",
+      "every_other": "Every {{count}} minutes",
+      "calendar": "Calendar",
+      "calendarHint": "Busy times are read from it, and bookings go into it.",
+      "timeZone": "Time zone of your hours",
+      "location": "Place",
+      "locationHint": "An address, a phone number or a video link.",
+      "about": "Description",
+      "availability": "Weekly hours",
+      "unavailable": "Unavailable",
+      "from": "From",
+      "until": "Until",
+      "addHours": "Add hours",
+      "badHours": "Each stretch of hours must end after it starts.",
+      "bufferBefore": "Free time before",
+      "bufferAfter": "Free time after",
+      "inMinutes": "In minutes.",
+      "minNotice": "Minimum notice",
+      "inHours": "In hours.",
+      "maxDays": "Book up to",
+      "inDays": "Days ahead.",
+      "dailyLimit": "Most per day",
+      "dailyLimitHint": "0 for no limit.",
+      "questions": "Questions",
+      "questionsHint": "Name and email are always asked. Add anything else you need to know.",
+      "question": "Question",
+      "required": "Required",
+      "long": "Long answer",
+      "addQuestion": "Add a question"
+    },
+    "upcoming": {
+      "title": "Upcoming bookings",
+      "description": "Meetings people booked that have not ended yet.",
+      "empty": "Nothing booked yet.",
+      "confirmed": "Booked",
+      "cancelled": "Canceled"
+    },
+    "public": {
+      "title": "Book a meeting",
+      "zone": "Times are in",
+      "earlier": "Earlier",
+      "later": "Later",
+      "noTimes": "No free times this week. Try the next one.",
+      "gone": "This booking page does not exist or is turned off.",
+      "booked": "You are booked",
+      "bookedSent": "An invitation is on its way to {{email}}.",
+      "manageLink": "Cancel or reschedule",
+      "change": "Change",
+      "honeypot": "Leave this empty",
+      "confirm": "Book"
+    },
+    "manage": {
+      "gone": "This booking link is not valid.",
+      "at": "Booked for",
+      "wasAt": "Was booked for",
+      "cancelled": "This booking was canceled.",
+      "moved": "Your booking was moved. An updated invitation is on its way.",
+      "reschedule": "Reschedule",
+      "cancel": "Cancel booking",
+      "confirmCancel": "Cancel this booking?",
+      "moveTo": "Move your booking to {{when}}?",
+      "confirmMove": "Move it"
     }
   }
 }
