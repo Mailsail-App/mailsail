@@ -726,14 +726,8 @@ struct GmailMessageList: View {
                     .padding(.bottom, 8)
 
                 List {
-                    Section {
-                        ForEach(filteredEmails) { e in
-                            row(e)
-                                .listRowInsets(EdgeInsets())
-                                .listRowSeparator(.hidden)
-                                .listRowBackground(GmailPalette.canvas)
-                        }
-                    } header: {
+                    // The mailbox title scrolls away with the list (a pinned plain-list
+                    // header let rows show through behind it).
                         HStack(spacing: 8) {
                             // Explicit colour: list headers dim a hierarchical `.secondary` once more.
                             Text(MailboxStyle.name(mailbox))
@@ -752,7 +746,16 @@ struct GmailMessageList: View {
                         .textCase(nil)
                         .padding(.top, 12)
                         .padding(.bottom, 6)
-                    }
+                        .padding(.horizontal, 16)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(GmailPalette.canvas)
+                        ForEach(filteredEmails) { e in
+                            row(e)
+                                .listRowInsets(EdgeInsets())
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(GmailPalette.canvas)
+                        }
                 }
                 .listStyle(.plain)
                 .contentMargins(.top, 0, for: .scrollContent)
