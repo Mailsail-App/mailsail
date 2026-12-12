@@ -98,7 +98,7 @@ need a PostgreSQL database, a master key and a few steps after deploying.
 | --- | --- |
 | Running it | [Self-hosting](docs/self-hosting.md) · [Configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) · [Performance](docs/performance.md) |
 | Platforms | [Zenavo](docs/zenavo.md) · [Cloudflare](docs/cloudflare.md) · [Kubernetes](deploy/helm/mailsail/README.md) |
-| Using it | [Importing mail](docs/importing.md) · [Calendars and contacts](docs/calendars.md) · [Drive](docs/drive.md) · [Phone and Mac apps](docs/mobile.md) |
+| Using it | [Importing mail](docs/importing.md) · [Calendars and contacts](docs/calendars.md) · [Drive](docs/drive.md) · [Phone and Mac apps](docs/mobile.md) · [Webhooks](docs/webhooks.md) |
 | Building on it | [JMAP for apps and scripts](docs/jmap.md) · [Hosted service and control-plane API](docs/hosting.md) |
 
 ## Development

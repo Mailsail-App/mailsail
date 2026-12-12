@@ -265,6 +265,9 @@ func (a *app) routes() []Route {
 	if a.d.Booking != nil {
 		list = append(list, a.bookingRoutes()...)
 	}
+	if a.d.Webhooks != nil {
+		list = append(list, a.webhookRoutes()...)
+	}
 	return list
 }
 

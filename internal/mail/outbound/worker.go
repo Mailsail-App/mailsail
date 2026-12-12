@@ -14,6 +14,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/events"
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound/provider"
@@ -138,6 +139,10 @@ func (s *Service) attempt(ctx context.Context, tenantID, jobID uuid.UUID) error 
 		return err
 	}
 	s.m.Sent.WithLabelValues(prov.Kind, "sent").Inc()
+	events.Emit(ctx, s.events, job.TenantID, events.Event{Type: events.MessageSent, MailboxID: &job.MailboxID, Data: map[string]any{
+		"mailbox_id": job.MailboxID, "message_id": job.MessageID, "outbound_id": job.ID, "message_id_header": job.MessageIDHdr,
+		"from": job.MailFrom, "recipients": job.Recipients, "sent_at": s.now().UTC(),
+	}})
 	s.logger.InfoContext(ctx, "outbound message sent", "tenant_id", job.TenantID, "job_id", job.ID,
 		"relay", prov.Kind, "attempt", job.Attempts, "recipients", len(job.Recipients))
 	return nil
@@ -267,6 +272,9 @@ func (s *Service) fail(ctx context.Context, job dbgen.OutboundJob, relayKind, re
 		relayKind = "unknown"
 	}
 	s.m.Sent.WithLabelValues(relayKind, "failed").Inc()
+	for _, r := range job.Recipients {
+		s.emitBounce(ctx, job, r, "failed", reason, s.now())
+	}
 	s.logger.WarnContext(ctx, "outbound message failed", "tenant_id", job.TenantID, "job_id", job.ID,
 		"attempts", job.Attempts, "reason", truncate(reason))
 	return nil
@@ -326,4 +334,13 @@ func truncate(s string) string {
 		return strings.ToValidUTF8(s[:1000], "") + "…"
 	}
 	return s
+}
+
+// emitBounce reports one recipient the message did not reach: kind is
+// "hard" or "soft" (the relay's report) or "failed" (Mailsail gave up).
+func (s *Service) emitBounce(ctx context.Context, job dbgen.OutboundJob, rcpt, kind, detail string, at time.Time) {
+	events.Emit(ctx, s.events, job.TenantID, events.Event{Type: events.MessageBounced, MailboxID: &job.MailboxID, Data: map[string]any{
+		"mailbox_id": job.MailboxID, "message_id": job.MessageID, "outbound_id": job.ID, "message_id_header": job.MessageIDHdr,
+		"recipient": rcpt, "bounce_type": kind, "detail": truncate(detail), "occurred_at": at.UTC(),
+	}})
 }

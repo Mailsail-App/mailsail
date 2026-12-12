@@ -14,6 +14,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/events"
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
 )
 
@@ -29,7 +30,17 @@ const (
 
 // Service manages mailboxes and aliases.
 type Service struct {
-	store *db.Store
+	store  *db.Store
+	events events.Sink
+}
+
+// SetEvents reports created and deleted mailboxes (webhooks).
+func (s *Service) SetEvents(sink events.Sink) { s.events = sink }
+
+func mailboxEvent(typ string, m dbgen.Mailbox) events.Event {
+	return events.Event{Type: typ, MailboxID: &m.ID, Data: map[string]any{
+		"mailbox_id": m.ID, "address": m.Address, "type": m.Type, "domain_id": m.DomainID,
+	}}
 }
 
 // New creates the service.
@@ -234,6 +245,9 @@ func (s *Service) CreateMailbox(ctx context.Context, id *auth.Identity, in Creat
 			Target: address, Detail: map[string]any{"type": in.Type}, IP: m.IP,
 		})
 	})
+	if err == nil {
+		events.Emit(ctx, s.events, id.TenantID, mailboxEvent(events.MailboxCreated, dbgen.Mailbox{ID: out.ID, Address: out.Address, Type: out.Type, DomainID: out.DomainID}))
+	}
 	return out, err
 }
 
@@ -275,8 +289,9 @@ func (s *Service) UpdateMailbox(ctx context.Context, id *auth.Identity, mailboxI
 
 // DeleteMailbox removes a mailbox with its memberships and aliases.
 func (s *Service) DeleteMailbox(ctx context.Context, id *auth.Identity, mailboxID uuid.UUID, m auth.Meta) error {
-	return s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
-		box, err := q.GetMailbox(ctx, mailboxID)
+	var box dbgen.Mailbox
+	err := s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) (err error) {
+		box, err = q.GetMailbox(ctx, mailboxID)
 		if err != nil {
 			return apperr.From(err)
 		}
@@ -287,6 +302,10 @@ func (s *Service) DeleteMailbox(ctx context.Context, id *auth.Identity, mailboxI
 			TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.MailboxDelete, Target: box.Address, IP: m.IP,
 		})
 	})
+	if err == nil {
+		events.Emit(ctx, s.events, id.TenantID, mailboxEvent(events.MailboxDeleted, box))
+	}
+	return err
 }
 
 // SetMember grants a user access to a mailbox, or changes their permission.

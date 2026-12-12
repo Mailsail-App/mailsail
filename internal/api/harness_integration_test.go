@@ -58,6 +58,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/storage"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/testutil"
+	"github.com/mailsail-app/mailsail/internal/webhook"
 )
 
 func TestMain(m *testing.M) { os.Exit(testutil.RunWithPostgres(m)) }
@@ -90,6 +91,7 @@ type env struct {
 	control  *control.Service
 	recovery *recovery.Service
 	booking  *booking.Service
+	webhooks *webhook.Service
 	exports  *export.Service
 	blobs    storage.Store
 	blobDir  string
@@ -199,10 +201,14 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.official = startOfficialRelay(t)
 	e.push = push.New(e.store, []string{e.relayer.URL(), e.official.URL()}, logger, reg)
 	e.inbound.SetPusher(e.push)
+	e.webhooks = webhook.New(e.store, box, blobs, logger)
+	e.webhooks.SetMailer(e.sender)
+	e.inbound.SetEvents(e.webhooks)
+	e.sender.SetEvents(e.webhooks)
 	hubCtx, stopHub := context.WithCancel(context.Background())
 	t.Cleanup(stopHub)
 	go e.jmap.Hub().Run(hubCtx)
-	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register, e.cals.Register, e.push.RegisterWorkers, e.exports.Register}})
+	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register, e.cals.Register, e.push.RegisterWorkers, e.exports.Register, e.webhooks.Register}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,6 +217,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.imports.SetQueue(q)
 	e.exports.SetQueue(q)
 	e.push.SetQueue(q)
+	e.webhooks.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +227,11 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 		_ = q.Stop(c)
 	})
 
+	dir := directory.New(e.store)
+	dir.SetEvents(e.webhooks)
 	e.tenants = tenant.New(e.store)
+	e.tenants.SetEvents(e.webhooks)
+	e.domains.SetEvents(e.webhooks)
 	deps := Deps{
 		Logger:         logger,
 		Registry:       reg,
@@ -230,7 +241,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 		Auth:           e.auth,
 		Tenants:        e.tenants,
 		Domains:        e.domains,
-		Directory:      directory.New(e.store),
+		Directory:      dir,
 		Reader:         mailReader,
 		Relays:         relays,
 		InboundHTTP:    e.inbound.NewHTTPReceiver(testInboundSecret, "mx.test", 1<<20),
@@ -247,6 +258,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 		Push:           e.push,
 		Drive:          e.drive,
 		Exports:        e.exports,
+		Webhooks:       e.webhooks,
 	}
 	e.control = control.New(e.store, e.domains, deps.Directory, relays, "hosted.test", logger)
 	e.control.SetClock(e.clock)

@@ -22,6 +22,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/events"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound/provider"
 	"github.com/mailsail-app/mailsail/internal/secretbox"
 )
@@ -50,7 +51,12 @@ type Service struct {
 	// cf is the Cloudflare OAuth client for one-step DNS setup; nil when
 	// none is configured.
 	cf *Cloudflare
+	// events hears about newly verified domains (webhooks).
+	events events.Sink
 }
+
+// SetEvents reports domains as they become verified (webhooks).
+func (s *Service) SetEvents(sink events.Sink) { s.events = sink }
 
 // SetHostedDomain names the domain whose subdomains the hosted service hands
 // out to workspaces. Its own wildcard records cover them, so they are never
@@ -400,7 +406,10 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 		}
 	}
 
-	var v View
+	var (
+		v           View
+		newVerified bool
+	)
 	err := s.store.Tenant(ctx, tenantID, func(q *dbgen.Queries) error {
 		cur, err := q.GetDomainForUpdate(ctx, domainID)
 		if err != nil {
@@ -433,6 +442,7 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 			return err
 		}
 		if verify && cur.VerifiedAt == nil {
+			newVerified = true
 			if err := audit.Record(ctx, q, audit.Entry{TenantID: tenantID, Action: audit.DomainVerified, Target: cur.Name}); err != nil {
 				return err
 			}
@@ -448,6 +458,11 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 	if apperr.IsUniqueViolation(err, "domains_verified_name_key") {
 		// Lost a race: another workspace verified the same name first.
 		return s.getByTenant(ctx, tenantID, domainID)
+	}
+	if err == nil && newVerified {
+		events.Emit(ctx, s.events, tenantID, events.Event{Type: events.DomainVerified, Data: map[string]any{
+			"domain_id": v.ID, "name": v.Name, "verified_at": v.VerifiedAt,
+		}})
 	}
 	return v, err
 }

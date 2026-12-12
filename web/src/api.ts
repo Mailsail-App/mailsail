@@ -160,6 +160,58 @@ export interface Mailbox {
   aliases: Alias[];
 }
 
+export type WebhookEvent =
+  | "message.received"
+  | "message.sent"
+  | "message.bounced"
+  | "mailbox.created"
+  | "mailbox.deleted"
+  | "user.created"
+  | "user.deleted"
+  | "domain.verified";
+
+/** An outgoing webhook endpoint (its secret is only shown when created or rotated). */
+export interface Webhook {
+  id: string;
+  url: string;
+  description: string;
+  events: WebhookEvent[];
+  /** Empty: message events of every mailbox. */
+  mailbox_ids: string[];
+  include_body: boolean;
+  enabled: boolean;
+  disabled_reason: string;
+  disabled_at: string | null;
+  consecutive_failures: number;
+  last_success_at: string | null;
+  last_failure_at: string | null;
+  previous_secret_until: string | null;
+  created_at: string;
+}
+
+export interface WebhookCreated extends Webhook {
+  secret: string;
+}
+
+export interface WebhookDelivery {
+  id: string;
+  endpoint_id: string;
+  event_id: string;
+  event_type: string;
+  data: unknown;
+  status: "pending" | "succeeded" | "failed" | "cancelled";
+  attempts: number;
+  response_status: number | null;
+  response_body: string;
+  error: string;
+  duration_ms: number | null;
+  next_attempt_at: string | null;
+  redelivery_of: string | null;
+  occurred_at: string;
+  created_at: string;
+  finished_at: string | null;
+}
+
 export type RelayKind = "smtp" | "ses" | "resend" | "postmark";
 
 export interface Relay {

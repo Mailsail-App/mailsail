@@ -27,6 +27,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/events"
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound/provider"
@@ -68,7 +69,11 @@ type Service struct {
 	// instead of through each workspace's relay.
 	system     provider.Sender
 	systemFrom *mail.Address
+	events     events.Sink
 }
+
+// SetEvents reports sent and bounced messages (webhooks).
+func (s *Service) SetEvents(sink events.Sink) { s.events = sink }
 
 // SetSystemSender sends Mailsail's own messages, such as password reset
 // links, through one account from one address, for every workspace.

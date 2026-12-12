@@ -16,11 +16,13 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/drive"
+	"github.com/mailsail-app/mailsail/internal/events"
 	"github.com/mailsail-app/mailsail/internal/export"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/tenant"
+	"github.com/mailsail-app/mailsail/internal/webhook"
 )
 
 // world is one workspace with one of everything.
@@ -52,6 +54,8 @@ type world struct {
 	sub string
 	// A booking type, booked once.
 	bookingType string
+	// A webhook endpoint and one delivery to it.
+	webhook, hookDelivery string
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
@@ -211,6 +215,13 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	visitor.post("/public/booking/"+pageSlug+"/intro", map[string]any{"start": time.Now().UTC().Truncate(time.Hour).Add(3 * time.Hour), "name": "Guest",
 		"email": "guest@" + domainName + ".example", "form_token": pub.FormToken}).want(200)
 	e.booking.SetClock(time.Now)
+	var hook webhook.Created
+	owner.post("/admin/webhooks", map[string]any{"url": "https://hooks." + domainName + ".example/in", "events": events.Types,
+		"mailbox_ids": []uuid.UUID{w.mailbox.ID}}).want(200).decode(&hook)
+	w.webhook = hook.ID.String()
+	var hd webhook.Delivery
+	owner.post("/admin/webhooks/"+w.webhook+"/test", nil).want(200).decode(&hd)
+	w.hookDelivery = hd.ID.String()
 	return w
 }
 
@@ -279,6 +290,8 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			// Public by design (anyone with the link); names that name
 			// nothing must be 404.
 			return map[string]string{"page": "no-such-page", "type": "intro", "token": "no-such-booking-token-0123456789abcdef"}
+		case strings.HasPrefix(path, "/admin/webhooks"):
+			return map[string]string{"id": b.webhook, "delivery": b.hookDelivery}
 		}
 		return nil
 	}
@@ -308,6 +321,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		"PUT /booking/types/{id}":                                   map[string]any{"name": "pwned"},
 		"POST /public/booking/{page}/{type}":                        map[string]any{"name": "x"},
 		"POST /public/bookings/{token}/reschedule":                  map[string]any{"start": "2025-01-01T10:00:00Z"},
+		"PATCH /admin/webhooks/{id}":                                map[string]any{"description": "pwned"},
 	}
 	tried := 0
 	for _, rt := range e.routes {
@@ -351,7 +365,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/mail/mailboxes/" + a.mailbox.ID.String() + "/subscriptions", "/mail/mailboxes/" + a.mailbox.ID.String() + "/rule-events", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
 		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/admin/ai", "/admin/ai/usage", "/ai/status", "/booking", "/booking/bookings"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.sub} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.sub, "/admin/webhooks"} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}

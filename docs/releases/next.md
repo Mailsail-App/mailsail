@@ -28,3 +28,8 @@ release time this becomes docs/releases/vX.Y.Z.md and VERSION names X.Y.Z.
   invites the visitor with a link to cancel or reschedule, and emails you a
   notice. Rate limits, a timing check and a hidden field keep bots out; see
   docs/calendars.md.
+- Outgoing webhooks: admins subscribe https endpoints to message, mailbox,
+  member and domain events (Admin → Webhooks), with HMAC-SHA256 signatures,
+  secret rotation, test events, about a day of retries, automatic turning
+  off with an email to admins, and a delivery log with redelivery. See
+  docs/webhooks.md.

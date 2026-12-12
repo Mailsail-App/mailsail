@@ -63,6 +63,11 @@ const (
 	MailForwarded     = "mail.forwarded"
 	AISettingsChange  = "ai.settings_change"
 	AISettingsRemove  = "ai.settings_remove"
+	WebhookCreate     = "webhook.create"
+	WebhookUpdate     = "webhook.update"
+	WebhookDelete     = "webhook.delete"
+	WebhookRotate     = "webhook.rotate_secret"
+	WebhookDisabled   = "webhook.disabled"
 )
 
 // Entry is one audit record. Detail must never hold secrets.
