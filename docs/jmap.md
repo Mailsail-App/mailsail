@@ -31,7 +31,10 @@ to answers `accountNotFound`.
 Create credentials under **Security** in the web client:
 
 - **API key** (`msak_…`), sent as `Authorization: Bearer <key>`. Choose
-  **Read and send** or **Read only**. Best for scripts.
+  **Read and send**, **Read and draft** or **Read only** (the last two
+  cannot change mail over JMAP), and optionally limit it to some
+  mailboxes; the others are not listed. Best for scripts. The same keys
+  connect AI clients to the [MCP server](mcp.md).
 - **App password** (`msap_…`), sent as HTTP Basic with your email address
   as the user name. For mail apps that only know user name and password.
 

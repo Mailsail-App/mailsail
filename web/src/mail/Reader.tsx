@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowLeft, Inbox, Ban, Check, ChevronDown, FileText, Forward, HardDriveDownload, ImageOff, Mail, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from "lucide-react";
+import { Archive, ArrowLeft, Inbox, Ban, Check, ChevronDown, FileText, Forward, HardDriveDownload, ImageOff, Mail, Reply, ReplyAll, ShieldAlert, Sparkles, Star, Trash2 } from "lucide-react";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useAssistant } from "../ai/Assistant";
 import { api, errorText } from "../api";
 import { useConfirm } from "../confirm";
 import { Button, cx, IconButton, Skeleton } from "../ui";
@@ -40,6 +41,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
   const confirm = useConfirm();
   const client = useQueryClient();
   const compose = useCompose();
+  const assistant = useAssistant();
   const thread = useThread(accountId, threadId);
   const mailboxes = useMailboxes(accountId);
   const identities = useIdentities(accountId);
@@ -214,6 +216,14 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
               <TooltipContent>{t("mail.actions.block")}</TooltipContent>
             </Tooltip>
           </>
+        )}
+        {assistant.enabled && (
+          <Tooltip>
+            <TooltipTrigger render={<IconButton aria-label={t("ai.summarize")} onClick={() => assistant.ask(t("ai.summarizePrompt"), latest.id)} />}>
+              <Sparkles className="size-4" aria-hidden="true" />
+            </TooltipTrigger>
+            <TooltipContent>{t("ai.summarize")}</TooltipContent>
+          </Tooltip>
         )}
         <span className="ml-auto text-xs text-text2">{emails.length > 1 && t("mail.inConversation", { count: emails.length })}</span>
       </div>

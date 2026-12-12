@@ -23,6 +23,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
+	"github.com/mailsail-app/mailsail/internal/ai"
+	"github.com/mailsail-app/mailsail/internal/aitools"
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
@@ -46,6 +48,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
 	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
+	"github.com/mailsail-app/mailsail/internal/mcp"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/queue"
@@ -90,6 +93,7 @@ type env struct {
 	blobDir  string
 	cals     *calendar.Service
 	cards    *contacts.Service
+	ai       *ai.Service
 	sched    *itip.Scheduler
 	push     *push.Service
 	relayer  *fakePushRelay
@@ -249,6 +253,11 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.control.SetRecovery(e.recovery)
 	e.control.SetSignInLinks(e.auth)
 	deps.Recovery = e.recovery
+	toolbox := aitools.New(e.store, mailReader, e.jmap, e.cals, e.sender)
+	e.ai = ai.New(e.store, box, toolbox, logger)
+	e.ai.SetClock(e.clock)
+	deps.AI = e.ai
+	deps.MCP = mcp.New(mcp.Options{Auth: e.auth, Tools: toolbox, Logger: logger, PublicURL: publicURL, ClientIP: deps.ClientIP})
 	deps.Control = control.NewHandler(e.control, testControlKey, deps.ClientIP)
 	e.deps = deps
 	e.routes = (&app{d: deps}).routes()

@@ -61,6 +61,8 @@ const (
 	PasswordReset     = "auth.password_reset"
 	RuleForward       = "mail.rule_forward"
 	MailForwarded     = "mail.forwarded"
+	AISettingsChange  = "ai.settings_change"
+	AISettingsRemove  = "ai.settings_remove"
 )
 
 // Entry is one audit record. Detail must never hold secrets.

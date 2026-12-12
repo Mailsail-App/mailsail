@@ -31,6 +31,12 @@ every problem by name.
 | `MAILSAIL_LOG_LEVEL` | `log.level` | `info` | `debug`, `info`, `warn` or `error` |
 | `MAILSAIL_LOG_FORMAT` | `log.format` | `json` | `json` or `text` |
 
+The AI assistant has no setting here: each workspace's admin enters its own
+model key in the web client, stored encrypted with the master key (see
+[ai.md](ai.md)). On a multi-tenant install the provider address must be
+`https://` and public. The MCP server is always on at `/mcp` and takes API
+keys only (see [mcp.md](mcp.md)).
+
 Losing the master key makes encrypted secrets unrecoverable. `genkey --out`
 never overwrites an existing key file.
 

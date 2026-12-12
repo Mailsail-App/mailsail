@@ -28,6 +28,8 @@ import (
 	"github.com/emersion/go-smtp"
 	"github.com/riverqueue/river"
 
+	"github.com/mailsail-app/mailsail/internal/ai"
+	"github.com/mailsail-app/mailsail/internal/aitools"
 	"github.com/mailsail-app/mailsail/internal/api"
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/backup"
@@ -53,6 +55,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
 	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
+	"github.com/mailsail-app/mailsail/internal/mcp"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/queue"
@@ -344,6 +347,12 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	if cfg.ControlKey != nil {
 		deps.Control = control.NewHandler(ctl, cfg.ControlKey, deps.ClientIP)
 	}
+	toolbox := aitools.New(dbStore, mailReader, mail, cals, sender)
+	deps.AI = ai.New(dbStore, box, toolbox, logger)
+	if cfg.MultiTenant {
+		deps.AI.SetMultiTenant()
+	}
+	deps.MCP = mcp.New(mcp.Options{Auth: authSvc, Tools: toolbox, Logger: logger, PublicURL: cfg.PublicURL, ClientIP: deps.ClientIP})
 	if web, ok := webui.FS(); ok {
 		deps.Web = web
 	}

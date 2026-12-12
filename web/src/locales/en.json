@@ -93,7 +93,8 @@
       "auditLog": "Audit log",
       "relays": "Relays",
       "sending": "Sending",
-      "workspace": "Workspace"
+      "workspace": "Workspace",
+      "ai": "AI assistant"
     }
   },
   "members": {
@@ -441,7 +442,9 @@
       "sending_resumed": "Sending resumed",
       "auth_recovery_set": "Recovery email changed",
       "auth_recovery_verified": "Recovery email confirmed",
-      "auth_password_reset": "Password reset by email"
+      "auth_password_reset": "Password reset by email",
+      "ai_settings_change": "AI key changed",
+      "ai_settings_remove": "AI key removed"
     }
   },
   "security": {
@@ -492,7 +495,7 @@
     },
     "apiKeys": {
       "title": "API keys",
-      "description": "For JMAP mail apps and scripts. They send the key as Authorization: Bearer; the JMAP address is {{url}}.",
+      "description": "For JMAP mail apps, scripts and AI tools. They send the key as Authorization: Bearer. The JMAP address is {{url}}; AI clients such as Claude connect to the MCP server at {{mcp}}.",
       "empty": "No API keys.",
       "name": "Name",
       "namePlaceholder": "e.g. Backup script",
@@ -500,10 +503,21 @@
       "add": "Create key",
       "scopes": {
         "mail": "Read and send",
-        "read": "Read only"
+        "read": "Read only",
+        "draft": "Read and draft",
+        "none": "No mail"
       },
       "createdTitle": "Your new API key",
-      "createdBody": "Copy it now: it is shown only once. Anyone with this key can use your mail."
+      "createdBody": "Copy it now: it is shown only once. Anyone with this key can use your mail.",
+      "calendar": "Calendar",
+      "calendarScopes": {
+        "none": "No calendar",
+        "read": "Read only",
+        "calendar": "Read and add events"
+      },
+      "limit": "Only some mailboxes",
+      "limitedTo_one": "{{count}} mailbox",
+      "limitedTo_other": "{{count}} mailboxes"
     },
     "devices": {
       "title": "Phones and computers",
@@ -624,7 +638,7 @@
     "invalid_rule_conditions": "A rule needs between 1 and 20 conditions.",
     "invalid_rule_name": "Give the rule a name of at most 100 characters.",
     "too_many_rules": "A mailbox can have at most 200 rules.",
-    "invalid_scope": "Choose what the key may do.",
+    "invalid_scope": "Choose what the key may do with mail or the calendar.",
     "invalid_theme": "Choose a theme.",
     "invalid_time_zone": "That is not a time zone.",
     "invalid_undo_send": "Choose how long to wait before sending.",
@@ -681,6 +695,14 @@
     "invalid_link": "This link is not valid any more. Ask for a new one.",
     "recovery_in_workspace": "Use an address outside this workspace: one you can still read if you cannot sign in.",
     "too_many_links": "Too many links were sent in the last hour. Try again later.",
+    "ai_not_configured": "The assistant is not set up. An admin can add a key under Admin → AI assistant.",
+    "invalid_provider": "Choose a provider.",
+    "invalid_model": "Enter a model name.",
+    "invalid_base_url": "Enter an https address for the provider's API.",
+    "invalid_ai_key": "The key does not look right. Paste it again.",
+    "ai_key_required": "Enter the provider's API key.",
+    "invalid_messages": "The conversation is too long. Clear it and ask again.",
+    "scope_missing": "This key may not do that.",
     "invalid_forward_address": "Enter one address like name@example.com to forward to. It can't be this mailbox's own address.",
     "unsubscribe_unavailable": "This sender offers no way to unsubscribe that works right now."
   },
@@ -1303,6 +1325,84 @@
       "title": "Confirm recovery email",
       "done": "{{email}} is confirmed. You can use it to reset your password.",
       "toSecurity": "Back to account security"
+    }
+  },
+  "ai": {
+    "title": "Assistant",
+    "clear": "Clear the conversation",
+    "intro": "Ask about your mail and calendar. The assistant can search and read your mail, summarize conversations, suggest replies and events. It never sends or changes anything itself: you decide.",
+    "example1": "What needs my attention in the inbox this week?",
+    "example2": "Summarize my latest conversation with the accountant.",
+    "example3": "What is on my calendar tomorrow?",
+    "privacy": "Questions and the mail the assistant reads are sent to the workspace's AI provider.",
+    "placeholder": "Ask the assistant…",
+    "stop": "Stop",
+    "send": "Ask",
+    "thinking": "Working…",
+    "failed": "The assistant could not answer. Try again.",
+    "summarize": "Summarize with the assistant",
+    "summarizePrompt": "Summarize this conversation in a few sentences, and list anything I need to do.",
+    "draftProposal": "Suggested message",
+    "to": "To: {{list}}",
+    "openInComposer": "Open in composer",
+    "messageGone": "That message is no longer there.",
+    "eventProposal": "Suggested event",
+    "invites": "Creating it invites {{list}} by email.",
+    "eventCreated": "Added to your calendar.",
+    "createEvent": "Add to calendar",
+    "createAndInvite": "Add and invite",
+    "tools": {
+      "search_mail": "Searched your mail",
+      "read_message": "Read a message",
+      "read_thread": "Read a conversation",
+      "list_mailboxes": "Looked up your mailboxes",
+      "list_calendars": "Looked up your calendars",
+      "list_events": "Looked at your calendar",
+      "propose_reply_draft": "Wrote a suggested message",
+      "propose_event": "Suggested an event",
+      "other": "Used a tool"
+    }
+  },
+  "aiAdmin": {
+    "title": "AI assistant",
+    "description": "The assistant uses the workspace's own model key. Members see it in mail once a key is set; it acts only with each member's own access.",
+    "modelTitle": "Model",
+    "on": "On",
+    "off": "Off",
+    "provider": "Provider",
+    "providers": {
+      "anthropic": "Anthropic (Claude)",
+      "openai": "OpenAI-compatible"
+    },
+    "model": "Model",
+    "modelHintAnthropic": "A Claude model ID, such as claude-sonnet-5-5.",
+    "modelHintOpenAI": "The model name your provider expects.",
+    "baseUrl": "API address",
+    "baseUrlHintAnthropic": "Leave empty for Anthropic's own API.",
+    "baseUrlHintOpenAI": "Leave empty for OpenAI; for others, their chat completions base address, such as https://example.com/v1.",
+    "key": "API key",
+    "keyHint": "ends in {{hint}}",
+    "keyKeep": "Leave empty to keep the saved key. It is stored encrypted and never shown again.",
+    "keyNew": "Stored encrypted and never shown again.",
+    "updated": "Changed",
+    "hosted": "The service provides the model for this workspace. Set your own key to use another.",
+    "none": "No key is set, so the assistant is hidden. Add a key from Anthropic or an OpenAI-compatible provider to turn it on.",
+    "confirmRemove": "Remove the key? The assistant is hidden for everyone until a new one is set.",
+    "change": "Change",
+    "setUp": "Set up",
+    "usageTitle": "Usage",
+    "usageHint": "Requests and tokens per member per day (UTC).",
+    "usageTotals": "{{requests}} requests · {{input}} input tokens · {{output}} output tokens",
+    "period": "Period",
+    "lastDays_one": "Last day",
+    "lastDays_other": "Last {{count}} days",
+    "usageEmpty": "Nobody has used the assistant in this period.",
+    "columns": {
+      "day": "Day",
+      "member": "Member",
+      "requests": "Requests",
+      "input": "Input tokens",
+      "output": "Output tokens"
     }
   }
 }
