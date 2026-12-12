@@ -61,6 +61,7 @@ secrets are set; until then it skips the Mac app:
 | `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD` | The Developer ID Application certificate with its private key, exported as .p12, base64 |
 | `ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID` | An App Store Connect API key (base64 .p8), for notarizing and the provisioning profiles |
 | `SPARKLE_PRIVATE_KEY` | Sparkle's private key, from `generate_keys --account mailsail -x <file>` |
+| `MACOS_PROFILE_APP`, `MACOS_PROFILE_EXTENSION` | The Developer ID provisioning profiles of `app.mailsail.mac` and `app.mailsail.mac.NotificationService`, base64. Xcode makes them on the first local release (in `~/Library/Developer/Xcode/UserData/Provisioning Profiles`, named "Mac Team Direct Provisioning Profile"); with them CI needs no profile access for its API key |
 
 ### Updates
 

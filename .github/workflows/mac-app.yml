@@ -10,7 +10,9 @@
 # (base64) and MACOS_CERTIFICATE_PASSWORD, the Developer ID Application
 # certificate; ASC_KEY_P8 (base64), ASC_KEY_ID and ASC_ISSUER_ID, an App
 # Store Connect API key for notarizing and the provisioning profiles;
-# SPARKLE_PRIVATE_KEY, the key update images are signed with.
+# SPARKLE_PRIVATE_KEY, the key update images are signed with;
+# MACOS_PROFILE_APP and MACOS_PROFILE_EXTENSION (base64), the Developer ID
+# provisioning profiles of the app and its notification extension.
 # See apps/macos/README.md.
 name: Mac app
 
@@ -64,6 +66,8 @@ jobs:
           P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          PROFILE_APP: ${{ secrets.MACOS_PROFILE_APP }}
+          PROFILE_EXTENSION: ${{ secrets.MACOS_PROFILE_EXTENSION }}
         run: |
           kc="$RUNNER_TEMP/signing.keychain-db"
           kcpass=$(openssl rand -hex 24)
@@ -81,6 +85,12 @@ jobs:
           echo "MAILSAIL_ASC_KEY_PATH=$RUNNER_TEMP/asc.p8" >> "$GITHUB_ENV"
           printf '%s' "$SPARKLE_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle.key"
           echo "MAILSAIL_SPARKLE_KEY_FILE=$RUNNER_TEMP/sparkle.key" >> "$GITHUB_ENV"
+          if [ -n "$PROFILE_APP" ] && [ -n "$PROFILE_EXTENSION" ]; then
+            mkdir -p "$RUNNER_TEMP/profiles"
+            echo "$PROFILE_APP" | base64 --decode > "$RUNNER_TEMP/profiles/app.provisionprofile"
+            echo "$PROFILE_EXTENSION" | base64 --decode > "$RUNNER_TEMP/profiles/extension.provisionprofile"
+            echo "MAILSAIL_PROFILES=$RUNNER_TEMP/profiles" >> "$GITHUB_ENV"
+          fi
       - name: Build, sign, notarize and attach
         if: env.HAS_SECRETS == 'true'
         env:
