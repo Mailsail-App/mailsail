@@ -224,6 +224,8 @@ struct LabelChips: View {
                     Text("+\(on.count - max)").font(.caption2).foregroundStyle(.secondary)
                 }
             }
+            // Chips keep their full width; a long subject next to them truncates instead.
+            .fixedSize()
             .accessibilityElement(children: .combine)
         }
     }
