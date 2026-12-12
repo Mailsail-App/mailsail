@@ -59,6 +59,8 @@ const (
 	RecoverySet       = "auth.recovery_set"
 	RecoveryVerified  = "auth.recovery_verified"
 	PasswordReset     = "auth.password_reset"
+	RuleForward       = "mail.rule_forward"
+	MailForwarded     = "mail.forwarded"
 )
 
 // Entry is one audit record. Detail must never hold secrets.

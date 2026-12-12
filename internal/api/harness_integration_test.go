@@ -45,6 +45,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
+	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/queue"
@@ -78,6 +79,7 @@ type env struct {
 	routes   []Route
 	inbound  *inbound.Service
 	sender   *outbound.Service
+	subs     *subscriptions.Service
 	jmap     *jmap.Server
 	imports  *importer.Service
 	drive    *drive.Service
@@ -170,6 +172,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.sender = outbound.New(e.store, blobs, box, relays, outbound.NewMetrics(reg), logger, outbound.Options{})
 	relays.SetEventSink(e.sender)
 	e.inbound.SetAutoReplier(e.sender)
+	e.inbound.SetForwarder(e.sender)
 	e.relay = startTestRelay(t)
 	e.jmap = jmap.New(e.store, blobs, e.sender, publicURL, logger)
 	e.imports = importer.New(e.store, blobs, box, logger)
@@ -181,6 +184,8 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.cals = calendar.New(e.store, logger)
 	e.cards = contacts.New(e.store)
 	mailReader := reader.New(e.store, blobs)
+	blocks := blocklist.New(e.store)
+	e.subs = subscriptions.New(e.store, e.sender, blocks, logger)
 	e.sched = itip.New(e.cals, e.sender, logger)
 	e.sched.SetMessages(mailReader)
 	e.inbound.SetScheduling(e.sched)
@@ -230,7 +235,8 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 		DAV:            dav.New(e.store, e.cals, e.cards, logger),
 		Calendars:      e.cals,
 		Scheduler:      e.sched,
-		Blocklist:      blocklist.New(e.store),
+		Blocklist:      blocks,
+		Subscriptions:  e.subs,
 		Contacts:       e.cards,
 		Push:           e.push,
 		Drive:          e.drive,

@@ -20,6 +20,7 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
 	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
+	"github.com/mailsail-app/mailsail/internal/mail/bulk"
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
@@ -64,6 +65,10 @@ type prepared struct {
 	blocked map[uuid.UUID]bool
 	// pushes are the new inbox messages apps should hear about.
 	pushes []pushItem
+	// bulk is what the headers say about newsletters and unsubscribing.
+	bulk bulk.Info
+	// forwards are the copies rules asked for, sent after commit.
+	forwards []pendingForward
 }
 
 type pushItem struct{ mailboxID, messageID uuid.UUID }
@@ -145,6 +150,9 @@ func (s *Service) process(ctx context.Context, job *river.Job[ProcessArgs]) erro
 			wanted = append(wanted, mb)
 		}
 	}
+	if len(p.forwards) > 0 && s.forwarder != nil {
+		s.sendForwards(ctx, p)
+	}
 	if !p.verdict.Junk && s.replier != nil {
 		s.autoReply(ctx, p, wanted)
 	}
@@ -207,6 +215,7 @@ func (s *Service) prepare(ctx context.Context, d dbgen.InboundDelivery, blob dbg
 	}
 	signals.Auth = p.auth
 	p.verdict = msgauth.Evaluate(signals)
+	p.classify()
 
 	if p.attachments, err = store.PutAttachments(ctx, s.blobs, d.TenantID, p.msg); err != nil {
 		return nil, err
@@ -263,14 +272,42 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 			if err != nil {
 				return nil, err
 			}
-			if out := rules.Evaluate(list, p.msg); len(out.Matched) > 0 {
+			out := rules.Evaluate(list, p.msg)
+			if len(out.Matched) > 0 {
 				if out.FolderID != nil {
 					msg.FolderID = *out.FolderID
 				}
 				msg.Keywords = append(slices.Clone(keywords), out.Keywords...)
-				slices.Sort(msg.Keywords)
-				msg.Keywords = slices.Compact(msg.Keywords)
 			}
+			if err := s.decideForwards(ctx, tx, p, mailboxID, out.Forwards); err != nil {
+				return nil, err
+			}
+			if out.Reject != nil {
+				reason := "rejected by rule"
+				if out.Reject.Reason != "" {
+					reason = out.Reject.Reason
+				}
+				if _, err := p.ruleEvent(ctx, tx, mailboxID, "reject", "rejected", out.Reject.Rule, "", reason); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			if p.bulk.Bulk {
+				// The built-in rule: newsletters and promotions are labelled,
+				// and filed in Promotions unless a rule chose a folder.
+				msg.Keywords = append(slices.Clone(msg.Keywords), bulk.Keyword)
+				if msg.FolderID == uuid.Nil {
+					folder, ok, err := promotionsFolder(ctx, tx, p.delivery.TenantID, mailboxID)
+					if err != nil {
+						return nil, err
+					}
+					if ok {
+						msg.FolderID = folder
+					}
+				}
+			}
+			slices.Sort(msg.Keywords)
+			msg.Keywords = slices.Compact(msg.Keywords)
 		}
 		msgID, err := store.File(ctx, q, msg)
 		if errors.Is(err, store.ErrAlreadyFiled) {
@@ -278,6 +315,11 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 		}
 		if err != nil {
 			return nil, err
+		}
+		if !p.verdict.Junk && !p.blocked[mailboxID] {
+			if err := p.recordSubscription(ctx, tx, mailboxID); err != nil {
+				return nil, err
+			}
 		}
 		filed = append(filed, mailboxID)
 		if msg.Role == folders.Inbox && msg.FolderID == uuid.Nil {

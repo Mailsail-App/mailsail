@@ -91,6 +91,9 @@ type Service struct {
 	replier AutoReplier
 	sched   Scheduling
 	pusher  Pusher
+
+	forwarder    Forwarder
+	forwardLimit int
 }
 
 // Scheduling applies calendar invitations, replies and cancellations that
@@ -112,7 +115,7 @@ func (s *Service) SetScheduling(sc Scheduling) { s.sched = sc }
 
 // New creates the service. Call SetQueue before accepting mail.
 func New(store *db.Store, blobs storage.Store, checker *msgauth.Checker, metrics *Metrics, logger *slog.Logger) *Service {
-	return &Service{store: store, blobs: blobs, checker: checker, metrics: metrics, logger: logger, now: time.Now}
+	return &Service{store: store, blobs: blobs, checker: checker, metrics: metrics, logger: logger, now: time.Now, forwardLimit: DefaultForwardLimit}
 }
 
 // Register adds the processing worker; pass it to queue.Config.

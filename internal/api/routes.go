@@ -19,6 +19,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
+	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 )
 
@@ -818,6 +819,60 @@ func (a *app) coreRoutes() []Route {
 					return nil, err
 				}
 				return a.d.Rules.Reorder(r.Context(), id, mb, in.IDs)
+			}},
+		{Method: "GET", Path: "/mail/mailboxes/{id}/rule-events", Summary: "What rules recently forwarded or rejected, newest first", Access: Authenticated, Response: []rules.Event{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Rules.Events(r.Context(), id, mb)
+			}},
+		{Method: "GET", Path: "/mail/mailboxes/{id}/sorting", Summary: "A mailbox's built-in sorting (Promotions)", Access: Authenticated, Response: subscriptions.Sorting{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Subscriptions.GetSorting(r.Context(), id, mb)
+			}},
+		{Method: "PUT", Path: "/mail/mailboxes/{id}/sorting", Summary: "Turn filing newsletters and promotions in Promotions on or off", Access: Authenticated,
+			Request: subscriptions.Sorting{}, Response: subscriptions.Sorting{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				var in subscriptions.Sorting
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Subscriptions.SetSorting(r.Context(), id, mb, in)
+			}},
+		{Method: "GET", Path: "/mail/mailboxes/{id}/subscriptions", Summary: "Senders whose mail offers a way to unsubscribe, latest first", Access: Authenticated, Response: []subscriptions.Subscription{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Subscriptions.List(r.Context(), id, mb)
+			}},
+		{Method: "POST", Path: "/mail/mailboxes/{id}/subscriptions/{sub}/unsubscribe", Summary: "Unsubscribe: a one-click request, else a mail through the relay, else the sender's page to open. Optionally archive and block the sender",
+			Access: Authenticated, Request: subscriptions.UnsubscribeInput{}, Response: subscriptions.Result{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				sub, err := pathID(r, "sub")
+				if err != nil {
+					return nil, err
+				}
+				var in subscriptions.UnsubscribeInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Subscriptions.Unsubscribe(r.Context(), id, mb, sub, in)
 			}},
 		{Method: "GET", Path: "/mail/imports", Summary: "Mail imports the caller may see, newest first", Access: Authenticated, Response: []importer.Import{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {

@@ -52,6 +52,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
+	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/queue"
@@ -227,12 +228,15 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	}
 	relays.SetEventSink(sender)
 	receiver.SetAutoReplier(sender)
+	receiver.SetForwarder(sender)
+	receiver.SetForwardLimit(cfg.ForwardDailyLimit)
 	imports := importer.New(dbStore, store, box, logger)
 	files := drive.New(dbStore, store, box, logger)
 	cals := calendar.New(dbStore, logger)
 	cards := contacts.New(dbStore)
 	davHandler := dav.New(dbStore, cals, cards, logger)
 	mailReader := reader.New(dbStore, store)
+	blocks := blocklist.New(dbStore)
 	sched := itip.New(cals, sender, logger)
 	sched.SetMessages(mailReader)
 	receiver.SetScheduling(sched)
@@ -330,7 +334,8 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Calendars:      cals,
 		Scheduler:      sched,
 		Push:           pusher,
-		Blocklist:      blocklist.New(dbStore),
+		Blocklist:      blocks,
+		Subscriptions:  subscriptions.New(dbStore, sender, blocks, logger),
 		Contacts:       cards,
 		Drive:          files,
 		Exports:        exports,

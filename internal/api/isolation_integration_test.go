@@ -47,6 +47,8 @@ type world struct {
 	folder, file, upload, share string
 	// M7: a finished export of the workspace.
 	export string
+	// A newsletter sender, offering to unsubscribe.
+	sub string
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
@@ -120,6 +122,24 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	}
 	owner.post("/mail/mailboxes/"+w.mailbox.ID.String()+"/blocked", map[string]string{"address": "pest@" + domainName}).want(200).decode(&entry)
 	w.blockedS = entry.ID
+
+	// Rules that reject and the Promotions folder; a newsletter that can
+	// be unsubscribed from.
+	owner.post("/mail/mailboxes/"+acct+"/rules", map[string]any{"name": "No spam", "enabled": true,
+		"conditions": []any{map[string]any{"field": "subject", "op": "contains", "value": "unwanted"}},
+		"actions":    []any{map[string]any{"type": "reject", "reason": "spam"}}}).want(200)
+	e.deliverFrom("From: pest@spam.example\r\nSubject: unwanted offer\r\n\r\nx\r\n", "pest@spam.example", "team@"+domainName)
+	owner.do("PUT", "/mail/mailboxes/"+acct+"/sorting", map[string]any{"promotions": true}).want(200)
+	e.deliverFrom("From: news@shop-"+domainName+".example\r\nSubject: deals\r\nList-Unsubscribe: <https://shop.example/u>\r\n\r\nx\r\n",
+		"news@shop.example", "team@"+domainName)
+	var subs []struct {
+		ID string `json:"id"`
+	}
+	owner.get("/mail/mailboxes/" + acct + "/subscriptions").want(200).decode(&subs)
+	if len(subs) != 1 {
+		e.t.Fatalf("subscriptions: %v", subs)
+	}
+	w.sub = subs[0].ID
 
 	// M5: a calendar shared with the member, an event and a contact over
 	// DAV (which also log changes).
@@ -199,7 +219,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		case strings.HasPrefix(path, "/admin/relays"):
 			return map[string]string{"id": b.relay.ID.String()}
 		case strings.HasPrefix(path, "/mail/mailboxes"):
-			return map[string]string{"id": b.mailbox.ID.String(), "rule": b.rule, "entry": b.blockedS}
+			return map[string]string{"id": b.mailbox.ID.String(), "rule": b.rule, "entry": b.blockedS, "sub": b.sub}
 		case strings.HasPrefix(path, "/mail/messages"):
 			return map[string]string{"id": b.sent.MessageID.String()}
 		case strings.HasPrefix(path, "/calendars"):
@@ -233,19 +253,21 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			"actions": []any{map[string]any{"type": "mark_read"}}},
 		"PUT /mail/mailboxes/{id}/rules/{rule}": map[string]any{"name": "x", "conditions": []any{map[string]any{"field": "from", "op": "contains", "value": "x"}},
 			"actions": []any{map[string]any{"type": "mark_read"}}},
-		"PUT /mail/mailboxes/{id}/rules-order":     map[string]any{"ids": []string{b.rule}},
-		"PATCH /calendars/{id}":                    map[string]any{"name": "pwned"},
-		"POST /mail/messages/{id}/invitation":      map[string]any{"status": "ACCEPTED"},
-		"POST /mail/mailboxes/{id}/blocked":        map[string]any{"address": "x@example.org"},
-		"POST /calendars/{id}/events":              map[string]any{"start": "2025-01-01T10:00:00Z", "end": "2025-01-01T11:00:00Z"},
-		"PATCH /calendars/{id}/events/{name}":      map[string]any{"start": "2025-01-01T10:00:00Z", "end": "2025-01-01T11:00:00Z"},
-		"POST /addressbooks/{id}/contacts":         map[string]any{"full_name": "x"},
-		"PATCH /addressbooks/{id}/contacts/{name}": map[string]any{"full_name": "x"},
-		"PUT /calendars/{id}/shares/{user_id}":     map[string]any{"access": "write"},
-		"POST /calendars/{id}/shares":              map[string]any{"email": "owner@northquay.co", "access": "write"},
-		"PATCH /drive/items/{id}":                  map[string]any{"name": "pwned"},
-		"POST /drive/items/{id}/shares":            map[string]any{},
-		"POST /shares/{token}/unlock":              map[string]any{"password": "x"},
+		"PUT /mail/mailboxes/{id}/rules-order":                      map[string]any{"ids": []string{b.rule}},
+		"PATCH /calendars/{id}":                                     map[string]any{"name": "pwned"},
+		"POST /mail/messages/{id}/invitation":                       map[string]any{"status": "ACCEPTED"},
+		"POST /mail/mailboxes/{id}/blocked":                         map[string]any{"address": "x@example.org"},
+		"PUT /mail/mailboxes/{id}/sorting":                          map[string]any{"promotions": false},
+		"POST /mail/mailboxes/{id}/subscriptions/{sub}/unsubscribe": map[string]any{"archive": true, "block": true},
+		"POST /calendars/{id}/events":                               map[string]any{"start": "2025-01-01T10:00:00Z", "end": "2025-01-01T11:00:00Z"},
+		"PATCH /calendars/{id}/events/{name}":                       map[string]any{"start": "2025-01-01T10:00:00Z", "end": "2025-01-01T11:00:00Z"},
+		"POST /addressbooks/{id}/contacts":                          map[string]any{"full_name": "x"},
+		"PATCH /addressbooks/{id}/contacts/{name}":                  map[string]any{"full_name": "x"},
+		"PUT /calendars/{id}/shares/{user_id}":                      map[string]any{"access": "write"},
+		"POST /calendars/{id}/shares":                               map[string]any{"email": "owner@northquay.co", "access": "write"},
+		"PATCH /drive/items/{id}":                                   map[string]any{"name": "pwned"},
+		"POST /drive/items/{id}/shares":                             map[string]any{},
+		"POST /shares/{token}/unlock":                               map[string]any{"password": "x"},
 	}
 	tried := 0
 	for _, rt := range e.routes {
@@ -286,10 +308,10 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	a.owner.post("/drive/attachments", map[string]any{"attachment_id": bAttachment}).wantError(404, "not_found")
 
 	// Lists contain nothing of B's.
-	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
+	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/mail/mailboxes/" + a.mailbox.ID.String() + "/subscriptions", "/mail/mailboxes/" + a.mailbox.ID.String() + "/rule-events", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
 		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.sub} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}

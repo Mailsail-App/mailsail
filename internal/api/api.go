@@ -36,6 +36,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
+	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/recovery"
@@ -71,7 +72,10 @@ type Deps struct {
 	InboundHTTP http.Handler
 	Sender      *outbound.Service
 	Rules       *rules.Service
-	Imports     *importer.Service
+	// Subscriptions lists newsletters, unsubscribes and keeps the
+	// Promotions setting.
+	Subscriptions *subscriptions.Service
+	Imports       *importer.Service
 	// JMAP is mounted at /.well-known/jmap and /jmap/ when set.
 	JMAP *jmap.Server
 	// DAV (CalDAV/CardDAV) is mounted at /dav/ and the well-known
