@@ -899,7 +899,11 @@
       "replyAll": "Rispondi a tutti",
       "forward": "Inoltra",
       "block": "Blocca mittente",
-      "moveToInbox": "Sposta in Posta in arrivo"
+      "moveToInbox": "Sposta in Posta in arrivo",
+      "moveTo": "Sposta in",
+      "findFromSender": "Trova email da questo mittente",
+      "copySender": "Copia indirizzo del mittente",
+      "copySubject": "Copia oggetto"
     },
     "folder": {
       "new": "Nuova cartella",

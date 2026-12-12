@@ -873,7 +873,11 @@
       "replyAll": "全部回覆",
       "forward": "轉寄",
       "block": "封鎖寄件者",
-      "moveToInbox": "移至收件匣"
+      "moveToInbox": "移至收件匣",
+      "moveTo": "移至",
+      "findFromSender": "尋找來自此寄件者的郵件",
+      "copySender": "複製寄件者地址",
+      "copySubject": "複製主旨"
     },
     "folder": {
       "new": "新增資料夾",

@@ -899,7 +899,11 @@
       "replyAll": "Répondre à tous",
       "forward": "Transférer",
       "block": "Bloquer l’expéditeur",
-      "moveToInbox": "Déplacer vers la boîte de réception"
+      "moveToInbox": "Déplacer vers la boîte de réception",
+      "moveTo": "Déplacer vers",
+      "findFromSender": "Rechercher les messages de cet expéditeur",
+      "copySender": "Copier l’adresse de l’expéditeur",
+      "copySubject": "Copier l’objet"
     },
     "folder": {
       "new": "Nouveau dossier",

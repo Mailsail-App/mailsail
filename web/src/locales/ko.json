@@ -873,7 +873,11 @@
       "replyAll": "전체 답장",
       "forward": "전달",
       "block": "보낸 사람 차단",
-      "moveToInbox": "받은편지함으로 이동"
+      "moveToInbox": "받은편지함으로 이동",
+      "moveTo": "이동",
+      "findFromSender": "이 보낸 사람의 이메일 찾기",
+      "copySender": "보낸 사람 주소 복사",
+      "copySubject": "제목 복사"
     },
     "folder": {
       "new": "새 폴더",

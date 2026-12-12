@@ -873,7 +873,11 @@
       "replyAll": "全員に返信",
       "forward": "転送",
       "block": "送信者をブロック",
-      "moveToInbox": "受信トレイに移動"
+      "moveToInbox": "受信トレイに移動",
+      "moveTo": "移動",
+      "findFromSender": "この差出人からのメールを検索",
+      "copySender": "差出人アドレスをコピー",
+      "copySubject": "件名をコピー"
     },
     "folder": {
       "new": "新規フォルダ",

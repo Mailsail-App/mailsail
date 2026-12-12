@@ -899,7 +899,11 @@
       "replyAll": "Responder a todos",
       "forward": "Encaminhar",
       "block": "Bloquear remetente",
-      "moveToInbox": "Mover para a Caixa de entrada"
+      "moveToInbox": "Mover para a Caixa de entrada",
+      "moveTo": "Mover para",
+      "findFromSender": "Buscar e-mails deste remetente",
+      "copySender": "Copiar endereço do remetente",
+      "copySubject": "Copiar assunto"
     },
     "folder": {
       "new": "Nova pasta",
