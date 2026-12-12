@@ -125,6 +125,61 @@ final class MailsailUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["You signed out. The mail stored on this device was erased."].exists)
     }
 
+    /// A label made from a message goes on it, shows on its row, and lists
+    /// its mail from the drawer.
+    func testLabels() {
+        signIn("lee@northquay.co")
+        allowNotifications()
+        openInbox()
+        let first = app.buttons["message"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        let newLabel = app.textFields["newLabel"]
+        tap(first, until: app.buttons["labels"])
+        tap(app.buttons["labels"], until: newLabel)
+        let name = "Trip \(UUID().uuidString.prefix(4))"
+        newLabel.tap()
+        newLabel.typeText(name)
+        app.buttons["createLabel"].tap()
+        let ticked = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND selected == true", name)).firstMatch
+        XCTAssertTrue(ticked.waitForExistence(timeout: 10))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "label-picker"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.navigationBars["Labels"].buttons["Done"].tap()
+        let chip = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        let drawerButton = app.buttons["menu"].exists ? app.buttons["menu"] : app.navigationBars.buttons["BackButton"]
+        let entry = app.buttons.matching(identifier: "label").matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        tap(drawerButton, until: entry)
+        let drawer = XCTAttachment(screenshot: app.screenshot())
+        drawer.name = "drawer"
+        drawer.lifetime = .keepAlways
+        add(drawer)
+        entry.tap()
+        XCTAssertTrue(app.buttons["message"].firstMatch.waitForExistence(timeout: 10))
+        let list = XCTAttachment(screenshot: app.screenshot())
+        list.name = "label-list"
+        list.lifetime = .keepAlways
+        add(list)
+
+        // Forward fills the subject and quotes the message.
+        let subjectField = app.textFields["subjectField"]
+        tap(app.buttons["message"].firstMatch, until: app.buttons["forward"])
+        let reader = XCTAttachment(screenshot: app.screenshot())
+        reader.name = "reader-labelled"
+        reader.lifetime = .keepAlways
+        add(reader)
+        tap(app.buttons["forward"], until: subjectField)
+        XCTAssertTrue((subjectField.value as? String)?.hasPrefix("Fwd: ") == true)
+        let fwd = XCTAttachment(screenshot: app.screenshot())
+        fwd.name = "forward"
+        fwd.lifetime = .keepAlways
+        add(fwd)
+    }
+
     /// M6: signing the phone out from the web makes its next request fail,
     /// and the app erases its mail and returns to sign-in.
     func testSignedOutFromTheWeb() throws {

@@ -28,12 +28,16 @@
     <string name="unlock_title">Déverrouillez pour voir vos e-mails.</string>
     <string name="mailboxes">Boîtes aux lettres</string>
     <string name="settings">Paramètres</string>
+    <string name="labels">Libellés</string>
+    <string name="new_label">Nouveau libellé</string>
+    <string name="create">Créer</string>
     <string name="back">Retour</string>
     <string name="getting_mail">Récupération de vos e-mails…</string>
     <string name="no_mail">Aucun e-mail</string>
     <string name="new_message">Nouveau message</string>
     <string name="new_mail">Nouvel e-mail</string>
     <string name="reply">Répondre</string>
+    <string name="forward">Transférer</string>
     <string name="send">Envoyer</string>
     <string name="to">À</string>
     <string name="cc">Cc</string>
@@ -79,4 +83,6 @@
     <string name="date">Date</string>
     <string name="no_matches">Aucun résultat</string>
     <string name="open_drawer">Ouvrir le panneau de navigation</string>
+    <string name="custom_server">Serveur personnalisé</string>
+    <string name="use_mailsail_cloud">Utiliser Mailsail Cloud</string>
 </resources>

@@ -104,20 +104,27 @@ struct OnboardingView: View {
     var onFinished: (() -> Void)? = nil
     @Environment(AccountModel.self) var model
     @EnvironmentObject var delegate: AppDelegate
-    private static var defaultServerAddress: String {
-        ProcessInfo.processInfo.arguments.contains("-resetForUITests") ? "" : "cloud.mailsail.app"
+    private static let defaultServerHost = "cloud.mailsail.app"
+    private static let defaultServerURL = try! ServerAddress.parse(defaultServerHost)
+    private static var isUITesting: Bool {
+        ProcessInfo.processInfo.arguments.contains("-resetForUITests")
     }
 
-    @State var address = OnboardingView.defaultServerAddress
-    @State var server: URL?
+    @State var address = ""
+    @State var server: URL? = OnboardingView.isUITesting ? nil : OnboardingView.defaultServerURL
     @State var serverName = ""
     @State var email = ""
     @State var password = ""
     @State var code = ""
     @State var needsCode = false
     @State var link = ""
+    @State var showLinkSignIn = false
     @State var busy = false
     @State var error: String?
+
+    private var isDefaultServer: Bool {
+        server?.absoluteString.lowercased() == Self.defaultServerURL.absoluteString.lowercased()
+    }
 
     var body: some View {
         ScrollView {
@@ -202,26 +209,30 @@ struct OnboardingView: View {
                 // Main sign-in card
                 VStack(alignment: .leading, spacing: 18) {
                     if let server {
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(serverName.isEmpty ? (server.host() ?? server.absoluteString) : serverName)
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(GmailPalette.ink)
-                                Text(server.host() ?? server.absoluteString)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(GmailPalette.secondaryText)
+                        if !isDefaultServer {
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(serverName.isEmpty ? (server.host() ?? server.absoluteString) : serverName)
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(GmailPalette.ink)
+                                    Text(server.host() ?? server.absoluteString)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(GmailPalette.secondaryText)
+                                }
+                                Spacer()
+                                Button("Change") {
+                                    self.address = server.host() ?? ""
+                                    self.server = nil
+                                    self.needsCode = false
+                                    error = nil
+                                }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(GmailPalette.accent)
                             }
-                            Spacer()
-                            Button("Change") {
-                                self.server = nil
-                                error = nil
-                            }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(GmailPalette.accent)
-                        }
 
-                        Divider()
+                            Divider()
+                        }
 
                         VStack(alignment: .leading, spacing: 12) {
                             labeledField(label: String(localized: "Email")) {
@@ -251,13 +262,14 @@ struct OnboardingView: View {
                         }
 
                         HStack {
-                            Button("Use another server") {
-                                self.server = nil
-                                error = nil
+                            Button {
+                                withAnimation(.easeOut(duration: 0.16)) { showLinkSignIn.toggle() }
+                            } label: {
+                                Text("Or sign in with a link")
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(GmailPalette.secondaryText)
                             }
                             .buttonStyle(.plain)
-                            .font(.system(size: 13))
-                            .foregroundStyle(GmailPalette.secondaryText)
 
                             Spacer()
 
@@ -279,11 +291,16 @@ struct OnboardingView: View {
                             .disabled(!canSignIn)
                             .accessibilityIdentifier("signIn")
                         }
+
+                        if showLinkSignIn {
+                            Divider()
+                            linkSignInSection
+                        }
                     } else {
                         VStack(alignment: .leading, spacing: 10) {
                             labeledField(label: String(localized: "Server address")) {
                                 HStack(spacing: 6) {
-                                    TextField("cloud.mailsail.app", text: $address)
+                                    TextField("mail.example.com", text: $address)
                                         .textFieldStyle(.plain)
                                         .textContentType(.URL)
                                         .onSubmit { Task { await connect() } }
@@ -327,50 +344,7 @@ struct OnboardingView: View {
 
                         Divider()
 
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Or sign in with a link")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(GmailPalette.ink)
-                            HStack(spacing: 8) {
-                                TextField("mailsail://pair?…", text: $link)
-                                    .textFieldStyle(.plain)
-                                    .font(.system(size: 13))
-                                    .padding(.horizontal, 12)
-                                    .frame(height: 36)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .fill(GmailPalette.surfaceSubtle)
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                    .stroke(GmailPalette.border, lineWidth: 1)
-                                            )
-                                    )
-                                    .onSubmit { openLink() }
-                                    .accessibilityIdentifier("pairLink")
-
-                                Button {
-                                    openLink()
-                                } label: {
-                                    Text("Open link")
-                                        .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(link.isEmpty ? GmailPalette.secondaryText : GmailPalette.ink)
-                                        .padding(.horizontal, 14)
-                                        .frame(height: 36)
-                                        .background(
-                                            Capsule()
-                                                .fill(GmailPalette.surfaceSubtle)
-                                                .overlay(Capsule().stroke(GmailPalette.border, lineWidth: 1))
-                                        )
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(link.isEmpty)
-                                .accessibilityIdentifier("openLink")
-                            }
-                            Text("In Mailsail on the web, open Security → Phones and computers → Sign in an app, then choose Open in the Mac app, or paste the link here.")
-                                .font(.system(size: 12))
-                                .foregroundStyle(GmailPalette.secondaryText)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                        linkSignInSection
                     }
 
                     if let error {
@@ -400,6 +374,47 @@ struct OnboardingView: View {
                         )
                 )
                 .shadow(color: .black.opacity(0.05), radius: 14, y: 4)
+
+                if isDefaultServer {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            address = ""
+                            server = nil
+                            serverName = ""
+                            needsCode = false
+                            showLinkSignIn = false
+                            error = nil
+                        }
+                    } label: {
+                        Label("Custom server", systemImage: "server.rack")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(GmailPalette.secondaryText)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("customServer")
+                } else {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            server = Self.defaultServerURL
+                            serverName = ""
+                            needsCode = false
+                            showLinkSignIn = false
+                            error = nil
+                        }
+                    } label: {
+                        Label("Use Mailsail Cloud", systemImage: "cloud")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(GmailPalette.secondaryText)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("defaultServer")
+                }
             }
             .frame(maxWidth: 460)
             .frame(maxWidth: .infinity)
@@ -407,6 +422,53 @@ struct OnboardingView: View {
         }
         .background(GmailPalette.chrome)
         .overlay(alignment: .top) { WindowDragArea().frame(height: 36) }
+    }
+
+    private var linkSignInSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Or sign in with a link")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(GmailPalette.ink)
+            HStack(spacing: 8) {
+                TextField("mailsail://pair?…", text: $link)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .padding(.horizontal, 12)
+                    .frame(height: 36)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(GmailPalette.surfaceSubtle)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .stroke(GmailPalette.border, lineWidth: 1)
+                            )
+                    )
+                    .onSubmit { openLink() }
+                    .accessibilityIdentifier("pairLink")
+
+                Button {
+                    openLink()
+                } label: {
+                    Text("Open link")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(link.isEmpty ? GmailPalette.secondaryText : GmailPalette.ink)
+                        .padding(.horizontal, 14)
+                        .frame(height: 36)
+                        .background(
+                            Capsule()
+                                .fill(GmailPalette.surfaceSubtle)
+                                .overlay(Capsule().stroke(GmailPalette.border, lineWidth: 1))
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(link.isEmpty)
+                .accessibilityIdentifier("openLink")
+            }
+            Text("In Mailsail on the web, open Security → Phones and computers → Sign in an app, then choose Open in the Mac app, or paste the link here.")
+                .font(.system(size: 12))
+                .foregroundStyle(GmailPalette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func labeledField<Field: View>(label: String, @ViewBuilder field: () -> Field) -> some View {

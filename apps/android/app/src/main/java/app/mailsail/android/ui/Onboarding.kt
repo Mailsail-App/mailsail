@@ -29,6 +29,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -81,10 +83,13 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.IOException
 import java.util.concurrent.Executors
 
+private const val DEFAULT_SERVER_URL = "https://cloud.mailsail.app/"
+
 @Composable
 fun OnboardingScreen(model: AccountModel, activity: MainActivity) {
     var serverText by rememberSaveable { mutableStateOf("") }
-    var serverUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var serverUrl by rememberSaveable { mutableStateOf<String?>(DEFAULT_SERVER_URL) }
+    val isDefaultServer = serverUrl?.equals(DEFAULT_SERVER_URL, ignoreCase = true) == true
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
@@ -241,14 +246,16 @@ fun OnboardingScreen(model: AccountModel, activity: MainActivity) {
                     )
                 } else {
                     val url = server.toHttpUrl()
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(url.host, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        TextButton({ serverUrl = null; needsCode = false; error = null }) {
-                            Text(stringResource(R.string.other_server))
+                    if (!isDefaultServer) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(url.host, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            TextButton({ serverText = url.host; serverUrl = null; needsCode = false; error = null }) {
+                                Text(stringResource(R.string.other_server))
+                            }
                         }
                     }
                     OutlinedTextField(
@@ -281,6 +288,15 @@ fun OnboardingScreen(model: AccountModel, activity: MainActivity) {
                     ) {
                         Text(stringResource(R.string.sign_in), fontWeight = FontWeight.SemiBold)
                     }
+                    OutlinedButton(
+                        { scanning = true },
+                        Modifier.fillMaxWidth().height(46.dp).testTag("scan"),
+                        shape = CircleShape,
+                    ) {
+                        Icon(Icons.Default.QrCodeScanner, null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.scan))
+                    }
                 }
                 if (busy) CircularProgressIndicator(Modifier.padding(8.dp))
                 error?.let {
@@ -288,7 +304,27 @@ fun OnboardingScreen(model: AccountModel, activity: MainActivity) {
                 }
             }
         }
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(16.dp))
+        if (isDefaultServer) {
+            TextButton(
+                onClick = { serverText = ""; serverUrl = null; needsCode = false; error = null },
+                modifier = Modifier.testTag("customServer"),
+            ) {
+                Icon(Icons.Default.Dns, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.custom_server), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            TextButton(
+                onClick = { serverUrl = DEFAULT_SERVER_URL; needsCode = false; error = null },
+                modifier = Modifier.testTag("defaultServer"),
+            ) {
+                Icon(Icons.Default.Cloud, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.use_mailsail_cloud), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }
 

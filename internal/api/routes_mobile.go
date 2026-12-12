@@ -112,7 +112,7 @@ func (a *app) relays() []string {
 // mobileRoutes is the API the apps use besides JMAP.
 func (a *app) mobileRoutes() []Route {
 	au, tn := a.d.Auth, a.d.Tenants
-	return []Route{
+	return append([]Route{
 		{Method: "GET", Path: "/info", Summary: "What an app needs to know before signing in", Access: Public, Response: mobileInfo{},
 			Handle: func(_ http.ResponseWriter, _ *http.Request, _ *auth.Identity) (any, error) {
 				return mobileInfo{Name: "Mailsail", Version: version.Version, JMAPURL: a.publicBase() + "/.well-known/jmap", PushRelays: a.relays()}, nil
@@ -178,7 +178,21 @@ func (a *app) mobileRoutes() []Route {
 				}
 				return nil, tn.DeleteOwnAccount(r.Context(), id, in.Password, a.meta(r))
 			}},
+	}, a.mobileMailRoutes()...)
+}
+
+// mobileMailRoutes are the web API's mail routes that JMAP has no method
+// for, such as a mailbox's labels, at /mailboxes/… for device keys.
+func (a *app) mobileMailRoutes() []Route {
+	var out []Route
+	for _, rt := range a.routes() {
+		if strings.HasPrefix(rt.Path, "/mail/mailboxes/{id}/labels") {
+			rt.Path = strings.TrimPrefix(rt.Path, "/mail")
+			rt.Access = Device
+			out = append(out, rt)
+		}
 	}
+	return out
 }
 
 // deviceRoutes let people manage their signed-in apps from the web.

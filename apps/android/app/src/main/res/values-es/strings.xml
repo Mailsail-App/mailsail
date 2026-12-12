@@ -28,12 +28,16 @@
     <string name="unlock_title">Desbloquea para ver tu correo.</string>
     <string name="mailboxes">Buzones</string>
     <string name="settings">Ajustes</string>
+    <string name="labels">Etiquetas</string>
+    <string name="new_label">Nueva etiqueta</string>
+    <string name="create">Crear</string>
     <string name="back">Atrás</string>
     <string name="getting_mail">Obteniendo tu correo…</string>
     <string name="no_mail">No hay correo</string>
     <string name="new_message">Nuevo mensaje</string>
     <string name="new_mail">Correo nuevo</string>
     <string name="reply">Responder</string>
+    <string name="forward">Reenviar</string>
     <string name="send">Enviar</string>
     <string name="to">Para</string>
     <string name="cc">Cc</string>
@@ -79,4 +83,6 @@
     <string name="date">Fecha</string>
     <string name="no_matches">No hay coincidencias</string>
     <string name="open_drawer">Abrir el panel de navegación</string>
+    <string name="custom_server">Servidor personalizado</string>
+    <string name="use_mailsail_cloud">Usar Mailsail Cloud</string>
 </resources>

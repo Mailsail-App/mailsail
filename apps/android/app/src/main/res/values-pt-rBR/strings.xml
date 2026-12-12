@@ -28,12 +28,16 @@
     <string name="unlock_title">Desbloqueie para ver seus e-mails.</string>
     <string name="mailboxes">Caixas de correio</string>
     <string name="settings">Configurações</string>
+    <string name="labels">Marcadores</string>
+    <string name="new_label">Novo marcador</string>
+    <string name="create">Criar</string>
     <string name="back">Voltar</string>
     <string name="getting_mail">Buscando seus e-mails…</string>
     <string name="no_mail">Nenhum e-mail</string>
     <string name="new_message">Nova mensagem</string>
     <string name="new_mail">Novo e-mail</string>
     <string name="reply">Responder</string>
+    <string name="forward">Encaminhar</string>
     <string name="send">Enviar</string>
     <string name="to">Para</string>
     <string name="cc">Cc</string>
@@ -79,4 +83,6 @@
     <string name="date">Data</string>
     <string name="no_matches">Nenhum resultado</string>
     <string name="open_drawer">Abrir menu de navegação</string>
+    <string name="custom_server">Servidor personalizado</string>
+    <string name="use_mailsail_cloud">Usar o Mailsail Cloud</string>
 </resources>

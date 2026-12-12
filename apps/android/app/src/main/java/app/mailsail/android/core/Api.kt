@@ -5,6 +5,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNamingStrategy
 import kotlinx.serialization.json.JsonObject
@@ -63,6 +64,9 @@ data class SignIn(val token: String, val device: Device, val user: User, val jma
 
 @Serializable
 data class Workspace(val id: String, val name: String)
+
+@Serializable
+data class RemoteLabel(val id: String, val name: String, val keyword: String, val color: String, val unread: Int = 0)
 
 @Serializable
 data class Me(val user: User, val workspace: Workspace? = null, val deviceId: String)
@@ -147,6 +151,16 @@ class MobileApi(val server: HttpUrl, private val token: String? = null, private 
     suspend fun registerPush(r: PushRegistration) { call("PUT", "/push", apiJson.encodeToString(PushRegistration.serializer(), r)) }
 
     suspend fun unregisterPush() { call("DELETE", "/push") }
+
+    /** A mailbox's labels (`mailbox` is its JMAP account id). */
+    suspend fun labels(mailbox: String): List<RemoteLabel> =
+        apiJson.decodeFromString(ListSerializer(RemoteLabel.serializer()), call("GET", "/mailboxes/$mailbox/labels"))
+
+    @Serializable
+    private data class NewLabel(val name: String, val color: String)
+
+    suspend fun createLabel(mailbox: String, name: String, color: String = "gray"): RemoteLabel =
+        apiJson.decodeFromString(call("POST", "/mailboxes/$mailbox/labels", apiJson.encodeToString(NewLabel.serializer(), NewLabel(name, color))))
 
     @Serializable
     private data class Delete(val password: String)

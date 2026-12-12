@@ -2206,6 +2206,38 @@
           }
         }
       }
+    },
+    "Custom server": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom server"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义服务器"
+          }
+        }
+      }
+    },
+    "Use Mailsail Cloud": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Mailsail Cloud"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Mailsail Cloud"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

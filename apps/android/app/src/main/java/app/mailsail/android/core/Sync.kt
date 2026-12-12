@@ -229,6 +229,58 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         dao.setFlagged(email.id, flagged)
     }
 
+    /** Puts a label on a conversation's emails, or takes it off, on the server and then here. */
+    suspend fun setLabel(emails: List<Email>, keyword: String, on: Boolean) {
+        val account = emails.firstOrNull()?.accountId ?: return
+        val path = "keywords/" + keyword.replace("~", "~0").replace("/", "~1")
+        val s = currentSession()
+        val r = client.result(client.call(s, listOf(Invocation("Email/set",
+            args("accountId" to account, "update" to emails.associate { it.id to mapOf(path to if (on) true else null) }), "s"))), "s")
+        emails.forEach { checkSet(r, it.id) }
+        db.withTransaction {
+            val cur = dao.emailsNow(emails.map { it.id })
+            dao.save(cur.map { e -> e.copy(labels = if (on) (e.labels + keyword).distinct().sorted() else e.labels - keyword) })
+        }
+    }
+
+    /**
+     * Stores the labels of every account from the server; a server too old
+     * to have labels leaves the list empty. The first time, it also reads
+     * the keywords of the mail stored before labels came.
+     */
+    suspend fun refreshLabels(api: MobileApi) = withContext(Dispatchers.Default) {
+        for (id in accounts()) {
+            val list = try {
+                api.labels(id).map { Label(it.id, id, it.name, it.keyword, it.color, it.unread) }
+            } catch (e: ApiError) {
+                if (e.status == 404) emptyList() else throw e
+            }
+            db.withTransaction {
+                dao.deleteLabels(id)
+                dao.insertLabels(list)
+            }
+            if (list.isNotEmpty() && dao.state("labels:$id") == null) {
+                readKeywords(id)
+                dao.setState("labels:$id", "1")
+            }
+        }
+    }
+
+    /** Reads the keywords of the account's stored mail again, in pages. */
+    private suspend fun readKeywords(account: String) {
+        val s = currentSession()
+        for (page in dao.emailIds(account).chunked(PAGE_SIZE)) {
+            val r = client.result(client.call(s, listOf(Invocation("Email/get",
+                args("accountId" to account, "ids" to page, "properties" to listOf("id", "keywords")), "g"))), "g")
+            val found = r.objects("list").mapNotNull { e ->
+                e.str("id")?.let { it to (e.obj("keywords")?.keys?.filter { k -> !k.startsWith("\$") }?.sorted() ?: emptyList()) }
+            }.toMap()
+            db.withTransaction {
+                dao.save(dao.emailsNow(found.keys.toList()).filter { it.labels != found[it.id] }.map { it.copy(labels = found[it.id]!!) })
+            }
+        }
+    }
+
     /** Moves to Trash (or deletes for good when already there). */
     suspend fun trash(email: Email) {
         val s = currentSession()
@@ -365,6 +417,7 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
             subject = e.str("subject") ?: "", preview = e.str("preview") ?: "", hasAttachment = e.bool("hasAttachment") ?: false,
             isUnread = keywords?.bool("\$seen") != true, isFlagged = keywords?.bool("\$flagged") == true,
             mailboxIds = e.obj("mailboxIds")?.keys?.sorted() ?: emptyList(),
+            labels = keywords?.keys?.filter { !it.startsWith("\$") }?.sorted() ?: emptyList(),
         )
     }
 

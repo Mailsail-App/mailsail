@@ -77,6 +77,14 @@ public struct PushRegistration: Codable, Sendable, Equatable {
 }
 
 /// An error the server or relay returned.
+public struct RemoteLabel: Codable, Sendable, Equatable {
+    public var id: String
+    public var name: String
+    public var keyword: String
+    public var color: String
+    public var unread: Int
+}
+
 public struct APIError: Error, Equatable, LocalizedError {
     public var status: Int
     public var code: String
@@ -160,6 +168,14 @@ public final class MobileAPI: Sendable {
     public func deleteAccount(password: String) async throws {
         struct Body: Encodable { var password: String }
         let _: Empty = try await send("POST", "/account/delete", Body(password: password))
+    }
+
+    /// A mailbox's labels (`id` is its JMAP account id).
+    public func labels(mailbox: String) async throws -> [RemoteLabel] { try await send("GET", "/mailboxes/\(mailbox)/labels") }
+
+    public func createLabel(mailbox: String, name: String, color: String = "gray") async throws -> RemoteLabel {
+        struct Body: Encodable { var name, color: String }
+        return try await send("POST", "/mailboxes/\(mailbox)/labels", Body(name: name, color: color))
     }
 
     struct Empty: Decodable {}

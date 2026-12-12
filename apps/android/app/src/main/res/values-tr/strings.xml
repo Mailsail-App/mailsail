@@ -28,12 +28,16 @@
     <string name="unlock_title">Postanızı görmek için kilidi açın.</string>
     <string name="mailboxes">Posta kutuları</string>
     <string name="settings">Ayarlar</string>
+    <string name="labels">Etiketler</string>
+    <string name="new_label">Yeni etiket</string>
+    <string name="create">Oluştur</string>
     <string name="back">Geri</string>
     <string name="getting_mail">Postanız alınıyor…</string>
     <string name="no_mail">Posta yok</string>
     <string name="new_message">Yeni ileti</string>
     <string name="new_mail">Yeni posta</string>
     <string name="reply">Yanıtla</string>
+    <string name="forward">İlet</string>
     <string name="send">Gönder</string>
     <string name="to">Kime</string>
     <string name="cc">Bilgi</string>
@@ -79,4 +83,6 @@
     <string name="date">Tarih</string>
     <string name="no_matches">Eşleşme yok</string>
     <string name="open_drawer">Gezinme çekmecesini aç</string>
+    <string name="custom_server">Özel sunucu</string>
+    <string name="use_mailsail_cloud">Mailsail Cloud kullan</string>
 </resources>

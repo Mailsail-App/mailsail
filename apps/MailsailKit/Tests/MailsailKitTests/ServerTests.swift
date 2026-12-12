@@ -128,6 +128,50 @@ struct ServerTests {
         #expect(try astore.state("backfilled:\(try #require(try await async_.accounts().first?.id))") == "1")
     }
 
+    /// A label made in the app goes on a conversation, lists its mail
+    /// under the label, and another device that synced before reads it.
+    @Test func labels() async throws {
+        let (ana, sync, store) = try await signedIn("ana@northquay.co")
+        let (_, other, otherStore) = try await signedIn("ana@northquay.co")
+        let api = MobileAPI(server: testServer!, token: ana.token)
+        try await sync.sync()
+        try await other.sync()
+        let account = try #require(try await sync.accounts().first?.id)
+        let subject = "Label \(UUID().uuidString.prefix(8))"
+        try store.enqueue(account: account, to: [Address(email: "ana@northquay.co")], subject: subject, body: "Keep this.")
+        #expect(try await sync.flushOutbox() == 1)
+        let inboxId = try inbox(store)
+        var got: Email?
+        try await eventually("Ana gets it") {
+            try await sync.sync()
+            got = try await store.db.read { db in
+                try Email.filter(Column("subject") == subject).fetchAll(db).first { $0.mailboxIds.contains(inboxId) }
+            }
+            return got != nil
+        }
+        let email = try #require(got)
+
+        let name = "Trips \(UUID().uuidString.prefix(4))"
+        let made = try await api.createLabel(mailbox: account, name: name, color: "teal")
+        try await sync.refreshLabels(api: api)
+        let label = try #require(try store.labels(account: account).first { $0.id == made.id })
+        #expect(label.name == name && label.color == "teal")
+
+        try await sync.setLabel([email], keyword: label.keyword, on: true)
+        #expect(try store.email(email.id)?.labels.contains(label.keyword) == true)
+        #expect(try store.emails(mailbox: label.listId, limit: 50).map(\.id).contains(email.id))
+
+        // The other device learns the label and finds it on mail it had.
+        try await other.sync()
+        try await other.refreshLabels(api: api)
+        try await other.sync()
+        #expect(try otherStore.email(email.id)?.labels.contains(label.keyword) == true)
+        #expect(try otherStore.emails(mailbox: label.listId, limit: 50).map(\.id).contains(email.id))
+
+        try await sync.setLabel([email], keyword: label.keyword, on: false)
+        #expect(try store.emails(mailbox: label.listId, limit: 50).isEmpty)
+    }
+
     /// Signing the device out elsewhere makes the next request fail with
     /// 401, and the app wipes the account, its keys and its mail.
     @MainActor @Test func revokedDeviceWipesItself() async throws {

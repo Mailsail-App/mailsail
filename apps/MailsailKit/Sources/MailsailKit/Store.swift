@@ -44,8 +44,39 @@ public struct Email: Codable, Sendable, Hashable, Identifiable, FetchableRecord,
     /// Filled in the background for the last 30 days, so mail reads offline.
     public var bodyText: String?
     public var bodyHTML: String?
+    /// The keywords of the mailbox's labels it carries (not `$seen` and the like).
+    public var labels: [String] = []
 
     public var from: Address? { fromEmail.map { Address(name: fromName, email: $0) } }
+}
+
+/// A label of a mailbox: a name and colour for a keyword its messages carry.
+public struct MailLabel: Codable, Sendable, Hashable, Identifiable, FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "label"
+    public var id: String
+    public var accountId: String
+    public var name: String
+    public var keyword: String
+    public var color: String
+    /// Conversations with the label that have unread mail, outside Trash and Junk.
+    public var unread: Int
+
+    public init(id: String, accountId: String, name: String, keyword: String, color: String, unread: Int) {
+        self.id = id
+        self.accountId = accountId
+        self.name = name
+        self.keyword = keyword
+        self.color = color
+        self.unread = unread
+    }
+
+    /// The id under which the label's mail is listed, like a mailbox's.
+    public var listId: String { Store.labelListId(account: accountId, keyword: keyword) }
+
+    /// The label as a mailbox to list: its mail outside Trash and Junk.
+    public var asMailbox: Mailbox {
+        Mailbox(id: listId, accountId: accountId, name: name, role: "label", parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: unread)
+    }
 }
 
 /// A message written in the app, waiting to be sent.
@@ -139,8 +170,24 @@ public final class Store: Sendable {
                 t.column("value", .text).notNull()
             }
         }
+        m.registerMigration("v2-labels") { db in
+            try db.create(table: "label") { t in
+                t.primaryKey("id", .text)
+                t.column("accountId", .text).notNull().indexed()
+                t.column("name", .text).notNull()
+                t.column("keyword", .text).notNull()
+                t.column("color", .text).notNull()
+                t.column("unread", .integer).notNull()
+            }
+            try db.alter(table: "email") { t in
+                t.add(column: "labels", .jsonText).notNull().defaults(to: "[]")
+            }
+        }
         return m
     }
+
+    /// The list id of a label's mail, kept in emailMailbox next to real mailboxes.
+    public static func labelListId(account: String, keyword: String) -> String { "label:\(account):\(keyword)" }
 
     // MARK: Sync state
 
@@ -159,6 +206,8 @@ public final class Store: Sendable {
     // MARK: Writes from sync
 
     func save(_ db: Database, _ emails: [Email], keepBodies: Bool = true) throws {
+        // Labelled mail in Trash or Junk is not listed under its labels.
+        let away = Set(try String.fetchAll(db, sql: "SELECT id FROM mailbox WHERE role IN ('trash', 'junk')"))
         for var e in emails {
             if keepBodies, e.bodyText == nil, e.bodyHTML == nil,
                let old = try Email.fetchOne(db, key: e.id) {
@@ -170,7 +219,28 @@ public final class Store: Sendable {
             for m in e.mailboxIds {
                 try db.execute(sql: "INSERT OR IGNORE INTO emailMailbox(emailId, mailboxId) VALUES (?, ?)", arguments: [e.id, m])
             }
+            if !e.mailboxIds.contains(where: away.contains) {
+                for k in e.labels {
+                    try db.execute(sql: "INSERT OR IGNORE INTO emailMailbox(emailId, mailboxId) VALUES (?, ?)",
+                                   arguments: [e.id, Self.labelListId(account: e.accountId, keyword: k)])
+                }
+            }
         }
+    }
+
+    /// Replaces an account's labels with the server's list.
+    func saveLabels(_ db: Database, account: String, _ labels: [MailLabel]) throws {
+        try MailLabel.filter(Column("accountId") == account).deleteAll(db)
+        for l in labels { try l.insert(db) }
+    }
+
+    public func labels(account: String) throws -> [MailLabel] {
+        try db.read { try MailLabel.filter(Column("accountId") == account).order(Column("name").collating(.localizedCaseInsensitiveCompare)).fetchAll($0) }
+    }
+
+    /// The emails of a conversation stored here.
+    public func thread(account: String, threadId: String) throws -> [Email] {
+        try db.read { try Email.filter(Column("accountId") == account && Column("threadId") == threadId).order(Column("receivedAt")).fetchAll($0) }
     }
 
     // MARK: Reads for the UI

@@ -28,12 +28,16 @@
     <string name="unlock_title">解锁以查看邮件。</string>
     <string name="mailboxes">邮箱</string>
     <string name="settings">设置</string>
+    <string name="labels">标签</string>
+    <string name="new_label">新建标签</string>
+    <string name="create">新建</string>
     <string name="back">返回</string>
     <string name="getting_mail">正在获取邮件…</string>
     <string name="no_mail">没有邮件</string>
     <string name="new_message">新邮件</string>
     <string name="new_mail">新邮件</string>
     <string name="reply">回复</string>
+    <string name="forward">转发</string>
     <string name="send">发送</string>
     <string name="to">收件人</string>
     <string name="cc">抄送</string>
@@ -79,4 +83,6 @@
     <string name="date">日期</string>
     <string name="no_matches">没有匹配的邮件</string>
     <string name="open_drawer">打开导航抽屉</string>
+    <string name="custom_server">自定义服务器</string>
+    <string name="use_mailsail_cloud">使用 Mailsail Cloud</string>
 </resources>

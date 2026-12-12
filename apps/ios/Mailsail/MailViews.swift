@@ -598,6 +598,49 @@ struct GmailDrawer: View {
                             .padding(.trailing, 14)
                             .accessibilityIdentifier(m.role.map { "mailbox-\($0)" } ?? "mailbox")
                         }
+                        if !group.labels.isEmpty {
+                            Text("Labels")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .textCase(.uppercase)
+                                .padding(.horizontal, 20)
+                                .padding(.top, 12)
+                                .padding(.bottom, 2)
+                            ForEach(group.labels) { l in
+                                let active = !isAllInboxesSelected && selection?.id == l.listId
+                                Button {
+                                    onSelect(l.asMailbox)
+                                } label: {
+                                    HStack(spacing: 14) {
+                                        Image(systemName: active ? "tag.fill" : "tag")
+                                            .font(.system(size: 16, weight: active ? .semibold : .regular))
+                                            .foregroundStyle(LabelColor.color(l.color))
+                                            .frame(width: 24)
+                                        Text(l.name)
+                                            .font(.subheadline.weight(active ? .semibold : .medium))
+                                            .lineLimit(1)
+                                        Spacer()
+                                        if l.unread > 0 {
+                                            Text(l.unread, format: .number)
+                                                .font(.caption.weight(active ? .bold : .medium))
+                                                .monospacedDigit()
+                                                .foregroundStyle(active ? GmailPalette.drawerActiveInk : Color.secondary)
+                                        }
+                                    }
+                                    .foregroundStyle(active ? GmailPalette.drawerActiveInk : Color.primary)
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 14)
+                                    .background(
+                                        active ? AnyShapeStyle(GmailPalette.drawerActive) : AnyShapeStyle(Color.clear),
+                                        in: UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 24, topTrailingRadius: 24)
+                                    )
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .padding(.trailing, 14)
+                                .accessibilityIdentifier("label")
+                            }
+                        }
                     }
 
                     Divider().padding(.vertical, 10)
@@ -1073,7 +1116,7 @@ struct GmailMessageList: View {
         Button {
             onOpenMessage(e)
         } label: {
-            GmailMessageRow(email: e) {
+            GmailMessageRow(email: e, labels: groups.first { $0.accountId == e.accountId }?.labels ?? []) {
                 Task { await act { try await account.sync.setFlagged(e, !e.isFlagged) } }
             }
         }
@@ -1397,7 +1440,7 @@ struct GmailAllInboxesList: View {
         return Button {
             onOpenMessage(SelectedMessage(loginAccountId: acct.id, email: e, folderName: item.accountLabel))
         } label: {
-            GmailMessageRow(email: e, accountBadge: item.accountLabel) {
+            GmailMessageRow(email: e, labels: groupsByAccount[acct.id]?.first { $0.accountId == e.accountId }?.labels ?? []) {
                 Task { await act { try await acct.sync.setFlagged(e, !e.isFlagged) } }
             }
         }
@@ -1503,6 +1546,8 @@ struct MessageListPlaceholder: View {
 struct GmailMessageRow: View {
     let email: Email
     var accountBadge: String? = nil
+    /// The account's labels, to show the ones the message carries.
+    var labels: [MailLabel] = []
     let onToggleStar: () -> Void
     @Environment(\.dynamicTypeSize) var typeSize
 
@@ -1578,10 +1623,14 @@ struct GmailMessageRow: View {
     }
 
     private var subject: some View {
-        Text(email.subject.isEmpty ? String(localized: "(no subject)") : email.subject)
-            .font(.subheadline.weight(email.isUnread ? .semibold : .regular))
-            .foregroundStyle(email.isUnread ? Color.primary : Color.secondary)
-            .lineLimit(1)
+        HStack(spacing: 6) {
+            Text(email.subject.isEmpty ? String(localized: "(no subject)") : email.subject)
+                .font(.subheadline.weight(email.isUnread ? .semibold : .regular))
+                .foregroundStyle(email.isUnread ? Color.primary : Color.secondary)
+                .lineLimit(1)
+                .layoutPriority(1)
+            LabelChips(keywords: email.labels, labels: labels, max: 2)
+        }
     }
 
     private var star: some View {
@@ -1614,6 +1663,9 @@ struct MessageView: View {
     @State var replying = false
     @State var showDetails = false
     @State var mailto: MailtoDraft?
+    @State var labels: [MailLabel] = []
+    @State var labeling = false
+    @State var forwarding = false
     @Environment(\.dynamicTypeSize) var typeSize
 
     /// Sender and time on one line, stacked at accessibility text sizes.
@@ -1634,7 +1686,8 @@ struct MessageView: View {
                             .font(.title2.weight(.semibold))
                             .textSelection(.enabled)
                             .accessibilityIdentifier("subject")
-                        if let folderName, !folderName.isEmpty {
+                        // A label's name shows with the other labels below.
+                        if let folderName, !folderName.isEmpty, !labels.contains(where: { $0.name == folderName && e.labels.contains($0.keyword) }) {
                             Text(folderName)
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(.secondary)
@@ -1642,6 +1695,7 @@ struct MessageView: View {
                                 .padding(.vertical, 3)
                                 .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         }
+                        LabelChips(keywords: e.labels, labels: labels, max: 20)
                     }
                     Spacer(minLength: 8)
                     Button {
@@ -1739,6 +1793,16 @@ struct MessageView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                if !labels.isEmpty || model.online {
+                    Button {
+                        labeling = true
+                    } label: {
+                        Image(systemName: "tag")
+                    }
+                    .accessibilityLabel("Labels")
+                    .accessibilityIdentifier("labels")
+                }
+
                 Button {
                     Task {
                         await act { try await account.sync.setUnread(e, true) }
@@ -1779,6 +1843,24 @@ struct MessageView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("reply")
+
+                Button {
+                    forwarding = true
+                } label: {
+                    Label {
+                        Text("Forward").foregroundStyle(.primary)
+                    } icon: {
+                        Image(systemName: "arrowshape.turn.up.right").foregroundStyle(GmailPalette.accent)
+                    }
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 48)
+                    .background(GmailPalette.canvas, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color(uiColor: .separator), lineWidth: 1))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("forward")
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -1790,12 +1872,33 @@ struct MessageView: View {
         .sheet(isPresented: $replying) {
             ComposeView(account: account, accountId: e.accountId, replyTo: e)
         }
+        .sheet(isPresented: $forwarding) {
+            ComposeView(account: account, accountId: e.accountId, subject: MessageText.forwardSubject(e.subject), text: MessageText.forwardBody(e))
+        }
+        .sheet(isPresented: $labeling) {
+            LabelPickerSheet(account: account, email: e, labels: labels)
+                .presentationDetents([.medium, .large])
+        }
+        .task(id: email.accountId) {
+            let accountId = email.accountId
+            do {
+                for try await list in ValueObservation.tracking({ db in
+                    try MailLabel.filter(Column("accountId") == accountId).order(Column("name")).fetchAll(db)
+                }).values(in: account.store.db) {
+                    labels = list
+                }
+            } catch {}
+        }
         .sheet(item: $mailto) { d in
             ComposeView(account: account, accountId: e.accountId, to: d.to, cc: d.cc, showCc: !d.cc.isEmpty, subject: d.subject, text: d.body)
         }
         .task(id: email.id) {
             if email.isUnread { await act { try await account.sync.setUnread(email, false) } }
             if MessageText.plain(email) == nil { try? await account.sync.fetchBodies(account: email.accountId) }
+        }
+        // Watched from the start, not after the body is fetched: labels,
+        // stars and the like change meanwhile.
+        .task(id: email.id) {
             do {
                 for try await fresh in ValueObservation.tracking({ try Email.fetchOne($0, key: email.id) }).values(in: account.store.db) {
                     current = fresh
@@ -2059,5 +2162,122 @@ private extension View {
             .overlay(alignment: .bottom) {
                 Divider().padding(.leading, 16)
             }
+    }
+}
+
+// MARK: - Labels
+
+/// Ticks a conversation's labels, and makes new ones.
+struct LabelPickerSheet: View {
+    let account: Account
+    let email: Email
+    let labels: [MailLabel]
+    @Environment(\.dismiss) var dismiss
+    @State private var thread: [Email] = []
+    @State private var newName = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    private func has(_ l: MailLabel) -> Bool { thread.contains { $0.labels.contains(l.keyword) } }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack {
+                        TextField("New label", text: $newName)
+                            .accessibilityIdentifier("newLabel")
+                            .submitLabel(.done)
+                            .onSubmit { Task { await create() } }
+                        if !newName.trimmingCharacters(in: .whitespaces).isEmpty {
+                            Button("Create") { Task { await create() } }
+                                .disabled(busy)
+                                .accessibilityIdentifier("createLabel")
+                        }
+                    }
+                }
+                Section {
+                    ForEach(labels) { l in
+                        Button {
+                            Task { await toggle(l, !has(l)) }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Circle().fill(LabelColor.color(l.color)).frame(width: 10, height: 10)
+                                Text(l.name).foregroundStyle(.primary)
+                                Spacer()
+                                if has(l) {
+                                    Image(systemName: "checkmark").foregroundStyle(GmailPalette.accent).fontWeight(.semibold)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(has(l) ? .isSelected : [])
+                    }
+                } footer: {
+                    if let error { Text(error).foregroundStyle(.red) }
+                }
+            }
+            .navigationTitle("Labels")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .task { reload() }
+        }
+    }
+
+    private func reload() {
+        thread = (try? account.store.thread(account: email.accountId, threadId: email.threadId)) ?? []
+        if thread.isEmpty { thread = [email] }
+    }
+
+    private func toggle(_ l: MailLabel, _ on: Bool) async {
+        busy = true
+        defer { busy = false }
+        do {
+            try await account.sync.setLabel(thread, keyword: l.keyword, on: on)
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+        reload()
+    }
+
+    private func create() async {
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, !busy else { return }
+        busy = true
+        do {
+            let made = try await account.api.createLabel(mailbox: email.accountId, name: name)
+            newName = ""
+            try? await account.sync.refreshLabels(api: account.api)
+            busy = false
+            await toggle(MailLabel(id: made.id, accountId: email.accountId, name: made.name, keyword: made.keyword, color: made.color, unread: 0), true)
+        } catch {
+            busy = false
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+extension MessageText {
+    static func forwardSubject(_ subject: String) -> String {
+        let l = subject.lowercased()
+        return l.hasPrefix("fwd:") || l.hasPrefix("fw:") ? subject : "Fwd: \(subject)"
+    }
+
+    /// The forwarded message below a blank line to write in, with the
+    /// header lines mail apps use.
+    static func forwardBody(_ e: Email) -> String {
+        var head = ["---------- Forwarded message ---------"]
+        if let from = e.fromEmail { head.append("From: " + (e.fromName.map { "\($0) <\(from)>" } ?? from)) }
+        head.append("Date: " + e.receivedAt.formatted(date: .abbreviated, time: .shortened))
+        head.append("Subject: " + e.subject)
+        if !e.to.isEmpty { head.append("To: " + e.to.map(\.email).joined(separator: ", ")) }
+        if !e.cc.isEmpty { head.append("Cc: " + e.cc.map(\.email).joined(separator: ", ")) }
+        return "\n\n" + head.joined(separator: "\n") + "\n\n" + (plain(e) ?? e.preview)
     }
 }

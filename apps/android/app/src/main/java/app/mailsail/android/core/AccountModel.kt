@@ -182,6 +182,8 @@ class AccountModel(
         try {
             a.sync.sync()
             online.value = true
+            // Labels come from the REST API; mail still works without them.
+            runCatching { a.sync.refreshLabels(a.api) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             lastError.value = null
             a.sync.flushOutbox()
         } catch (e: Throwable) {
