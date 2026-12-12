@@ -289,6 +289,14 @@
       },
       "showAll_one": "Tüm {{count}} kaydı göster",
       "showAll_other": "Tüm {{count}} kaydı göster"
+    },
+    "alias": {
+      "title": "Alan adı takma adı",
+      "hint": "{{name}} alan adını başka bir alan adının takma adı yapar: {{name}} üzerindeki, kendi posta kutusu veya takma adı olmayan bir adrese gelen e-postalar diğer alan adındaki aynı adrese gider.",
+      "none": "Takma ad değil (kendi posta kutuları)",
+      "of": "{{name}} takma adı",
+      "active": "biri@{{name}} adresine gelen e-postalar biri@{{target}} adresine ulaşır.",
+      "aliasedBy": "{{names}} bu alan adını hedef olarak kullanıyor, bu yüzden kendisi takma ad olamaz."
     }
   },
   "mailboxes": {
@@ -349,7 +357,8 @@
     "accessHint": "Bu posta kutusunu kimlerin açabileceğini, düzenleyebileceğini veya buradan posta gönderebileceğini seçin.",
     "dangerZone": "Posta kutusunu sil",
     "dangerHint": "Bu posta kutusunu, takma adlarını ve içindeki tüm iletileri kalıcı olarak kaldırır.",
-    "noMatches": "Filtrenizle eşleşen posta kutusu yok."
+    "noMatches": "Filtrenizle eşleşen posta kutusu yok.",
+    "aliasDomain": "Takma adın alan adı"
   },
   "relays": {
     "title": "Aktarıcılar",
@@ -820,7 +829,12 @@
     "invalid_messages": "Konuşma çok uzun. Temizleyip tekrar sorun.",
     "scope_missing": "Bu anahtarın bunu yapma izni yok.",
     "invalid_forward_address": "İletilecek name@example.com gibi tek bir adres girin. Bu posta kutusunun kendi adresi olamaz.",
-    "unsubscribe_unavailable": "Bu gönderen şu anda çalışan bir abonelikten çıkma yolu sunmuyor."
+    "unsubscribe_unavailable": "Bu gönderen şu anda çalışan bir abonelikten çıkma yolu sunmuyor.",
+    "too_many_aliases": "Bir posta kutusunun en fazla 30 takma adı olabilir.",
+    "domain_not_verified": "Adres eklemeden önce o alan adını doğrulayın.",
+    "invalid_alias_target": "Bu çalışma alanında kendisi takma ad olmayan başka bir alan adı seçin.",
+    "domain_has_aliases": "Başka alan adları bunun takma adı; önce onları değiştirin.",
+    "hosted_domain": "Çalışma alanının ücretsiz adresi başka bir alan adının takma adı olamaz."
   },
   "mail": {
     "folders": "Klasörler",

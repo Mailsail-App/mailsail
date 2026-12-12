@@ -49,3 +49,9 @@ SELECT * FROM domain_dns_checks WHERE domain_id = $1;
 
 -- name: SetDomainRelayStatus :exec
 UPDATE domains SET relay_status = sqlc.narg(relay_status) WHERE id = $1;
+
+-- name: SetDomainAliasOf :exec
+UPDATE domains SET alias_of = $2 WHERE id = $1;
+
+-- name: CountDomainAliasesOf :one
+SELECT count(*) FROM domains WHERE alias_of = $1;

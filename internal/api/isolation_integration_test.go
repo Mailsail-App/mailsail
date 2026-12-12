@@ -316,6 +316,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	bodies := map[string]any{
 		"PATCH /admin/members/{id}":                   map[string]string{"role": "admin"},
 		"PUT /admin/domains/{id}/mta-sts":             map[string]string{"mode": "enforce"},
+		"PUT /admin/domains/{id}/alias-of":            map[string]any{"domain_id": nil},
 		"PATCH /admin/mailboxes/{id}":                 map[string]string{"display_name": "pwned"},
 		"PUT /admin/mailboxes/{id}/members/{user_id}": map[string]string{"permission": "owner"},
 		"POST /mail/mailboxes/{id}/rules": map[string]any{"name": "x", "conditions": []any{map[string]any{"field": "from", "op": "contains", "value": "x"}},

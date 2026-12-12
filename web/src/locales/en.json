@@ -289,6 +289,14 @@
       },
       "showAll_one": "Show all {{count}}",
       "showAll_other": "Show all {{count}}"
+    },
+    "alias": {
+      "title": "Domain alias",
+      "hint": "Make {{name}} an alias of another domain: mail to any address at {{name}} that has no mailbox or alias of its own goes to the same address there.",
+      "none": "Not an alias (its own mailboxes)",
+      "of": "Alias of {{name}}",
+      "active": "Mail to anyone@{{name}} reaches anyone@{{target}}.",
+      "aliasedBy": "{{names}} use this domain as their target, so it can't be an alias itself."
     }
   },
   "mailboxes": {
@@ -349,7 +357,8 @@
     "accessHint": "Choose who can open, organise, or send mail from this mailbox.",
     "dangerZone": "Delete mailbox",
     "dangerHint": "Permanently remove this mailbox, its aliases, and all messages inside.",
-    "noMatches": "No mailboxes match your filter."
+    "noMatches": "No mailboxes match your filter.",
+    "aliasDomain": "Domain of the alias"
   },
   "relays": {
     "title": "Relays",
@@ -820,7 +829,12 @@
     "invalid_messages": "The conversation is too long. Clear it and ask again.",
     "scope_missing": "This key may not do that.",
     "invalid_forward_address": "Enter one address like name@example.com to forward to. It can't be this mailbox's own address.",
-    "unsubscribe_unavailable": "This sender offers no way to unsubscribe that works right now."
+    "unsubscribe_unavailable": "This sender offers no way to unsubscribe that works right now.",
+    "too_many_aliases": "A mailbox can have at most 30 aliases.",
+    "domain_not_verified": "Verify that domain before adding addresses on it.",
+    "invalid_alias_target": "Choose another of this workspace's domains that is not itself an alias.",
+    "domain_has_aliases": "Other domains are aliases of this one; change them first.",
+    "hosted_domain": "The workspace's free address can't be an alias of another domain."
   },
   "mail": {
     "folders": "Folders",

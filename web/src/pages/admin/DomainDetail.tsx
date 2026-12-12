@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { api, errorText, type DnsRecord, type Domain, type RecordStatus } from "../../api";
-import { Alert, Button, Card, Chip, CopyButton, cx, Empty, Loading, Modal, useDateFormat, type ChipTone } from "../../ui";
+import { Alert, Button, Card, Chip, CopyButton, cx, Empty, Loading, Modal, Select, useDateFormat, type ChipTone } from "../../ui";
 import { attention, domainTone, primaryDomainId } from "./Domains";
 import { DomainReportsCard } from "./DomainReports";
 
@@ -332,6 +332,7 @@ export function DomainDetail() {
           </div>
         </Card>
       )}
+      {!d.hosted && <DomainAliasCard domain={d} all={allDomains.data ?? []} />}
       {d.verified_at && !d.hosted && <DomainReportsCard domain={d} />}
       <div className="mt-4">
         <Alert tone="info">{t("domains.propagation")}</Alert>
@@ -356,5 +357,53 @@ export function DomainDetail() {
         </Modal>
       )}
     </>
+  );
+}
+
+/** Makes the domain an alias of another, so every address there works here too. */
+function DomainAliasCard({ domain, all }: { domain: Domain; all: Domain[] }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const set = useMutation({
+    mutationFn: (target: string) => api<Domain>("PUT", `/admin/domains/${domain.id}/alias-of`, { domain_id: target || null }),
+    onSuccess: (d) => {
+      client.setQueryData(["domains", domain.id], d);
+      void client.invalidateQueries({ queryKey: ["domains"], exact: true });
+    },
+  });
+  const aliasedBy = all.filter((o) => o.alias_of === domain.id);
+  const targets = all.filter((o) => o.id !== domain.id && !o.alias_of);
+  const target = all.find((o) => o.id === domain.alias_of);
+  return (
+    <Card className="mt-4 rounded-3xl p-5 sm:p-6">
+      <h2 className="text-base font-semibold text-ink">{t("domains.alias.title")}</h2>
+      <p className="mt-0.5 text-xs text-text2">{t("domains.alias.hint", { name: domain.name })}</p>
+      {aliasedBy.length > 0 ? (
+        <p className="mt-4 text-sm text-text2">{t("domains.alias.aliasedBy", { names: aliasedBy.map((o) => o.name).join(", ") })}</p>
+      ) : (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Select
+            aria-label={t("domains.alias.title")}
+            value={domain.alias_of ?? ""}
+            disabled={set.isPending}
+            onChange={(e) => set.mutate(e.target.value)}
+            className="h-10 min-w-56 px-3 text-sm"
+          >
+            <option value="">{t("domains.alias.none")}</option>
+            {targets.map((o) => (
+              <option key={o.id} value={o.id}>
+                {t("domains.alias.of", { name: o.name })}
+              </option>
+            ))}
+          </Select>
+          {target && <p className="text-xs text-text2">{t("domains.alias.active", { name: domain.name, target: target.name })}</p>}
+        </div>
+      )}
+      {set.isError && (
+        <div className="mt-4">
+          <Alert>{errorText(t, set.error)}</Alert>
+        </div>
+      )}
+    </Card>
   );
 }

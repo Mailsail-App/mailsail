@@ -131,6 +131,8 @@ export interface Domain {
   /** Optional records for deliverability reports: MTA-STS and TLS-RPT. */
   reporting: DnsRecord[];
   mta_sts_mode: MtaStsMode;
+  /** The domain this one is an alias of: its addresses also work here. */
+  alias_of: string | null;
 }
 
 export type MtaStsMode = "testing" | "enforce" | "none";

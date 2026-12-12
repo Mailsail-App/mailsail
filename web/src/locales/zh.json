@@ -283,6 +283,14 @@
         "enforceConfirm": "强制"
       },
       "showAll_other": "显示全部 {{count}} 份"
+    },
+    "alias": {
+      "title": "域名别名",
+      "hint": "把 {{name}} 设为另一个域名的别名：发往 {{name}} 上任意地址、而该地址本身没有邮箱或别名的邮件，会投递到另一个域名上的同名地址。",
+      "none": "不是别名（使用自己的邮箱）",
+      "of": "{{name}} 的别名",
+      "active": "发往 某人@{{name}} 的邮件会送到 某人@{{target}}。",
+      "aliasedBy": "{{names}} 把这个域名作为目标，所以它本身不能再设为别名。"
     }
   },
   "mailboxes": {
@@ -340,7 +348,8 @@
     "accessHint": "管理哪些成员可以查看、整理或以此邮箱身份发信。",
     "dangerZone": "删除邮箱",
     "dangerHint": "永久删除此邮箱及其别名和内部邮件，操作不可撤销。",
-    "noMatches": "没有符合条件的邮箱。"
+    "noMatches": "没有符合条件的邮箱。",
+    "aliasDomain": "别名所在域名"
   },
   "relays": {
     "title": "中继",
@@ -809,7 +818,12 @@
     "invalid_messages": "对话太长了。请清空后重新提问。",
     "scope_missing": "这个密钥没有执行此操作的权限。",
     "invalid_forward_address": "请输入一个要转发到的地址，例如 name@example.com，不能是本邮箱自己的地址。",
-    "unsubscribe_unavailable": "该发件人目前没有可用的退订方式。"
+    "unsubscribe_unavailable": "该发件人目前没有可用的退订方式。",
+    "too_many_aliases": "一个邮箱最多 30 个别名。",
+    "domain_not_verified": "请先验证该域名，再在上面添加地址。",
+    "invalid_alias_target": "请选择本工作区中另一个本身不是别名的域名。",
+    "domain_has_aliases": "有其他域名是它的别名，请先修改那些域名。",
+    "hosted_domain": "工作区的免费地址不能设为其他域名的别名。"
   },
   "mail": {
     "folders": "文件夹",

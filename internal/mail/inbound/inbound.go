@@ -139,7 +139,9 @@ func (s *Service) SetQueue(c *queue.Client) { s.queue = c }
 
 // Resolve finds the mailbox that receives mail for address: a mailbox or
 // alias of that exact address, the same without a "+tag", or the domain's
-// catch-all. Only verified domains receive mail.
+// catch-all. For a domain alias, the same address at the domain it stands
+// for comes before the alias domain's own catch-all, and that domain's
+// catch-all after it. Only verified domains receive mail.
 func (s *Service) Resolve(ctx context.Context, address string) (Recipient, error) {
 	address = strings.ToLower(strings.TrimSpace(address))
 	local, domain, ok := strings.Cut(address, "@")
@@ -153,26 +155,50 @@ func (s *Service) Resolve(ctx context.Context, address string) (Recipient, error
 		if err != nil {
 			return err
 		}
-		candidates := []string{local + "@" + domain}
+		locals := []string{local}
 		if base, _, tagged := strings.Cut(local, "+"); tagged && base != "" {
-			candidates = append(candidates, base+"@"+domain)
+			locals = append(locals, base)
 		}
-		for _, c := range candidates {
-			id, err := q.ResolveAddress(ctx, dbgen.ResolveAddressParams{DomainID: d.ID, Address: c})
-			if err == nil {
-				out = Recipient{Address: address, TenantID: d.TenantID, MailboxID: id}
-				return nil
+		// exact finds a mailbox or alias with one of the local parts at a
+		// domain; found is false when there is none.
+		exact := func(domainID uuid.UUID, domainName string) (bool, error) {
+			for _, l := range locals {
+				id, err := q.ResolveAddress(ctx, dbgen.ResolveAddressParams{DomainID: domainID, Address: l + "@" + domainName})
+				if err == nil {
+					out = Recipient{Address: address, TenantID: d.TenantID, MailboxID: id}
+					return true, nil
+				}
+				if !errors.Is(err, pgx.ErrNoRows) {
+					return false, err
+				}
 			}
-			if !errors.Is(err, pgx.ErrNoRows) {
-				return err
-			}
+			return false, nil
+		}
+		if found, err := exact(d.ID, domain); found || err != nil {
+			return err
 		}
 		// The domain's report address, unless a mailbox or alias has it.
 		if kind := reports.AddressKind(local); kind != "" {
 			out = Recipient{Address: address, TenantID: d.TenantID, Report: kind, DomainID: d.ID}
 			return nil
 		}
+		var target *dbgen.ResolveAliasTargetRow
+		if d.AliasOf != nil {
+			t, err := q.ResolveAliasTarget(ctx, *d.AliasOf)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+			if err == nil {
+				target = &t
+				if found, err := exact(t.ID, t.Name); found || err != nil {
+					return err
+				}
+			}
+		}
 		id, err := q.ResolveCatchAll(ctx, d.ID)
+		if errors.Is(err, pgx.ErrNoRows) && target != nil {
+			id, err = q.ResolveCatchAll(ctx, target.ID)
+		}
 		if err != nil {
 			return err
 		}

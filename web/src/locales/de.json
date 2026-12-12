@@ -289,6 +289,14 @@
       },
       "showAll_one": "Alle {{count}} anzeigen",
       "showAll_other": "Alle {{count}} anzeigen"
+    },
+    "alias": {
+      "title": "Domain-Alias",
+      "hint": "Macht {{name}} zum Alias einer anderen Domain: Mails an Adressen bei {{name}}, die kein eigenes Postfach und keinen eigenen Alias haben, gehen an dieselbe Adresse dort.",
+      "none": "Kein Alias (eigene Postfächer)",
+      "of": "Alias von {{name}}",
+      "active": "Mails an jemand@{{name}} erreichen jemand@{{target}}.",
+      "aliasedBy": "{{names}} verwenden diese Domain als Ziel, daher kann sie selbst kein Alias sein."
     }
   },
   "mailboxes": {
@@ -349,7 +357,8 @@
     "accessHint": "Lege fest, wer dieses Postfach öffnen, ordnen oder daraus senden darf.",
     "dangerZone": "Postfach löschen",
     "dangerHint": "Dieses Postfach, seine Aliasse und alle Nachrichten darin endgültig entfernen.",
-    "noMatches": "Keine Postfächer entsprechen deinem Filter."
+    "noMatches": "Keine Postfächer entsprechen deinem Filter.",
+    "aliasDomain": "Domain des Alias"
   },
   "relays": {
     "title": "Relays",
@@ -820,7 +829,12 @@
     "invalid_messages": "Die Unterhaltung ist zu lang. Leere sie und frage erneut.",
     "scope_missing": "Dieser Schlüssel darf das nicht.",
     "invalid_forward_address": "Gib eine Adresse wie name@example.com ein, an die weitergeleitet wird. Sie darf nicht die eigene Adresse dieses Postfachs sein.",
-    "unsubscribe_unavailable": "Dieser Absender bietet derzeit keine funktionierende Möglichkeit zum Abbestellen."
+    "unsubscribe_unavailable": "Dieser Absender bietet derzeit keine funktionierende Möglichkeit zum Abbestellen.",
+    "too_many_aliases": "Ein Postfach kann höchstens 30 Aliasse haben.",
+    "domain_not_verified": "Bestätigen Sie diese Domain, bevor Sie Adressen darauf hinzufügen.",
+    "invalid_alias_target": "Wählen Sie eine andere Domain dieses Workspace, die selbst kein Alias ist.",
+    "domain_has_aliases": "Andere Domains sind Aliasse dieser Domain; ändern Sie diese zuerst.",
+    "hosted_domain": "Die kostenlose Adresse des Workspace kann kein Alias einer anderen Domain sein."
   },
   "mail": {
     "folders": "Ordner",

@@ -340,6 +340,7 @@ type Domain struct {
 	CreatedAt         time.Time
 	RelayStatus       []byte
 	MtaStsMode        string
+	AliasOf           *uuid.UUID
 }
 
 type DomainDnsCheck struct {

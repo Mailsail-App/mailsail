@@ -1,8 +1,12 @@
 -- name: ResolveDomain :one
 -- System scope. Mail is only accepted for verified domains, and at most one
 -- tenant can have a given name verified. Deleted workspaces receive nothing.
-SELECT d.id, d.tenant_id, d.name FROM domains d JOIN tenants t ON t.id = d.tenant_id
+SELECT d.id, d.tenant_id, d.name, d.alias_of FROM domains d JOIN tenants t ON t.id = d.tenant_id
 WHERE d.name = $1 AND d.verified_at IS NOT NULL AND t.status <> 'deleted';
+
+-- name: ResolveAliasTarget :one
+-- System scope. The domain a domain alias stands for, while it is verified.
+SELECT id, name FROM domains WHERE id = $1 AND verified_at IS NOT NULL;
 
 -- name: ResolveAddress :one
 -- System scope. A mailbox address wins over an alias.

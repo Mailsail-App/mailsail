@@ -295,6 +295,14 @@
       "showAll_one": "Mostrar {{count}}",
       "showAll_many": "Mostrar los {{count}}",
       "showAll_other": "Mostrar los {{count}}"
+    },
+    "alias": {
+      "title": "Alias de dominio",
+      "hint": "Convierte {{name}} en alias de otro dominio: el correo a cualquier dirección de {{name}} que no tenga buzón ni alias propio llega a la misma dirección en el otro dominio.",
+      "none": "No es un alias (buzones propios)",
+      "of": "Alias de {{name}}",
+      "active": "El correo a alguien@{{name}} llega a alguien@{{target}}.",
+      "aliasedBy": "{{names}} usan este dominio como destino, así que no puede ser un alias."
     }
   },
   "mailboxes": {
@@ -358,7 +366,8 @@
     "accessHint": "Elige quién puede abrir, organizar o enviar correo desde este buzón.",
     "dangerZone": "Eliminar buzón",
     "dangerHint": "Elimina permanentemente este buzón, sus alias y todos los mensajes que contiene.",
-    "noMatches": "Ningún buzón coincide con el filtro."
+    "noMatches": "Ningún buzón coincide con el filtro.",
+    "aliasDomain": "Dominio del alias"
   },
   "relays": {
     "title": "Relays",
@@ -831,7 +840,12 @@
     "invalid_messages": "La conversación es demasiado larga. Bórrala y vuelve a preguntar.",
     "scope_missing": "Esta clave no tiene permiso para hacerlo.",
     "invalid_forward_address": "Introduce una sola dirección, como nombre@example.com, a la que reenviar. No puede ser la dirección de este buzón.",
-    "unsubscribe_unavailable": "Este remitente no ofrece ahora ninguna forma de darse de baja que funcione."
+    "unsubscribe_unavailable": "Este remitente no ofrece ahora ninguna forma de darse de baja que funcione.",
+    "too_many_aliases": "Un buzón puede tener como máximo 30 alias.",
+    "domain_not_verified": "Verifica ese dominio antes de añadir direcciones en él.",
+    "invalid_alias_target": "Elige otro dominio de este espacio de trabajo que no sea un alias.",
+    "domain_has_aliases": "Otros dominios son alias de este; cámbialos primero.",
+    "hosted_domain": "La dirección gratuita del espacio de trabajo no puede ser alias de otro dominio."
   },
   "mail": {
     "folders": "Carpetas",
