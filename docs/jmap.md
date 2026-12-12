@@ -82,6 +82,31 @@ the Inbox, unread, with `receivedAt` set to that time so it sorts first.
 Setting `snoozedUntil` to `null` brings it back at once; moving it out of
 Snoozed by hand ends the snooze.
 
+## Sender pictures
+
+An email's `avatar` (a Mailsail extension, returned only when asked for in
+`properties`) is the path, on this server, of a picture to show for its
+sender, or `null` when the client should draw initials. Fetch it with the
+same credentials as the API (session cookie, API key or app password). It
+is, in order:
+
+1. the photo on one of the reader's own contacts with the From address
+   (`/jmap/avatar/contact/{id}`): a photo embedded in the vCard; photo
+   links are not followed;
+2. the sender's brand logo from [BIMI](https://bimigroup.org/)
+   (`/jmap/avatar/bimi/{domain}?s=…`), offered only when the message passed
+   DMARC and the From domain enforces it (`p=quarantine` or `p=reject`).
+   The server looks up `default._bimi.<domain>` (then the organisational
+   domain), fetches the SVG logo and serves it as a 128×128 PNG. The mark
+   certificate (VMC/CMC) is not checked, so a logo shows that the domain
+   is genuine, not that it is a registered trademark. The `BIMI-Selector`
+   header is not read.
+
+Either can answer 404 (the contact changed, the domain has no logo, or
+the logo could not be drawn): fall back to initials. Answers are cached by
+the client for a day (an hour for 404). Senders never see the reader's
+address: the server fetches logos, and caches them by domain.
+
 ## Syncing
 
 States are per account and type. The change log keeps 30 days: a client

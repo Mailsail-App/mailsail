@@ -42,6 +42,8 @@ type Server struct {
 	imageKey []byte
 	// images fetches remote images; nil is the guarded default client.
 	images *http.Client
+	// bimi caches senders' brand logos.
+	bimi bimiCache
 }
 
 type method struct {

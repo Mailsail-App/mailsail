@@ -71,6 +71,8 @@ export interface Email {
   textBody?: BodyPart[];
   htmlBody?: BodyPart[];
   bodyValues?: Record<string, { value: string }>;
+  /** The sender's picture (contact photo or BIMI logo), served by us; null: draw initials. */
+  avatar?: string | null;
 }
 
 export interface Identity {
