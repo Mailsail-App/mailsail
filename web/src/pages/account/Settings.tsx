@@ -8,6 +8,7 @@ import { call, checkSet, type Vacation } from "../../mail/jmap";
 import { folderName } from "../../mail/Sidebar";
 import { Alert, Button, Card, Chip, cx, inputClass, LanguageSwitch, Modal, PageHeader, Select, SelectField, SettingRow, TextField, textareaClass } from "../../ui";
 import { Imports } from "./Import";
+import { Templates } from "./Templates";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -31,6 +32,7 @@ export function Settings() {
       <General />
       <AutoReply />
       <Rules />
+      <Templates />
       <Blocked />
       <Imports />
     </main>

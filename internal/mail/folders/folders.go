@@ -17,6 +17,10 @@ const (
 	Archive = "archive"
 	Junk    = "junk"
 	Trash   = "trash"
+	// Scheduled holds messages waiting for a scheduled send; Snoozed holds
+	// messages snoozed out of the Inbox.
+	Scheduled = "scheduled"
+	Snoozed   = "snoozed"
 )
 
 // Standard lists the folders a mailbox starts with, in display order.
@@ -31,6 +35,8 @@ var Standard = []struct {
 	{Archive, "Archive"},
 	{Junk, "Junk"},
 	{Trash, "Trash"},
+	{Scheduled, "Scheduled"},
+	{Snoozed, "Snoozed"},
 }
 
 // Ensure creates any standard folder the mailbox lacks. It is idempotent

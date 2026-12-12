@@ -1,4 +1,4 @@
-import { Ban, CalendarClock, KeyRound, Route, ShieldCheck, SlidersHorizontal, Smartphone, Upload, X, type LucideIcon } from "lucide-react";
+import { Ban, CalendarClock, KeyRound, LayoutTemplate, Route, ShieldCheck, SlidersHorizontal, Smartphone, Upload, X, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -7,10 +7,11 @@ import { cx, IconButton } from "../../ui";
 import { Imports } from "./Import";
 import { ApiKeys, AppPasswords, Devices, Passkeys, Password, RecoveryEmail, TwoStep } from "./Security";
 import { AutoReply, Blocked, General, Rules } from "./Settings";
+import { Templates } from "./Templates";
 
-export type SettingsTab = "general" | "auto-reply" | "rules" | "blocked" | "import" | "security" | "devices" | "api-keys";
+export type SettingsTab = "general" | "auto-reply" | "rules" | "templates" | "blocked" | "import" | "security" | "devices" | "api-keys";
 
-const validTabs = new Set<SettingsTab>(["general", "auto-reply", "rules", "blocked", "import", "security", "devices", "api-keys"]);
+const validTabs = new Set<SettingsTab>(["general", "auto-reply", "rules", "templates", "blocked", "import", "security", "devices", "api-keys"]);
 
 export function parseSettingsTab(raw: string | null): SettingsTab | null {
   if (raw === null) return null;
@@ -29,6 +30,7 @@ const navGroups: NavGroup[] = [
       { id: "general", labelKey: "settings.general.title", Icon: SlidersHorizontal },
       { id: "auto-reply", labelKey: "settings.autoReply.title", Icon: CalendarClock },
       { id: "rules", labelKey: "settings.rules.title", Icon: Route },
+      { id: "templates", labelKey: "settings.templates.title", Icon: LayoutTemplate },
       { id: "blocked", labelKey: "settings.blocked.title", Icon: Ban },
       { id: "import", labelKey: "settings.import.title", Icon: Upload },
     ],
@@ -109,6 +111,7 @@ export function SettingsModal({
                 {active === "general" && <General />}
                 {active === "auto-reply" && <AutoReply />}
                 {active === "rules" && <Rules />}
+                {active === "templates" && <Templates />}
                 {active === "blocked" && <Blocked />}
                 {active === "import" && <Imports />}
                 {active === "security" && (

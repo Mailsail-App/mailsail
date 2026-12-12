@@ -40,7 +40,7 @@ func TestMailReadAPI(t *testing.T) {
 
 	var boxes []reader.MailboxView
 	owner.get("/mail/mailboxes").want(200).decode(&boxes)
-	if len(boxes) != 1 || boxes[0].Address != "harriet@northquay.co" || boxes[0].Permission != "owner" || len(boxes[0].Folders) != 6 {
+	if len(boxes) != 1 || boxes[0].Address != "harriet@northquay.co" || boxes[0].Permission != "owner" || len(boxes[0].Folders) != 8 {
 		t.Fatalf("mailboxes %+v", boxes)
 	}
 	counts := map[string]int64{}

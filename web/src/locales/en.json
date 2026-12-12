@@ -694,7 +694,9 @@
       "sent": "Sent",
       "archive": "Archive",
       "junk": "Spam",
-      "trash": "Trash"
+      "trash": "Trash",
+      "scheduled": "Scheduled",
+      "snoozed": "Snoozed"
     },
     "search": "Search mail",
     "searchPlaceholder": "from:ana has:attachment",
@@ -816,7 +818,43 @@
     "totalCount_one": "{{count}} message",
     "totalCount_other": "{{count}} messages",
     "details": "Message details",
-    "detailsDate": "Date"
+    "detailsDate": "Date",
+    "later": {
+      "action": "Send later",
+      "title": "Send later",
+      "schedule": "Schedule",
+      "custom": "Pick a date and time ({{zone}})",
+      "pastTime": "Pick a time in the future.",
+      "scheduled": "Scheduled for {{time}}. It waits in Scheduled until then.",
+      "presets": {
+        "tomorrowMorning": "Tomorrow morning",
+        "tomorrowAfternoon": "Tomorrow afternoon",
+        "monday": "Monday morning"
+      }
+    },
+    "snooze": {
+      "action": "Snooze",
+      "until": "Snooze until…",
+      "notice": "Snoozed until {{time}}. It comes back to your Inbox then.",
+      "noticeNoTime": "Snoozed.",
+      "unsnooze": "Unsnooze",
+      "presets": {
+        "laterToday": "Later today",
+        "tomorrow": "Tomorrow",
+        "weekend": "This weekend",
+        "nextWeek": "Next week"
+      }
+    },
+    "scheduled": {
+      "notice": "Scheduled to send {{time}}.",
+      "edit": "Edit",
+      "cancel": "Cancel send"
+    },
+    "templates": {
+      "insert": "Insert a template",
+      "none": "No templates yet. Add some under Settings → Templates.",
+      "sharedTag": "Workspace"
+    }
   },
   "settings": {
     "title": "Settings",
@@ -958,6 +996,25 @@
       "unblock": "Unblock",
       "empty": "You have not blocked anyone.",
       "domain": "Everyone at {{domain}}"
+    },
+    "templates": {
+      "title": "Templates",
+      "description": "Saved messages to start from: insert one from the composer. Workspace templates are shared with everyone; admins keep them.",
+      "mine": "Your templates",
+      "shared": "Workspace templates",
+      "emptyMine": "You have no templates yet.",
+      "emptyShared": "Your workspace has no shared templates.",
+      "emptySharedAdmin": "No shared templates yet. Add ones everyone in the workspace can use.",
+      "add": "Add a template",
+      "addShared": "Add a workspace template",
+      "newTitle": "New template",
+      "newSharedTitle": "New workspace template",
+      "editTitle": "Edit template",
+      "name": "Name",
+      "subject": "Subject",
+      "subjectHint": "Used when the message has no subject yet.",
+      "body": "Message",
+      "confirmDelete": "Delete the template “{{name}}”?"
     }
   },
   "calendar": {

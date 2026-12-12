@@ -17,6 +17,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
+	"github.com/mailsail-app/mailsail/internal/mail/folders"
 	"github.com/mailsail-app/mailsail/internal/mail/store"
 )
 
@@ -223,9 +224,11 @@ func (s *Service) Submit(ctx context.Context, id *auth.Identity, in SubmitInput)
 // ErrTooLate means a submission can no longer be cancelled.
 var ErrTooLate = errors.New("outbound: already sending")
 
-// Cancel cancels a delayed submission of a mailbox before it is sent.
+// Cancel cancels a delayed submission of a mailbox before it is sent. A
+// message waiting in the Scheduled folder goes back to Drafts.
 func (s *Service) Cancel(ctx context.Context, tenantID, mailboxID, jobID uuid.UUID) error {
-	return s.store.Tenant(ctx, tenantID, func(q *dbgen.Queries) error {
+	return s.store.TenantTx(ctx, tenantID, func(tx pgx.Tx) error {
+		q := dbgen.New(tx)
 		job, err := q.GetOutboundJob(ctx, jobID)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && job.MailboxID != mailboxID) {
 			return apperr.ErrNotFound
@@ -242,7 +245,7 @@ func (s *Service) Cancel(ctx context.Context, tenantID, mailboxID, jobID uuid.UU
 			return err
 		}
 		s.m.Submitted.WithLabelValues("cancelled").Inc()
-		return nil
+		return leaveScheduled(ctx, tx, job.MessageID, folders.Drafts)
 	})
 }
 

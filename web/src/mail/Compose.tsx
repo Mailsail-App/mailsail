@@ -1,12 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronUp, FileText, Maximize2, Minimize2, Minus, Paperclip, Send, Trash2, X } from "lucide-react";
+import { CalendarClock, ChevronUp, FileText, LayoutTemplate, Maximize2, Minimize2, Minus, Paperclip, Send, Trash2, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Alert, Button, cx, IconButton, Select } from "../ui";
 import { emptyDraft, toEmail, type Draft } from "./compose-model";
 import { defaultPreferences, invalidateAccount, rolesOf, useAccounts, useAllIdentities, useIdentities, useMailboxes, usePreferences } from "./hooks";
 import { call, checkSet, JmapError, parseAddresses, request, result, upload, type Identity } from "./jmap";
+import { TimePicker, useZone } from "./Later";
+import { applyTemplate, useTemplates } from "./templates";
+import { sendPresets, utcDate } from "./when";
 
 interface ComposeApi {
   /** Opens the compose window, with a draft or empty for an account. */
@@ -44,6 +48,11 @@ export function ComposeProvider({ children }: { children: ReactNode }) {
           onSent={(p) => {
             setDraft(null);
             setPending(p);
+          }}
+          onScheduled={(msg) => {
+            setDraft(null);
+            setPending(null);
+            setNotice(msg);
           }}
         />
       )}
@@ -118,7 +127,17 @@ function UndoToast({ pending, onDone, onUndone, onError }: { pending: Pending; o
   );
 }
 
-function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accountId: string }; onClose: () => void; onSent: (p: Pending) => void }) {
+function ComposeWindow({
+  initial,
+  onClose,
+  onSent,
+  onScheduled,
+}: {
+  initial: Draft | { accountId: string };
+  onClose: () => void;
+  onSent: (p: Pending) => void;
+  onScheduled: (notice: string) => void;
+}) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const { accounts } = useAccounts();
@@ -140,6 +159,11 @@ function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accoun
   const dirty = useRef(false);
   const saving = useRef<Promise<void> | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const bodyInput = useRef<HTMLTextAreaElement>(null);
+  const { zone, format } = useZone();
+  const [laterOpen, setLaterOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const templates = useTemplates(templatesOpen);
 
   // A new message starts once the account's identities are known.
   if (!d && identities.data) setD(emptyDraft(accountId, identities.data[0]));
@@ -226,8 +250,10 @@ function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accoun
     }
   };
 
-  const send = async () => {
+  /** Sends now (after the undo delay), or at a time with "Send later". */
+  const send = async (at?: Date) => {
     if (!d || !identity || !roles.drafts || !roles.sent) return;
+    if (at && !roles.scheduled) return;
     const a = addresses(d);
     if (a.invalid.length) return setError(t("mail.compose.invalidAddress", { address: a.invalid[0] }));
     if (a.to.length + a.cc.length + a.bcc.length === 0) return setError(t("mail.compose.noRecipients"));
@@ -236,17 +262,23 @@ function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accoun
     await saving.current;
     try {
       const hold = prefs.undo_send_seconds;
-      const envelope = hold
-        ? { mailFrom: { email: identity.email, parameters: { HOLDFOR: String(hold) } }, rcptTo: [...a.to, ...a.cc, ...a.bcc].map((r) => ({ email: r.email })) }
-        : undefined;
+      const rcptTo = [...a.to, ...a.cc, ...a.bcc].map((r) => ({ email: r.email }));
+      // A scheduled message waits in Scheduled, dated when it goes out;
+      // the server moves it to Sent then.
+      const envelope = at
+        ? { mailFrom: { email: identity.email, parameters: { HOLDUNTIL: utcDate(at) } }, rcptTo }
+        : hold
+          ? { mailFrom: { email: identity.email, parameters: { HOLDFOR: String(hold) } }, rcptTo }
+          : undefined;
+      const email = { ...toEmail(d, identity, roles.drafts, a.to, a.cc, a.bcc), ...(at ? { sentAt: utcDate(at), receivedAt: utcDate(at) } : {}) };
       const res = await request([
-        ["Email/set", { accountId: d.accountId, create: { d: toEmail(d, identity, roles.drafts, a.to, a.cc, a.bcc) }, destroy: d.draftId ? [d.draftId] : undefined }, "0"],
+        ["Email/set", { accountId: d.accountId, create: { d: email }, destroy: d.draftId ? [d.draftId] : undefined }, "0"],
         [
           "EmailSubmission/set",
           {
             accountId: d.accountId,
             create: { s: { identityId: identity.id, emailId: "#d", envelope } },
-            onSuccessUpdateEmail: { "#s": { [`mailboxIds/${roles.drafts}`]: null, [`mailboxIds/${roles.sent}`]: true, "keywords/$draft": null } },
+            onSuccessUpdateEmail: { "#s": { [`mailboxIds/${roles.drafts}`]: null, [`mailboxIds/${at ? roles.scheduled : roles.sent}`]: true, "keywords/$draft": null } },
           },
           "1",
         ],
@@ -255,6 +287,7 @@ function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accoun
       const sub = checkSet(result(res[1]!)) as { created: Record<string, { id: string }> };
       const emailId = set.created.d!.id;
       invalidateAccount(client, d.accountId);
+      if (at) return onScheduled(t("mail.later.scheduled", { time: format(at) }));
       onSent({ accountId: d.accountId, submissionId: sub.created.s!.id, emailId, draft: { ...d, draftId: emailId }, until: Date.now() + hold * 1000 });
     } catch (e) {
       setError(e instanceof JmapError ? t(`mail.errors.${e.type}`, { defaultValue: t("mail.compose.sendFailed") }) : t("mail.compose.sendFailed"));
@@ -291,6 +324,8 @@ function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accoun
             void send();
           }
           if (e.key === "Escape") {
+            // Escape in an open menu closes only the menu.
+            if (laterOpen || templatesOpen) return;
             if (expanded) setExpanded(false);
             else void close();
           }
@@ -397,6 +432,7 @@ function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accoun
                 <input id="compose-subject" className={cx(field, "font-medium")} value={d.subject} onChange={(e) => update({ subject: e.target.value })} />
               </div>
               <textarea
+                ref={bodyInput}
                 aria-label={t("mail.compose.body")}
                 rows={12}
                 className="min-h-40 flex-1 resize-none border-0 bg-transparent px-4 py-3.5 text-sm leading-relaxed text-ink outline-none"
@@ -438,10 +474,61 @@ function ComposeWindow({ initial, onClose, onSent }: { initial: Draft | { accoun
                   <Send className="size-3.5" aria-hidden="true" />
                   {t("mail.compose.send")}
                 </Button>
+                {roles.scheduled && (
+                  <Popover open={laterOpen} onOpenChange={setLaterOpen}>
+                    <PopoverTrigger render={<IconButton aria-label={t("mail.later.action")} title={t("mail.later.action")} disabled={busy || uploading > 0} />}>
+                      <CalendarClock className="size-4" aria-hidden="true" />
+                    </PopoverTrigger>
+                    <PopoverContent align="start" side="top" className="w-80 rounded-xl border-line/80 p-2 shadow-lg">
+                      <TimePicker
+                        title={t("mail.later.title")}
+                        presets={sendPresets(new Date(), zone)}
+                        labels="mail.later.presets"
+                        action={t("mail.later.schedule")}
+                        onPick={(at) => {
+                          setLaterOpen(false);
+                          void send(at);
+                        }}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                )}
                 <input ref={fileInput} type="file" multiple hidden onChange={(e) => void attach(e.target.files).then(() => (e.target.value = ""))} />
                 <IconButton aria-label={t("mail.compose.attach")} title={t("mail.compose.attach")} onClick={() => fileInput.current?.click()}>
                   <Paperclip className="size-4" aria-hidden="true" />
                 </IconButton>
+                <Popover open={templatesOpen} onOpenChange={setTemplatesOpen}>
+                  <PopoverTrigger render={<IconButton aria-label={t("mail.templates.insert")} title={t("mail.templates.insert")} />}>
+                    <LayoutTemplate className="size-4" aria-hidden="true" />
+                  </PopoverTrigger>
+                  <PopoverContent align="start" side="top" className="max-h-80 w-72 overflow-y-auto rounded-xl border-line/80 p-2 shadow-lg">
+                    <p className="px-2 pb-1 text-xs font-semibold text-text2">{t("mail.templates.insert")}</p>
+                    {templates.isPending && <p className="px-2 py-1.5 text-sm text-text2">{t("common.loading")}</p>}
+                    {templates.data?.length === 0 && <p className="px-2 py-1.5 text-sm text-text2">{t("mail.templates.none")}</p>}
+                    {templates.data?.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        className="flex w-full flex-col rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-muted"
+                        onClick={() => {
+                          setTemplatesOpen(false);
+                          const next = applyTemplate(d.subject, d.body, bodyInput.current?.selectionStart ?? d.body.length, tpl);
+                          update({ subject: next.subject, body: next.body });
+                          requestAnimationFrame(() => {
+                            bodyInput.current?.focus();
+                            bodyInput.current?.setSelectionRange(next.cursor, next.cursor);
+                          });
+                        }}
+                      >
+                        <span className="truncate text-sm font-medium text-ink">
+                          {tpl.name}
+                          {tpl.shared && <span className="ml-1.5 text-xs font-normal text-text2">{t("mail.templates.sharedTag")}</span>}
+                        </span>
+                        {(tpl.subject || tpl.body) && <span className="truncate text-xs text-text2">{tpl.subject || tpl.body}</span>}
+                      </button>
+                    ))}
+                  </PopoverContent>
+                </Popover>
                 <span className="flex-1" />
                 {prefs.undo_send_seconds > 0 && <span className="hidden text-xs text-text2 sm:inline">{t("mail.compose.undoHint", { count: prefs.undo_send_seconds })}</span>}
                 <IconButton aria-label={t("mail.compose.discard")} title={t("mail.compose.discard")} className="hover:text-danger" onClick={() => void discard()}>

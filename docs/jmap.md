@@ -62,6 +62,23 @@ Sent. Undo send uses the `HOLDFOR` parameter (RFC 4865): the submission waits
 that many seconds and can be cancelled meanwhile by setting its
 `undoStatus` to `canceled`.
 
+Scheduled send uses `HOLDUNTIL` with a UTC date up to a year ahead
+(`maxDelayedSend` in the submission capability). File the message in the
+mailbox with role `scheduled` (instead of Sent) in `onSuccessUpdateEmail`:
+the server moves it to Sent once it goes out, and back to Drafts, as a
+draft again, when the submission is cancelled. Pending scheduled sends are
+`EmailSubmission/query` with `{"undoStatus": "pending"}`.
+
+## Snooze
+
+Every account has a mailbox with role `snoozed`. Setting an email's
+`snoozedUntil` (a UTC date in the future; a Mailsail extension to the Email
+object, returned only when asked for in `properties`) moves it there and
+adds the `$snoozed` keyword. When the time comes the server puts it back in
+the Inbox, unread, with `receivedAt` set to that time so it sorts first.
+Setting `snoozedUntil` to `null` brings it back at once; moving it out of
+Snoozed by hand ends the snooze.
+
 ## Syncing
 
 States are per account and type. The change log keeps 30 days: a client

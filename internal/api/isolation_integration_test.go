@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -47,6 +48,8 @@ type world struct {
 	folder, file, upload, share string
 	// M7: a finished export of the workspace.
 	export string
+	// A shared mail template.
+	template string
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
@@ -157,6 +160,13 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	owner.post("/drive/uploads", map[string]any{"name": "big-" + domainName + ".bin", "size": drive.PartSize + 1}).want(200).decode(&up)
 	w.upload = up.ID.String()
 	owner.do("PUT", "/drive/uploads/"+w.upload+"/parts/1", []byte("x")).want(200)
+	// A shared template, and the received message snoozed.
+	var tpl map[string]any
+	owner.post("/mail/templates", map[string]any{"name": "Template of " + domainName, "body": "x", "shared": true}).want(200).decode(&tpl)
+	w.template = tpl["id"].(string)
+	owner.call("Email/set", map[string]any{"accountId": acct, "update": map[string]any{w.message.String(): map[string]any{
+		"snoozedUntil": time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339)}}})
+
 	var x export.Export
 	owner.post("/admin/exports", nil).want(200).decode(&x)
 	w.export = owner.waitExport(x.ID.String()).ID.String()
@@ -220,6 +230,8 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			// Links work across workspaces by design (anyone with the
 			// token); a token that names nothing must be 404.
 			return map[string]string{"token": "no-such-link"}
+		case strings.HasPrefix(path, "/mail/templates"):
+			return map[string]string{"id": b.template}
 		case strings.HasPrefix(path, "/admin/suppressions"):
 			return map[string]string{"address": b.blocked}
 		}
@@ -246,6 +258,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		"PATCH /drive/items/{id}":                  map[string]any{"name": "pwned"},
 		"POST /drive/items/{id}/shares":            map[string]any{},
 		"POST /shares/{token}/unlock":              map[string]any{"password": "x"},
+		"PUT /mail/templates/{id}":                 map[string]any{"name": "pwned"},
 	}
 	tried := 0
 	for _, rt := range e.routes {
@@ -287,9 +300,9 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 
 	// Lists contain nothing of B's.
 	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
-		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage"} {
+		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/mail/templates"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.template} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}

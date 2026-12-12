@@ -34,7 +34,7 @@ export function useAccounts() {
   return { ...session, accounts };
 }
 
-const roleOrder = ["inbox", "drafts", "sent", "archive", "junk", "trash"];
+const roleOrder = ["inbox", "snoozed", "drafts", "scheduled", "sent", "archive", "junk", "trash"];
 
 export function sortMailboxes(list: Mailbox[]): Mailbox[] {
   const rank = (m: Mailbox) => (m.role ? roleOrder.indexOf(m.role) : 100);

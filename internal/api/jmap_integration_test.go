@@ -84,7 +84,7 @@ func TestJMAPMail(t *testing.T) {
 	w := newJMAPWorld(t)
 	c, acct := w.owner, w.account
 	roles := c.roles(acct)
-	if len(roles) != 6 {
+	if len(roles) != 8 {
 		t.Fatalf("roles: %v", roles)
 	}
 	mailboxState := c.state(acct, "Mailbox/get")
@@ -212,7 +212,7 @@ func TestJMAPMail(t *testing.T) {
 		t.Errorf("email survived its mailbox: %v", nf)
 	}
 	mq := c.call("Mailbox/query", map[string]any{"accountId": acct, "filter": map[string]any{"hasAnyRole": true}, "sort": []any{map[string]any{"property": "name"}}})
-	if len(ids(mq["ids"])) != 6 {
+	if len(ids(mq["ids"])) != 8 {
 		t.Errorf("%v", mq)
 	}
 }

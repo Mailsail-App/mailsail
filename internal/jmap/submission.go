@@ -16,8 +16,9 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 )
 
-// maxDelayedSend is the longest a submission can be held (FUTURERELEASE).
-const maxDelayedSend = 7 * 24 * time.Hour
+// maxDelayedSend is the longest a submission can be held (FUTURERELEASE):
+// short holds are undo send, longer ones scheduled send.
+const maxDelayedSend = 366 * 24 * time.Hour
 
 var submissionProps = []string{"id", "identityId", "emailId", "threadId", "envelope", "sendAt", "undoStatus",
 	"deliveryStatus", "dsnBlobIds", "mdnBlobIds"}

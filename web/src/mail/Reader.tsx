@@ -14,6 +14,7 @@ import { replyDraft, type Draft } from "./compose-model";
 import { invalidateAccount, rolesOf, useAccounts, useIdentities, useMailboxes, useThread } from "./hooks";
 import { hasCalendarPart, InvitationCard } from "./Invitation";
 import { addressText, call, downloadUrl, renderUrl, type Email } from "./jmap";
+import { SnoozeButton, ThreadNotices } from "./Later";
 import { Avatar } from "./MessageList";
 import { folderName } from "./Sidebar";
 
@@ -213,6 +214,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
               </TooltipTrigger>
               <TooltipContent>{t("mail.actions.block")}</TooltipContent>
             </Tooltip>
+            {roles.snoozed && mailboxId !== roles.snoozed && mailboxId !== roles.scheduled && <SnoozeButton accountId={accountId} emails={inFolder(emails, mailboxId)} onDone={onGone} onError={setError} />}
           </>
         )}
         <span className="ml-auto text-xs text-text2">{emails.length > 1 && t("mail.inConversation", { count: emails.length })}</span>
@@ -228,6 +230,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
             )}
           </div>
           {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-danger">{error}</p>}
+          <ThreadNotices accountId={accountId} emails={emails} roles={roles} readOnly={readOnly} onGone={onGone} onEdit={(e) => void loadBody(accountId, e).then((full) => compose.open(draftFrom(full, accountId, identities.data?.[0]?.id ?? "")))} />
           <div className="divide-y divide-line-subtle">
             {emails.map((e, i) => (
               <Message

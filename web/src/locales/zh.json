@@ -693,7 +693,9 @@
       "sent": "已发送",
       "archive": "归档",
       "junk": "垃圾邮件",
-      "trash": "已删除"
+      "trash": "已删除",
+      "scheduled": "定时发送",
+      "snoozed": "已延后"
     },
     "search": "搜索邮件",
     "searchPlaceholder": "from:ana has:attachment",
@@ -815,7 +817,43 @@
     "totalCount_one": "{{count}} 封邮件",
     "totalCount_other": "{{count}} 封邮件",
     "details": "邮件详情",
-    "detailsDate": "日期"
+    "detailsDate": "日期",
+    "later": {
+      "action": "定时发送",
+      "title": "定时发送",
+      "schedule": "定时",
+      "custom": "选择日期和时间（{{zone}}）",
+      "pastTime": "请选择一个将来的时间。",
+      "scheduled": "已定时于 {{time}} 发送，在此之前邮件保存在“定时发送”中。",
+      "presets": {
+        "tomorrowMorning": "明天上午",
+        "tomorrowAfternoon": "明天下午",
+        "monday": "周一上午"
+      }
+    },
+    "snooze": {
+      "action": "延后",
+      "until": "延后到…",
+      "notice": "已延后到 {{time}}，届时会回到收件箱。",
+      "noticeNoTime": "已延后。",
+      "unsnooze": "取消延后",
+      "presets": {
+        "laterToday": "今天晚些时候",
+        "tomorrow": "明天",
+        "weekend": "本周末",
+        "nextWeek": "下周"
+      }
+    },
+    "scheduled": {
+      "notice": "将于 {{time}} 发送。",
+      "edit": "编辑",
+      "cancel": "取消发送"
+    },
+    "templates": {
+      "insert": "插入模板",
+      "none": "还没有模板。可以在“设置 → 模板”中添加。",
+      "sharedTag": "工作区"
+    }
   },
   "settings": {
     "title": "设置",
@@ -957,6 +995,25 @@
       "unblock": "取消屏蔽",
       "empty": "你还没有屏蔽任何人。",
       "domain": "{{domain}} 的所有人"
+    },
+    "templates": {
+      "title": "模板",
+      "description": "保存常用邮件，在写邮件时一键插入。工作区模板对所有人可用，由管理员维护。",
+      "mine": "我的模板",
+      "shared": "工作区模板",
+      "emptyMine": "你还没有模板。",
+      "emptyShared": "工作区还没有共享模板。",
+      "emptySharedAdmin": "还没有共享模板。添加一些工作区里所有人都能用的模板吧。",
+      "add": "添加模板",
+      "addShared": "添加工作区模板",
+      "newTitle": "新建模板",
+      "newSharedTitle": "新建工作区模板",
+      "editTitle": "编辑模板",
+      "name": "名称",
+      "subject": "主题",
+      "subjectHint": "邮件还没有主题时使用。",
+      "body": "正文",
+      "confirmDelete": "删除模板“{{name}}”？"
     }
   },
   "calendar": {

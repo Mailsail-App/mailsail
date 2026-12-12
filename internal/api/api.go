@@ -36,6 +36,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
+	"github.com/mailsail-app/mailsail/internal/mail/templates"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/recovery"
@@ -91,6 +92,8 @@ type Deps struct {
 	Push *push.Service
 	// Recovery keeps recovery addresses and resets forgotten passwords.
 	Recovery *recovery.Service
+	// Templates keeps saved message templates.
+	Templates *templates.Service
 }
 
 const readyTimeout = 3 * time.Second
