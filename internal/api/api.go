@@ -21,6 +21,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/ai"
 	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/booking"
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/contacts"
@@ -101,6 +102,8 @@ type Deps struct {
 	AI *ai.Service
 	// MCP is the Model Context Protocol endpoint, at /mcp; nil turns it off.
 	MCP http.Handler
+	// Booking runs public booking pages; nil turns them off.
+	Booking *booking.Service
 }
 
 const readyTimeout = 3 * time.Second

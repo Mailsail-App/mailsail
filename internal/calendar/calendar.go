@@ -546,6 +546,10 @@ type PutOptions struct {
 	Conditions
 	// NoScheduling suppresses invitations (imports, scheduling's own writes).
 	NoScheduling bool
+	// Check, when set, runs in the write's transaction just before the
+	// object is stored; an error aborts the write. Bookings use it to
+	// check for double bookings under the same transaction.
+	Check func(ctx context.Context, tx pgx.Tx) error
 }
 
 // Put stores an object under a resource name, creating or replacing it.
@@ -600,6 +604,11 @@ func (s *Service) Put(ctx context.Context, id *auth.Identity, calID uuid.UUID, n
 		}
 		if cur != nil {
 			old, _ = ics.Parse([]byte(cur.ICS))
+		}
+		if opt.Check != nil {
+			if err := opt.Check(ctx, tx); err != nil {
+				return err
+			}
 		}
 		saved, err = write(ctx, tx, id.TenantID, cal, cur, name, data, parsed)
 		created = cur == nil

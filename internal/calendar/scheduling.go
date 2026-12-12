@@ -2,12 +2,16 @@ package calendar
 
 import (
 	"context"
+	"sort"
 	"strings"
+	"time"
 
+	"github.com/emersion/go-ical"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/calendar/ics"
 )
 
 // Addresses are a user's calendar-user addresses: their login address and
@@ -122,4 +126,53 @@ func (s *Service) DefaultCalendar(ctx context.Context, id *auth.Identity) (Calen
 		}
 	}
 	return list[0], nil
+}
+
+// Period is a busy stretch of time.
+type Period struct {
+	Start, End time.Time
+	// Booking is set for events made from a booking page
+	// (X-MAILSAIL-BOOKING), which keep their buffers around them.
+	Booking bool
+}
+
+// BusyIn lists when calendar calID is busy in [from, to) as seen inside
+// tx: opaque events that are not cancelled, except those with UID skipUID.
+// loc places floating times. The periods are sorted but not merged.
+func BusyIn(ctx context.Context, tx pgx.Tx, calID uuid.UUID, loc *time.Location, from, to time.Time, skipUID string) ([]Period, error) {
+	rows, err := tx.Query(ctx, selectObject+`
+		WHERE calendar_id = $1 AND component = 'VEVENT' AND uid <> $4
+		  AND (first_start IS NULL OR last_end IS NULL OR last_end >= $2)
+		  AND (first_start IS NULL OR first_start < $3)`, calID, from, to, skipUID)
+	if err != nil {
+		return nil, err
+	}
+	objs, err := pgx.CollectRows(rows, scanObject)
+	if err != nil {
+		return nil, err
+	}
+	var out []Period
+	for _, o := range objs {
+		p, err := ics.Parse([]byte(o.ICS))
+		if err != nil {
+			continue
+		}
+		inst, err := p.Expand(from, to, loc)
+		if err != nil {
+			continue
+		}
+		for _, in := range inst {
+			if v, _ := in.Comp.Props.Text(ical.PropTransparency); strings.EqualFold(v, "TRANSPARENT") {
+				continue
+			}
+			if v, _ := in.Comp.Props.Text(ical.PropStatus); strings.EqualFold(v, "CANCELLED") {
+				continue
+			}
+			if in.End.After(in.Start) {
+				out = append(out, Period{Start: in.Start.UTC(), End: in.End.UTC(), Booking: in.Comp.Props.Get("X-MAILSAIL-BOOKING") != nil})
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
+	return out, nil
 }

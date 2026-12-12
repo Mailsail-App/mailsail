@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 
 import { errorText } from "./api";
+import { BookingPage, ManageBooking } from "./booking/BookingPage";
 import { CalendarPage } from "./calendar/CalendarPage";
 import { DrivePage } from "./drive/DrivePage";
 import { SharePage } from "./drive/SharePage";
@@ -45,11 +46,13 @@ export function App() {
     );
   }
 
-  // Share links and recovery links open for anyone, signed in or not.
-  if (location.pathname.startsWith("/s/") || location.pathname === "/recovery/confirm" || location.pathname === "/reset")
+  // Share links, booking pages and recovery links open for anyone, signed in or not.
+  if (location.pathname.startsWith("/s/") || location.pathname.startsWith("/book/") || location.pathname === "/recovery/confirm" || location.pathname === "/reset")
     return (
       <Routes>
         <Route path="/s/:token" element={<SharePage />} />
+        <Route path="/book/manage/:token" element={<ManageBooking />} />
+        <Route path="/book/:page/:type" element={<BookingPage />} />
         <Route path="/recovery/confirm" element={<ConfirmRecovery />} />
         <Route path="/reset" element={<ResetPassword />} />
       </Routes>

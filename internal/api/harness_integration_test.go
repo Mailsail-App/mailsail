@@ -26,6 +26,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/ai"
 	"github.com/mailsail-app/mailsail/internal/aitools"
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/booking"
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
 	"github.com/mailsail-app/mailsail/internal/contacts"
@@ -88,6 +89,7 @@ type env struct {
 	drive    *drive.Service
 	control  *control.Service
 	recovery *recovery.Service
+	booking  *booking.Service
 	exports  *export.Service
 	blobs    storage.Store
 	blobDir  string
@@ -258,6 +260,8 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.ai.SetClock(e.clock)
 	deps.AI = e.ai
 	deps.MCP = mcp.New(mcp.Options{Auth: e.auth, Tools: toolbox, Logger: logger, PublicURL: publicURL, ClientIP: deps.ClientIP})
+	e.booking = booking.New(e.store, e.cals, e.sender, e.tenants, origin, []byte("booking-form-test-key"), logger)
+	deps.Booking = e.booking
 	deps.Control = control.NewHandler(e.control, testControlKey, deps.ClientIP)
 	e.deps = deps
 	e.routes = (&app{d: deps}).routes()

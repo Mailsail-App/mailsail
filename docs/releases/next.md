@@ -20,3 +20,11 @@ release time this becomes docs/releases/vX.Y.Z.md and VERSION names X.Y.Z.
   clients, signed in with an API key. API keys gain **Read and draft**,
   calendar access (read, or read and add events) and an optional limit to
   chosen mailboxes, which also applies over JMAP. See docs/mcp.md.
+- Booking pages: share a link such as `/book/harriet/intro` and people
+  outside the workspace pick a free time from your weekly hours and calendar,
+  without signing in. Each meeting type has its own length, calendar, time
+  zone, buffers, notice, booking window, daily limit and questions
+  (Settings → Booking page). A booking puts the event on your calendar,
+  invites the visitor with a link to cancel or reschedule, and emails you a
+  notice. Rate limits, a timing check and a hidden field keep bots out; see
+  docs/calendars.md.

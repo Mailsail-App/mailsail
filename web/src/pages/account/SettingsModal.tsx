@@ -1,16 +1,17 @@
-import { Ban, CalendarClock, MailMinus, KeyRound, Route, ShieldCheck, SlidersHorizontal, Smartphone, Upload, X, type LucideIcon } from "lucide-react";
+import { Ban, CalendarClock, CalendarPlus, MailMinus, KeyRound, Route, ShieldCheck, SlidersHorizontal, Smartphone, Upload, X, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { Session } from "../../api";
+import { BookingSettings } from "../../booking/BookingSettings";
 import { cx, IconButton } from "../../ui";
 import { Imports } from "./Import";
 import { ApiKeys, AppPasswords, Devices, Passkeys, Password, RecoveryEmail, TwoStep } from "./Security";
 import { AutoReply, Blocked, General, Rules, Subscriptions } from "./Settings";
 
-export type SettingsTab = "general" | "auto-reply" | "rules" | "subscriptions" | "blocked" | "import" | "security" | "devices" | "api-keys";
+export type SettingsTab = "general" | "auto-reply" | "rules" | "subscriptions" | "blocked" | "import" | "booking" | "security" | "devices" | "api-keys";
 
-const validTabs = new Set<SettingsTab>(["general", "auto-reply", "rules", "subscriptions", "blocked", "import", "security", "devices", "api-keys"]);
+const validTabs = new Set<SettingsTab>(["general", "auto-reply", "rules", "subscriptions", "blocked", "import", "booking", "security", "devices", "api-keys"]);
 
 export function parseSettingsTab(raw: string | null): SettingsTab | null {
   if (raw === null) return null;
@@ -33,6 +34,10 @@ const navGroups: NavGroup[] = [
       { id: "blocked", labelKey: "settings.blocked.title", Icon: Ban },
       { id: "import", labelKey: "settings.import.title", Icon: Upload },
     ],
+  },
+  {
+    labelKey: "settings.groups.calendar",
+    items: [{ id: "booking", labelKey: "booking.settings.nav", Icon: CalendarPlus }],
   },
   {
     labelKey: "settings.groups.account",
@@ -113,6 +118,7 @@ export function SettingsModal({
                 {active === "subscriptions" && <Subscriptions />}
                 {active === "blocked" && <Blocked />}
                 {active === "import" && <Imports />}
+                {active === "booking" && <BookingSettings />}
                 {active === "security" && (
                   <>
                     <Password minLength={session.password_min_length} />
