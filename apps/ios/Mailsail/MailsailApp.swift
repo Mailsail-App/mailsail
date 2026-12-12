@@ -14,14 +14,16 @@ struct MailsailApp: App {
                 .environment(delegate.lock)
                 .environmentObject(delegate)
                 .onOpenURL { url in
-                    if let link = PairingLink(url) { delegate.pendingPairing = link }
+                    guard let link = PairingLink(url) else { return }
+                    delegate.addingAccount = false
+                    delegate.pendingPairing = link
                 }
         }
         .onChange(of: phase) { _, now in
             switch now {
             case .background: delegate.lock.lock()
             case .active:
-                if delegate.model.account != nil { Task { await delegate.model.refresh() } }
+                if delegate.model.account != nil { Task { await delegate.model.refreshAll() } }
             default: break
             }
         }
@@ -35,6 +37,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
     /// A sign-in link opened from the web app's QR code, waiting for the
     /// user to confirm it.
     @Published var pendingPairing: PairingLink?
+    /// Presents the "Add another account" sign-in sheet over the mail.
+    @Published var addingAccount = false
 
     static var keychain: Keychain {
         Keychain(accessGroup: Bundle.main.object(forInfoDictionaryKey: "MailsailKeychainGroup") as? String)
@@ -100,7 +104,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
 
     // New mail while the app is open: show it and sync.
     func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async -> UNNotificationPresentationOptions {
-        Task { await model.refresh() }
+        // The push does not say which account it is for.
+        Task { await model.refreshAll() }
         return [.banner, .sound, .list]
     }
 
@@ -108,7 +113,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
         if let id = response.notification.request.content.userInfo["emailId"] as? String {
             openEmail = id
         }
-        await model.refresh()
+        await model.refreshAll()
     }
 
     /// An email to open, from a tapped notification.

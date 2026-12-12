@@ -89,7 +89,10 @@ struct RootView: View {
                 if lock.locked {
                     LockView()
                 } else {
+                    // A fresh view per account (and per sign-in, which reopens its store),
+                    // so the mailbox, list, reader and their observations all start over.
                     MailView(account: account)
+                        .id(ObjectIdentifier(account))
                 }
             } else {
                 OnboardingView()
@@ -97,14 +100,19 @@ struct RootView: View {
         }
         .animation(.default, value: model.account == nil)
         .tint(GmailPalette.accent)
-        .alert("Sign in to this server?", isPresented: Binding(get: { delegate.pendingPairing != nil },
-                                                                 set: { if !$0 { delegate.pendingPairing = nil } }),
+        .sheet(isPresented: $delegate.addingAccount) {
+            OnboardingView(isAddingAccount: true, onFinished: { delegate.addingAccount = false })
+                .tint(GmailPalette.accent)
+        }
+        .alert(model.account == nil ? LocalizedStringKey("Sign in to this server?") : LocalizedStringKey("Add account from this server?"),
+               isPresented: Binding(get: { delegate.pendingPairing != nil },
+                                    set: { if !$0 { delegate.pendingPairing = nil } }),
                presenting: delegate.pendingPairing) { link in
             Button("Sign in") { Task { await pair(link) } }
             Button("Cancel", role: .cancel) {}
         } message: { link in
-            if let account = model.account {
-                Text("\(link.server.host() ?? "") — this signs \(account.user.email) out of this device.")
+            if model.account != nil {
+                Text("\(link.server.host() ?? link.server.absoluteString) — this adds the account alongside your existing accounts.")
             } else {
                 Text(link.server.host() ?? link.server.absoluteString)
             }
@@ -118,7 +126,6 @@ struct RootView: View {
 
     func pair(_ link: PairingLink) async {
         do {
-            if model.account != nil { await model.signOut() }
             try await model.pair(link)
             await delegate.enablePush()
         } catch {
@@ -169,6 +176,8 @@ struct MailView: View {
     @State var path: [Email] = []
     @State var drawerOpen = false
     @State var accountSheet = false
+    /// What to do once the account panel has slid away.
+    @State var afterAccountSheet: AccountSheetAction?
     @State var settings = false
     @State var searchText = ""
 
@@ -181,11 +190,20 @@ struct MailView: View {
             }
         }
         .sheet(isPresented: $settings) { SettingsView(account: account) }
-        .sheet(isPresented: $accountSheet) {
+        .sheet(isPresented: $accountSheet, onDismiss: runAfterAccountSheet) {
             AccountSwitcherSheet(
                 account: account,
+                accounts: model.accounts,
                 groups: groups,
                 activeAccountId: mailbox?.accountId,
+                onSwitchAccount: { target in
+                    afterAccountSheet = .switchTo(target.id)
+                    accountSheet = false
+                },
+                onAddAccount: {
+                    afterAccountSheet = .addAccount
+                    accountSheet = false
+                },
                 onSelectAccount: { group in
                     if let inbox = group.mailboxes.first(where: { $0.role == "inbox" }) ?? group.mailboxes.first {
                         mailbox = inbox
@@ -194,8 +212,8 @@ struct MailView: View {
                     accountSheet = false
                 },
                 onOpenSettings: {
+                    afterAccountSheet = .settings
                     accountSheet = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { settings = true }
                 }
             )
             .presentationDragIndicator(.visible)
@@ -205,8 +223,10 @@ struct MailView: View {
             do {
                 for try await all in MailboxGroup.observe(account) {
                     groups = all
+                    // Start in the signed-in user's own inbox, not a shared mailbox that sorts first.
+                    let own = all.first { $0.name.caseInsensitiveCompare(account.user.email) == .orderedSame } ?? all.first
                     if mailbox == nil,
-                       let inbox = all.first?.mailboxes.first(where: { $0.role == "inbox" }) ?? all.first?.mailboxes.first {
+                       let inbox = own?.mailboxes.first(where: { $0.role == "inbox" }) ?? own?.mailboxes.first {
                         mailbox = inbox
                     } else if let current = mailbox,
                               let updated = all.flatMap(\.mailboxes).first(where: { $0.id == current.id }) {
@@ -216,7 +236,14 @@ struct MailView: View {
             } catch {}
         }
         .onReceive(delegate.$openEmail) { id in
-            guard let id, let e = try? account.store.email(id) else { return }
+            guard let id else { return }
+            guard let e = try? account.store.email(id) else {
+                // The mail belongs to another signed-in account: switch to it; its view opens the mail.
+                if let owner = model.accounts.first(where: { $0.id != account.id && (try? $0.store.email(id)) != nil }) {
+                    model.selectAccount(owner.id)
+                }
+                return
+            }
             if let mb = try? account.store.db.read({ db in
                 try Mailbox.filter(Column("id") == e.mailboxIds.first ?? "").fetchOne(db)
             }) { mailbox = mb }
@@ -226,6 +253,23 @@ struct MailView: View {
                 path = [e]
             }
             delegate.openEmail = nil
+        }
+    }
+
+    enum AccountSheetAction: Equatable {
+        case switchTo(String)
+        case addAccount
+        case settings
+    }
+
+    private func runAfterAccountSheet() {
+        let action = afterAccountSheet
+        afterAccountSheet = nil
+        switch action {
+        case .switchTo(let id): model.selectAccount(id)
+        case .addAccount: delegate.addingAccount = true
+        case .settings: settings = true
+        case nil: break
         }
     }
 
@@ -469,8 +513,12 @@ struct GmailDrawer: View {
 
 struct AccountSwitcherSheet: View {
     let account: Account
+    /// Every signed-in account; the active one is `account`.
+    let accounts: [Account]
     let groups: [MailboxGroup]
     let activeAccountId: String?
+    let onSwitchAccount: (Account) -> Void
+    let onAddAccount: () -> Void
     let onSelectAccount: (MailboxGroup) -> Void
     let onOpenSettings: () -> Void
     /// Measured height of the panel's content, so the sheet hugs it.
@@ -481,6 +529,7 @@ struct AccountSwitcherSheet: View {
         let otherGroups = groups.filter { $0.accountId != activeGroup?.accountId }
         let activeEmail = activeGroup?.name.isEmpty == false ? activeGroup!.name : account.user.email
         let activeName = (account.user.displayName?.isEmpty == false ? account.user.displayName! : activeEmail)
+        let otherAccounts = accounts.filter { $0.id != account.id }
 
         ScrollView {
             VStack(spacing: 14) {
@@ -540,6 +589,62 @@ struct AccountSwitcherSheet: View {
                 }
                 .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
 
+                // The other signed-in accounts, then a way to add one (Gmail's account list).
+                VStack(spacing: 0) {
+                    ForEach(otherAccounts) { other in
+                        Button {
+                            onSwitchAccount(other)
+                        } label: {
+                            HStack(spacing: 14) {
+                                SenderAvatar(name: Self.displayName(other), email: other.user.email, size: 36)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(Self.displayName(other))
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+                                    Text(other.user.email)
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(RowPressStyle())
+                        .accessibilityIdentifier("otherAccount")
+                        Divider().padding(.leading, 66)
+                    }
+
+                    Button {
+                        onAddAccount()
+                    } label: {
+                        // Lined up with the account avatars above it, or with the Settings row when it stands alone.
+                        let alone = otherAccounts.isEmpty
+                        HStack(spacing: alone ? 12 : 14) {
+                            Image(systemName: "person.crop.circle.badge.plus")
+                                .foregroundStyle(GmailPalette.accent)
+                                .frame(width: alone ? nil : 36, height: alone ? nil : 36)
+                                .accessibilityHidden(true)
+                            Text("Add another account")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.primary)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, alone ? 16 : 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(RowPressStyle())
+                    .accessibilityIdentifier("addAccount")
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+
                 Button {
                     onOpenSettings()
                 } label: {
@@ -571,6 +676,10 @@ struct AccountSwitcherSheet: View {
         .scrollBounceBehavior(.basedOnSize)
         .background(GmailPalette.canvas.ignoresSafeArea())
         .presentationDetents([.height(max(contentHeight + 12, 200))])
+    }
+
+    static func displayName(_ account: Account) -> String {
+        account.user.displayName?.isEmpty == false ? account.user.displayName! : account.user.email
     }
 }
 
@@ -1425,7 +1534,7 @@ struct ComposeView: View {
         sending = true
         defer { sending = false }
         do {
-            try await model.send(account: accountId, to: MessageText.addresses(to), cc: MessageText.addresses(cc), subject: subject, body: text,
+            try await model.send(account: accountId, loginAccountId: account.id, to: MessageText.addresses(to), cc: MessageText.addresses(cc), subject: subject, body: text,
                                  inReplyTo: nil)
             dismiss()
         } catch {

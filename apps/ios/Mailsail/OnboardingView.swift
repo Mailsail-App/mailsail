@@ -5,6 +5,10 @@ import VisionKit
 /// Connects to a server: by typing its address and signing in, or by
 /// scanning the QR code under Security in the web app.
 struct OnboardingView: View {
+    /// Signing in to one more account, in a sheet over the mail, rather than the first.
+    var isAddingAccount = false
+    /// Closes the sheet: after Cancel, or once the new account is signed in.
+    var onFinished: (() -> Void)? = nil
     @Environment(AccountModel.self) var model
     @EnvironmentObject var delegate: AppDelegate
     @State var address = ""
@@ -23,22 +27,32 @@ struct OnboardingView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     VStack(spacing: 12) {
-                        Image(systemName: "sailboat.fill")
+                        Image(systemName: isAddingAccount ? "person.crop.circle.badge.plus" : "sailboat.fill")
                             .font(.system(size: 36, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: 72, height: 72)
                             .background(GmailPalette.sailBlue.gradient, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                             .shadow(color: GmailPalette.sailBlue.opacity(0.28), radius: 14, y: 6)
                             .accessibilityHidden(true)
-                        Text("Mailsail")
-                            .font(.largeTitle.bold())
-                        Text("Your mail, on your own server.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                        if isAddingAccount {
+                            Text("Add another account")
+                                .font(.title.bold())
+                                .multilineTextAlignment(.center)
+                            Text("Sign in to another Mailsail account on this device.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        } else {
+                            Text("Mailsail")
+                                .font(.largeTitle.bold())
+                            Text("Your mail, on your own server.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                    .padding(.top, 28)
+                    .padding(.top, isAddingAccount ? 8 : 28)
 
-                    if let reason = model.signedOutReason {
+                    if !isAddingAccount, let reason = model.signedOutReason {
                         HStack(spacing: 10) {
                             Image(systemName: "info.circle.fill").foregroundStyle(GmailPalette.accent)
                             Text(reason.message).font(.footnote).foregroundStyle(.primary)
@@ -80,6 +94,8 @@ struct OnboardingView: View {
                             fieldBox(title: "Password") {
                                 SecureField("Password", text: $password)
                                     .textContentType(.password)
+                                    .submitLabel(.go)
+                                    .onSubmit { Task { await signIn(server) } }
                                     .accessibilityIdentifier("password")
                             }
 
@@ -169,12 +185,28 @@ struct OnboardingView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
             }
+            // In the add-account sheet the keyboard covers Sign in; dragging the form puts it away.
+            .scrollDismissesKeyboard(.interactively)
             .background(GmailPalette.canvas.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if isAddingAccount {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { onFinished?() }
+                            .accessibilityIdentifier("cancelAddAccount")
+                    }
+                }
+            }
             .sheet(isPresented: $scanning) {
                 QRScanner { url in
                     scanning = false
-                    if let link = PairingLink(url) { delegate.pendingPairing = link }
+                    guard let link = PairingLink(url) else { return }
+                    if isAddingAccount {
+                        // Already in the add-account sheet: no second confirmation.
+                        Task { await pair(link) }
+                    } else {
+                        delegate.pendingPairing = link
+                    }
                 }
                 .ignoresSafeArea()
             }
@@ -214,16 +246,33 @@ struct OnboardingView: View {
     }
 
     func signIn(_ server: URL) async {
+        guard !busy, !email.isEmpty, !password.isEmpty else { return }
         busy = true
         defer { busy = false }
         error = nil
         do {
             try await model.signIn(server: server, email: email.trimmingCharacters(in: .whitespaces), password: password,
                                    totpCode: needsCode ? code : nil)
+            onFinished?()
             await delegate.enablePush()
         } catch let e as APIError where e.code == "totp_required" {
             needsCode = true
             error = e.message
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+extension OnboardingView {
+    func pair(_ link: PairingLink) async {
+        busy = true
+        defer { busy = false }
+        error = nil
+        do {
+            try await model.pair(link)
+            onFinished?()
+            await delegate.enablePush()
         } catch {
             self.error = error.localizedDescription
         }
