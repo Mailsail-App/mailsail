@@ -845,7 +845,10 @@
     "domain_not_verified": "Vérifiez ce domaine avant d'y ajouter des adresses.",
     "invalid_alias_target": "Choisissez un autre domaine de cet espace de travail qui n'est pas lui-même un alias.",
     "domain_has_aliases": "D'autres domaines sont des alias de celui-ci ; modifiez-les d'abord.",
-    "hosted_domain": "L'adresse gratuite de l'espace de travail ne peut pas être un alias d'un autre domaine."
+    "hosted_domain": "L'adresse gratuite de l'espace de travail ne peut pas être un alias d'un autre domaine.",
+    "label_exists": "Un libellé porte déjà ce nom.",
+    "invalid_color": "Choisissez l’une des couleurs de libellé.",
+    "too_many_labels": "Une boîte aux lettres peut avoir au plus 500 libellés."
   },
   "mail": {
     "folders": "Dossiers",
@@ -1030,7 +1033,32 @@
       "sharedTag": "Espace de travail"
     },
     "promotions": "Promotions",
-    "allInboxes": "Toutes les boîtes"
+    "allInboxes": "Toutes les boîtes",
+    "labels": {
+      "title": "Libellés",
+      "new": "Nouveau libellé",
+      "newTitle": "Nouveau libellé",
+      "editTitle": "Modifier le libellé",
+      "edit": "Modifier {{name}}",
+      "name": "Nom",
+      "color": "Couleur",
+      "action": "Libellé",
+      "search": "Trouver ou créer un libellé",
+      "create": "Créer « {{name}} »",
+      "none": "Aucun libellé pour l’instant",
+      "confirmDelete": "Supprimer le libellé « {{name}} » ? Ses conversations restent où elles sont.",
+      "colors": {
+        "gray": "Gris",
+        "red": "Rouge",
+        "orange": "Orange",
+        "yellow": "Jaune",
+        "green": "Vert",
+        "teal": "Sarcelle",
+        "blue": "Bleu",
+        "purple": "Violet",
+        "pink": "Rose"
+      }
+    }
   },
   "settings": {
     "title": "Paramètres",

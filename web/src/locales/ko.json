@@ -823,7 +823,10 @@
     "domain_not_verified": "먼저 해당 도메인을 인증한 후 주소를 추가하세요.",
     "invalid_alias_target": "이 워크스페이스에서 별칭이 아닌 다른 도메인을 선택하세요.",
     "domain_has_aliases": "다른 도메인이 이 도메인의 별칭입니다. 먼저 그 도메인을 변경하세요.",
-    "hosted_domain": "워크스페이스의 무료 주소는 다른 도메인의 별칭이 될 수 없습니다."
+    "hosted_domain": "워크스페이스의 무료 주소는 다른 도메인의 별칭이 될 수 없습니다.",
+    "label_exists": "같은 이름의 라벨이 이미 있습니다.",
+    "invalid_color": "라벨 색상 중 하나를 고르세요.",
+    "too_many_labels": "메일함 하나에 라벨은 최대 500개까지 만들 수 있습니다."
   },
   "mail": {
     "folders": "폴더",
@@ -998,7 +1001,32 @@
       "sharedTag": "워크스페이스"
     },
     "promotions": "프로모션",
-    "allInboxes": "모든 받은편지함"
+    "allInboxes": "모든 받은편지함",
+    "labels": {
+      "title": "라벨",
+      "new": "새 라벨",
+      "newTitle": "새 라벨",
+      "editTitle": "라벨 편집",
+      "edit": "{{name}} 편집",
+      "name": "이름",
+      "color": "색상",
+      "action": "라벨",
+      "search": "라벨 찾기 또는 만들기",
+      "create": "“{{name}}” 만들기",
+      "none": "아직 라벨이 없습니다",
+      "confirmDelete": "“{{name}}” 라벨을 삭제할까요? 대화는 원래 폴더에 그대로 있습니다.",
+      "colors": {
+        "gray": "회색",
+        "red": "빨간색",
+        "orange": "주황색",
+        "yellow": "노란색",
+        "green": "초록색",
+        "teal": "청록색",
+        "blue": "파란색",
+        "purple": "보라색",
+        "pink": "분홍색"
+      }
+    }
   },
   "settings": {
     "title": "설정",

@@ -546,6 +546,16 @@ type MailImportPart struct {
 	Size       int64
 }
 
+type MailLabel struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	MailboxID uuid.UUID
+	Name      string
+	Keyword   string
+	Color     string
+	CreatedAt time.Time
+}
+
 type MailRule struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID

@@ -317,11 +317,23 @@ public actor Sync {
     }
 
     static func checkSet(_ r: JSON, _ id: String) throws {
+        if let e = setError(r, id) { throw e }
+    }
+
+    /// The failure a /set response reports for one id, if any. Matched on
+    /// the cases directly: chaining the optional subscripts here crashes
+    /// the Swift 6.4 optimizer (CopyPropagation) in Release builds.
+    static func setError(_ r: JSON, _ id: String) -> JMAPError? {
+        guard case .object(let response) = r else { return nil }
         for key in ["notUpdated", "notDestroyed", "notCreated"] {
-            if let e = r[key]?[id] {
-                throw JMAPError(type: e["type"]?.string ?? "serverFail", description: e["description"]?.string)
-            }
+            guard case .object(let failures)? = response[key], case .object(let e)? = failures[id] else { continue }
+            var type = "serverFail"
+            if case .string(let t)? = e["type"] { type = t }
+            var description: String?
+            if case .string(let d)? = e["description"] { description = d }
+            return JMAPError(type: type, description: description)
         }
+        return nil
     }
 
     // MARK: Decoding

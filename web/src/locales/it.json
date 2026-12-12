@@ -845,7 +845,10 @@
     "domain_not_verified": "Verifica quel dominio prima di aggiungervi indirizzi.",
     "invalid_alias_target": "Scegli un altro dominio di questo spazio di lavoro che non sia a sua volta un alias.",
     "domain_has_aliases": "Altri domini sono alias di questo; modificali prima.",
-    "hosted_domain": "L'indirizzo gratuito dello spazio di lavoro non può essere alias di un altro dominio."
+    "hosted_domain": "L'indirizzo gratuito dello spazio di lavoro non può essere alias di un altro dominio.",
+    "label_exists": "Esiste già un’etichetta con questo nome.",
+    "invalid_color": "Scegli uno dei colori delle etichette.",
+    "too_many_labels": "Una casella può avere al massimo 500 etichette."
   },
   "mail": {
     "folders": "Cartelle",
@@ -1030,7 +1033,32 @@
       "sharedTag": "Workspace"
     },
     "promotions": "Promozioni",
-    "allInboxes": "Tutte le caselle"
+    "allInboxes": "Tutte le caselle",
+    "labels": {
+      "title": "Etichette",
+      "new": "Nuova etichetta",
+      "newTitle": "Nuova etichetta",
+      "editTitle": "Modifica etichetta",
+      "edit": "Modifica {{name}}",
+      "name": "Nome",
+      "color": "Colore",
+      "action": "Etichetta",
+      "search": "Trova o crea un’etichetta",
+      "create": "Crea «{{name}}»",
+      "none": "Ancora nessuna etichetta",
+      "confirmDelete": "Eliminare l’etichetta «{{name}}»? Le conversazioni restano dove sono.",
+      "colors": {
+        "gray": "Grigio",
+        "red": "Rosso",
+        "orange": "Arancione",
+        "yellow": "Giallo",
+        "green": "Verde",
+        "teal": "Verde acqua",
+        "blue": "Blu",
+        "purple": "Viola",
+        "pink": "Rosa"
+      }
+    }
   },
   "settings": {
     "title": "Impostazioni",

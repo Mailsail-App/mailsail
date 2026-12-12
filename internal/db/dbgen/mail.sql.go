@@ -866,6 +866,38 @@ func (q *Queries) SearchMessages(ctx context.Context, arg SearchMessagesParams) 
 	return items, nil
 }
 
+const threadLabelKeywords = `-- name: ThreadLabelKeywords :many
+SELECT DISTINCT l.keyword::text FROM mail_labels l
+WHERE l.mailbox_id = $1
+  AND EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = $2 AND m.keywords @> ARRAY[l.keyword])
+`
+
+type ThreadLabelKeywordsParams struct {
+	MailboxID uuid.UUID
+	ThreadID  uuid.UUID
+}
+
+// The labels on a thread's messages, which a new message in it takes on.
+func (q *Queries) ThreadLabelKeywords(ctx context.Context, arg ThreadLabelKeywordsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, threadLabelKeywords, arg.MailboxID, arg.ThreadID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var l_keyword string
+		if err := rows.Scan(&l_keyword); err != nil {
+			return nil, err
+		}
+		items = append(items, l_keyword)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const threadsReferencedBy = `-- name: ThreadsReferencedBy :many
 SELECT DISTINCT thread_id FROM messages
 WHERE mailbox_id = $1 AND message_id_hdr <> '' AND message_id_hdr = ANY ($2::text[])

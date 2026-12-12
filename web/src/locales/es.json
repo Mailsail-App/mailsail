@@ -845,7 +845,10 @@
     "domain_not_verified": "Verifica ese dominio antes de añadir direcciones en él.",
     "invalid_alias_target": "Elige otro dominio de este espacio de trabajo que no sea un alias.",
     "domain_has_aliases": "Otros dominios son alias de este; cámbialos primero.",
-    "hosted_domain": "La dirección gratuita del espacio de trabajo no puede ser alias de otro dominio."
+    "hosted_domain": "La dirección gratuita del espacio de trabajo no puede ser alias de otro dominio.",
+    "label_exists": "Ya hay una etiqueta con este nombre.",
+    "invalid_color": "Elige uno de los colores de etiqueta.",
+    "too_many_labels": "Un buzón puede tener como máximo 500 etiquetas."
   },
   "mail": {
     "folders": "Carpetas",
@@ -1030,7 +1033,32 @@
       "sharedTag": "Espacio de trabajo"
     },
     "promotions": "Promociones",
-    "allInboxes": "Todas las bandejas"
+    "allInboxes": "Todas las bandejas",
+    "labels": {
+      "title": "Etiquetas",
+      "new": "Nueva etiqueta",
+      "newTitle": "Nueva etiqueta",
+      "editTitle": "Editar etiqueta",
+      "edit": "Editar {{name}}",
+      "name": "Nombre",
+      "color": "Color",
+      "action": "Etiqueta",
+      "search": "Buscar o crear una etiqueta",
+      "create": "Crear «{{name}}»",
+      "none": "Aún no hay etiquetas",
+      "confirmDelete": "¿Eliminar la etiqueta «{{name}}»? Sus conversaciones se quedan donde están.",
+      "colors": {
+        "gray": "Gris",
+        "red": "Rojo",
+        "orange": "Naranja",
+        "yellow": "Amarillo",
+        "green": "Verde",
+        "teal": "Verde azulado",
+        "blue": "Azul",
+        "purple": "Morado",
+        "pink": "Rosa"
+      }
+    }
   },
   "settings": {
     "title": "Ajustes",

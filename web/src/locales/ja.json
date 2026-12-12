@@ -823,7 +823,10 @@
     "domain_not_verified": "そのドメインを確認してからアドレスを追加してください。",
     "invalid_alias_target": "このワークスペースの、エイリアスではない別のドメインを選んでください。",
     "domain_has_aliases": "ほかのドメインがこのドメインのエイリアスになっています。先にそちらを変更してください。",
-    "hosted_domain": "ワークスペースの無料アドレスは他のドメインのエイリアスにできません。"
+    "hosted_domain": "ワークスペースの無料アドレスは他のドメインのエイリアスにできません。",
+    "label_exists": "同じ名前のラベルがすでにあります。",
+    "invalid_color": "ラベルの色を選んでください。",
+    "too_many_labels": "1 つのメールボックスに作れるラベルは 500 個までです。"
   },
   "mail": {
     "folders": "フォルダ",
@@ -998,7 +1001,32 @@
       "sharedTag": "ワークスペース"
     },
     "promotions": "プロモーション",
-    "allInboxes": "すべての受信トレイ"
+    "allInboxes": "すべての受信トレイ",
+    "labels": {
+      "title": "ラベル",
+      "new": "新しいラベル",
+      "newTitle": "新しいラベル",
+      "editTitle": "ラベルを編集",
+      "edit": "{{name}} を編集",
+      "name": "名前",
+      "color": "色",
+      "action": "ラベル",
+      "search": "ラベルを検索または作成",
+      "create": "「{{name}}」を作成",
+      "none": "ラベルはまだありません",
+      "confirmDelete": "ラベル「{{name}}」を削除しますか？スレッドは元のフォルダに残ります。",
+      "colors": {
+        "gray": "グレー",
+        "red": "赤",
+        "orange": "オレンジ",
+        "yellow": "黄",
+        "green": "緑",
+        "teal": "ティール",
+        "blue": "青",
+        "purple": "紫",
+        "pink": "ピンク"
+      }
+    }
   },
   "settings": {
     "title": "設定",

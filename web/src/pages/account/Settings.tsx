@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, errorText } from "../../api";
 import { rolesOf, useAccounts, useMailboxes, usePreferences, type Preferences } from "../../mail/hooks";
 import { call, checkSet, type Vacation } from "../../mail/jmap";
+import { type Label, useLabels } from "../../mail/labels";
 import { folderName } from "../../mail/Sidebar";
 import { Alert, Button, Card, Chip, cx, inputClass, LanguageSwitch, Modal, PageHeader, Select, SelectField, SettingRow, TextField, textareaClass } from "../../ui";
 import { Imports } from "./Import";
@@ -323,6 +324,7 @@ export function Rules() {
   const key = ["rules", accountId];
   const rules = useQuery({ queryKey: key, enabled: !!accountId, queryFn: () => api<Rule[]>("GET", `/mail/mailboxes/${accountId}/rules`) });
   const mailboxes = useMailboxes(accountId);
+  const labels = useLabels(accountId);
   const [editing, setEditing] = useState<Rule | "new" | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: key });
   const remove = useMutation({ mutationFn: (id: string) => api("DELETE", `/mail/mailboxes/${accountId}/rules/${id}`), onSettled: refresh });
@@ -339,7 +341,7 @@ export function Rules() {
       case "move":
         return t("settings.rules.moveTo", { folder: moveTo(a.folder_id ?? "") });
       case "keyword":
-        return t("settings.rules.label", { keyword: a.keyword });
+        return t("settings.rules.label", { keyword: labels.data?.find((l) => l.keyword === a.keyword)?.name ?? a.keyword });
       case "forward":
         return t("settings.rules.forwardTo", { to: a.to });
       case "reject":
@@ -401,6 +403,7 @@ export function Rules() {
           rule={editing === "new" ? null : editing}
           folders={folders.map((m) => ({ id: m.id, name: folderName(t, m) }))}
           defaultFolder={rolesOf(folders).archive ?? folders[0]?.id ?? ""}
+          labels={labels.data ?? []}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
@@ -412,7 +415,23 @@ export function Rules() {
   );
 }
 
-function RuleDialog({ accountId, rule, folders, defaultFolder, onClose, onSaved }: { accountId: string; rule: Rule | null; folders: { id: string; name: string }[]; defaultFolder: string; onClose: () => void; onSaved: () => void }) {
+function RuleDialog({
+  accountId,
+  rule,
+  folders,
+  defaultFolder,
+  labels,
+  onClose,
+  onSaved,
+}: {
+  accountId: string;
+  rule: Rule | null;
+  folders: { id: string; name: string }[];
+  defaultFolder: string;
+  labels: Label[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const { t } = useTranslation();
   const [r, setR] = useState<RuleInput>(
     rule ?? { name: "", enabled: true, match_all: true, conditions: [{ field: "from", op: "contains", value: "" }], actions: [{ type: "move", folder_id: defaultFolder }], stop: false },
@@ -479,7 +498,7 @@ function RuleDialog({ accountId, rule, folders, defaultFolder, onClose, onSaved 
           <legend className="mb-1 text-sm font-semibold">{t("settings.rules.then")}</legend>
           {r.actions.map((a, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
-              <Select className="h-9" value={a.type} onChange={(e) => setAct(i, { type: e.target.value, folder_id: e.target.value === "move" ? defaultFolder : undefined, keyword: undefined, to: undefined, reason: undefined })} aria-label={t("settings.rules.action")}>
+              <Select className="h-9" value={a.type} onChange={(e) => setAct(i, { type: e.target.value, folder_id: e.target.value === "move" ? defaultFolder : undefined, keyword: e.target.value === "keyword" ? labels[0]?.keyword : undefined, to: undefined, reason: undefined })} aria-label={t("settings.rules.action")}>
                 {actionTypes.map((x) => (
                   <option key={x} value={x}>
                     {t(`settings.rules.actions.${x}`)}
@@ -495,7 +514,17 @@ function RuleDialog({ accountId, rule, folders, defaultFolder, onClose, onSaved 
                   ))}
                 </Select>
               )}
-              {a.type === "keyword" && <Input className={cx(inputClass, "h-9 min-w-0 flex-1")} required value={a.keyword ?? ""} onChange={(e) => setAct(i, { keyword: e.target.value })} aria-label={t("settings.rules.keyword")} />}
+              {a.type === "keyword" && labels.length > 0 && (
+                <Select className="h-9" value={a.keyword ?? ""} onChange={(e) => setAct(i, { keyword: e.target.value })} aria-label={t("settings.rules.keyword")}>
+                  {a.keyword && !labels.some((l) => l.keyword === a.keyword) && <option value={a.keyword}>{a.keyword}</option>}
+                  {labels.map((l) => (
+                    <option key={l.id} value={l.keyword}>
+                      {l.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              {a.type === "keyword" && labels.length === 0 && <Input className={cx(inputClass, "h-9 min-w-0 flex-1")} required value={a.keyword ?? ""} onChange={(e) => setAct(i, { keyword: e.target.value })} aria-label={t("settings.rules.keyword")} />}
               {a.type === "forward" && (
                 <Input className={cx(inputClass, "h-9 min-w-0 flex-1")} type="email" required placeholder="name@example.com" value={a.to ?? ""} onChange={(e) => setAct(i, { to: e.target.value })} aria-label={t("settings.rules.forwardAddress")} />
               )}

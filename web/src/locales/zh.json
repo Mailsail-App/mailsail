@@ -823,7 +823,10 @@
     "domain_not_verified": "请先验证该域名，再在上面添加地址。",
     "invalid_alias_target": "请选择本工作区中另一个本身不是别名的域名。",
     "domain_has_aliases": "有其他域名是它的别名，请先修改那些域名。",
-    "hosted_domain": "工作区的免费地址不能设为其他域名的别名。"
+    "hosted_domain": "工作区的免费地址不能设为其他域名的别名。",
+    "label_exists": "已经有同名的标签。",
+    "invalid_color": "请选择一种标签颜色。",
+    "too_many_labels": "一个邮箱最多可以有 500 个标签。"
   },
   "mail": {
     "folders": "文件夹",
@@ -998,7 +1001,32 @@
       "sharedTag": "工作区"
     },
     "promotions": "推广",
-    "allInboxes": "所有收件箱"
+    "allInboxes": "所有收件箱",
+    "labels": {
+      "title": "标签",
+      "new": "新建标签",
+      "newTitle": "新建标签",
+      "editTitle": "编辑标签",
+      "edit": "编辑 {{name}}",
+      "name": "名称",
+      "color": "颜色",
+      "action": "标签",
+      "search": "查找或新建标签",
+      "create": "新建“{{name}}”",
+      "none": "还没有标签",
+      "confirmDelete": "删除标签“{{name}}”？相关会话会留在原来的文件夹。",
+      "colors": {
+        "gray": "灰色",
+        "red": "红色",
+        "orange": "橙色",
+        "yellow": "黄色",
+        "green": "绿色",
+        "teal": "青色",
+        "blue": "蓝色",
+        "purple": "紫色",
+        "pink": "粉色"
+      }
+    }
   },
   "settings": {
     "title": "设置",

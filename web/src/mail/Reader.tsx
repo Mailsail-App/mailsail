@@ -14,6 +14,7 @@ import { formatSize, useCompose } from "./Compose";
 import { replyDraft, type Draft } from "./compose-model";
 import { invalidateAccount, rolesOf, useAccounts, useIdentities, useMailboxes, useThread } from "./hooks";
 import { hasCalendarPart, InvitationCard } from "./Invitation";
+import { LabelButton, LabelChips, useLabels } from "./labels";
 import { addressText, call, downloadUrl, renderUrl, type Email } from "./jmap";
 import { SnoozeButton, ThreadNotices } from "./Later";
 import { Avatar } from "./MessageList";
@@ -45,6 +46,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
   const assistant = useAssistant();
   const thread = useThread(accountId, threadId);
   const mailboxes = useMailboxes(accountId);
+  const labels = useLabels(accountId);
   const identities = useIdentities(accountId);
   const { accounts } = useAccounts();
   const readOnly = accounts.find((a) => a.id === accountId)?.isReadOnly ?? true;
@@ -145,6 +147,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
   if (thread.isError || !latest) return <p className="p-8 text-sm text-danger">{t("mail.loadFailed")}</p>;
 
   const starred = emails.some((e) => e.keywords.$flagged);
+  const threadKeywords: Record<string, boolean> = Object.assign({}, ...emails.map((e) => e.keywords));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -210,6 +213,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
               </TooltipTrigger>
               <TooltipContent>{`${starred ? t("mail.actions.unstar") : t("mail.actions.star")} (s)`}</TooltipContent>
             </Tooltip>
+            <LabelButton accountId={accountId} threadId={threadId} emails={emails} onError={setError} />
             <Tooltip>
               <TooltipTrigger render={<IconButton aria-label={t("mail.actions.block")} onClick={() => void run("block")} />}>
                 <Ban className="size-4" aria-hidden="true" />
@@ -238,6 +242,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
                 {folderName(t, currentMailbox)}
               </span>
             )}
+            <LabelChips keywords={threadKeywords} labels={labels.data} max={20} className="flex-wrap" />
           </div>
           {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-danger">{error}</p>}
           <ThreadNotices accountId={accountId} emails={emails} roles={roles} readOnly={readOnly} onGone={onGone} onEdit={(e) => void loadBody(accountId, e).then((full) => compose.open(draftFrom(full, accountId, identities.data?.[0]?.id ?? "")))} />

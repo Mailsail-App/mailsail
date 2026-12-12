@@ -49,6 +49,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/importer"
 	"github.com/mailsail-app/mailsail/internal/mail/inbound"
+	"github.com/mailsail-app/mailsail/internal/mail/labels"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound/provider"
@@ -365,6 +366,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Push:           pusher,
 		Blocklist:      blocks,
 		Subscriptions:  subscriptions.New(dbStore, sender, blocks, logger),
+		Labels:         labels.New(dbStore),
 		Contacts:       cards,
 		Drive:          files,
 		Exports:        exports,

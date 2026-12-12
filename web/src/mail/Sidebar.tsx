@@ -11,6 +11,7 @@ import { Alert, Button, cx, Modal, SelectField, TextField } from "../ui";
 import { useCompose } from "./Compose";
 import { invalidateAccount, useAccounts, useAllMailboxes, useMailboxes } from "./hooks";
 import { call, checkSet, JmapError, type Mailbox } from "./jmap";
+import { type Label, LabelDialog, LabelDot, labelSlug, useLabels } from "./labels";
 import { folderSlug, mailPath } from "./paths";
 
 export function folderName(t: (k: string) => string, m: Mailbox) {
@@ -69,6 +70,9 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
   const account = accounts.find((a) => a.id === accountId);
   const defaultId = accounts[0]?.id;
   const [editing, setEditing] = useState<Mailbox | "new" | null>(null);
+  const [editingLabel, setEditingLabel] = useState<Label | "new" | null>(null);
+  const labels = useLabels(accountId);
+  const navigate = useNavigate();
   const { navOpen } = useShell();
 
   const list = mailboxes.data ?? [];
@@ -226,7 +230,64 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
             ))}
           </div>
         )}
+
+        {((labels.data?.length ?? 0) > 0 || !account?.isReadOnly) && (
+          <div className="flex flex-col gap-0.5">
+            <div className="mb-0.5 flex items-center justify-between pl-6 pr-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text2">{t("mail.labels.title")}</span>
+              {!account?.isReadOnly && (
+                <button
+                  type="button"
+                  onClick={() => setEditingLabel("new")}
+                  aria-label={t("mail.labels.new")}
+                  title={t("mail.labels.new")}
+                  className="flex size-6 items-center justify-center rounded-full text-text2 transition-colors hover:bg-canvas-hover hover:text-ink"
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {(labels.data ?? []).map((l) => {
+              const active = folder === labelSlug(l);
+              return (
+                <div key={l.id} className="group relative">
+                  <NavLink to={mailPath(accountId, defaultId, labelSlug(l))} className={() => item(active)}>
+                    <span className="flex size-[17px] shrink-0 items-center justify-center">
+                      <LabelDot color={l.color} />
+                    </span>
+                    <span className="flex-1 truncate">{l.name}</span>
+                    {l.unread > 0 && (
+                      <span className={cx("text-xs tabular-nums group-hover:invisible", active ? "font-semibold text-sail-deep" : "font-medium text-text2")}>
+                        {l.unread > 999 ? "999+" : l.unread}
+                      </span>
+                    )}
+                  </NavLink>
+                  {!account?.isReadOnly && (
+                    <button
+                      type="button"
+                      aria-label={t("mail.labels.edit", { name: l.name })}
+                      className="absolute right-1.5 top-1 hidden size-6 items-center justify-center rounded-full text-text2 hover:bg-surface hover:text-ink group-hover:flex focus:flex"
+                      onClick={() => setEditingLabel(l)}
+                    >
+                      <MoreHorizontal className="size-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
+      {editingLabel && (
+        <LabelDialog
+          accountId={accountId}
+          label={editingLabel === "new" ? null : editingLabel}
+          onClose={() => setEditingLabel(null)}
+          onDeleted={() => {
+            if (editingLabel !== "new" && folder === labelSlug(editingLabel)) navigate(mailPath(accountId, defaultId));
+          }}
+        />
+      )}
       {editing && <FolderDialog accountId={accountId} folder={editing === "new" ? null : editing} folders={list} onClose={() => setEditing(null)} />}
     </aside>
   );
