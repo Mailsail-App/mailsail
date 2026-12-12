@@ -4,6 +4,7 @@
     PLAY_KEY=key.json python3 play/listing.py          # upload
     python3 play/listing.py --check                    # only check lengths and images, offline
 
+- details.json: default language, contact e-mail and website (shown on the store page).
 - <lang>.json (Play's language codes: en-US, zh-CN, ja-JP, ...): title (30 characters),
   shortDescription (80) and fullDescription (4000). en-US is the default language.
 - icon.png (512x512) and feature-graphic.png (1024x500): the same for every language.
@@ -34,7 +35,7 @@ def plan():
     shared = sorted((HERE / "phone").glob("*.png"))
     out, bad = [], []
     for spec in sorted(HERE.glob("*.json")):
-        if spec.stem == "captions":
+        if spec.stem in ("captions", "details"):
             continue
         text = json.loads(spec.read_text())
         for k, n in LIMITS.items():
@@ -77,7 +78,7 @@ def main():
         return
     tok = token()
     with Edit(tok) as e:
-        call(tok, "PATCH", f"{e.api}/details", {"defaultLanguage": "en-US"})
+        call(tok, "PATCH", f"{e.api}/details", json.loads((HERE / "details.json").read_text()))
         for lang, text, phone in langs:
             call(tok, "PUT", f"{e.api}/listings/{lang}", {"language": lang, **text})
             print(lang)

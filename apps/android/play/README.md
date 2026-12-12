@@ -19,7 +19,8 @@ scripts need only Python 3 and `openssl` (Pillow for the images).
 1. **The app** exists in Play Console (the API cannot create it), package
    `app.mailsail.android`.
 2. **API access.** Use the Play service account the other apps on this
-   developer account already use (Google Cloud project with the *Google
+   developer account already use (`stash-play-deploy@…`, its key is
+   `stash-android/play-service-account.json` in the Stash project) (Google Cloud project with the *Google
    Play Android Developer API* on, JSON key downloaded). In Play Console →
    *Users and permissions*, invite its e-mail and give it, for Mailsail,
    *Release apps to testing tracks*, *Release to production*, *Manage
@@ -91,8 +92,8 @@ These have no API, or are answered once:
   (`https://cloud.mailsail.app`, Security → Delete account).
 - **Review account**: an account on Mailsail Cloud with some mail, given
   under *App access* with its e-mail and password.
-- **Store settings**: category *Communication*; contact e-mail and website
-  `https://mailsail.app`.
+- **Store settings**: category *Communication*. The contact e-mail
+  (`support@mailsail.app`) and website go up from `listing/details.json`.
 - **Countries** and, for a new personal developer account, the closed
   test with 12 testers for 14 days before production access.
 
