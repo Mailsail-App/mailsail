@@ -832,7 +832,7 @@ func (a *app) coreRoutes() []Route {
 				}
 				return a.d.Imports.StartIMAP(r.Context(), id, in)
 			}},
-		{Method: "POST", Path: "/mail/imports/mbox", Summary: "Announce an mbox file (e.g. Google Takeout) to upload in parts", Access: Authenticated,
+		{Method: "POST", Path: "/mail/imports/mbox", Summary: "Announce an upload to send in parts: one file or several back to back (listed in files) of .mbox, .eml, .ics, .vcf, or .zip such as a Google Takeout archive with mail, calendars, contacts and Drive", Access: Authenticated,
 			Request: importer.MboxInput{}, Response: importer.Import{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				var in importer.MboxInput
@@ -849,7 +849,7 @@ func (a *app) coreRoutes() []Route {
 				}
 				return a.d.Imports.Get(r.Context(), id, importID)
 			}},
-		{Method: "PUT", Path: "/mail/imports/{id}/parts/{n}", Summary: "Upload part n (from 0) of an mbox file as application/octet-stream; every part but the last is part_size bytes",
+		{Method: "PUT", Path: "/mail/imports/{id}/parts/{n}", Summary: "Upload part n (from 0) of an upload as application/octet-stream; every part but the last is part_size bytes",
 			Access: Authenticated, Response: importer.Import{}, MaxBody: importer.PartSize + 1,
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				importID, err := pathID(r, "id")
@@ -862,7 +862,7 @@ func (a *app) coreRoutes() []Route {
 				}
 				return a.d.Imports.UploadPart(r.Context(), id, importID, n, r.Body)
 			}},
-		{Method: "POST", Path: "/mail/imports/{id}/start", Summary: "Start importing an mbox file once every part is uploaded", Access: Authenticated, Response: importer.Import{},
+		{Method: "POST", Path: "/mail/imports/{id}/start", Summary: "Start importing an upload once every part is uploaded", Access: Authenticated, Response: importer.Import{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				importID, err := pathID(r, "id")
 				if err != nil {

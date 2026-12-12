@@ -295,11 +295,12 @@ restored (`POST /control/v1/tenants/{id}/restore`, see
 
 ## Importing mail
 
-Users import from Settings → Import mail; see [Importing mail](importing.md).
+Users import from Settings → Import; see [Importing](importing.md).
 IMAP imports make outbound connections to port 993 or 143 of the provider,
 so allow those through any egress firewall. Takeout uploads are stored as
 parts in blob storage until the import ends, so leave room for the largest
-mailbox you expect (a Gmail export can be tens of GB).
+export you expect (a Google export with Drive can be tens of GB). Drive files
+from an archive count against the workspace's storage quota.
 
 ## Blobs in S3 / MinIO
 

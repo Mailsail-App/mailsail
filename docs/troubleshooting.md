@@ -219,10 +219,19 @@ Check the server name and port (993 for TLS, 143 for STARTTLS) and that the
 Mailsail server can reach it. Addresses on private networks, including
 `localhost`, are refused on purpose.
 
-## A Takeout import fails with "not an mbox file"
+## A Takeout import fails with "not a zip file" or "not an mbox file"
 
-Unzip the Takeout archive first and choose the `.mbox` file inside
-`Takeout/Mail/`, not the `.zip` or `.tgz`.
+Export from Takeout as **.zip**, not `.tgz`, and choose the downloaded
+`.zip` files as they are (or the `.mbox` file inside `Takeout/Mail/`). A
+file that was cut short while downloading is not a readable zip: download
+it again.
+
+## A Takeout import says the storage is full
+
+Drive files are only copied while the workspace has room; the ones left out
+are counted as failed. Delete files or empty the Drive trash (or raise the
+quota), then import the same archive again: what is already there is
+skipped and the rest is added.
 
 ## An import seems stuck at "Waiting"
 

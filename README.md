@@ -35,7 +35,8 @@
   bounce handling, a suppression list and sending limits.
 - SPF, DKIM and DMARC checks, junk filtering, threads, rules, vacation
   replies, and full-text search (Chinese and Japanese included).
-- Import from Gmail (Google Takeout) or any IMAP server.
+- Import from Google Takeout (mail, calendars, contacts and Drive), .mbox,
+  .eml, .ics and .vcf files, or any IMAP server.
 
 **Beyond mail**
 - Calendars with invitations, shared calendars and reminders; contacts.

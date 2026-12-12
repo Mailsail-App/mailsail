@@ -916,11 +916,11 @@
       }
     },
     "import": {
-      "title": "导入邮件",
-      "description": "从 Gmail 或其他邮件服务迁移邮件。邮箱中已有的邮件会被跳过，可以放心重复导入。",
+      "title": "导入",
+      "description": "从 Google 或其他服务迁移邮件、日历、联系人和文件。已有的内容会被跳过，可以放心重复导入。",
       "into": "导入到",
       "source": "来源",
-      "takeout": "Google Takeout 文件（.mbox）",
+      "takeout": "Google Takeout 或文件（.zip、.mbox、.eml、.ics、.vcf）",
       "imap": "其他服务器（IMAP）",
       "host": "IMAP 服务器",
       "port": "端口",
@@ -929,12 +929,12 @@
       "password": "密码",
       "imapNote": "所有文件夹会被复制一次，保留已读、星标状态和日期。Gmail 需开启两步验证并使用应用专用密码。密码仅在复制期间加密保存。",
       "startImap": "检查并开始",
-      "takeoutSteps": "在 takeout.google.com 只选择「邮件」并导出，解压下载的文件，然后选择其中的 .mbox 文件。Gmail 标签会变成文件夹和标记。",
-      "choose": "选择 .mbox 文件",
+      "takeoutSteps": "在 takeout.google.com 选择「邮件」「日历」「通讯录」和「云端硬盘」（或其中几项）并导出。直接选择下载的 .zip 文件即可，可以一次选多个。Gmail 标签会变成文件夹和标记；每个日历各自成为一个日历，联系人进入你的通讯录，云端硬盘的文件放进网盘中的「Google Drive」文件夹。也可以选择 .mbox、.eml、.ics、.vcf 文件，或它们的 .zip 压缩包。",
+      "choose": "选择文件",
       "chooseAgain": "重新选择文件",
-      "resume": "{{name}} 已上传 {{percent}}%。选择同一个文件可继续上传，选择其他文件则重新开始。",
+      "resume": "{{name}} 已上传 {{percent}}%。选择同样的文件可继续上传，选择其他文件则重新开始。",
       "uploading": "正在上传… {{percent}}%",
-      "keepOpen": "上传完成前请不要关闭此页面。如果中断了，重新选择同一个文件即可继续。",
+      "keepOpen": "上传完成前请不要关闭此页面。如果中断了，重新选择同样的文件即可继续。",
       "history": "导入记录",
       "uploaded": "已上传 {{percent}}%",
       "counts": "已导入 {{imported, number}} 封，跳过 {{skipped, number}} 封，失败 {{failed, number}} 封",
@@ -947,7 +947,16 @@
         "canceled": "已取消"
       },
       "tls": "TLS（端口 993）",
-      "starttls": "STARTTLS（端口 143）"
+      "starttls": "STARTTLS（端口 143）",
+      "moreFiles": "{{name}} 及另外 {{count}} 个文件",
+      "kinds": {
+        "mail": "邮件",
+        "events": "日程",
+        "contacts": "联系人",
+        "files": "网盘文件"
+      },
+      "kindCounts": "{{kind}}：已导入 {{imported, number}}，跳过 {{skipped, number}}，失败 {{failed, number}}",
+      "percentDone": "已读取 {{percent}}%"
     },
     "blocked": {
       "title": "已屏蔽的发件人",
