@@ -32,7 +32,9 @@ pnpm --dir web e2e      # Playwright (needs Docker)
   govulncheck.
 - Every behaviour needs a test. Coverage must stay at least 70 % overall
   and 80 % for `mail/`, `jmap/` and `auth/` (`./scripts/coverage.sh`).
-- Every interface string goes through i18n, in English and Chinese.
+- Every interface string goes through i18n. Add it to every file in
+  `web/src/locales/`; `pnpm -C web i18n:missing` lists what each language
+  still lacks, and the tests fail until none is missing.
 - Logs never contain message bodies, attachments, passwords, tokens or
   full recipient lists.
 - Update `docs/` with the change.

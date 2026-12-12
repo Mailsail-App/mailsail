@@ -44,7 +44,9 @@
 - Drive: files with share links and a trash.
 
 **Clients**
-- A fast web client, in English and Chinese.
+- A fast web client in 12 languages: English, Simplified and Traditional
+  Chinese, Japanese, Korean, German, Spanish, French, Italian, Brazilian
+  Portuguese, Russian and Turkish.
 - Native iPhone, Android and Mac apps with push notifications. They go
   through a relay that holds none of your keys.
 - [JMAP](https://jmap.io) for other mail apps and for scripts.

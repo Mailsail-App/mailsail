@@ -68,3 +68,8 @@ release time this becomes docs/releases/vX.Y.Z.md and VERSION names X.Y.Z.
   daily or weekly and keep the newest N, and restore a listed or uploaded
   backup after typing the workspace's name. On a hosted install, workspace
   admins get the workspace export there instead.
+- Ten more interface languages: Traditional Chinese, Japanese, Korean,
+  German, Spanish, French, Italian, Brazilian Portuguese, Russian and
+  Turkish, in the web client and in the iPhone and Android apps. The web
+  client picks one from the browser's languages and falls back to English;
+  Settings can change it. Languages other than English load only when used.
