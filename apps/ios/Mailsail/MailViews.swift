@@ -969,37 +969,52 @@ struct GmailMessageRow: View {
                     }
                 }
 
-                Text(email.subject.isEmpty ? String(localized: "(no subject)") : email.subject)
-                    .font(.subheadline.weight(email.isUnread ? .semibold : .regular))
-                    .foregroundStyle(email.isUnread ? Color.primary : Color.secondary)
-                    .lineLimit(1)
-
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    // A blank preview still takes its line, so every row is the same height.
-                    Text(email.preview.isEmpty ? " " : email.preview)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    Button(action: onToggleStar) {
-                        Image(systemName: email.isFlagged ? "star.fill" : "star")
-                            .font(.system(size: 18))
-                            .foregroundStyle(email.isFlagged ? GmailPalette.starGold : Color.secondary)
-                            .symbolEffect(.bounce, value: email.isFlagged)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+                // The star sits on the last text line: the preview, or the subject when there is no preview.
+                if email.preview.isEmpty {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        subject
+                        Spacer(minLength: 0)
+                        star
                     }
-                    .buttonStyle(.plain)
-                    // 44×44 target, but the star's right edge lines up with the time and the row keeps its height.
-                    .padding(.trailing, -13)
-                    .padding(.vertical, -13)
-                    .sensoryFeedback(.selection, trigger: email.isFlagged)
-                    .accessibilityLabel(email.isFlagged ? "Unstar" : "Star")
+                } else {
+                    subject
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(email.preview)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        star
+                    }
                 }
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+    }
+
+    private var subject: some View {
+        Text(email.subject.isEmpty ? String(localized: "(no subject)") : email.subject)
+            .font(.subheadline.weight(email.isUnread ? .semibold : .regular))
+            .foregroundStyle(email.isUnread ? Color.primary : Color.secondary)
+            .lineLimit(1)
+    }
+
+    private var star: some View {
+        Button(action: onToggleStar) {
+            Image(systemName: email.isFlagged ? "star.fill" : "star")
+                .font(.system(size: 18))
+                .foregroundStyle(email.isFlagged ? GmailPalette.starGold : Color.secondary)
+                .symbolEffect(.bounce, value: email.isFlagged)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // 44×44 target, but the star's right edge lines up with the time and the row keeps its height.
+        .padding(.trailing, -13)
+        .padding(.vertical, -13)
+        .sensoryFeedback(.selection, trigger: email.isFlagged)
+        .accessibilityLabel(email.isFlagged ? "Unstar" : "Star")
     }
 }
 
@@ -1258,6 +1273,31 @@ struct ComposeView: View {
 
     private var fieldLabelWidth: CGFloat? { typeSize.isAccessibilitySize ? nil : labelWidth }
 
+    private var toField: some View {
+        TextField("", text: $to, axis: typeSize.isAccessibilitySize ? .vertical : .horizontal)
+            .keyboardType(.emailAddress)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .focused($focusTo)
+            .accessibilityIdentifier("to")
+    }
+
+    private var ccToggle: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.15)) { showCc.toggle() }
+        } label: {
+            Image(systemName: showCc ? "chevron.up" : "chevron.down")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, -12)
+        .padding(.vertical, -10)
+        .accessibilityLabel("Cc")
+    }
+
     private var canSend: Bool { !sending && !MessageText.addresses(to).isEmpty }
 
     var body: some View {
@@ -1265,38 +1305,34 @@ struct ComposeView: View {
             VStack(spacing: 0) {
                 fieldLayout {
                     Text("From").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
-                    Text(account.user.email).foregroundStyle(.primary).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).truncationMode(.middle)
+                    Text(account.user.email).foregroundStyle(.primary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 }
                 .composeField()
 
-                HStack(spacing: 12) {
-                    Text("To").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
-                    TextField("", text: $to)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($focusTo)
-                        .accessibilityIdentifier("to")
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.15)) { showCc.toggle() }
-                    } label: {
-                        Image(systemName: showCc ? "chevron.up" : "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+                if typeSize.isAccessibilitySize {
+                    // Label on its own line; the addresses wrap below it.
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Text("To").foregroundStyle(.secondary)
+                            Spacer(minLength: 0)
+                            ccToggle
+                        }
+                        toField
                     }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, -12)
-                    .padding(.vertical, -10)
-                    .accessibilityLabel("Cc")
+                    .composeField()
+                } else {
+                    HStack(spacing: 12) {
+                        Text("To").foregroundStyle(.secondary).frame(width: labelWidth, alignment: .leading)
+                        toField
+                        ccToggle
+                    }
+                    .composeField()
                 }
-                .composeField()
 
                 if showCc {
-                    HStack(spacing: 12) {
+                    fieldLayout {
                         Text("Cc").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
-                        TextField("", text: $cc)
+                        TextField("", text: $cc, axis: typeSize.isAccessibilitySize ? .vertical : .horizontal)
                             .keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -1364,6 +1400,9 @@ struct ComposeView: View {
                     .accessibilityIdentifier("send")
                 }
             }
+            // Wrapping address fields would take Return as a line break; addresses are separated by spaces instead.
+            .onChange(of: to) { _, new in if new.contains("\n") { to = new.replacingOccurrences(of: "\n", with: " ") } }
+            .onChange(of: cc) { _, new in if new.contains("\n") { cc = new.replacingOccurrences(of: "\n", with: " ") } }
             .onAppear {
                 guard let r = replyTo, to.isEmpty else {
                     focusTo = true
@@ -1396,6 +1435,8 @@ private extension View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            // Header rows keep their full height (wrapped addresses at large text); the body editor gives way.
+            .fixedSize(horizontal: false, vertical: true)
             .overlay(alignment: .bottom) {
                 Divider().padding(.leading, 16)
             }
