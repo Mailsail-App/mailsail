@@ -164,7 +164,10 @@
       "mx": "MX",
       "spf": "SPF",
       "dkim": "DKIM",
-      "dmarc": "DMARC"
+      "dmarc": "DMARC",
+      "mta_sts": "MTA-STS",
+      "mta_sts_host": "MTA-STS 策略主机",
+      "tls_rpt": "TLS 报告"
     },
     "recordStatuses": {
       "pass": "通过",
@@ -217,6 +220,60 @@
       "replaceConfirm": "在 Cloudflare 上替换",
       "replaced_one": "已将 {{count}} 条现有记录替换为 Mailsail 的记录。",
       "replaced_other": "已将 {{count}} 条现有记录替换为 Mailsail 的记录。"
+    },
+    "reportingRecords": "投递报告",
+    "reportingRecordsHint": "可选。添加这些记录后，其他邮件系统会告诉你本域名邮件的认证情况和收信 TLS 的情况，并在向这里投递时要求使用 TLS。",
+    "reports": {
+      "title": "投递报告",
+      "hint": "其他邮件系统对本域名收发邮件的报告。",
+      "period": "时间范围",
+      "lastDays_other": "最近 {{count}} 天",
+      "received": "已收到的报告",
+      "reporter": "报告方",
+      "covers": "覆盖时段",
+      "dmarc": {
+        "title": "DMARC",
+        "hint": "收到本域名邮件的服务器发送到 {{address}} 的汇总报告。",
+        "empty": "还没有 DMARC 报告。在上面的 DMARC 记录中加入 rua=mailto:{{address}}；Gmail、Outlook 等大型收件方会在看到本域名邮件约一天后发送报告。",
+        "messages": "邮件数",
+        "passed": "通过率",
+        "failed": "未通过",
+        "chart": "每日邮件数",
+        "pass": "通过",
+        "fail": "未通过",
+        "failing": "未通过最多的来源",
+        "noFailing": "这段时间没有未通过 DMARC 的邮件。",
+        "source": "来源 IP",
+        "authenticatedAs": "认证身份",
+        "reporters": "报告方",
+        "failingHint": "这些地址发出的邮件自称来自本域名，但 SPF 和 DKIM 都没有通过。如果其中有你在用的服务，请把它加入 SPF 或在那里设置 DKIM；否则多半是伪造。"
+      },
+      "tls": {
+        "title": "TLS",
+        "hint": "向本域名投递邮件的服务器发送到 {{address}} 的 SMTP TLS 报告。",
+        "empty": "还没有 TLS 报告。添加上面的 TLS 报告记录；Gmail 等发件方每天发送一份报告。",
+        "sessions": "会话数",
+        "success": "成功",
+        "failure": "失败",
+        "chart": "每日会话数",
+        "counts": "成功 {{success}} · 失败 {{failure}}",
+        "failureLine_other": "{{count}} 个会话失败：{{type}}，位于 {{mx}}（{{policy}} 策略）"
+      },
+      "mtaSts": {
+        "title": "MTA-STS 模式",
+        "modes": {
+          "testing": "测试",
+          "enforce": "强制",
+          "none": "关闭",
+          "testingHint": "发件方会报告 TLS 问题，但仍然投递。观察一段时间 TLS 报告后再改为强制。",
+          "enforceHint": "支持 MTA-STS 的发件方只通过有效的 TLS 向本服务器投递。",
+          "noneHint": "策略已撤回；发件方缓存的副本过期后便不再使用。"
+        },
+        "enforceTitle": "强制启用 MTA-STS？",
+        "enforceBody": "除非本服务器出示有效证书，发件方将拒绝投递 {{name}} 的邮件。请在 TLS 报告确认没有失败后再这样做。修改后，请把 MTA-STS 记录更新为新的 id。",
+        "enforceConfirm": "强制"
+      },
+      "showAll_other": "显示全部 {{count}} 份"
     }
   },
   "mailboxes": {
@@ -443,6 +500,7 @@
       "auth_recovery_set": "修改找回邮箱",
       "auth_recovery_verified": "确认找回邮箱",
       "auth_password_reset": "通过邮件重置密码",
+      "domain_mta_sts": "更改 MTA-STS 模式",
       "webhook_create": "添加 Webhook",
       "webhook_update": "修改 Webhook",
       "webhook_delete": "删除 Webhook",
@@ -699,6 +757,7 @@
     "invalid_link": "链接已失效，请重新获取。",
     "recovery_in_workspace": "请使用本工作区之外的地址，确保无法登录时也能收信。",
     "too_many_links": "过去一小时发送的链接太多，请稍后再试。",
+    "invalid_mta_sts_mode": "模式必须是 testing、enforce 或 none。",
     "too_many_webhooks": "本工作区的 Webhook 端点数量已达上限。",
     "https_required": "Webhook 端点必须使用 https://。",
     "private_address": "Webhook 只能发往公网地址。",

@@ -237,7 +237,7 @@ func (q *Queries) DeliveryEventsForJob(ctx context.Context, outboundJobID uuid.U
 }
 
 const domainByName = `-- name: DomainByName :one
-SELECT id, tenant_id, name, status, verified_at, dkim_selector, dkim_private_key_enc, dkim_public_key, last_checked_at, created_at, relay_status FROM domains WHERE name = $1
+SELECT id, tenant_id, name, status, verified_at, dkim_selector, dkim_private_key_enc, dkim_public_key, last_checked_at, created_at, relay_status, mta_sts_mode FROM domains WHERE name = $1
 `
 
 func (q *Queries) DomainByName(ctx context.Context, name string) (Domain, error) {
@@ -255,6 +255,7 @@ func (q *Queries) DomainByName(ctx context.Context, name string) (Domain, error)
 		&i.LastCheckedAt,
 		&i.CreatedAt,
 		&i.RelayStatus,
+		&i.MtaStsMode,
 	)
 	return i, err
 }

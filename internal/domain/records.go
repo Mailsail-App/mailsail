@@ -6,11 +6,13 @@ import (
 	"context"
 	"errors"
 	"net"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/mailsail-app/mailsail/internal/mail/outbound/provider"
+	"github.com/mailsail-app/mailsail/internal/mail/reports"
 )
 
 // Record types, in display order.
@@ -19,6 +21,11 @@ const (
 	TypeSPF   = "spf"
 	TypeDKIM  = "dkim"
 	TypeDMARC = "dmarc"
+	// Deliverability reporting, all optional: the MTA-STS policy's id,
+	// the host serving the policy, and where TLS reports go.
+	TypeMTASTS     = "mta_sts"
+	TypeMTASTSHost = "mta_sts_host"
+	TypeTLSRPT     = "tls_rpt"
 )
 
 // Check statuses.
@@ -33,8 +40,8 @@ const (
 
 // Record is one DNS record the domain owner must publish.
 type Record struct {
-	Type     string `json:"type"`     // mx, spf, dkim, dmarc
-	DNSType  string `json:"dns_type"` // MX or TXT
+	Type     string `json:"type"`     // mx, spf, dkim, dmarc, mta_sts, mta_sts_host, tls_rpt
+	DNSType  string `json:"dns_type"` // MX, TXT or CNAME
 	Host     string `json:"host"`
 	Expected string `json:"expected"`
 	// Required records gate activation: MX for receiving, SPF and DKIM for
@@ -75,8 +82,38 @@ func ExpectedRecords(name, mailHost, dkimSelector, dkimPublicKey string, snd Sen
 		{Type: TypeMX, DNSType: "MX", Host: name, Expected: "10 " + mailHost, Required: true},
 		{Type: TypeSPF, DNSType: "TXT", Host: name, Expected: snd.spf(), Required: true},
 		{Type: TypeDKIM, DNSType: "TXT", Host: dkimSelector + "._domainkey." + name, Expected: "v=DKIM1; k=rsa; p=" + dkimPublicKey, Required: snd.OwnDKIM()},
-		{Type: TypeDMARC, DNSType: "TXT", Host: "_dmarc." + name, Expected: "v=DMARC1; p=none", Required: false},
+		{Type: TypeDMARC, DNSType: "TXT", Host: "_dmarc." + name, Expected: "v=DMARC1; p=none; rua=mailto:" + DMARCReportAddress(name), Required: false},
 	}
+}
+
+// DMARCReportAddress is where a domain's DMARC aggregate reports go.
+func DMARCReportAddress(name string) string { return reports.DMARCLocal + "@" + name }
+
+// TLSReportAddress is where a domain's SMTP TLS reports go.
+func TLSReportAddress(name string) string { return reports.TLSLocal + "@" + name }
+
+// ReportingRecords lists the optional records for deliverability
+// reporting: TLS-RPT always, and MTA-STS when this server has a web host
+// to serve the policy from. policyID changes whenever the policy does.
+func ReportingRecords(name, webHost, policyID string) []Record {
+	var out []Record
+	if webHost != "" {
+		out = append(out,
+			Record{Type: TypeMTASTS, DNSType: "TXT", Host: "_mta-sts." + name, Expected: "v=STSv1; id=" + policyID},
+			Record{Type: TypeMTASTSHost, DNSType: "CNAME", Host: "mta-sts." + name, Expected: webHost})
+	}
+	return append(out, Record{Type: TypeTLSRPT, DNSType: "TXT", Host: "_smtp._tls." + name, Expected: "v=TLSRPTv1; rua=mailto:" + TLSReportAddress(name)})
+}
+
+// IPResolver and CNAMEResolver are lookups the MTA-STS host check uses
+// when the resolver offers them; the system resolver does.
+type IPResolver interface {
+	LookupIPAddr(ctx context.Context, host string) ([]net.IPAddr, error)
+}
+
+// CNAMEResolver resolves a name's canonical name.
+type CNAMEResolver interface {
+	LookupCNAME(ctx context.Context, host string) (string, error)
 }
 
 // Resolver is the part of the DNS client the checker uses; tests substitute
@@ -144,8 +181,77 @@ func CheckRecord(ctx context.Context, r Resolver, rec Record, mailHost string) R
 		// p=none is the owner's choice.
 		p := strings.ToLower(tags(dmarc[0])["p"])
 		return verdict(len(dmarc) == 1 && (p == "none" || p == "quarantine" || p == "reject"), strings.Join(dmarc, " | "))
+
+	case TypeMTASTS:
+		txts, err := r.LookupTXT(ctx, rec.Host)
+		sts := withPrefix(txts, "v=stsv1")
+		if res, done := lookupFailed(err, len(sts)); done {
+			return res
+		}
+		// The id must be the current policy's, or senders keep the old one.
+		return verdict(len(sts) == 1 && tags(sts[0])["id"] == tags(rec.Expected)["id"], strings.Join(sts, " | "))
+
+	case TypeTLSRPT:
+		txts, err := r.LookupTXT(ctx, rec.Host)
+		rpt := withPrefix(txts, "v=tlsrptv1")
+		if res, done := lookupFailed(err, len(rpt)); done {
+			return res
+		}
+		// Other report addresses may be listed too; ours must be one.
+		want := strings.ToLower(tags(rec.Expected)["rua"])
+		ok := len(rpt) == 1 && slices.Contains(strings.Split(strings.ToLower(tags(rpt[0])["rua"]), ","), want)
+		return verdict(ok, strings.Join(rpt, " | "))
+
+	case TypeMTASTSHost:
+		return checkHost(ctx, r, rec.Host, rec.Expected)
 	}
 	return Result{Status: StatusError}
+}
+
+// checkHost passes when host is a CNAME of target, or resolves to one of
+// target's addresses (an A record, or a CNAME through a chain).
+func checkHost(ctx context.Context, r Resolver, host, target string) Result {
+	target = strings.TrimSuffix(strings.ToLower(target), ".")
+	observed := ""
+	if cr, ok := r.(CNAMEResolver); ok {
+		cname, err := cr.LookupCNAME(ctx, host)
+		if err == nil {
+			cname = strings.TrimSuffix(strings.ToLower(cname), ".")
+			if cname == target {
+				return Result{Status: StatusPass, Observed: cname}
+			}
+			if cname != strings.TrimSuffix(strings.ToLower(host), ".") {
+				observed = cname
+			}
+		}
+	}
+	ir, ok := r.(IPResolver)
+	if !ok {
+		if observed != "" {
+			return Result{Status: StatusMismatch, Observed: observed}
+		}
+		return Result{Status: StatusMissing}
+	}
+	have, err := ir.LookupIPAddr(ctx, host)
+	if res, done := lookupFailed(err, len(have)); done {
+		return res
+	}
+	want, err := ir.LookupIPAddr(ctx, target)
+	if err != nil {
+		return Result{Status: StatusError}
+	}
+	var addrs []string
+	match := false
+	for _, h := range have {
+		addrs = append(addrs, h.IP.String())
+		for _, w := range want {
+			match = match || h.IP.Equal(w.IP)
+		}
+	}
+	if observed == "" {
+		observed = strings.Join(addrs, ", ")
+	}
+	return verdict(match, observed)
 }
 
 func verdict(ok bool, observed string) Result {

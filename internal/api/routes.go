@@ -577,6 +577,27 @@ func (a *app) coreRoutes() []Route {
 				u, err := dm.CloudflareStart(r.Context(), id, domainID, a.pageURL(r, "/admin/domains/"+domainID.String()), in.Replace)
 				return cloudflareStart{URL: u}, err
 			}},
+		{Method: "GET", Path: "/admin/domains/{id}/reports", Summary: "Summarize the DMARC aggregate and SMTP TLS reports received for a domain over the last days (?days=, 30 by default)", Access: Admin, Response: domain.ReportsView{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				domainID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+				return dm.Reports(r.Context(), id, domainID, days)
+			}},
+		{Method: "PUT", Path: "/admin/domains/{id}/mta-sts", Summary: "Set the mode of the domain's MTA-STS policy: testing, enforce or none", Access: Admin, Request: mtaSTSModeBody{}, Response: domain.View{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				domainID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				var in mtaSTSModeBody
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return dm.SetMTASTSMode(r.Context(), id, domainID, in.Mode, a.meta(r))
+			}},
 		{Method: "DELETE", Path: "/admin/domains/{id}", Summary: "Delete a domain", Access: Admin,
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				domainID, err := pathID(r, "id")

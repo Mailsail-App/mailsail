@@ -53,6 +53,8 @@ type Service struct {
 	cf *Cloudflare
 	// events hears about newly verified domains (webhooks).
 	events events.Sink
+	// webHost serves the domains' MTA-STS policies ("" leaves MTA-STS out).
+	webHost string
 }
 
 // SetEvents reports domains as they become verified (webhooks).
@@ -134,6 +136,11 @@ type View struct {
 	// Hosted is true for the free subdomain the hosted service gave the
 	// workspace: it needs no DNS from the workspace and is not listed.
 	Hosted bool `json:"hosted"`
+	// Reporting are the optional records for deliverability reports:
+	// MTA-STS and TLS-RPT. They never affect the domain's status.
+	Reporting []RecordView `json:"reporting"`
+	// MTASTSMode is the mode of the policy served for the domain.
+	MTASTSMode string `json:"mta_sts_mode"`
 	// DNSHost names the service hosting the domain's DNS when Mailsail can
 	// add the records there for the admin ("cloudflare"); only on a
 	// single domain's view.
@@ -149,6 +156,7 @@ func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sendin
 		Hosted: s.isHosted(d.Name),
 		ID:     d.ID, Name: d.Name, Status: d.Status, VerifiedAt: d.VerifiedAt,
 		LastCheckedAt: d.LastCheckedAt, CreatedAt: d.CreatedAt, SendingRelay: snd.Kind,
+		MTASTSMode: d.MtaStsMode, Reporting: []RecordView{},
 	}
 	if len(d.RelayStatus) > 0 && !snd.OwnDKIM() {
 		var rs RelayStatus
@@ -158,12 +166,16 @@ func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sendin
 		}
 	}
 	pass := map[string]bool{}
-	for _, rec := range ExpectedRecords(d.Name, s.mailHost, d.DkimSelector, d.DkimPublicKey, snd) {
+	for _, rec := range s.allRecords(d, snd) {
 		rv := RecordView{Record: rec, Status: StatusMissing}
 		// A check made against another relay's expectation is stale.
 		if c, ok := byType[rec.Type]; ok && c.Expected == rec.Expected {
 			checkedAt := c.CheckedAt
 			rv.Status, rv.Observed, rv.CheckedAt = c.Status, c.Observed, &checkedAt
+		}
+		if isReporting(rec.Type) {
+			v.Reporting = append(v.Reporting, rv)
+			continue
 		}
 		pass[rec.Type] = rv.Status == StatusPass
 		v.Records = append(v.Records, rv)
@@ -309,7 +321,7 @@ func (s *Service) Get(ctx context.Context, id *auth.Identity, domainID uuid.UUID
 		v = s.view(d, checks, snd)
 		return err
 	})
-	if err == nil && s.cf != nil && v.Status != Active && !v.Hosted {
+	if err == nil && s.cf != nil && (v.Status != Active || reportingMissing(v)) && !v.Hosted {
 		v.DNSHost = s.dnsHost(ctx, v.Name)
 	}
 	return v, err
@@ -370,11 +382,15 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 	lookupCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	r := s.checkResolver(lookupCtx, d.Name)
-	records := ExpectedRecords(d.Name, s.mailHost, d.DkimSelector, d.DkimPublicKey, snd)
+	records := s.allRecords(d, snd)
 	results := make([]Result, len(records))
 	requiredPass, lookupError := true, false
 	for i, rec := range records {
-		results[i] = CheckRecord(lookupCtx, r, rec, s.mailHost)
+		rr := r
+		if rec.Type == TypeMTASTSHost {
+			rr = s.resolver // needs address and CNAME lookups
+		}
+		results[i] = CheckRecord(lookupCtx, rr, rec, s.mailHost)
 		if rec.Required {
 			requiredPass = requiredPass && results[i].Status == StatusPass
 			lookupError = lookupError || results[i].Status == StatusError
@@ -465,6 +481,23 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 		}})
 	}
 	return v, err
+}
+
+// reportingMissing reports whether an optional reporting record is not in
+// place yet, which one-step DNS setup could add.
+func reportingMissing(v View) bool {
+	for _, r := range v.Reporting {
+		if r.Status != StatusPass {
+			return true
+		}
+	}
+	return false
+}
+
+// allRecords are the domain's records, required and optional, then the
+// reporting ones.
+func (s *Service) allRecords(d dbgen.Domain, snd Sending) []Record {
+	return append(ExpectedRecords(d.Name, s.mailHost, d.DkimSelector, d.DkimPublicKey, snd), s.reportingRecords(d)...)
 }
 
 func (s *Service) getByTenant(ctx context.Context, tenantID, domainID uuid.UUID) (View, error) {

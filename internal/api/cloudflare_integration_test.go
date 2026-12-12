@@ -148,6 +148,7 @@ func (f *fakeCloudflare) has(typ, name, content string) bool {
 // left alone, and the admin comes back to the domain's page.
 func TestCloudflareDNSSetup(t *testing.T) {
 	e := newEnv(t)
+	e.domains.SetWebHost("mail.test") // MTA-STS records too
 	owner := e.setup()
 	v := e.addDomain(owner, "northquay.co")
 
@@ -225,13 +226,16 @@ func TestCloudflareDNSSetup(t *testing.T) {
 	// Allowed.
 	q = start()
 	r := back("code=good-code&state=" + url.QueryEscape(q.Get("state")))
-	if r.Get("cloudflare") != "done" || r.Get("added") != "3" || r.Get("kept") != "1" || r.Get("failed") != "0" {
+	if r.Get("cloudflare") != "done" || r.Get("added") != "6" || r.Get("kept") != "1" || r.Get("failed") != "0" {
 		t.Fatalf("result %v", r)
 	}
 	for _, w := range [][3]string{
 		{"MX", "northquay.co", testMailHost},
 		{"TXT", "ms1._domainkey.northquay.co", "v=DKIM1; k=rsa; p="},
-		{"TXT", "_dmarc.northquay.co", "v=DMARC1; p=none"},
+		{"TXT", "_dmarc.northquay.co", "v=DMARC1; p=none; rua=mailto:dmarc-reports@northquay.co"},
+		{"TXT", "_mta-sts.northquay.co", "v=STSv1; id="},
+		{"CNAME", "mta-sts.northquay.co", "mail.test"},
+		{"TXT", "_smtp._tls.northquay.co", "v=TLSRPTv1; rua=mailto:tls-reports@northquay.co"},
 	} {
 		if !cf.has(w[0], w[1], w[2]) {
 			t.Errorf("missing %v", w)
@@ -251,7 +255,7 @@ func TestCloudflareDNSSetup(t *testing.T) {
 
 	// Running it again adds nothing.
 	q = start()
-	if r := back("code=good-code&state=" + url.QueryEscape(q.Get("state"))); r.Get("added") != "0" || r.Get("present") != "3" {
+	if r := back("code=good-code&state=" + url.QueryEscape(q.Get("state"))); r.Get("added") != "0" || r.Get("present") != "6" {
 		t.Fatalf("again: %v", r)
 	}
 

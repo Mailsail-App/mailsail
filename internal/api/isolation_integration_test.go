@@ -184,6 +184,10 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	owner.post("/drive/uploads", map[string]any{"name": "big-" + domainName + ".bin", "size": drive.PartSize + 1}).want(200).decode(&up)
 	w.upload = up.ID.String()
 	owner.do("PUT", "/drive/uploads/"+w.upload+"/parts/1", []byte("x")).want(200)
+	// Deliverability: a DMARC aggregate report and a TLS report.
+	e.deliverReports(reportMail("dmarc-reports@"+domainName, "dmarc", "application/zip", "r.zip", zipped("r.xml", dmarcXML("google.com", "d-"+domainName, domainName))), "dmarc-reports@"+domainName)
+	e.deliverReports(reportMail("tls-reports@"+domainName, "tls", "application/tlsrpt+gzip", "r.json.gz", gzipped(tlsJSON("Google Inc.", "t-"+domainName, domainName))), "tls-reports@"+domainName)
+
 	var x export.Export
 	owner.post("/admin/exports", nil).want(200).decode(&x)
 	w.export = owner.waitExport(x.ID.String()).ID.String()
@@ -297,6 +301,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	}
 	bodies := map[string]any{
 		"PATCH /admin/members/{id}":                   map[string]string{"role": "admin"},
+		"PUT /admin/domains/{id}/mta-sts":             map[string]string{"mode": "enforce"},
 		"PATCH /admin/mailboxes/{id}":                 map[string]string{"display_name": "pwned"},
 		"PUT /admin/mailboxes/{id}/members/{user_id}": map[string]string{"permission": "owner"},
 		"POST /mail/mailboxes/{id}/rules": map[string]any{"name": "x", "conditions": []any{map[string]any{"field": "from", "op": "contains", "value": "x"}},

@@ -1,0 +1,32 @@
+{
+  "organization-name": "Google Inc.",
+  "date-range": {
+    "start-datetime": "2026-12-11T00:00:00Z",
+    "end-datetime": "2026-12-11T23:59:59Z"
+  },
+  "contact-info": "smtp-tls-reporting@google.com",
+  "report-id": "2026-12-11T00:00:00Z_example.test",
+  "policies": [
+    {
+      "policy": {
+        "policy-type": "sts",
+        "policy-string": ["version: STSv1", "mode: testing", "mx: mx.mailsail.test", "max_age: 604800"],
+        "policy-domain": "example.test",
+        "mx-host": ["mx.mailsail.test"]
+      },
+      "summary": {
+        "total-successful-session-count": 120,
+        "total-failure-session-count": 4
+      },
+      "failure-details": [
+        {
+          "result-type": "certificate-expired",
+          "sending-mta-ip": "209.85.220.41",
+          "receiving-mx-hostname": "mx.mailsail.test",
+          "receiving-ip": "192.0.2.10",
+          "failed-session-count": 4
+        }
+      ]
+    }
+  ]
+}

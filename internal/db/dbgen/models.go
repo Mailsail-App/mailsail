@@ -187,6 +187,39 @@ type DevicePairing struct {
 	CreatedAt time.Time
 }
 
+type DmarcReport struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	DomainID     uuid.UUID
+	OrgName      string
+	OrgEmail     string
+	ExternalID   string
+	DateBegin    time.Time
+	DateEnd      time.Time
+	PolicyDomain string
+	Policy       string
+	Messages     int64
+	Passed       int64
+	Truncated    bool
+	ReceivedAt   time.Time
+}
+
+type DmarcReportRecord struct {
+	ReportID    uuid.UUID
+	TenantID    uuid.UUID
+	Position    int32
+	SourceIp    netip.Addr
+	Count       int64
+	Disposition string
+	Dkim        string
+	Spf         string
+	HeaderFrom  string
+	DkimDomain  string
+	DkimResult  string
+	SpfDomain   string
+	SpfResult   string
+}
+
 type Domain struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
@@ -199,6 +232,7 @@ type Domain struct {
 	LastCheckedAt     *time.Time
 	CreatedAt         time.Time
 	RelayStatus       []byte
+	MtaStsMode        string
 }
 
 type DomainDnsCheck struct {
@@ -555,6 +589,15 @@ type Session struct {
 	LastSeenAt time.Time
 }
 
+type SignInLink struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	UserID    uuid.UUID
+	TokenHash []byte
+	ExpiresAt time.Time
+	CreatedAt time.Time
+}
+
 type Suppression struct {
 	TenantID  uuid.UUID
 	Address   string
@@ -591,6 +634,20 @@ type Thread struct {
 	MailboxID     uuid.UUID
 	SubjectNorm   string
 	LastMessageAt time.Time
+}
+
+type TlsReport struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	DomainID   uuid.UUID
+	OrgName    string
+	ExternalID string
+	DateBegin  time.Time
+	DateEnd    time.Time
+	Success    int64
+	Failure    int64
+	Policies   []byte
+	ReceivedAt time.Time
 }
 
 type User struct {

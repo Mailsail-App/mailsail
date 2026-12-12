@@ -33,6 +33,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/events"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
+	"github.com/mailsail-app/mailsail/internal/mail/reports"
 	"github.com/mailsail-app/mailsail/internal/mail/store"
 	"github.com/mailsail-app/mailsail/internal/queue"
 	"github.com/mailsail-app/mailsail/internal/storage"
@@ -52,11 +53,16 @@ var ErrUnknownRecipient = errors.New("inbound: no such recipient")
 // database unavailable).
 var ErrTemporary = errors.New("inbound: temporary failure")
 
-// Recipient is a resolved envelope recipient.
+// Recipient is a resolved envelope recipient: a mailbox, or the domain's
+// address for deliverability reports.
 type Recipient struct {
 	Address   string    `json:"address"`
 	TenantID  uuid.UUID `json:"-"`
 	MailboxID uuid.UUID `json:"mailbox_id"`
+	// Report is set ("dmarc" or "tls") for the domain's report address:
+	// the message is read as reports for DomainID and filed nowhere.
+	Report   string    `json:"report,omitempty"`
+	DomainID uuid.UUID `json:"domain_id,omitzero"`
 }
 
 // RelayVerdicts carries what a relay already decided about a message it
@@ -160,6 +166,11 @@ func (s *Service) Resolve(ctx context.Context, address string) (Recipient, error
 			if !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
+		}
+		// The domain's report address, unless a mailbox or alias has it.
+		if kind := reports.AddressKind(local); kind != "" {
+			out = Recipient{Address: address, TenantID: d.TenantID, Report: kind, DomainID: d.ID}
+			return nil
 		}
 		id, err := q.ResolveCatchAll(ctx, d.ID)
 		if err != nil {

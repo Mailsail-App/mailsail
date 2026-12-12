@@ -33,3 +33,12 @@ release time this becomes docs/releases/vX.Y.Z.md and VERSION names X.Y.Z.
   secret rotation, test events, about a day of retries, automatic turning
   off with an email to admins, and a delivery log with redelivery. See
   docs/webhooks.md.
+- Deliverability reports: each verified domain receives DMARC aggregate
+  reports at `dmarc-reports@` and SMTP TLS reports at `tls-reports@`
+  (zip, gzip or XML/JSON, size-limited), shown on the domain page as
+  pass/fail per day, top failing sources and the reports received. The
+  suggested DMARC record now carries the `rua=` address, and a TLS-RPT
+  record is suggested. Mailsail also serves each domain's MTA-STS policy
+  at `mta-sts.<domain>` (testing by default, enforce or off from the
+  domain page) and suggests its records; Cloudflare setup adds them all.
+  See docs/deliverability.md.
