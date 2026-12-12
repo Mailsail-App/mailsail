@@ -31,6 +31,36 @@ the app is signed ad hoc, sandboxed, with network access only. Such a
 build cannot use the Keychain, so a debug build keeps its secrets in
 memory and you sign in again after each launch. It gets no pushes.
 
+## Releasing
+
+The Mac app is downloaded from the GitHub release, not the App Store:
+signed with Developer ID, notarized and stapled, in a signed and notarized
+disk image, `Mailsail-<version>.dmg`. mailsail.app/download links to the
+newest one.
+
+On a Mac with the team's Developer ID Application certificate, and Xcode
+signed in to that team (it makes the Developer ID provisioning profiles):
+
+```sh
+xcrun notarytool store-credentials mailsail   # once: Apple ID + app-specific password, or an API key
+MAILSAIL_TEAM_ID=<team> MAILSAIL_NOTARY_PROFILE=mailsail apps/macos/scripts/release.sh
+MAILSAIL_UPLOAD=1 ...                          # the same, then attach it to the release vVERSION
+MAILSAIL_SKIP_NOTARIZE=1 ...                   # sign only, to check a build
+```
+
+The version is the server's (`VERSION`); the build number is the commit
+count, so it only grows. The script fails if push is not signed for
+production or Apple does not accept the app, and prints Apple's log.
+
+The Release workflow does the same on every release once these repository
+secrets are set; until then it skips the Mac app:
+
+| Secret | What |
+| --- | --- |
+| `APPLE_TEAM_ID` | The team id |
+| `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD` | The Developer ID Application certificate with its private key, exported as .p12, base64 |
+| `ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID` | An App Store Connect API key (base64 .p8), for notarizing and the provisioning profiles |
+
 ## Testing
 
 ```sh

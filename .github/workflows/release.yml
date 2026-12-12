@@ -151,3 +151,65 @@ jobs:
           [ -f "$notes" ] || notes=/dev/null
           gh release create "$VERSION" dist/* --title "Mailsail $VERSION" --notes-file "$notes" \
             $(case "$VERSION" in v0.*) echo --prerelease;; esac)
+
+  # The Mac app, signed with Developer ID and notarized, attached to the
+  # release as Mailsail-<version>.dmg. Skipped until the signing secrets are
+  # set: APPLE_TEAM_ID; MACOS_CERTIFICATE_P12 (base64) and
+  # MACOS_CERTIFICATE_PASSWORD, the Developer ID Application certificate;
+  # ASC_KEY_P8 (base64), ASC_KEY_ID and ASC_ISSUER_ID, an App Store Connect
+  # API key (role Developer or higher) for notarizing and the profiles.
+  # See apps/macos/README.md.
+  macos:
+    name: Mac app
+    needs: [plan, binaries]
+    if: needs.plan.outputs.kind == 'release'
+    runs-on: macos-latest
+    env:
+      HAS_SECRETS: ${{ secrets.MACOS_CERTIFICATE_P12 != '' && secrets.ASC_KEY_P8 != '' }}
+    steps:
+      - name: Signing secrets
+        if: env.HAS_SECRETS != 'true'
+        run: echo "::notice::The Mac signing secrets are not set; no Mac app for this release."
+      - uses: actions/checkout@v4
+        if: env.HAS_SECRETS == 'true'
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          fetch-depth: 0
+      - name: Keychain and API key
+        if: env.HAS_SECRETS == 'true'
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          kcpass=$(openssl rand -hex 24)
+          security create-keychain -p "$kcpass" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$kcpass" "$kc"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kcpass" "$kc" >/dev/null
+          # shellcheck disable=SC2046 # one argument per keychain
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          echo "$ASC_KEY_P8" | base64 --decode > "$RUNNER_TEMP/asc.p8"
+          echo "MAILSAIL_KEYCHAIN=$kc" >> "$GITHUB_ENV"
+          echo "MAILSAIL_ASC_KEY_PATH=$RUNNER_TEMP/asc.p8" >> "$GITHUB_ENV"
+      - name: Build, sign, notarize and attach
+        if: env.HAS_SECRETS == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAILSAIL_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          MAILSAIL_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          MAILSAIL_ASC_ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          MAILSAIL_UPLOAD: "1"
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          brew install xcodegen
+          apps/macos/scripts/release.sh "$VERSION"
+      - name: Clean up
+        if: always() && env.HAS_SECRETS == 'true'
+        run: |
+          security delete-keychain "$MAILSAIL_KEYCHAIN" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/asc.p8"

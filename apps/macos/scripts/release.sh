@@ -1,0 +1,141 @@
+#!/bin/sh
+# Builds the Mac app for download outside the App Store: archived with
+# Developer ID, notarized and stapled, in a signed and notarized disk image.
+#
+#   apps/macos/scripts/release.sh [version]     # default: the VERSION file
+#
+# Writes apps/macos/build/release/Mailsail-<version>.dmg and its .sha256.
+#
+# Environment:
+#   MAILSAIL_TEAM_ID         the Apple team to sign with (required)
+#   MAILSAIL_NOTARY_PROFILE  a notarytool keychain profile, made once with
+#                            `xcrun notarytool store-credentials`
+#   or, as in CI, an App Store Connect API key, used both to notarize and to
+#   let Xcode create the Developer ID provisioning profiles:
+#   MAILSAIL_ASC_KEY_PATH, MAILSAIL_ASC_KEY_ID, MAILSAIL_ASC_ISSUER
+#   MAILSAIL_KEYCHAIN        a keychain to sign from (CI), else the default
+#   MAILSAIL_SKIP_NOTARIZE=1 stop after signing, to check a build locally
+#   MAILSAIL_UPLOAD=1        attach the image to the GitHub release v<version>
+set -eu
+
+cd "$(dirname "$0")/../../.."
+ROOT=$(pwd)
+VERSION=${1:-$(tr -d ' \n' < VERSION)}
+VERSION=${VERSION#v}
+# A build number that only grows: the commit count.
+BUILD=$(git rev-list --count HEAD)
+: "${MAILSAIL_TEAM_ID:?set MAILSAIL_TEAM_ID to the Apple team that signs the app}"
+
+OUT=$ROOT/apps/macos/build/release
+APP=$OUT/export/Mailsail.app
+DMG=$OUT/Mailsail-$VERSION.dmg
+rm -rf "$OUT"
+mkdir -p "$OUT"
+
+step() { printf '\n==> %s\n' "$*"; }
+
+# Xcode's and notarytool's ways to authenticate.
+set --
+NOTARY=""
+if [ -n "${MAILSAIL_ASC_KEY_PATH:-}" ]; then
+  set -- -authenticationKeyPath "$MAILSAIL_ASC_KEY_PATH" -authenticationKeyID "$MAILSAIL_ASC_KEY_ID" \
+    -authenticationKeyIssuerID "$MAILSAIL_ASC_ISSUER"
+  NOTARY="--key $MAILSAIL_ASC_KEY_PATH --key-id $MAILSAIL_ASC_KEY_ID --issuer $MAILSAIL_ASC_ISSUER"
+elif [ -n "${MAILSAIL_NOTARY_PROFILE:-}" ]; then
+  NOTARY="--keychain-profile $MAILSAIL_NOTARY_PROFILE"
+fi
+if [ -z "$NOTARY" ] && [ "${MAILSAIL_SKIP_NOTARIZE:-}" != 1 ]; then
+  echo "Set MAILSAIL_NOTARY_PROFILE or the MAILSAIL_ASC_* key to notarize, or MAILSAIL_SKIP_NOTARIZE=1." >&2
+  exit 1
+fi
+KEYCHAIN=""
+[ -n "${MAILSAIL_KEYCHAIN:-}" ] && KEYCHAIN="--keychain $MAILSAIL_KEYCHAIN"
+
+notarize() {
+  # shellcheck disable=SC2086 # NOTARY holds several arguments.
+  xcrun notarytool submit "$1" $NOTARY --wait --timeout 1h --output-format json > "$OUT/notary.json" || true
+  id=$(plutil -extract id raw "$OUT/notary.json" 2>/dev/null || true)
+  status=$(plutil -extract status raw "$OUT/notary.json" 2>/dev/null || true)
+  if [ "$status" != Accepted ]; then
+    echo "Notarization of $(basename "$1") ended as '${status:-unknown}'." >&2
+    # shellcheck disable=SC2086
+    [ -n "$id" ] && xcrun notarytool log "$id" $NOTARY >&2
+    exit 1
+  fi
+}
+
+step "Mailsail $VERSION ($BUILD) for team $MAILSAIL_TEAM_ID"
+apps/scripts/grdb-sqlcipher.sh
+(cd apps/macos && xcodegen --quiet)
+
+step "Archive"
+xcodebuild archive -quiet -project apps/macos/Mailsail.xcodeproj -scheme Mailsail -configuration Release \
+  -destination 'generic/platform=macOS' -archivePath "$OUT/Mailsail.xcarchive" -derivedDataPath apps/macos/build/dd \
+  -allowProvisioningUpdates "$@" \
+  DEVELOPMENT_TEAM="$MAILSAIL_TEAM_ID" MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
+  ${KEYCHAIN:+OTHER_CODE_SIGN_FLAGS="$KEYCHAIN"}
+
+step "Export with Developer ID"
+cat > "$OUT/ExportOptions.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>method</key><string>developer-id</string>
+  <key>teamID</key><string>$MAILSAIL_TEAM_ID</string>
+  <key>signingStyle</key><string>automatic</string>
+  <key>destination</key><string>export</string>
+</dict>
+</plist>
+EOF
+xcodebuild -exportArchive -quiet -archivePath "$OUT/Mailsail.xcarchive" -exportPath "$OUT/export" \
+  -exportOptionsPlist "$OUT/ExportOptions.plist" -allowProvisioningUpdates "$@"
+
+step "Check the signature"
+codesign --verify --deep --strict --verbose=2 "$APP"
+codesign -dvv "$APP" 2>&1 | grep -E '^(Authority=Developer ID Application|TeamIdentifier|Runtime Version|Timestamp)'
+ents=$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)
+echo "$ents" | grep -q 'aps-environment.*production' || {
+  echo "The app is not signed for production push (aps-environment)." >&2
+  exit 1
+}
+
+if [ "${MAILSAIL_SKIP_NOTARIZE:-}" != 1 ]; then
+  # The app first, so it carries its own ticket once copied out of the image.
+  step "Notarize the app"
+  ditto -c -k --keepParent "$APP" "$OUT/Mailsail.zip"
+  notarize "$OUT/Mailsail.zip"
+  xcrun stapler staple "$APP"
+  rm "$OUT/Mailsail.zip"
+fi
+
+step "Disk image"
+STAGE=$OUT/dmg
+mkdir -p "$STAGE"
+ditto "$APP" "$STAGE/Mailsail.app"
+ln -s /Applications "$STAGE/Applications"
+hdiutil create -quiet -volname "Mailsail" -srcfolder "$STAGE" -fs HFS+ -format ULFO -ov "$DMG"
+rm -rf "$STAGE"
+# The team's Developer ID certificate, by hash: a keychain may hold several.
+# shellcheck disable=SC2086
+IDENTITY=$(security find-identity -v -p codesigning ${MAILSAIL_KEYCHAIN:-} |
+  awk -v team="($MAILSAIL_TEAM_ID)\"" '/"Developer ID Application: / && index($0, team) { print $2; exit }')
+[ -n "$IDENTITY" ] || { echo "No Developer ID Application certificate for team $MAILSAIL_TEAM_ID." >&2; exit 1; }
+# shellcheck disable=SC2086
+codesign --sign "$IDENTITY" --timestamp $KEYCHAIN "$DMG"
+
+if [ "${MAILSAIL_SKIP_NOTARIZE:-}" != 1 ]; then
+  step "Notarize the disk image"
+  notarize "$DMG"
+  xcrun stapler staple "$DMG"
+  spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+  spctl --assess --type execute --verbose=2 "$APP"
+fi
+
+(cd "$OUT" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")
+step "Done: $DMG"
+
+if [ "${MAILSAIL_UPLOAD:-}" = 1 ]; then
+  step "Attach to the GitHub release v$VERSION"
+  gh release upload "v$VERSION" "$DMG" "$DMG.sha256" --clobber
+fi
