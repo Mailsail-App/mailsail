@@ -2,8 +2,8 @@ apiVersion: v2
 name: mailsail
 description: Mailsail — mail, calendars, contacts and files for a team. An example chart; adapt it to your cluster.
 type: application
-version: 0.0.11
-appVersion: "0.0.11"
+version: 0.0.12
+appVersion: "0.0.12"
 home: https://github.com/Mailsail-App/Mailsail
 sources:
   - https://github.com/Mailsail-App/Mailsail
