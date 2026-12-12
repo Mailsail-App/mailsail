@@ -119,9 +119,15 @@ func TestRecoveryAddressAndPasswordReset(t *testing.T) {
 	for range recovery.PerHour + 1 {
 		anon.post("/auth/forgot", map[string]string{"email": "owner@northquay.co"}).want(204)
 	}
+	// The links are sent in the background: wait for the allowed ones, then
+	// make sure no more follow.
+	want := 2 + recovery.PerHour - 1
+	for deadline := time.Now().Add(10 * time.Second); e.sentTo(personal) < want && time.Now().Before(deadline); {
+		time.Sleep(50 * time.Millisecond)
+	}
 	time.Sleep(500 * time.Millisecond)
-	if n := e.sentTo(personal); n != 2+recovery.PerHour-1 {
-		t.Fatalf("%d messages after the limit, want %d", n, 2+recovery.PerHour-1)
+	if n := e.sentTo(personal); n != want {
+		t.Fatalf("%d messages after the limit, want %d", n, want)
 	}
 
 	// Removing it.
