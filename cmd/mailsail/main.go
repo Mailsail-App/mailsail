@@ -242,6 +242,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	ctl.SetStorage(store)
 	recov := recovery.New(dbStore, sender, cfg.PublicURL.String(), logger)
 	ctl.SetRecovery(recov)
+	ctl.SetSignInLinks(authSvc)
 	exports := export.New(dbStore, store, logger)
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){

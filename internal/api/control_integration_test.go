@@ -287,3 +287,44 @@ func TestControlUsageWithoutContents(t *testing.T) {
 		e.ctl("GET", path, nil).want(404)
 	}
 }
+
+// A sign-up page can ask for a one-time link that signs the new owner in
+// on their workspace's address, so they land in their mail at once.
+func TestControlSignInLink(t *testing.T) {
+	e := newEnv(t)
+	var p control.Provisioned
+	e.ctl("POST", "/tenants", map[string]any{
+		"name": "Acme", "subdomain": "acme", "plan": "trial", "trial_ends_at": e.clock().Add(time.Hour),
+		"owner": map[string]any{"local_part": "ana", "display_name": "Ana", "password": testPassword}, "sign_in": true,
+	}).want(200).decode(&p)
+	if !strings.HasPrefix(p.SignInPath, control.SignInLinkPath+"?token=") {
+		t.Fatalf("sign-in path %q", p.SignInPath)
+	}
+	if e.provision("other", "bo").SignInPath != "" {
+		t.Error("a link was made without being asked for")
+	}
+
+	b := e.client()
+	b.host = p.Host
+	res := b.page(p.SignInPath).want(303)
+	if loc := res.Header.Get("Location"); loc != "/" {
+		t.Fatalf("redirect to %q", loc)
+	}
+	if whoAmI(b) != "ana@acme.hosted.test" {
+		t.Fatal("not signed in by the link")
+	}
+	var list accountsList
+	b.get("/auth/accounts").want(200).decode(&list)
+	if got := list.emails(); len(got) != 1 || got[0] != "ana@acme.hosted.test*" {
+		t.Fatalf("accounts %v", got)
+	}
+
+	// Each link works once; a used or made-up one opens the sign-in page.
+	again := e.client()
+	again.host = p.Host
+	again.page(p.SignInPath).want(303)
+	again.page(control.SignInLinkPath + "?token=nonsense").want(303)
+	if whoAmI(again) != "" {
+		t.Fatal("a used link signed in again")
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -60,8 +61,10 @@ type Service struct {
 	blobs   storage.Store
 	// recovery confirms new owners' recovery addresses; nil: not asked.
 	recovery *recovery.Service
-	logger   *slog.Logger
-	now      func() time.Time
+	// links makes sign-in links for new owners; nil: none.
+	links  SignInLinker
+	logger *slog.Logger
+	now    func() time.Time
 }
 
 // SetStorage sets the object storage purged workspaces are removed from.
@@ -69,6 +72,17 @@ func (s *Service) SetStorage(b storage.Store) { s.blobs = b }
 
 // SetRecovery lets provisioning give the owner a recovery address.
 func (s *Service) SetRecovery(r *recovery.Service) { s.recovery = r }
+
+// SignInLinkPath is where a sign-in link is redeemed.
+const SignInLinkPath = "/api/v1/auth/link"
+
+// SignInLinker makes one-time links that sign a user in.
+type SignInLinker interface {
+	CreateSignInLink(ctx context.Context, tenantID, userID uuid.UUID) (string, error)
+}
+
+// SetSignInLinks lets provisioning sign the new owner straight in.
+func (s *Service) SetSignInLinks(l SignInLinker) { s.links = l }
 
 // ErrDeleted refuses changes to a deleted workspace, except restoring it.
 var ErrDeleted = apperr.Conflict("tenant_deleted", "The workspace is deleted; restore it first.")
@@ -189,6 +203,9 @@ type ProvisionInput struct {
 	// Relay is the hosted service's outbound relay, added to the
 	// workspace as its default; optional.
 	Relay *relay.CreateInput `json:"relay,omitempty"`
+	// SignIn asks for a one-time link that signs the owner in, for a
+	// sign-up page to send them on to their workspace.
+	SignIn bool `json:"sign_in,omitempty"`
 }
 
 // Provisioned is the new workspace.
@@ -206,6 +223,9 @@ type Provisioned struct {
 	// RecoverySent is true when the link confirming the owner's recovery
 	// address went out; false without one, or with no relay to send it.
 	RecoverySent bool `json:"recovery_sent"`
+	// SignInPath, when SignIn was asked, is the path on the workspace's
+	// web address (Host) that signs the owner in once, within an hour.
+	SignInPath string `json:"sign_in_path,omitempty"`
 }
 
 var teamSizeRe = regexp.MustCompile(`^[0-9][0-9+-]{0,19}$`)
@@ -372,6 +392,15 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 			s.logger.WarnContext(ctx, "control: recovery address", "tenant_id", t.ID, "error", err)
 		}
 		out.RecoverySent = sent
+	}
+	if in.SignIn && s.links != nil {
+		// Without one the owner signs in with their password.
+		token, err := s.links.CreateSignInLink(ctx, t.ID, ownerID)
+		if err != nil {
+			s.logger.WarnContext(ctx, "control: sign-in link", "tenant_id", t.ID, "error", err)
+		} else {
+			out.SignInPath = SignInLinkPath + "?" + url.Values{"token": {token}}.Encode()
+		}
 	}
 	s.logger.InfoContext(ctx, "control: workspace provisioned", "tenant_id", t.ID, "operator", op.Name)
 	return out, nil

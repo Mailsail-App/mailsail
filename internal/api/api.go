@@ -138,6 +138,7 @@ func NewRouter(d Deps) http.Handler {
 			}
 			api.Get("/openapi.json", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, spec) })
 			api.Get(strings.TrimPrefix(domain.CloudflareCallbackPath, "/api/v1"), a.cloudflareCallback)
+			api.Get(strings.TrimPrefix(control.SignInLinkPath, "/api/v1"), a.signInLink)
 		})
 		// The apps' API: device keys only, so no cookie and no origin check.
 		mobile := a.mobileRoutes()
