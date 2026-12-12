@@ -244,6 +244,8 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	ctl.SetRecovery(recov)
 	ctl.SetSignInLinks(authSvc)
 	exports := export.New(dbStore, store, logger)
+	backups := backup.NewService(pool, store, cfg.MasterKey, version.Version, logger)
+	backups.TempDir = os.TempDir()
 	q, err := queue.New(pool, logger, reg, queue.Config{
 		Register: []func(*river.Workers){
 			func(w *river.Workers) { river.AddWorker(w, &domain.Worker{Service: domains}) },
@@ -253,10 +255,11 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 			files.Register,
 			ctl.Register,
 			exports.Register,
+			backups.Register,
 			cals.Register,
 			pusher.RegisterWorkers,
 		},
-		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic(), drive.Periodic(), control.Periodic(), export.Periodic()}, cals.Periodic()...),
+		Periodic: append([]*river.PeriodicJob{domain.Periodic(), importer.Periodic(), drive.Periodic(), control.Periodic(), export.Periodic(), backup.Periodic()}, cals.Periodic()...),
 	})
 	if err != nil {
 		return err
@@ -265,6 +268,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	sender.SetQueue(q)
 	imports.SetQueue(q)
 	exports.SetQueue(q)
+	backups.SetQueue(q)
 	pusher.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
 		return fmt.Errorf("start queue: %w", err)
@@ -335,6 +339,9 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		Drive:          files,
 		Exports:        exports,
 		Recovery:       recov,
+	}
+	if !cfg.MultiTenant {
+		deps.Backups = backups
 	}
 	if cfg.ControlKey != nil {
 		deps.Control = control.NewHandler(ctl, cfg.ControlKey, deps.ClientIP)

@@ -233,6 +233,37 @@ export interface ExportInfo {
   expires_at: string | null;
 }
 
+export interface BackupInfo {
+  id: string;
+  status: "queued" | "running" | "done" | "failed";
+  origin: "manual" | "scheduled" | "uploaded";
+  size: number;
+  error?: string;
+  mailsail_version?: string;
+  restorable: boolean;
+  problem?: "schema" | "key";
+  requested_by?: string;
+  taken_at: string | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export interface BackupSettings {
+  schedule: "off" | "daily" | "weekly";
+  keep: number;
+  next_run: string | null;
+}
+
+export interface RestoreRun {
+  id: string;
+  backup_id: string;
+  status: "running" | "done" | "failed";
+  error?: string;
+  requested_by: string;
+  started_at: string;
+  finished_at: string | null;
+}
+
 export interface Suppression {
   address: string;
   reason: "hard_bounce" | "complaint" | "manual";

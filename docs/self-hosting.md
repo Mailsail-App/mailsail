@@ -365,6 +365,32 @@ restores without the old master key, leaving its stored secrets unusable
 (re-enter relay credentials, set up TOTP again). Then start the server and
 upgrade as usual if needed.
 
+### Backups from the admin pages
+
+The workspace's owner can do the same under **Admin → Backups**, without a
+shell:
+
+- **Create backup now** queues the same archive as `mailsail backup`, made
+  in the background and kept in the server's storage under `backups/`
+  (the local data directory or the S3 bucket). The list shows each
+  backup's date, size and origin, with download and delete.
+- **Schedule** makes a backup every day or every week and keeps the newest
+  N scheduled ones (deleting older ones). Backups made by hand or uploaded
+  stay until deleted.
+- **Restore** replaces everything on the server with a backup from the
+  list, or one uploaded (a `.tar.gz` made by `mailsail backup` with its
+  files inside). It asks for the workspace's name to be typed out. The
+  server answers nothing else while it runs; on any error nothing
+  changes. The list of backups and the schedule are not part of a backup,
+  so they survive a restore.
+
+The archive is not encrypted, like the CLI's; download copies and keep
+them somewhere safe. Backups kept on the same disk or bucket as the data
+do not protect against losing that disk or bucket: download them, or copy
+`backups/` elsewhere. On a hosted (multi-tenant) install these pages are
+not offered; workspace admins export their workspace under **Admin →
+Workspace** (or **Backups**) instead.
+
 The restore is rehearsed by the tests (`TestBackupRestoreDrill`): a
 workspace's mail, calendars, contacts and files are exported before a
 backup and after restoring it into a new instance, and must be identical.

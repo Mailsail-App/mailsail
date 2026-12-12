@@ -93,7 +93,8 @@
       "auditLog": "Audit log",
       "relays": "Relays",
       "sending": "Sending",
-      "workspace": "Workspace"
+      "workspace": "Workspace",
+      "backups": "Backups"
     }
   },
   "members": {
@@ -680,7 +681,17 @@
     "name_mismatch": "Type the workspace's name exactly to confirm.",
     "invalid_link": "This link is not valid any more. Ask for a new one.",
     "recovery_in_workspace": "Use an address outside this workspace: one you can still read if you cannot sign in.",
-    "too_many_links": "Too many links were sent in the last hour. Try again later."
+    "too_many_links": "Too many links were sent in the last hour. Try again later.",
+    "owner_only": "Only the workspace's owner can do this.",
+    "confirmation_mismatch": "Type the workspace's name exactly to confirm.",
+    "not_a_backup": "This file is not a Mailsail backup.",
+    "backup_without_files": "This backup lists the stored files instead of holding them. Restore it with `mailsail restore`.",
+    "backup_running": "A backup is being made. Wait for it to finish.",
+    "restore_running": "A restore is running. Wait for it to finish.",
+    "backup_not_ready": "This backup is not finished yet.",
+    "backup_other_version": "This backup was made by another version of Mailsail. Restore it with that version, then upgrade.",
+    "backup_other_key": "This backup was made with another master key. Set the same MAILSAIL_MASTER_KEY, or restore it with `mailsail restore --other-key`.",
+    "too_large": "The file is too large."
   },
   "mail": {
     "folders": "Folders",
@@ -1245,5 +1256,53 @@
       "done": "{{email}} is confirmed. You can use it to reset your password.",
       "toSecurity": "Back to account security"
     }
+  },
+  "backups": {
+    "title": "Backups",
+    "description": "Back up the whole server — every workspace's mail, calendars, contacts, files and settings — and restore it.",
+    "hostedDescription": "Download a copy of everything in this workspace.",
+    "hostedNote": "The hosted service backs up the whole server for you. To keep your own copy, export the workspace: all mailboxes, calendars, contacts and drive files in one archive.",
+    "ownerOnly": "Only the workspace's owner can make and restore backups of the server. You can export the workspace's data below.",
+    "listTitle": "Server backups",
+    "listHint": "The same archive as `mailsail backup`, kept in the server's storage. Download them to keep a copy somewhere else.",
+    "create": "Create backup now",
+    "upload": "Upload a backup",
+    "none": "No backups yet.",
+    "download": "Download",
+    "restore": "Restore",
+    "delete": "Delete backup",
+    "deleteConfirm": "Delete this backup? It cannot be recovered.",
+    "version": "Mailsail {{version}}",
+    "problemSchema": "made by another Mailsail version",
+    "problemKey": "made with another master key",
+    "status": {
+      "queued": "Waiting",
+      "running": "Being made…",
+      "done": "Ready",
+      "failed": "Failed"
+    },
+    "origin": {
+      "manual": "Made by hand",
+      "scheduled": "Scheduled",
+      "uploaded": "Uploaded"
+    },
+    "restoreTitle": "Restore a backup",
+    "restoreWarning": "This replaces everything on the server — every workspace, user, message, event, contact, file and setting — with the backup from {{date}}. Anything added or changed since then is lost. It cannot be undone.",
+    "restoreSignOut": "The server stops answering while the restore runs. Afterwards, everyone may need to sign in again.",
+    "typeName": "Type {{name}} to confirm",
+    "restoreButton": "Replace everything",
+    "restoreRunning": "Restoring… This can take a while. Keep this page open.",
+    "restoreDone": "The backup is restored. Reload to continue; you may need to sign in again.",
+    "restoreFailed": "The restore failed and nothing was changed.",
+    "reload": "Reload",
+    "scheduleTitle": "Schedule",
+    "scheduleHint": "Make backups automatically. Older scheduled backups are deleted; backups made by hand or uploaded stay until you delete them.",
+    "schedule": "Back up",
+    "scheduleOff": "Never (off)",
+    "scheduleDaily": "Every day",
+    "scheduleWeekly": "Every week",
+    "keep": "Scheduled backups to keep",
+    "keepHint": "Between 1 and 100.",
+    "nextRun": "Next scheduled backup: about {{date}}."
   }
 }
