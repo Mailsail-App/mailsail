@@ -7,8 +7,9 @@ import { Navigate, useNavigate, useParams, useSearchParams } from "react-router"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TopSearch } from "../layout";
 import { cx, IconButton, Loading, ResizeHandle } from "../ui";
+import { AllInboxesList } from "./AllInboxesList";
 import { useCompose } from "./Compose";
-import { defaultPreferences, invalidateAccount, rolesOf, useAccounts, useMailboxes, usePreferences, usePush } from "./hooks";
+import { defaultPreferences, invalidateAccount, rolesOf, useAccounts, useAllMailboxes, useMailboxes, usePreferences, usePush } from "./hooks";
 import type { Email } from "./jmap";
 import { MessageList } from "./MessageList";
 import { folderSlug, mailPath } from "./paths";
@@ -56,10 +57,13 @@ export function MailPage() {
   const defaultId = accounts[0]?.id;
   const accountId = accountParam ?? defaultId ?? "";
   const mailboxes = useMailboxes(accountId);
+  const allMailboxQueries = useAllMailboxes(accounts.map((a) => a.id));
   const prefs = usePreferences().data ?? defaultPreferences;
   const roles = rolesOf(mailboxes.data);
   // The path names a folder by role (inbox, sent, …) or by id.
   const folder = roles[folderParam] ?? folderParam;
+  const isAllInboxes = folder === "all-inboxes";
+  const allInboxesAccountParam = params.get("a");
   const [query, setQuery] = useState(q);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [totalCount, setTotalCount] = useState<number | null>(null);
@@ -85,7 +89,9 @@ export function MailPage() {
   // Which messages to list.
   let filter: unknown = null;
   let title = "";
-  if (folder === "search") {
+  if (folder === "all-inboxes") {
+    title = t("mail.allInboxes");
+  } else if (folder === "search") {
     filter = parseSearch(q, roles).filter ?? {};
     title = t("mail.searchResults");
   } else if (folder === "starred") {
@@ -197,15 +203,29 @@ export function MailPage() {
     const first = mailboxes.data?.find((m) => m.role === "inbox") ?? mailboxes.data?.[0];
     return first ? <Navigate to={mailPath(accountId, defaultId, folderSlug(first))} replace /> : <Loading />;
   }
-  if (folder !== "search" && folder !== "starred" && mailboxes.data && !mailbox) return <Navigate to={mailPath(accountId, defaultId)} replace />;
+  if (folder !== "search" && folder !== "starred" && folder !== "all-inboxes" && mailboxes.data && !mailbox) return <Navigate to={mailPath(accountId, defaultId)} replace />;
 
   const collapse = prefs.conversation_view && folder !== roles.drafts && folder !== roles.scheduled;
   const showTo = folder === roles.sent || folder === roles.drafts || folder === roles.scheduled;
-  const unread = mailbox && mailbox.role !== "sent" && mailbox.role !== "drafts" ? mailbox.unreadEmails : 0;
+  const allInboxesUnread = allMailboxQueries.reduce(
+    (sum, q) => sum + (q.data?.find((m) => m.role === "inbox")?.unreadEmails ?? 0),
+    0,
+  );
+  const unread = isAllInboxes ? allInboxesUnread : mailbox && mailbox.role !== "sent" && mailbox.role !== "drafts" ? mailbox.unreadEmails : 0;
+
+  const readerAccountId = isAllInboxes && allInboxesAccountParam ? allInboxesAccountParam : accountId;
+  const readerAccountIdx = accounts.findIndex((a) => a.id === readerAccountId);
+  const readerMailboxId = isAllInboxes
+    ? (allMailboxQueries[readerAccountIdx]?.data?.find((m) => m.role === "inbox")?.id ?? null)
+    : (mailbox?.id ?? null);
 
   const refresh = () => {
     setRefreshing(true);
-    invalidateAccount(client, accountId);
+    if (isAllInboxes) {
+      for (const a of accounts) invalidateAccount(client, a.id);
+    } else {
+      invalidateAccount(client, accountId);
+    }
     setTimeout(() => setRefreshing(false), 500);
   };
 
@@ -302,39 +322,64 @@ export function MailPage() {
                 </button>
               </div>
             )}
-            {filter !== null && (
-              <MessageList
-                key={`${accountId}-${folder}-${q}-${unreadOnly}`}
-                accountId={accountId}
-                mailboxId={mailbox?.id ?? null}
-                filter={filter}
+            {isAllInboxes ? (
+              <AllInboxesList
+                unreadOnly={unreadOnly}
                 collapse={collapse}
-                showTo={showTo}
-                selected={threadId ?? null}
+                selectedThreadId={threadId ?? null}
+                selectedAccountId={allInboxesAccountParam}
                 timeZone={prefs.time_zone}
-                empty={folder === "search" ? t("mail.noResults") : t("mail.empty")}
-                onOpen={(e) => {
-                  threadIndex.current = ids.current.indexOf(e.id);
-                  open(e);
+                empty={t("mail.empty")}
+                onOpen={(entry) => {
+                  navigate(`${base}/${entry.email.threadId}?a=${encodeURIComponent(entry.accountId)}`);
                 }}
-                onSearchSender={(sender) => {
+                onSearchSender={(targetAccountId, sender) => {
                   const nextQ = `from:${sender}`;
                   setQuery(nextQ);
-                  navigate(`${mailPath(accountId, defaultId, "search")}?q=${encodeURIComponent(nextQ)}`);
+                  navigate(`${mailPath(targetAccountId, defaultId, "search")}?q=${encodeURIComponent(nextQ)}`);
                 }}
-                onRemoved={(e) => {
-                  if (e.threadId !== threadId && e.id !== threadId) return;
-                  const list = ids.current;
-                  const i = list.indexOf(e.id);
-                  const next = list[i + 1] ?? list[i - 1];
-                  const nextEmail = next ? emailsById.current.get(next) : undefined;
-                  if (nextEmail && nextEmail.threadId !== threadId) open(nextEmail);
-                  else close();
+                onRemoved={(entry) => {
+                  if (entry.email.threadId === threadId && (!allInboxesAccountParam || allInboxesAccountParam === entry.accountId)) {
+                    close();
+                  }
                 }}
-                onIds={onIds}
-                onEmails={onEmails}
                 onTotal={setTotalCount}
               />
+            ) : (
+              filter !== null && (
+                <MessageList
+                  key={`${accountId}-${folder}-${q}-${unreadOnly}`}
+                  accountId={accountId}
+                  mailboxId={mailbox?.id ?? null}
+                  filter={filter}
+                  collapse={collapse}
+                  showTo={showTo}
+                  selected={threadId ?? null}
+                  timeZone={prefs.time_zone}
+                  empty={folder === "search" ? t("mail.noResults") : t("mail.empty")}
+                  onOpen={(e) => {
+                    threadIndex.current = ids.current.indexOf(e.id);
+                    open(e);
+                  }}
+                  onSearchSender={(sender) => {
+                    const nextQ = `from:${sender}`;
+                    setQuery(nextQ);
+                    navigate(`${mailPath(accountId, defaultId, "search")}?q=${encodeURIComponent(nextQ)}`);
+                  }}
+                  onRemoved={(e) => {
+                    if (e.threadId !== threadId && e.id !== threadId) return;
+                    const list = ids.current;
+                    const i = list.indexOf(e.id);
+                    const next = list[i + 1] ?? list[i - 1];
+                    const nextEmail = next ? emailsById.current.get(next) : undefined;
+                    if (nextEmail && nextEmail.threadId !== threadId) open(nextEmail);
+                    else close();
+                  }}
+                  onIds={onIds}
+                  onEmails={onEmails}
+                  onTotal={setTotalCount}
+                />
+              )
             )}
           </div>
           <ResizeHandle
@@ -358,10 +403,10 @@ export function MailPage() {
         <main className={cx("min-w-0 flex-1 flex-col overflow-hidden bg-surface", threadId ? "flex" : "hidden lg:flex")}>
           {threadId ? (
             <Reader
-              key={threadId}
-              accountId={accountId}
+              key={`${readerAccountId}-${threadId}`}
+              accountId={readerAccountId}
               threadId={threadId}
-              mailboxId={mailbox?.id ?? null}
+              mailboxId={readerMailboxId}
               timeZone={prefs.time_zone}
               onClose={close}
               onGone={() => {

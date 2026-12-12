@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -13,6 +15,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/inbound"
+	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 )
 
 // Aliases may live on any verified domain of the workspace, a mailbox has
@@ -96,4 +99,99 @@ func TestAliasesAcrossDomains(t *testing.T) {
 		t.Fatalf("alias_of = %v after clearing", v.AliasOf)
 	}
 	resolves("a7@northquay.io", sales.ID) // now its own catch-all
+}
+
+// A domain alias gives every address at the domain it stands for an
+// address to send from, signed with the alias domain's own key.
+func TestSendAsDomainAlias(t *testing.T) {
+	w := newJMAPWorld(t)
+	c, acct, owner := w.owner, w.account, w.owner
+	owner.post("/admin/aliases", map[string]any{"mailbox_id": acct, "address": "hello@northquay.co"}).want(200)
+	main := w.e.verifyDomain(owner, "northquay.io")
+	var co domain.View
+	for _, d := range func() []domain.View {
+		var l []domain.View
+		owner.get("/admin/domains").want(200).decode(&l)
+		return l
+	}() {
+		if d.Name == "northquay.co" {
+			co = d
+		}
+	}
+	identities := func() (map[string]string, string) {
+		t.Helper()
+		res := c.call("Identity/get", map[string]any{"accountId": acct})
+		out := map[string]string{}
+		for _, raw := range res["list"].([]any) {
+			i := raw.(map[string]any)
+			out[i["email"].(string)] = i["id"].(string)
+		}
+		return out, res["state"].(string)
+	}
+	before, state := identities()
+	if len(before) != 2 {
+		t.Fatalf("identities before = %v", before)
+	}
+	msg := map[string]any{"from": "harriet@northquay.io", "to": []string{"dana@example.org"}, "subject": "Hi", "text": "Hello"}
+	owner.post("/mail/send", msg).wantError(403, "sender_not_allowed")
+
+	owner.do("PUT", "/admin/domains/"+main.ID.String()+"/alias-of", map[string]any{"domain_id": co.ID}).want(200)
+	after, _ := identities()
+	if len(after) != 4 || after["harriet@northquay.io"] == "" || after["hello@northquay.io"] == "" {
+		t.Fatalf("identities after = %v", after)
+	}
+	ch := c.call("Identity/changes", map[string]any{"accountId": acct, "sinceState": state})
+	if created := ch["created"].([]any); len(created) != 2 {
+		t.Fatalf("changes = %v", ch)
+	}
+	again, _ := identities()
+	if again["harriet@northquay.io"] != after["harriet@northquay.io"] {
+		t.Fatalf("identity ids are not stable: %v vs %v", again, after)
+	}
+
+	// Over the REST API: sent from the alias domain and signed by it.
+	var res outbound.SendResult
+	owner.post("/mail/send", msg).want(200).decode(&res)
+	w.e.waitSent(res.JobID)
+	sent := w.e.relay.messages()
+	raw := string(sent[len(sent)-1].Raw)
+	if !strings.Contains(raw, "harriet@northquay.io") || !strings.Contains(raw, "d=northquay.io") {
+		t.Fatalf("sent message:\n%s", raw)
+	}
+
+	// Over JMAP, with the derived identity.
+	roles := c.roles(acct)
+	out := c.jmapDo(
+		[]any{"Email/set", map[string]any{"accountId": acct, "create": map[string]any{"d": map[string]any{
+			"mailboxIds": map[string]any{roles["drafts"]: true}, "keywords": map[string]any{"$draft": true},
+			"from":    []any{map[string]any{"email": "hello@northquay.io"}},
+			"to":      []any{map[string]any{"email": "dana@example.org"}},
+			"subject": "From the alias domain", "textBody": []any{map[string]any{"partId": "t", "type": "text/plain"}},
+			"bodyValues": map[string]any{"t": map[string]any{"value": "Hi"}},
+		}}}, "0"},
+		[]any{"EmailSubmission/set", map[string]any{"accountId": acct,
+			"create": map[string]any{"s": map[string]any{"identityId": after["hello@northquay.io"], "emailId": "#d"}}}, "1"},
+	)
+	if _, ok := out[1].Args["created"].(map[string]any)["s"]; !ok {
+		t.Fatalf("submission: %v", out[1].Args)
+	}
+
+	// An address the alias domain gives to a mailbox of its own is not
+	// mirrored.
+	owner.post("/admin/mailboxes", map[string]any{"address": "hello@northquay.io", "type": "shared"}).want(200)
+	if ids, _ := identities(); len(ids) != 3 || ids["hello@northquay.io"] != "" {
+		t.Fatalf("identities with a shadowing mailbox = %v", ids)
+	}
+
+	// Not an alias any more: the addresses go away.
+	_, state = identities()
+	owner.do("PUT", "/admin/domains/"+main.ID.String()+"/alias-of", map[string]any{"domain_id": nil}).want(200)
+	if ids, _ := identities(); len(ids) != 2 {
+		t.Fatalf("identities after clearing = %v", ids)
+	}
+	ch = c.call("Identity/changes", map[string]any{"accountId": acct, "sinceState": state})
+	if !slices.Contains(ch["destroyed"].([]any), any(after["harriet@northquay.io"])) {
+		t.Fatalf("changes after clearing = %v", ch)
+	}
+	owner.post("/mail/send", msg).wantError(403, "sender_not_allowed")
 }

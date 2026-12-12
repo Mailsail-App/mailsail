@@ -2190,6 +2190,22 @@
           }
         }
       }
+    },
+    "All Inboxes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Inboxes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有收件箱"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -1013,7 +1013,8 @@
       "none": "Noch keine Vorlagen. Füge unter Einstellungen → Vorlagen welche hinzu.",
       "sharedTag": "Arbeitsbereich"
     },
-    "promotions": "Werbung"
+    "promotions": "Werbung",
+    "allInboxes": "Alle Posteingänge"
   },
   "settings": {
     "title": "Einstellungen",

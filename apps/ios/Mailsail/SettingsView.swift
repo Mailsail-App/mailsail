@@ -8,6 +8,9 @@ struct SettingsView: View {
     @Environment(AppLock.self) var lock
     @Environment(\.dismiss) var dismiss
     @State var confirmSignOut = false
+    @State var confirmSignOutAll = false
+
+    private var hasOtherAccounts: Bool { model.accounts.count > 1 }
 
     var body: some View {
         @Bindable var lock = lock
@@ -27,8 +30,8 @@ struct SettingsView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Text(account.server.host() ?? account.server.absoluteString)
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     .padding(.vertical, 4)
@@ -40,7 +43,7 @@ struct SettingsView: View {
                     Toggle(isOn: $lock.enabled) {
                         Label(Self.biometryName, systemImage: "faceid")
                     }
-                    .tint(GmailPalette.sailBlue)
+                    .tint(GmailPalette.accent)
                     .accessibilityIdentifier("lockToggle")
                 } footer: {
                     Text("Ask for \(Self.biometryName) or your passcode when Mailsail opens.")
@@ -53,9 +56,13 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Button("Sign out of this device") { confirmSignOut = true }
+                    Button(hasOtherAccounts ? LocalizedStringKey("Sign out of this account") : LocalizedStringKey("Sign out of this device")) { confirmSignOut = true }
                         .accessibilityIdentifier("signOut")
-                    NavigationLink("Delete account") { DeleteAccountView() }
+                    if hasOtherAccounts {
+                        Button("Sign out of all accounts") { confirmSignOutAll = true }
+                            .accessibilityIdentifier("signOutAll")
+                    }
+                    NavigationLink("Delete account") { DeleteAccountView(account: account) }
                         .foregroundStyle(.red)
                         .accessibilityIdentifier("deleteAccount")
                 }
@@ -65,10 +72,21 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-                Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+                // Only this account; the next one becomes active.
+                Button("Sign out", role: .destructive) { Task { await model.signOut(account) } }
                     .accessibilityIdentifier("confirmSignOut")
             } message: {
-                Text("Mail stored on this device will be erased. Your account and mail stay on the server.")
+                if hasOtherAccounts {
+                    Text("Mail for \(account.user.email) stored on this device will be erased. Your other accounts stay signed in.")
+                } else {
+                    Text("Mail stored on this device will be erased. Your account and mail stay on the server.")
+                }
+            }
+            .confirmationDialog("Sign out of all accounts?", isPresented: $confirmSignOutAll, titleVisibility: .visible) {
+                Button("Sign out of all accounts", role: .destructive) { Task { await model.signOutAll() } }
+                    .accessibilityIdentifier("confirmSignOutAll")
+            } message: {
+                Text("Mail stored on this device for every account will be erased. Your accounts and mail stay on the server.")
             }
         }
     }
@@ -87,6 +105,8 @@ struct SettingsView: View {
 /// Deletes the user's account, as App Store review requires apps that
 /// create or sign in to accounts to offer.
 struct DeleteAccountView: View {
+    /// The account to delete: the active one when settings opened.
+    let account: Account
     @Environment(AccountModel.self) var model
     @State var password = ""
     @State var confirm = false
@@ -96,6 +116,9 @@ struct DeleteAccountView: View {
     var body: some View {
         Form {
             Section {
+                if model.accounts.count > 1 {
+                    Text(verbatim: account.user.email).font(.headline)
+                }
                 Text("This deletes your Mailsail account and your personal mailboxes with all their mail. Shared mailboxes stay for the people who share them. It cannot be undone.")
             }
             Section {
@@ -124,7 +147,7 @@ struct DeleteAccountView: View {
         busy = true
         defer { busy = false }
         do {
-            try await model.deleteAccount(password: password)
+            try await model.deleteAccount(password: password, target: account)
         } catch {
             self.error = error.localizedDescription
         }

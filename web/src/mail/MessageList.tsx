@@ -113,7 +113,7 @@ type ContextMenuState = {
   y: number;
 };
 
-type QuickAction = "star" | "toggleRead" | "archive" | "trash" | "junk" | "block" | "reply" | "replyAll" | "forward" | "editDraft";
+export type QuickAction = "star" | "toggleRead" | "archive" | "trash" | "junk" | "block" | "reply" | "replyAll" | "forward" | "editDraft";
 
 const ROW = 84;
 const roleOrder: Record<string, number> = { inbox: 0, archive: 1, junk: 2, trash: 3 };
@@ -356,7 +356,7 @@ export function MessageList({
   );
 }
 
-function EmailContextMenu({
+export function EmailContextMenu({
   email,
   x,
   y,
@@ -607,11 +607,12 @@ function MenuSeparator() {
   return <div role="separator" className="my-1.5 h-px bg-line-subtle" />;
 }
 
-function Row({
+export function Row({
   e,
   showTo,
   active,
   contextOpen,
+  accountBadge,
   date,
   readOnly,
   canArchive,
@@ -624,6 +625,7 @@ function Row({
   showTo: boolean;
   active: boolean;
   contextOpen: boolean;
+  accountBadge?: string;
   date: string;
   readOnly: boolean;
   canArchive: boolean;
@@ -687,7 +689,14 @@ function Row({
           </span>
           {unread && <span className="size-2 shrink-0 rounded-full bg-sail" aria-hidden="true" />}
         </span>
-        <span className="truncate text-xs leading-4 text-text2">{e.preview}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="min-w-0 flex-1 truncate text-xs leading-4 text-text2">{e.preview}</span>
+          {accountBadge && (
+            <span className="max-w-[140px] shrink-0 truncate rounded-full bg-surface-muted px-2 py-px text-[10px] font-medium text-text2">
+              {accountBadge}
+            </span>
+          )}
+        </span>
         {unread && <span className="sr-only">{t("mail.unread")}</span>}
       </button>
 

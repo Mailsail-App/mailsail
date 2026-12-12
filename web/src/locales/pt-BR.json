@@ -1029,7 +1029,8 @@
       "none": "Nenhum modelo ainda. Adicione alguns em Configurações → Modelos.",
       "sharedTag": "Espaço de trabalho"
     },
-    "promotions": "Promoções"
+    "promotions": "Promoções",
+    "allInboxes": "Todas as caixas"
   },
   "settings": {
     "title": "Configurações",

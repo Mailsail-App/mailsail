@@ -1013,7 +1013,8 @@
       "none": "Henüz şablon yok. Ayarlar → Şablonlar altından ekleyin.",
       "sharedTag": "Çalışma alanı"
     },
-    "promotions": "Tanıtımlar"
+    "promotions": "Tanıtımlar",
+    "allInboxes": "Tüm Gelen Kutuları"
   },
   "settings": {
     "title": "Ayarlar",

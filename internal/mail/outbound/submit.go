@@ -90,7 +90,7 @@ func (s *Service) Submit(ctx context.Context, id *auth.Identity, in SubmitInput)
 		if err != nil {
 			return err
 		}
-		mb, err := q.ResolveAddress(ctx, dbgen.ResolveAddressParams{DomainID: dom.ID, Address: mailFrom})
+		mb, err := q.ResolveSender(ctx, dbgen.ResolveSenderParams{DomainID: dom.ID, Address: mailFrom})
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && mb != in.MailboxID) {
 			return errSenderNotAllowed
 		}

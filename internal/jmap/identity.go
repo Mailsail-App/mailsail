@@ -13,7 +13,9 @@ import (
 var identityProps = []string{"id", "name", "email", "replyTo", "bcc", "textSignature", "htmlSignature", "mayDelete"}
 
 // identity is an address the account can send from: its own (id = the
-// mailbox id) or an alias (id = the alias id).
+// mailbox id), an alias (id = the alias id), or either of those at a domain
+// alias of their domain (id derived from theirs and the alias domain's),
+// unless the alias domain gives that address to someone of its own.
 type identity struct {
 	ID            uuid.UUID
 	Email         string
@@ -32,6 +34,16 @@ func loadIdentities(ctx context.Context, tx pgx.Tx, a *Account) ([]identity, err
 			UNION ALL
 			SELECT a.id, a.address, mb.display_name, 1 FROM aliases a JOIN mailboxes mb ON mb.id = a.mailbox_id
 			WHERE a.mailbox_id = $1 AND NOT a.is_catch_all
+			UNION ALL
+			SELECT domain_alias_identity_id(src.id, d.id), split_part(src.address, '@', 1) || '@' || d.name, src.name, 2
+			FROM (
+				SELECT m.id, m.address, m.domain_id, m.display_name AS name FROM mailboxes m WHERE m.id = $1
+				UNION ALL
+				SELECT a.id, a.address, a.domain_id, mb.display_name FROM aliases a JOIN mailboxes mb ON mb.id = a.mailbox_id
+				WHERE a.mailbox_id = $1 AND NOT a.is_catch_all
+			) src JOIN domains d ON d.alias_of = src.domain_id AND d.verified_at IS NOT NULL
+			WHERE NOT EXISTS (SELECT 1 FROM mailboxes o WHERE o.domain_id = d.id AND o.address = split_part(src.address, '@', 1) || '@' || d.name)
+			  AND NOT EXISTS (SELECT 1 FROM aliases o WHERE o.domain_id = d.id AND NOT o.is_catch_all AND o.address = split_part(src.address, '@', 1) || '@' || d.name)
 		) x LEFT JOIN identity_settings s ON s.id = x.id
 		ORDER BY x.ord, x.address`, a.ID)
 	if err != nil {

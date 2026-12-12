@@ -997,7 +997,8 @@
       "none": "テンプレートはまだありません。「設定 → テンプレート」で追加できます。",
       "sharedTag": "ワークスペース"
     },
-    "promotions": "プロモーション"
+    "promotions": "プロモーション",
+    "allInboxes": "すべての受信トレイ"
   },
   "settings": {
     "title": "設定",

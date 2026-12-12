@@ -237,7 +237,7 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 		if err != nil {
 			return err
 		}
-		mb, err := q.ResolveAddress(ctx, dbgen.ResolveAddressParams{DomainID: dom.ID, Address: from.Address})
+		mb, err := q.ResolveSender(ctx, dbgen.ResolveSenderParams{DomainID: dom.ID, Address: from.Address})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errSenderNotAllowed
 		}

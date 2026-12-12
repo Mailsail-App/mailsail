@@ -49,6 +49,15 @@ export function useMailboxes(accountId: string | undefined) {
   });
 }
 
+export function useAllMailboxes(accountIds: string[]) {
+  return useQueries({
+    queries: accountIds.map((accountId) => ({
+      queryKey: [jmapKey, accountId, "mailboxes"],
+      queryFn: async () => sortMailboxes((await call<{ list: Mailbox[] }>("Mailbox/get", { accountId })).list),
+    })),
+  });
+}
+
 /** Maps roles (inbox, sent, …) to mailbox ids. */
 export function rolesOf(list: Mailbox[] | undefined): Record<string, string> {
   const out: Record<string, string> = {};

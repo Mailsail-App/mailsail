@@ -152,6 +152,26 @@ public final class JMAPClient: Sendable {
         return answers
     }
 
+    /// Downloads a blob (RFC 8620 §6.2) from the session's download URL,
+    /// which is on the user's own server.
+    public func download(_ session: JMAPSession, accountId: String, blobId: String, name: String, type: String) async throws -> Data {
+        func enc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? "" }
+        let s = session.downloadUrl
+            .replacingOccurrences(of: "{accountId}", with: enc(accountId))
+            .replacingOccurrences(of: "{blobId}", with: enc(blobId))
+            .replacingOccurrences(of: "{name}", with: enc(name.isEmpty ? "file" : name))
+            .replacingOccurrences(of: "{type}", with: enc(type))
+        guard let url = URL(string: s, relativeTo: sessionURL)?.absoluteURL else {
+            throw JMAPError(type: "invalidResponse", description: "Bad download URL")
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 60
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, res) = try await http.data(for: req)
+        try check(res, data)
+        return data
+    }
+
     /// The arguments of a call's answer, or its error.
     public func result(_ answers: [String: Invocation], _ id: String) throws -> JSON {
         guard let a = answers[id] else { throw JMAPError(type: "missingResponse", description: "No answer to \(id)") }

@@ -14,16 +14,36 @@ enum GmailPalette {
     static let fabInk = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.827, green: 0.890, blue: 0.992, alpha: 1) : UIColor(red: 0.0, green: 0.114, blue: 0.208, alpha: 1) })
     static let subtleCard = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.165, green: 0.169, blue: 0.176, alpha: 1) : UIColor(red: 0.965, green: 0.973, blue: 0.988, alpha: 1) })
     static let starGold = Color(red: 0.945, green: 0.706, blue: 0.118)
+    /// Only for the Mailsail logo square; everything interactive uses `accent`.
     static let sailBlue = Color(red: 0.145, green: 0.388, blue: 0.922)
+    /// The one accent colour of the app: links, toggles, checkmarks, the caret.
+    static let accent = dynamic(0x0B57D0, 0xA8C7FA)
+    /// Text and icons drawn on a solid `accent` background.
+    static let onAccent = dynamic(0xFFFFFF, 0x062E6F)
+    /// The search bar's menu icon (Gmail grey, not the accent).
+    static let menuIcon = dynamic(0x444746, 0xC4C7C5)
 
+    /// Avatar background / letter pairs; dark mode uses deep fills with light letters.
     static let avatarTints: [(bg: Color, fg: Color)] = [
-        (Color(red: 0.761, green: 0.906, blue: 1.0), Color(red: 0.0, green: 0.114, blue: 0.208)),
-        (Color(red: 0.769, green: 0.933, blue: 0.816), Color(red: 0.027, green: 0.153, blue: 0.067)),
-        (Color(red: 1.0, green: 0.867, blue: 0.702), Color(red: 0.169, green: 0.090, blue: 0.0)),
-        (Color(red: 0.910, green: 0.871, blue: 0.973), Color(red: 0.114, green: 0.098, blue: 0.169)),
-        (Color(red: 0.992, green: 0.847, blue: 0.878), Color(red: 0.310, green: 0.055, blue: 0.125)),
-        (Color(red: 0.827, green: 0.890, blue: 0.992), Color(red: 0.016, green: 0.118, blue: 0.286)),
+        (dynamic(0xC2E7FF, 0x004A77), dynamic(0x001D35, 0xC2E7FF)),
+        (dynamic(0xC4EED0, 0x0F5223), dynamic(0x072711, 0xC4EED0)),
+        (dynamic(0xFFDDB3, 0x6A3B00), dynamic(0x2B1700, 0xFFDDB3)),
+        (dynamic(0xE8DEF8, 0x4A4458), dynamic(0x1D192B, 0xE8DEF8)),
+        (dynamic(0xFDD8E0, 0x7A1F3A), dynamic(0x4F0E20, 0xFFD8E4)),
+        (dynamic(0xD3E3FD, 0x1E3A73), dynamic(0x041E49, 0xD3E3FD)),
     ]
+
+    /// Drawer open/close motion.
+    static let drawerSpring = Animation.spring(response: 0.32, dampingFraction: 0.86)
+
+    static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
+        func ui(_ hex: UInt32) -> UIColor {
+            UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                    blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        }
+        let l = ui(light), d = ui(dark)
+        return Color(UIColor { $0.userInterfaceStyle == .dark ? d : l })
+    }
 
     static func tint(for seed: String) -> (bg: Color, fg: Color) {
         var hash: UInt64 = 5381
@@ -69,21 +89,30 @@ struct RootView: View {
                 if lock.locked {
                     LockView()
                 } else {
+                    // A fresh view per account (and per sign-in, which reopens its store),
+                    // so the mailbox, list, reader and their observations all start over.
                     MailView(account: account)
+                        .id(ObjectIdentifier(account))
                 }
             } else {
                 OnboardingView()
             }
         }
         .animation(.default, value: model.account == nil)
-        .alert("Sign in to this server?", isPresented: Binding(get: { delegate.pendingPairing != nil },
-                                                                 set: { if !$0 { delegate.pendingPairing = nil } }),
+        .tint(GmailPalette.accent)
+        .sheet(isPresented: $delegate.addingAccount) {
+            OnboardingView(isAddingAccount: true, onFinished: { delegate.addingAccount = false })
+                .tint(GmailPalette.accent)
+        }
+        .alert(model.account == nil ? LocalizedStringKey("Sign in to this server?") : LocalizedStringKey("Add account from this server?"),
+               isPresented: Binding(get: { delegate.pendingPairing != nil },
+                                    set: { if !$0 { delegate.pendingPairing = nil } }),
                presenting: delegate.pendingPairing) { link in
             Button("Sign in") { Task { await pair(link) } }
             Button("Cancel", role: .cancel) {}
         } message: { link in
-            if let account = model.account {
-                Text("\(link.server.host() ?? "") — this signs \(account.user.email) out of this device.")
+            if model.account != nil {
+                Text("\(link.server.host() ?? link.server.absoluteString) — this adds the account alongside your existing accounts.")
             } else {
                 Text(link.server.host() ?? link.server.absoluteString)
             }
@@ -97,7 +126,6 @@ struct RootView: View {
 
     func pair(_ link: PairingLink) async {
         do {
-            if model.account != nil { await model.signOut() }
             try await model.pair(link)
             await delegate.enablePush()
         } catch {
@@ -116,8 +144,11 @@ struct LockView: View {
                 .foregroundStyle(.white)
                 .frame(width: 72, height: 72)
                 .background(GmailPalette.sailBlue.gradient, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .accessibilityHidden(true)
             Text("Mailsail is locked").font(.title2.bold())
-            Button("Unlock") { Task { await unlock() } }
+            Button { Task { await unlock() } } label: {
+                Text("Unlock").foregroundStyle(GmailPalette.onAccent)
+            }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .clipShape(Capsule())
@@ -145,6 +176,8 @@ struct MailView: View {
     @State var path: [Email] = []
     @State var drawerOpen = false
     @State var accountSheet = false
+    /// What to do once the account panel has slid away.
+    @State var afterAccountSheet: AccountSheetAction?
     @State var settings = false
     @State var searchText = ""
 
@@ -157,11 +190,20 @@ struct MailView: View {
             }
         }
         .sheet(isPresented: $settings) { SettingsView(account: account) }
-        .sheet(isPresented: $accountSheet) {
+        .sheet(isPresented: $accountSheet, onDismiss: runAfterAccountSheet) {
             AccountSwitcherSheet(
                 account: account,
+                accounts: model.accounts,
                 groups: groups,
                 activeAccountId: mailbox?.accountId,
+                onSwitchAccount: { target in
+                    afterAccountSheet = .switchTo(target.id)
+                    accountSheet = false
+                },
+                onAddAccount: {
+                    afterAccountSheet = .addAccount
+                    accountSheet = false
+                },
                 onSelectAccount: { group in
                     if let inbox = group.mailboxes.first(where: { $0.role == "inbox" }) ?? group.mailboxes.first {
                         mailbox = inbox
@@ -170,19 +212,21 @@ struct MailView: View {
                     accountSheet = false
                 },
                 onOpenSettings: {
+                    afterAccountSheet = .settings
                     accountSheet = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { settings = true }
                 }
             )
-            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+            .presentationCornerRadius(28)
         }
         .task {
             do {
                 for try await all in MailboxGroup.observe(account) {
                     groups = all
+                    // Start in the signed-in user's own inbox, not a shared mailbox that sorts first.
+                    let own = all.first { $0.name.caseInsensitiveCompare(account.user.email) == .orderedSame } ?? all.first
                     if mailbox == nil,
-                       let inbox = all.first?.mailboxes.first(where: { $0.role == "inbox" }) ?? all.first?.mailboxes.first {
+                       let inbox = own?.mailboxes.first(where: { $0.role == "inbox" }) ?? own?.mailboxes.first {
                         mailbox = inbox
                     } else if let current = mailbox,
                               let updated = all.flatMap(\.mailboxes).first(where: { $0.id == current.id }) {
@@ -192,7 +236,14 @@ struct MailView: View {
             } catch {}
         }
         .onReceive(delegate.$openEmail) { id in
-            guard let id, let e = try? account.store.email(id) else { return }
+            guard let id else { return }
+            guard let e = try? account.store.email(id) else {
+                // The mail belongs to another signed-in account: switch to it; its view opens the mail.
+                if let owner = model.accounts.first(where: { $0.id != account.id && (try? $0.store.email(id)) != nil }) {
+                    model.selectAccount(owner.id)
+                }
+                return
+            }
             if let mb = try? account.store.db.read({ db in
                 try Mailbox.filter(Column("id") == e.mailboxIds.first ?? "").fetchOne(db)
             }) { mailbox = mb }
@@ -202,6 +253,23 @@ struct MailView: View {
                 path = [e]
             }
             delegate.openEmail = nil
+        }
+    }
+
+    enum AccountSheetAction: Equatable {
+        case switchTo(String)
+        case addAccount
+        case settings
+    }
+
+    private func runAfterAccountSheet() {
+        let action = afterAccountSheet
+        afterAccountSheet = nil
+        switch action {
+        case .switchTo(let id): model.selectAccount(id)
+        case .addAccount: delegate.addingAccount = true
+        case .settings: settings = true
+        case nil: break
         }
     }
 
@@ -215,20 +283,23 @@ struct MailView: View {
                             mailbox: mailbox,
                             groups: groups,
                             searchText: $searchText,
-                            onOpenDrawer: { withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) { drawerOpen = true } },
+                            onOpenDrawer: { withAnimation(GmailPalette.drawerSpring) { drawerOpen = true } },
                             onOpenAccount: { accountSheet = true },
                             onOpenMessage: { path.append($0) }
                         )
                     } else {
-                        VStack(spacing: 12) {
+                        Group {
                             if model.syncing {
-                                ProgressView("Getting your mail…")
+                                MessageListPlaceholder()
+                                    .padding(.top, 72)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                             } else {
                                 ContentUnavailableView("Choose a mailbox", systemImage: "tray")
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(GmailPalette.canvas)
+                        .toolbar(.hidden, for: .navigationBar)
                     }
                 }
                 .navigationDestination(for: Email.self) { e in
@@ -237,10 +308,10 @@ struct MailView: View {
             }
 
             if drawerOpen {
-                Color.black.opacity(0.38)
+                Color.black.opacity(0.32)
                     .ignoresSafeArea()
                     .onTapGesture {
-                        withAnimation(.spring(response: 0.25, dampingFraction: 0.9)) { drawerOpen = false }
+                        withAnimation(GmailPalette.drawerSpring) { drawerOpen = false }
                     }
                     .transition(.opacity)
                     .zIndex(1)
@@ -253,10 +324,10 @@ struct MailView: View {
                         mailbox = mb
                         path = []
                         searchText = ""
-                        withAnimation(.spring(response: 0.25, dampingFraction: 0.9)) { drawerOpen = false }
+                        withAnimation(GmailPalette.drawerSpring) { drawerOpen = false }
                     },
                     onOpenSettings: {
-                        withAnimation(.spring(response: 0.25, dampingFraction: 0.9)) { drawerOpen = false }
+                        withAnimation(GmailPalette.drawerSpring) { drawerOpen = false }
                         settings = true
                     }
                 )
@@ -269,9 +340,9 @@ struct MailView: View {
             DragGesture(minimumDistance: 24)
                 .onEnded { value in
                     if !drawerOpen && path.isEmpty && value.startLocation.x < 32 && value.translation.width > 60 {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) { drawerOpen = true }
+                        withAnimation(GmailPalette.drawerSpring) { drawerOpen = true }
                     } else if drawerOpen && value.translation.width < -50 {
-                        withAnimation(.spring(response: 0.25, dampingFraction: 0.9)) { drawerOpen = false }
+                        withAnimation(GmailPalette.drawerSpring) { drawerOpen = false }
                     }
                 }
         )
@@ -332,16 +403,15 @@ struct GmailDrawer: View {
                     .foregroundStyle(.white)
                     .frame(width: 30, height: 30)
                     .background(GmailPalette.sailBlue, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityHidden(true)
                 Text("Mailsail")
                     .font(.title3.weight(.bold))
                     .foregroundStyle(.primary)
                 Spacer()
             }
             .padding(.horizontal, 20)
-            .padding(.top, 14)
-            .padding(.bottom, 14)
-
-            Divider()
+            .padding(.top, 12)
+            .padding(.bottom, 8)
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
@@ -361,8 +431,8 @@ struct GmailDrawer: View {
                             } label: {
                                 HStack(spacing: 14) {
                                     Image(systemName: active ? Self.filledIcon(m.role) : MailboxStyle.icon(m.role))
-                                        .font(.system(size: 16, weight: active ? .semibold : .regular))
-                                        .frame(width: 22)
+                                        .font(.system(size: 17, weight: active ? .semibold : .regular))
+                                        .frame(width: 24)
                                     Text(MailboxStyle.name(m))
                                         .font(.subheadline.weight(active ? .semibold : .medium))
                                         .lineLimit(1)
@@ -371,11 +441,12 @@ struct GmailDrawer: View {
                                         Text(m.unreadEmails, format: .number)
                                             .font(.caption.weight(active ? .bold : .medium))
                                             .monospacedDigit()
+                                            .foregroundStyle(active ? GmailPalette.drawerActiveInk : Color.secondary)
                                     }
                                 }
                                 .foregroundStyle(active ? GmailPalette.drawerActiveInk : Color.primary)
                                 .padding(.horizontal, 18)
-                                .padding(.vertical, 11)
+                                .padding(.vertical, 14)
                                 .background(
                                     active
                                         ? AnyShapeStyle(GmailPalette.drawerActive)
@@ -387,6 +458,7 @@ struct GmailDrawer: View {
                                         topTrailingRadius: 24
                                     )
                                 )
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .padding(.trailing, 14)
@@ -401,15 +473,16 @@ struct GmailDrawer: View {
                     } label: {
                         HStack(spacing: 14) {
                             Image(systemName: "gearshape")
-                                .font(.system(size: 16))
-                                .frame(width: 22)
+                                .font(.system(size: 17))
+                                .frame(width: 24)
                             Text("Settings")
                                 .font(.subheadline.weight(.medium))
                             Spacer()
                         }
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 18)
-                        .padding(.vertical, 11)
+                        .padding(.vertical, 14)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("settings")
@@ -419,8 +492,8 @@ struct GmailDrawer: View {
             }
         }
         .frame(maxHeight: .infinity)
-        .background(GmailPalette.drawerBg.ignoresSafeArea())
-        .shadow(color: .black.opacity(0.16), radius: 18, x: 4, y: 0)
+        // Shadow only the panel itself, so it does not leak onto the rows.
+        .background(GmailPalette.drawerBg.shadow(.drop(color: .black.opacity(0.16), radius: 18, x: 4)))
     }
 
     private static func filledIcon(_ role: String?) -> String {
@@ -440,16 +513,23 @@ struct GmailDrawer: View {
 
 struct AccountSwitcherSheet: View {
     let account: Account
+    /// Every signed-in account; the active one is `account`.
+    let accounts: [Account]
     let groups: [MailboxGroup]
     let activeAccountId: String?
+    let onSwitchAccount: (Account) -> Void
+    let onAddAccount: () -> Void
     let onSelectAccount: (MailboxGroup) -> Void
     let onOpenSettings: () -> Void
+    /// Measured height of the panel's content, so the sheet hugs it.
+    @State private var contentHeight: CGFloat = 288
 
     var body: some View {
         let activeGroup = groups.first(where: { $0.accountId == activeAccountId }) ?? groups.first
         let otherGroups = groups.filter { $0.accountId != activeGroup?.accountId }
         let activeEmail = activeGroup?.name.isEmpty == false ? activeGroup!.name : account.user.email
         let activeName = (account.user.displayName?.isEmpty == false ? account.user.displayName! : activeEmail)
+        let otherAccounts = accounts.filter { $0.id != account.id }
 
         ScrollView {
             VStack(spacing: 14) {
@@ -463,7 +543,7 @@ struct AccountSwitcherSheet: View {
                         Spacer()
                         Image(systemName: "checkmark")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(GmailPalette.sailBlue)
+                            .foregroundStyle(GmailPalette.accent)
                     }
                     .padding(16)
 
@@ -499,6 +579,7 @@ struct AccountSwitcherSheet: View {
                                     }
                                     .padding(.horizontal, 16)
                                     .padding(.vertical, 10)
+                                    .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -506,7 +587,63 @@ struct AccountSwitcherSheet: View {
                         .padding(.bottom, 8)
                     }
                 }
-                .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                // The other signed-in accounts, then a way to add one (Gmail's account list).
+                VStack(spacing: 0) {
+                    ForEach(otherAccounts) { other in
+                        Button {
+                            onSwitchAccount(other)
+                        } label: {
+                            HStack(spacing: 14) {
+                                SenderAvatar(name: Self.displayName(other), email: other.user.email, size: 36)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(Self.displayName(other))
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+                                    Text(other.user.email)
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(RowPressStyle())
+                        .accessibilityIdentifier("otherAccount")
+                        Divider().padding(.leading, 66)
+                    }
+
+                    Button {
+                        onAddAccount()
+                    } label: {
+                        // Lined up with the account avatars above it, or with the Settings row when it stands alone.
+                        let alone = otherAccounts.isEmpty
+                        HStack(spacing: alone ? 12 : 14) {
+                            Image(systemName: "person.crop.circle.badge.plus")
+                                .foregroundStyle(GmailPalette.accent)
+                                .frame(width: alone ? nil : 36, height: alone ? nil : 36)
+                                .accessibilityHidden(true)
+                            Text("Add another account")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.primary)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, alone ? 16 : 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(RowPressStyle())
+                    .accessibilityIdentifier("addAccount")
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
 
                 Button {
                     onOpenSettings()
@@ -523,18 +660,26 @@ struct AccountSwitcherSheet: View {
                             .foregroundStyle(.tertiary)
                     }
                     .padding(16)
-                    .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
 
                 Text(account.server.host() ?? account.server.absoluteString)
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)
             }
             .padding(20)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
+        .scrollBounceBehavior(.basedOnSize)
         .background(GmailPalette.canvas.ignoresSafeArea())
+        .presentationDetents([.height(max(contentHeight + 12, 200))])
+    }
+
+    static func displayName(_ account: Account) -> String {
+        account.user.displayName?.isEmpty == false ? account.user.displayName! : account.user.email
     }
 }
 
@@ -554,6 +699,8 @@ struct GmailMessageList: View {
     @State var emails: [Email] = []
     @State var limit = 200
     @State var composing = false
+    @State private var fabCollapsed = false
+    @State private var scrollAnchor: CGFloat = 0
 
     private var filteredEmails: [Email] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -579,19 +726,13 @@ struct GmailMessageList: View {
                     .padding(.bottom, 8)
 
                 List {
-                    Section {
-                        ForEach(filteredEmails) { e in
-                            row(e)
-                                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                                .listRowSeparator(.hidden)
-                                .listRowBackground(GmailPalette.canvas)
-                        }
-                    } header: {
-                        HStack {
-                            Text(MailboxStyle.name(mailbox).uppercased())
-                                .font(.caption.weight(.semibold))
-                                .tracking(0.6)
-                                .foregroundStyle(.secondary)
+                    // The mailbox title scrolls away with the list (a pinned plain-list
+                    // header let rows show through behind it).
+                        HStack(spacing: 8) {
+                            // Explicit colour: list headers dim a hierarchical `.secondary` once more.
+                            Text(MailboxStyle.name(mailbox))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color(uiColor: .secondaryLabel))
                             if mailbox.unreadEmails > 0 {
                                 Text("\(mailbox.unreadEmails)")
                                     .font(.caption2.weight(.semibold))
@@ -603,23 +744,39 @@ struct GmailMessageList: View {
                             Spacer()
                         }
                         .textCase(nil)
-                        .padding(.top, 2)
-                        .padding(.bottom, 4)
-                    }
+                        .padding(.top, 12)
+                        .padding(.bottom, 6)
+                        .padding(.horizontal, 16)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(GmailPalette.canvas)
+                        ForEach(filteredEmails) { e in
+                            row(e)
+                                .listRowInsets(EdgeInsets())
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(GmailPalette.canvas)
+                        }
                 }
                 .listStyle(.plain)
+                .contentMargins(.top, 0, for: .scrollContent)
                 .scrollContentBackground(.hidden)
                 .background(GmailPalette.canvas)
                 .refreshable { await model.refresh() }
+                .onScrollGeometryChange(for: CGFloat.self) { geo in
+                    geo.contentOffset.y + geo.contentInsets.top
+                } action: { _, offset in
+                    trackScroll(offset)
+                }
                 .overlay {
                     if filteredEmails.isEmpty {
                         if model.syncing && emails.isEmpty {
-                            ProgressView()
+                            MessageListPlaceholder()
+                                .padding(.top, 40)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         } else {
-                            ContentUnavailableView(
-                                searchText.isEmpty ? "No mail" : "No matches",
-                                systemImage: searchText.isEmpty ? "tray" : "magnifyingglass"
-                            )
+                            emptyState
+                                .offset(y: -40)
+                                .ignoresSafeArea(.keyboard)
                         }
                     }
                 }
@@ -632,25 +789,37 @@ struct GmailMessageList: View {
             }
             .background(GmailPalette.canvas.ignoresSafeArea())
 
-            // Gmail-style floating Compose pill FAB
+            // Gmail-style floating Compose button; shrinks to its icon while scrolling down.
             Button {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 composing = true
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "pencil")
-                        .font(.system(size: 16, weight: .semibold))
-                    Text("Compose")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.system(size: 18, weight: .semibold))
+                    if !fabCollapsed {
+                        Text("Compose")
+                            .font(.body.weight(.semibold))
+                            .fixedSize()
+                            .transition(.opacity)
+                    }
                 }
                 .foregroundStyle(GmailPalette.fabInk)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 15)
-                .background(GmailPalette.fabBg, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .shadow(color: .black.opacity(0.18), radius: 10, x: 0, y: 4)
+                .padding(.horizontal, fabCollapsed ? 0 : 20)
+                .padding(.vertical, fabCollapsed ? 0 : 16)
+                .frame(minWidth: 56, minHeight: 56)
+                .background(GmailPalette.fabBg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .shadow(color: .black.opacity(0.12), radius: 8, x: 0, y: 3)
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
+            .buttonStyle(.plain)
+            // Keep the floating button from covering the list at accessibility sizes; long-press shows it large.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityShowsLargeContentViewer()
+            .sensoryFeedback(.impact(weight: .light), trigger: composing) { _, new in new }
+            .animation(.snappy(duration: 0.25), value: fabCollapsed)
             .padding(.trailing, 18)
             .padding(.bottom, 22)
+            .accessibilityLabel("Compose")
             .accessibilityIdentifier("compose")
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -665,6 +834,48 @@ struct GmailMessageList: View {
                 }
             } catch {}
         }
+        .onChange(of: mailbox.id) { fabCollapsed = false; scrollAnchor = 0 }
+    }
+
+    /// Collapses the Compose button after scrolling down a little, expands it after scrolling back up.
+    private func trackScroll(_ offset: CGFloat) {
+        if offset <= 0 {
+            fabCollapsed = false
+            scrollAnchor = 0
+        } else if fabCollapsed {
+            scrollAnchor = max(scrollAnchor, offset)
+            if scrollAnchor - offset > 24 { fabCollapsed = false; scrollAnchor = offset }
+        } else {
+            scrollAnchor = min(scrollAnchor, offset)
+            if offset - scrollAnchor > 24 { fabCollapsed = true; scrollAnchor = offset }
+        }
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = MailboxStyle.name(mailbox)
+        if !query.isEmpty {
+            EmptyMailState(title: Text("No matches"), icon: "magnifyingglass",
+                           detail: Text("Nothing in this mailbox matches “\(query)”."))
+        } else {
+            switch mailbox.role {
+            case "inbox":
+                EmptyMailState(title: Text("No mail"), icon: "tray", detail: Text("New mail will show up here."))
+            case "archive":
+                EmptyMailState(title: Text("No mail in \(name)"), icon: "archivebox", detail: Text("Archived mail will show up here."))
+            case "drafts":
+                EmptyMailState(title: Text("No drafts"), icon: "doc")
+            case "sent":
+                EmptyMailState(title: Text("No sent mail"), icon: "paperplane", detail: Text("Mail you send will show up here."))
+            case "junk":
+                EmptyMailState(title: Text("No junk mail"), icon: "xmark.bin")
+            case "trash":
+                EmptyMailState(title: Text("Trash is empty"), icon: "trash")
+            default:
+                EmptyMailState(title: Text("No mail in \(name)"), icon: MailboxStyle.icon(mailbox.role))
+            }
+        }
     }
 
     private var searchBar: some View {
@@ -673,15 +884,19 @@ struct GmailMessageList: View {
                 Button(action: onOpenDrawer) {
                     Image(systemName: "line.3.horizontal")
                         .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .frame(width: 34, height: 34)
+                        .foregroundStyle(GmailPalette.menuIcon)
+                        .frame(width: 36, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("Mailboxes")
                 .accessibilityIdentifier("menu")
             }
 
-            TextField("Search in mail", text: $searchText)
-                .font(.subheadline)
+            TextField(text: $searchText, prompt: Text("Search in mail").foregroundStyle(Color(uiColor: .secondaryLabel))) {
+                Text("Search in mail")
+            }
+                .font(.body)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -692,7 +907,11 @@ struct GmailMessageList: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear")
             }
 
             Button(action: onOpenAccount) {
@@ -701,12 +920,16 @@ struct GmailMessageList: View {
                     email: activeGroupName,
                     size: 32
                 )
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .padding(.trailing, -6)
             .accessibilityLabel("Account")
             .accessibilityIdentifier("accountAvatar")
         }
         .padding(.horizontal, 12)
-        .frame(height: 48)
+        .frame(minHeight: 48)
         .background(GmailPalette.searchPill, in: Capsule())
     }
 
@@ -715,11 +938,10 @@ struct GmailMessageList: View {
             onOpenMessage(e)
         } label: {
             GmailMessageRow(email: e) {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 Task { await act { try await account.sync.setFlagged(e, !e.isFlagged) } }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowPressStyle())
         .accessibilityIdentifier("message")
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button {
@@ -727,7 +949,7 @@ struct GmailMessageList: View {
             } label: {
                 Label(e.isUnread ? "Read" : "Unread", systemImage: e.isUnread ? "envelope.open" : "envelope.badge")
             }
-            .tint(GmailPalette.sailBlue)
+            .tint(GmailPalette.accent)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive) {
@@ -738,7 +960,7 @@ struct GmailMessageList: View {
             Button {
                 Task { await act { try await account.sync.setFlagged(e, !e.isFlagged) } }
             } label: {
-                Label(e.isFlagged ? "Unflag" : "Flag", systemImage: e.isFlagged ? "star.slash" : "star.fill")
+                Label(e.isFlagged ? "Unstar" : "Star", systemImage: e.isFlagged ? "star.slash" : "star.fill")
             }
             .tint(.orange)
         }
@@ -752,9 +974,83 @@ struct GmailMessageList: View {
     }
 }
 
+/// Full-width, square-cornered highlight while a list row is held down.
+struct RowPressStyle: ButtonStyle {
+    func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        configuration.label
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .background(configuration.isPressed ? Color(uiColor: .systemFill) : Color.clear)
+    }
+}
+
+/// An empty mailbox or search, nudged up away from the Compose button.
+struct EmptyMailState: View {
+    let title: Text
+    let icon: String
+    var detail: Text? = nil
+
+    var body: some View {
+        ContentUnavailableView {
+            Label {
+                title
+            } icon: {
+                Image(systemName: icon).foregroundStyle(.secondary)
+            }
+        } description: {
+            if let detail { detail }
+        }
+    }
+}
+
+/// Six grey rows shaped like real ones, breathing while the first sync runs.
+struct MessageListPlaceholder: View {
+    @State private var dim = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<6, id: \.self) { i in
+                HStack(alignment: .top, spacing: 14) {
+                    Circle()
+                        .fill(Color(uiColor: .systemFill))
+                        .frame(width: 40, height: 40)
+                        .padding(.top, 2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: i.isMultiple(of: 2) ? "Sender name" : "Another sender")
+                            .font(.callout)
+                        Text(verbatim: i.isMultiple(of: 3) ? "A subject for the message" : "Subject line here")
+                            .font(.subheadline)
+                        Text(verbatim: "The first words of the message, shown as a preview")
+                            .font(.subheadline)
+                    }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            }
+        }
+        .redacted(reason: .placeholder)
+        .opacity(dim ? 0.4 : 1)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { dim = true }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Getting your mail…")
+    }
+}
+
 struct GmailMessageRow: View {
     let email: Email
     let onToggleStar: () -> Void
+    @Environment(\.dynamicTypeSize) var typeSize
+
+    /// Sender and time on one line, stacked at accessibility text sizes so the name is not cut short.
+    private var headerLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -765,48 +1061,72 @@ struct GmailMessageRow: View {
             )
             .padding(.top, 2)
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+                headerLayout {
                     Text(email.from?.display ?? String(localized: "(no sender)"))
-                        .font(.system(size: 15.5, weight: email.isUnread ? .bold : .regular))
+                        .font(.callout.weight(email.isUnread ? .semibold : .regular))
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
-                    if email.hasAttachment {
-                        Image(systemName: "paperclip")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        if email.hasAttachment {
+                            Image(systemName: "paperclip")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        Text(email.receivedAt, format: MessageRow.dateStyle(email.receivedAt))
+                            .font(.footnote.weight(email.isUnread ? .semibold : .regular))
+                            .foregroundStyle(email.isUnread ? GmailPalette.accent : Color.secondary)
+                            .lineLimit(1)
                     }
-                    Text(email.receivedAt, format: MessageRow.dateStyle(email.receivedAt))
-                        .font(.caption.weight(email.isUnread ? .bold : .regular))
-                        .foregroundStyle(email.isUnread ? .primary : .secondary)
                 }
 
-                HStack(alignment: .bottom, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(email.subject.isEmpty ? String(localized: "(no subject)") : email.subject)
-                            .font(.system(size: 14, weight: email.isUnread ? .semibold : .regular))
-                            .foregroundStyle(email.isUnread ? .primary : .secondary)
-                            .lineLimit(1)
+                // The star sits on the last text line: the preview, or the subject when there is no preview.
+                if email.preview.isEmpty {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        subject
+                        Spacer(minLength: 0)
+                        star
+                    }
+                } else {
+                    subject
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(email.preview)
-                            .font(.system(size: 13.5))
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                        Spacer(minLength: 0)
+                        star
                     }
-                    Spacer(minLength: 0)
-                    Button(action: onToggleStar) {
-                        Image(systemName: email.isFlagged ? "star.fill" : "star")
-                            .font(.system(size: 16))
-                            .foregroundStyle(email.isFlagged ? GmailPalette.starGold : Color.secondary.opacity(0.6))
-                            .frame(width: 28, height: 28, alignment: .trailing)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(email.isFlagged ? "Unflag" : "Flag")
                 }
             }
         }
-        .padding(.vertical, 11)
-        .contentShape(Rectangle())
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    private var subject: some View {
+        Text(email.subject.isEmpty ? String(localized: "(no subject)") : email.subject)
+            .font(.subheadline.weight(email.isUnread ? .semibold : .regular))
+            .foregroundStyle(email.isUnread ? Color.primary : Color.secondary)
+            .lineLimit(1)
+    }
+
+    private var star: some View {
+        Button(action: onToggleStar) {
+            Image(systemName: email.isFlagged ? "star.fill" : "star")
+                .font(.system(size: 18))
+                .foregroundStyle(email.isFlagged ? GmailPalette.starGold : Color.secondary)
+                .symbolEffect(.bounce, value: email.isFlagged)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // 44×44 target, but the star's right edge lines up with the time and the row keeps its height.
+        .padding(.trailing, -13)
+        .padding(.vertical, -13)
+        .sensoryFeedback(.selection, trigger: email.isFlagged)
+        .accessibilityLabel(email.isFlagged ? "Unstar" : "Star")
     }
 }
 
@@ -821,11 +1141,20 @@ struct MessageView: View {
     @State var current: Email?
     @State var replying = false
     @State var showDetails = false
+    @State var mailto: MailtoDraft?
+    @Environment(\.dynamicTypeSize) var typeSize
+
+    /// Sender and time on one line, stacked at accessibility text sizes.
+    private var senderLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+    }
 
     var body: some View {
         let e = current ?? email
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 // Subject + folder pill + star
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -835,63 +1164,62 @@ struct MessageView: View {
                             .accessibilityIdentifier("subject")
                         if let folderName, !folderName.isEmpty {
                             Text(folderName)
-                                .font(.caption2.weight(.semibold))
+                                .font(.caption.weight(.medium))
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         }
                     }
                     Spacer(minLength: 8)
                     Button {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         Task { await act { try await account.sync.setFlagged(e, !e.isFlagged) } }
                     } label: {
                         Image(systemName: e.isFlagged ? "star.fill" : "star")
                             .font(.system(size: 20))
                             .foregroundStyle(e.isFlagged ? GmailPalette.starGold : .secondary)
-                            .padding(.top, 4)
+                            .symbolEffect(.bounce, value: e.isFlagged)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .padding(.trailing, -12)
+                    .padding(.top, -8)
+                    .sensoryFeedback(.selection, trigger: e.isFlagged)
+                    .accessibilityLabel(e.isFlagged ? "Unstar" : "Star")
                 }
 
                 // Sender header row (Gmail layout)
                 HStack(alignment: .center, spacing: 12) {
                     SenderAvatar(name: e.fromName ?? "", email: e.fromEmail ?? "", size: 42)
                     VStack(alignment: .leading, spacing: 2) {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        senderLayout {
                             Text(e.from?.display ?? String(localized: "(no sender)"))
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
+                                .font(.callout.weight(.semibold))
+                                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                             Text(e.receivedAt, format: MessageRow.dateStyle(e.receivedAt))
-                                .font(.caption)
+                                .font(.footnote)
                                 .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .layoutPriority(1)
                         }
                         Button {
                             withAnimation(.easeInOut(duration: 0.16)) { showDetails.toggle() }
                         } label: {
                             HStack(spacing: 4) {
                                 Text(e.to.isEmpty ? String(localized: "to me") : String(localized: "To \(e.to.map(\.display).formatted(.list(type: .and)))"))
-                                    .font(.caption)
+                                    .font(.footnote)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
                                 Image(systemName: showDetails ? "chevron.up" : "chevron.down")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
-                    Spacer()
-                    Button {
-                        replying = true
-                    } label: {
-                        Image(systemName: "arrowshape.turn.up.left")
-                            .font(.system(size: 16))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 34, height: 34)
-                    }
-                    .buttonStyle(.plain)
+                    Spacer(minLength: 0)
                 }
 
                 if showDetails {
@@ -915,14 +1243,16 @@ struct MessageView: View {
 
                 Divider()
 
-                if let body = MessageText.plain(e) {
+                if let html = MessageHTML.source(e) {
+                    HTMLMessageBody(account: account, email: e, html: html) { mailto = MailtoDraft($0) }
+                } else if let body = MessageText.plain(e) {
                     Text(body)
-                        .font(.system(size: 15.5))
-                        .lineSpacing(5)
+                        .font(.body)
+                        .lineSpacing(4)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("body")
                 } else if model.online {
-                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 28)
+                    BodyPlaceholder()
                 } else {
                     Text(e.preview).foregroundStyle(.secondary)
                     Text("The full message is not stored on this device.")
@@ -945,7 +1275,7 @@ struct MessageView: View {
                 } label: {
                     Image(systemName: "envelope.badge")
                 }
-                .accessibilityLabel("Unread")
+                .accessibilityLabel("Mark as unread")
 
                 Button {
                     Task {
@@ -955,7 +1285,7 @@ struct MessageView: View {
                 } label: {
                     Image(systemName: "trash")
                 }
-                .accessibilityLabel("Trash")
+                .accessibilityLabel("Move to Trash")
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -963,23 +1293,33 @@ struct MessageView: View {
                 Button {
                     replying = true
                 } label: {
-                    Label("Reply", systemImage: "arrowshape.turn.up.left")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                        .foregroundStyle(.primary)
-                        .background(GmailPalette.subtleCard, in: Capsule())
-                        .overlay(Capsule().stroke(Color.secondary.opacity(0.25), lineWidth: 1))
+                    Label {
+                        Text("Reply").foregroundStyle(.primary)
+                    } icon: {
+                        Image(systemName: "arrowshape.turn.up.left").foregroundStyle(GmailPalette.accent)
+                    }
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 48)
+                    .background(GmailPalette.canvas, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color(uiColor: .separator), lineWidth: 1))
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("reply")
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(GmailPalette.canvas.shadow(color: .black.opacity(0.06), radius: 6, y: -2))
+            .background(GmailPalette.canvas)
+            .overlay(alignment: .top) {
+                Rectangle().fill(Color(uiColor: .separator)).frame(height: 0.5)
+            }
         }
         .sheet(isPresented: $replying) {
             ComposeView(account: account, accountId: e.accountId, replyTo: e)
+        }
+        .sheet(item: $mailto) { d in
+            ComposeView(account: account, accountId: e.accountId, to: d.to, cc: d.cc, showCc: !d.cc.isEmpty, subject: d.subject, text: d.body)
         }
         .task(id: email.id) {
             if email.isUnread { await act { try await account.sync.setUnread(email, false) } }
@@ -1004,6 +1344,47 @@ struct MessageView: View {
     }
 }
 
+/// A mailto: link from a message, opened in the app's compose.
+struct MailtoDraft: Identifiable {
+    let id = UUID()
+    var to = "", cc = "", subject = "", body = ""
+
+    init(_ url: URL) {
+        let c = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        var to = [c?.path ?? ""]
+        for item in c?.queryItems ?? [] {
+            let v = item.value ?? ""
+            switch item.name.lowercased() {
+            case "to": to.append(v)
+            case "cc": cc = v
+            case "subject": subject = v
+            case "body": body = v
+            default: break
+            }
+        }
+        self.to = to.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+}
+
+/// Three grey lines while the message body downloads.
+struct BodyPlaceholder: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach([1.0, 0.92, 0.6], id: \.self) { fraction in
+                Text(verbatim: String(repeating: "Loading the message text ", count: 8))
+                    .font(.body)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in (width - 36) * fraction }
+            }
+        }
+        .redacted(reason: .placeholder)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Getting your mail…")
+    }
+}
+
 // MARK: - Gmail Clean Compose View
 
 struct ComposeView: View {
@@ -1020,62 +1401,95 @@ struct ComposeView: View {
     @State var error: String?
     @State var sending = false
     @FocusState var focusTo: Bool
+    @ScaledMetric(relativeTo: .body) var labelWidth: CGFloat = 64
+    @Environment(\.dynamicTypeSize) var typeSize
+
+    /// Label beside its field, or above it at accessibility text sizes so neither gets cut off.
+    private var fieldLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 12))
+    }
+
+    private var fieldLabelWidth: CGFloat? { typeSize.isAccessibilitySize ? nil : labelWidth }
+
+    private var toField: some View {
+        TextField("", text: $to, axis: typeSize.isAccessibilitySize ? .vertical : .horizontal)
+            .keyboardType(.emailAddress)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .focused($focusTo)
+            .accessibilityIdentifier("to")
+    }
+
+    private var ccToggle: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.15)) { showCc.toggle() }
+        } label: {
+            Image(systemName: showCc ? "chevron.up" : "chevron.down")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, -12)
+        .padding(.vertical, -10)
+        .accessibilityLabel("Cc")
+    }
+
+    /// An address that wraps after "@" and "." instead of being hyphenated
+    /// mid-word (a hyphen would read as part of the address).
+    static func breakable(_ address: String) -> String {
+        address.replacingOccurrences(of: "@", with: "@\u{200B}").replacingOccurrences(of: ".", with: ".\u{200B}")
+    }
+
+    private var canSend: Bool { !sending && !MessageText.addresses(to).isEmpty }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    Text("From").font(.subheadline).foregroundStyle(.secondary).frame(width: 58, alignment: .leading)
-                    Text(account.user.email).font(.subheadline).foregroundStyle(.primary).lineLimit(1)
-                    Spacer()
+                fieldLayout {
+                    Text("From").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
+                    Text(verbatim: typeSize.isAccessibilitySize ? Self.breakable(account.user.email) : account.user.email)
+                        .foregroundStyle(.primary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                Divider()
+                .composeField()
 
-                HStack(spacing: 12) {
-                    Text("To").font(.subheadline).foregroundStyle(.secondary).frame(width: 58, alignment: .leading)
-                    TextField("", text: $to)
-                        .font(.subheadline)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($focusTo)
-                        .accessibilityIdentifier("to")
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.15)) { showCc.toggle() }
-                    } label: {
-                        Image(systemName: showCc ? "chevron.up" : "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 28, height: 28)
+                if typeSize.isAccessibilitySize {
+                    // Label on its own line; the addresses wrap below it.
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Text("To").foregroundStyle(.secondary)
+                            Spacer(minLength: 0)
+                            ccToggle
+                        }
+                        toField
                     }
-                    .buttonStyle(.plain)
+                    .composeField()
+                } else {
+                    HStack(spacing: 12) {
+                        Text("To").foregroundStyle(.secondary).frame(width: labelWidth, alignment: .leading)
+                        toField
+                        ccToggle
+                    }
+                    .composeField()
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                Divider()
 
                 if showCc {
-                    HStack(spacing: 12) {
-                        Text("Cc").font(.subheadline).foregroundStyle(.secondary).frame(width: 58, alignment: .leading)
-                        TextField("", text: $cc)
-                            .font(.subheadline)
+                    fieldLayout {
+                        Text("Cc").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
+                        TextField("", text: $cc, axis: typeSize.isAccessibilitySize ? .vertical : .horizontal)
                             .keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    Divider()
+                    .composeField()
                 }
 
                 TextField("Subject", text: $subject)
-                    .font(.subheadline)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
                     .accessibilityIdentifier("subjectField")
-                Divider()
+                    .composeField()
 
                 if let error {
                     Text(error)
@@ -1110,7 +1524,7 @@ struct ComposeView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel("Cancel")
+                        .accessibilityLabel("Close")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
@@ -1120,13 +1534,22 @@ struct ComposeView: View {
                             ProgressView()
                         } else {
                             Image(systemName: "paperplane.fill")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(canSend ? GmailPalette.onAccent : Color.secondary)
+                                .frame(width: 34, height: 34)
+                                .background(canSend ? GmailPalette.accent : Color.clear, in: Circle())
+                                .contentShape(Circle())
                         }
                     }
-                    .disabled(sending || MessageText.addresses(to).isEmpty)
+                    .buttonStyle(.plain)
+                    .disabled(!canSend)
                     .accessibilityLabel("Send")
                     .accessibilityIdentifier("send")
                 }
             }
+            // Wrapping address fields would take Return as a line break; addresses are separated by spaces instead.
+            .onChange(of: to) { _, new in if new.contains("\n") { to = new.replacingOccurrences(of: "\n", with: " ") } }
+            .onChange(of: cc) { _, new in if new.contains("\n") { cc = new.replacingOccurrences(of: "\n", with: " ") } }
             .onAppear {
                 guard let r = replyTo, to.isEmpty else {
                     focusTo = true
@@ -1142,11 +1565,27 @@ struct ComposeView: View {
         sending = true
         defer { sending = false }
         do {
-            try await model.send(account: accountId, to: MessageText.addresses(to), cc: MessageText.addresses(cc), subject: subject, body: text,
+            try await model.send(account: accountId, loginAccountId: account.id, to: MessageText.addresses(to), cc: MessageText.addresses(cc), subject: subject, body: text,
                                  inReplyTo: nil)
             dismiss()
         } catch {
             self.error = error.localizedDescription
         }
+    }
+}
+
+private extension View {
+    /// One compose header row: body text, at least 48pt tall, a divider inset to the text.
+    func composeField() -> some View {
+        self
+            .font(.body)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            // Header rows keep their full height (wrapped addresses at large text); the body editor gives way.
+            .fixedSize(horizontal: false, vertical: true)
+            .overlay(alignment: .bottom) {
+                Divider().padding(.leading, 16)
+            }
     }
 }

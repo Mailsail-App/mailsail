@@ -194,6 +194,23 @@ public final class Store: Sendable {
             """, arguments: [mailbox, limit])
     }
 
+    /// Every email sitting in any `inbox`-role mailbox in this store, newest first.
+    public static func allInboxEmailsRequest(limit: Int) -> SQLRequest<Email> {
+        SQLRequest<Email>(sql: """
+            SELECT DISTINCT email.* FROM email
+            JOIN emailMailbox ON emailMailbox.emailId = email.id
+            JOIN mailbox ON mailbox.id = emailMailbox.mailboxId
+            WHERE mailbox.role = 'inbox'
+            ORDER BY email.receivedAt DESC
+            LIMIT ?
+            """, arguments: [limit])
+    }
+
+    /// Total unread count across every `inbox`-role mailbox in this store.
+    public static func inboxUnreadCountRequest() -> SQLRequest<Int> {
+        SQLRequest<Int>(sql: "SELECT COALESCE(SUM(unreadEmails), 0) FROM mailbox WHERE role = 'inbox'")
+    }
+
     public func email(_ id: String) throws -> Email? {
         try db.read { try Email.fetchOne($0, key: id) }
     }

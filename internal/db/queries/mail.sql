@@ -15,6 +15,24 @@ UNION ALL
 SELECT a.mailbox_id FROM aliases a WHERE a.domain_id = $1 AND a.address = $2 AND NOT a.is_catch_all
 LIMIT 1;
 
+-- name: ResolveSender :one
+-- The mailbox that may send as address at a domain: the mailbox or alias
+-- with that address, else, at a domain alias, the one with the same local
+-- part at the verified domain it stands for. Catch-alls send as nobody.
+SELECT x.mailbox_id FROM (
+  SELECT m.id AS mailbox_id, 0 AS ord FROM mailboxes m WHERE m.domain_id = @domain_id AND m.address = @address::text
+  UNION ALL
+  SELECT a.mailbox_id, 1 FROM aliases a WHERE a.domain_id = @domain_id AND a.address = @address::text AND NOT a.is_catch_all
+  UNION ALL
+  SELECT m.id, 2 FROM domains d JOIN domains t ON t.id = d.alias_of AND t.verified_at IS NOT NULL
+    JOIN mailboxes m ON m.domain_id = t.id AND m.address = split_part(@address::text, '@', 1) || '@' || t.name
+  WHERE d.id = @domain_id
+  UNION ALL
+  SELECT a.mailbox_id, 3 FROM domains d JOIN domains t ON t.id = d.alias_of AND t.verified_at IS NOT NULL
+    JOIN aliases a ON a.domain_id = t.id AND NOT a.is_catch_all AND a.address = split_part(@address::text, '@', 1) || '@' || t.name
+  WHERE d.id = @domain_id
+) x ORDER BY x.ord LIMIT 1;
+
 -- name: ResolveCatchAll :one
 SELECT mailbox_id FROM aliases WHERE domain_id = $1 AND is_catch_all;
 

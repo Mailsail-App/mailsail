@@ -1029,7 +1029,8 @@
       "none": "Ancora nessun modello. Aggiungine in Impostazioni → Modelli.",
       "sharedTag": "Workspace"
     },
-    "promotions": "Promozioni"
+    "promotions": "Promozioni",
+    "allInboxes": "Tutte le caselle"
   },
   "settings": {
     "title": "Impostazioni",
