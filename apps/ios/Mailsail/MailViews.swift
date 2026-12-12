@@ -1298,6 +1298,12 @@ struct ComposeView: View {
         .accessibilityLabel("Cc")
     }
 
+    /// An address that wraps after "@" and "." instead of being hyphenated
+    /// mid-word (a hyphen would read as part of the address).
+    static func breakable(_ address: String) -> String {
+        address.replacingOccurrences(of: "@", with: "@\u{200B}").replacingOccurrences(of: ".", with: ".\u{200B}")
+    }
+
     private var canSend: Bool { !sending && !MessageText.addresses(to).isEmpty }
 
     var body: some View {
@@ -1305,7 +1311,8 @@ struct ComposeView: View {
             VStack(spacing: 0) {
                 fieldLayout {
                     Text("From").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
-                    Text(account.user.email).foregroundStyle(.primary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    Text(verbatim: typeSize.isAccessibilitySize ? Self.breakable(account.user.email) : account.user.email)
+                        .foregroundStyle(.primary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 }
                 .composeField()
 
