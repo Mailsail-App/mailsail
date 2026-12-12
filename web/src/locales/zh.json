@@ -873,6 +873,10 @@
       "replyAll": "全部回复",
       "forward": "转发",
       "block": "屏蔽发件人",
+      "moveTo": "移动到",
+      "findFromSender": "查找来自此发件人的邮件",
+      "copySender": "复制发件人地址",
+      "copySubject": "复制主题",
       "moveToInbox": "移到收件箱"
     },
     "folder": {

@@ -276,7 +276,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
   );
 }
 
-async function loadBody(accountId: string, e: Email): Promise<Email> {
+export async function loadBody(accountId: string, e: Email): Promise<Email> {
   const res = await call<{ list: Email[] }>("Email/get", {
     accountId,
     ids: [e.id],
@@ -286,7 +286,7 @@ async function loadBody(accountId: string, e: Email): Promise<Email> {
   return { ...e, ...res.list[0] };
 }
 
-function draftFrom(e: Email, accountId: string, identityId: string): Draft {
+export function draftFrom(e: Email, accountId: string, identityId: string): Draft {
   const part = e.textBody?.[0]?.partId;
   const list = (l: Email["to"]) => (l ?? []).map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(", ");
   return {

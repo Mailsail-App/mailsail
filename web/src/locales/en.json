@@ -886,6 +886,10 @@
       "replyAll": "Reply all",
       "forward": "Forward",
       "block": "Block sender",
+      "moveTo": "Move to",
+      "findFromSender": "Find emails from sender",
+      "copySender": "Copy sender address",
+      "copySubject": "Copy subject",
       "moveToInbox": "Move to Inbox"
     },
     "folder": {
