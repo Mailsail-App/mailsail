@@ -36,6 +36,7 @@ type world struct {
 	appPW    appPasswordCreated
 	apiKey   appPasswordCreated
 	rule     string
+	label    string
 	imp      string
 	calendar string
 	blockedS string // a blocked-sender entry
@@ -111,6 +112,9 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 		"conditions": []any{map[string]any{"field": "subject", "op": "contains", "value": "invoice"}},
 		"actions":    []any{map[string]any{"type": "mark_read"}}}).want(200).decode(&rule)
 	w.rule = rule["id"].(string)
+	var label map[string]any
+	owner.post("/mail/mailboxes/"+acct+"/labels", map[string]any{"name": "Receipts", "color": "green"}).want(200).decode(&label)
+	w.label = label["id"].(string)
 	idents := owner.call("Identity/get", map[string]any{"accountId": acct})["list"].([]any)
 	owner.call("Identity/set", map[string]any{"accountId": acct, "update": map[string]any{
 		idents[0].(map[string]any)["id"].(string): map[string]any{"textSignature": "-- " + domainName}}})
@@ -273,7 +277,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		case strings.HasPrefix(path, "/admin/relays"):
 			return map[string]string{"id": b.relay.ID.String()}
 		case strings.HasPrefix(path, "/mail/mailboxes"):
-			return map[string]string{"id": b.mailbox.ID.String(), "rule": b.rule, "entry": b.blockedS, "sub": b.sub}
+			return map[string]string{"id": b.mailbox.ID.String(), "rule": b.rule, "label": b.label, "entry": b.blockedS, "sub": b.sub}
 		case strings.HasPrefix(path, "/mail/messages"):
 			return map[string]string{"id": b.sent.MessageID.String()}
 		case strings.HasPrefix(path, "/calendars"):
@@ -323,6 +327,8 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			"actions": []any{map[string]any{"type": "mark_read"}}},
 		"PUT /mail/mailboxes/{id}/rules/{rule}": map[string]any{"name": "x", "conditions": []any{map[string]any{"field": "from", "op": "contains", "value": "x"}},
 			"actions": []any{map[string]any{"type": "mark_read"}}},
+		"POST /mail/mailboxes/{id}/labels":                          map[string]any{"name": "pwned"},
+		"PUT /mail/mailboxes/{id}/labels/{label}":                   map[string]any{"name": "pwned"},
 		"PUT /mail/mailboxes/{id}/rules-order":                      map[string]any{"ids": []string{b.rule}},
 		"PATCH /calendars/{id}":                                     map[string]any{"name": "pwned"},
 		"POST /mail/messages/{id}/invitation":                       map[string]any{"status": "ACCEPTED"},
@@ -386,7 +392,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
 		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/mail/mailboxes/" + a.mailbox.ID.String() + "/subscriptions", "/mail/mailboxes/" + a.mailbox.ID.String() + "/rule-events", "/admin/ai", "/admin/ai/usage", "/ai/status", "/booking", "/booking/bookings", "/admin/webhooks", "/mail/templates"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.sub, b.webhook, b.hookDelivery, b.template} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.label, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.sub, b.webhook, b.hookDelivery, b.template} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}

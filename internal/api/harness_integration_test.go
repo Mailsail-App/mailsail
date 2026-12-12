@@ -44,6 +44,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/importer"
 	"github.com/mailsail-app/mailsail/internal/mail/inbound"
+	"github.com/mailsail-app/mailsail/internal/mail/labels"
 	"github.com/mailsail-app/mailsail/internal/mail/msgauth"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
@@ -266,6 +267,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 		Scheduler:      e.sched,
 		Blocklist:      blocks,
 		Subscriptions:  e.subs,
+		Labels:         labels.New(e.store),
 		Contacts:       e.cards,
 		Push:           e.push,
 		Drive:          e.drive,

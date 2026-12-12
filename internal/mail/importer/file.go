@@ -13,6 +13,7 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
+	"github.com/mailsail-app/mailsail/internal/mail/labels"
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 	"github.com/mailsail-app/mailsail/internal/mail/store"
 )
@@ -64,7 +65,10 @@ func (s *Service) file(ctx context.Context, t *target, it item) (outcome, error)
 		if err != nil || existing == uuid.Nil || it.Label == "" {
 			return err
 		}
-		return addKeywords(ctx, tx, existing, []string{it.Label})
+		if err := addKeywords(ctx, tx, existing, []string{it.Label}); err != nil {
+			return err
+		}
+		return labels.Register(ctx, tx, t.tenantID, t.mailboxID, []string{it.Label})
 	})
 	if err != nil {
 		return 0, err
@@ -115,6 +119,9 @@ func (s *Service) file(ctx context.Context, t *target, it item) (outcome, error)
 		}
 		msg.RawBlobID = blob.ID
 		if _, err := store.File(ctx, q, msg); err != nil {
+			return err
+		}
+		if err := labels.Register(ctx, tx, t.tenantID, t.mailboxID, kws); err != nil {
 			return err
 		}
 		// File took the message's own reference.

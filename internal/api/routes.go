@@ -15,6 +15,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/importer"
+	"github.com/mailsail-app/mailsail/internal/mail/labels"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
@@ -887,6 +888,54 @@ func (a *app) coreRoutes() []Route {
 					return nil, err
 				}
 				return a.d.Rules.Events(r.Context(), id, mb)
+			}},
+		{Method: "GET", Path: "/mail/mailboxes/{id}/labels", Summary: "A mailbox's labels by name, with how many conversations with each have unread mail", Access: Authenticated, Response: []labels.Label{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return a.d.Labels.List(r.Context(), id, mb)
+			}},
+		{Method: "POST", Path: "/mail/mailboxes/{id}/labels", Summary: "Add a label. Its keyword, set on messages through JMAP, is derived from its name", Access: Authenticated, Request: labels.Input{}, Response: labels.Label{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				var in labels.Input
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Labels.Create(r.Context(), id, mb, in)
+			}},
+		{Method: "PUT", Path: "/mail/mailboxes/{id}/labels/{label}", Summary: "Rename or recolour a label; a new name changes its keyword on the mailbox's messages and rules", Access: Authenticated, Request: labels.Input{}, Response: labels.Label{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				lid, err := pathID(r, "label")
+				if err != nil {
+					return nil, err
+				}
+				var in labels.Input
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return a.d.Labels.Update(r.Context(), id, mb, lid, in)
+			}},
+		{Method: "DELETE", Path: "/mail/mailboxes/{id}/labels/{label}", Summary: "Delete a label; its messages keep their folders", Access: Authenticated,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				lid, err := pathID(r, "label")
+				if err != nil {
+					return nil, err
+				}
+				return nil, a.d.Labels.Delete(r.Context(), id, mb, lid)
 			}},
 		{Method: "GET", Path: "/mail/mailboxes/{id}/sorting", Summary: "A mailbox's built-in sorting (Promotions)", Access: Authenticated, Response: subscriptions.Sorting{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {

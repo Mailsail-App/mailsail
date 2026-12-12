@@ -845,7 +845,10 @@
     "domain_not_verified": "Verifique esse domínio antes de adicionar endereços nele.",
     "invalid_alias_target": "Escolha outro domínio deste espaço de trabalho que não seja um alias.",
     "domain_has_aliases": "Outros domínios são aliases deste; altere-os primeiro.",
-    "hosted_domain": "O endereço gratuito do espaço de trabalho não pode ser alias de outro domínio."
+    "hosted_domain": "O endereço gratuito do espaço de trabalho não pode ser alias de outro domínio.",
+    "label_exists": "Já existe um marcador com este nome.",
+    "invalid_color": "Escolha uma das cores de marcador.",
+    "too_many_labels": "Uma caixa de correio pode ter no máximo 500 marcadores."
   },
   "mail": {
     "folders": "Pastas",
@@ -1030,7 +1033,32 @@
       "sharedTag": "Espaço de trabalho"
     },
     "promotions": "Promoções",
-    "allInboxes": "Todas as caixas"
+    "allInboxes": "Todas as caixas",
+    "labels": {
+      "title": "Marcadores",
+      "new": "Novo marcador",
+      "newTitle": "Novo marcador",
+      "editTitle": "Editar marcador",
+      "edit": "Editar {{name}}",
+      "name": "Nome",
+      "color": "Cor",
+      "action": "Marcador",
+      "search": "Encontrar ou criar um marcador",
+      "create": "Criar “{{name}}”",
+      "none": "Nenhum marcador ainda",
+      "confirmDelete": "Excluir o marcador “{{name}}”? As conversas continuam onde estão.",
+      "colors": {
+        "gray": "Cinza",
+        "red": "Vermelho",
+        "orange": "Laranja",
+        "yellow": "Amarelo",
+        "green": "Verde",
+        "teal": "Azul-petróleo",
+        "blue": "Azul",
+        "purple": "Roxo",
+        "pink": "Rosa"
+      }
+    }
   },
   "settings": {
     "title": "Configurações",

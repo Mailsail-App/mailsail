@@ -276,6 +276,7 @@ export function AllInboxesList({
 
       {menu && (
         <EmailContextMenu
+          accountId={menu.entry.accountId}
           email={menu.entry.email}
           x={menu.x}
           y={menu.y}

@@ -1,13 +1,13 @@
 package importer
 
 import (
-	"encoding/base64"
 	"mime"
 	"slices"
 	"strings"
-	"unicode/utf16"
 
 	"github.com/emersion/go-imap/v2"
+
+	"github.com/mailsail-app/mailsail/internal/mail/labels"
 )
 
 // placement is where an imported message goes: a standard folder by role,
@@ -145,48 +145,8 @@ func truncate(s string, n int) string {
 	return s
 }
 
-// labelKeyword turns a label or folder name into a JMAP keyword: lower
-// case, spaces as underscores, and anything outside printable ASCII in
-// IMAP's modified UTF-7, so labels in any language survive.
-func labelKeyword(label string) string {
-	label = strings.ToLower(strings.TrimSpace(label))
-	var b strings.Builder
-	var run []rune
-	flush := func() {
-		if len(run) == 0 {
-			return
-		}
-		units := utf16.Encode(run)
-		buf := make([]byte, 0, len(units)*2)
-		for _, u := range units {
-			buf = append(buf, byte(u>>8), byte(u))
-		}
-		enc := base64.RawStdEncoding.EncodeToString(buf)
-		b.WriteString("&" + strings.ReplaceAll(enc, "/", ",") + "-")
-		run = run[:0]
-	}
-	for _, r := range label {
-		switch {
-		case r == ' ' || strings.ContainsRune(`()]{%*"\`, r):
-			flush()
-			b.WriteByte('_')
-		case r == '&':
-			flush()
-			b.WriteString("&-")
-		case r > 0x20 && r < 0x7f:
-			flush()
-			b.WriteRune(r)
-		default:
-			run = append(run, r)
-		}
-	}
-	flush()
-	k := b.String()
-	if k == "" || strings.HasPrefix(k, "$") || len(k) > 255 {
-		return ""
-	}
-	return k
-}
+// labelKeyword turns a label or folder name into a JMAP keyword.
+func labelKeyword(label string) string { return labels.Keyword(label) }
 
 // flagKeywords maps IMAP flags to JMAP keywords. System flags map to their
 // JMAP names; other keywords are kept when valid; \Deleted and \Recent are

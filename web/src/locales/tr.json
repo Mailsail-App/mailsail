@@ -834,7 +834,10 @@
     "domain_not_verified": "Adres eklemeden önce o alan adını doğrulayın.",
     "invalid_alias_target": "Bu çalışma alanında kendisi takma ad olmayan başka bir alan adı seçin.",
     "domain_has_aliases": "Başka alan adları bunun takma adı; önce onları değiştirin.",
-    "hosted_domain": "Çalışma alanının ücretsiz adresi başka bir alan adının takma adı olamaz."
+    "hosted_domain": "Çalışma alanının ücretsiz adresi başka bir alan adının takma adı olamaz.",
+    "label_exists": "Bu adda bir etiket zaten var.",
+    "invalid_color": "Etiket renklerinden birini seçin.",
+    "too_many_labels": "Bir posta kutusunda en fazla 500 etiket olabilir."
   },
   "mail": {
     "folders": "Klasörler",
@@ -1014,7 +1017,32 @@
       "sharedTag": "Çalışma alanı"
     },
     "promotions": "Tanıtımlar",
-    "allInboxes": "Tüm Gelen Kutuları"
+    "allInboxes": "Tüm Gelen Kutuları",
+    "labels": {
+      "title": "Etiketler",
+      "new": "Yeni etiket",
+      "newTitle": "Yeni etiket",
+      "editTitle": "Etiketi düzenle",
+      "edit": "{{name}} düzenle",
+      "name": "Ad",
+      "color": "Renk",
+      "action": "Etiket",
+      "search": "Etiket bul veya oluştur",
+      "create": "“{{name}}” oluştur",
+      "none": "Henüz etiket yok",
+      "confirmDelete": "“{{name}}” etiketi silinsin mi? Konuşmalar oldukları yerde kalır.",
+      "colors": {
+        "gray": "Gri",
+        "red": "Kırmızı",
+        "orange": "Turuncu",
+        "yellow": "Sarı",
+        "green": "Yeşil",
+        "teal": "Deniz mavisi",
+        "blue": "Mavi",
+        "purple": "Mor",
+        "pink": "Pembe"
+      }
+    }
   },
   "settings": {
     "title": "Ayarlar",

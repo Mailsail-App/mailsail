@@ -16,6 +16,7 @@ import {
   Search,
   ShieldAlert,
   Star,
+  Tag,
   Trash2,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -28,6 +29,7 @@ import { cx, SkeletonRows } from "../ui";
 import { destroy, move, setKeyword } from "./actions";
 import { useCompose } from "./Compose";
 import { replyDraft } from "./compose-model";
+import { type Label, LabelChips, LabelPicker, useLabels } from "./labels";
 import { invalidateAccount, rolesOf, useAccounts, useEmailList, useIdentities, useMailboxes } from "./hooks";
 import { Icon, roleIcon } from "./icons";
 import { addressText, type Email, type Mailbox } from "./jmap";
@@ -147,6 +149,7 @@ export function MessageList({
   const [range, setRange] = useState({ start: 0, end: 30 });
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const list = useEmailList(accountId, filter, collapse, range);
+  const labels = useLabels(accountId);
   const date = useShortDate(timeZone);
   const virtual = useVirtualizer({ count: list.total, getScrollElement: () => scroller.current, estimateSize: () => ROW, overscan: 10 });
   const items = virtual.getVirtualItems();
@@ -300,6 +303,7 @@ export function MessageList({
                   <Row
                     e={e}
                     showTo={showTo}
+                    labels={labels.data}
                     active={e.id === selected || e.threadId === selected}
                     contextOpen={menu?.email.id === e.id}
                     date={date(e.receivedAt)}
@@ -324,6 +328,7 @@ export function MessageList({
 
       {menu && (
         <EmailContextMenu
+          accountId={accountId}
           email={menu.email}
           x={menu.x}
           y={menu.y}
@@ -357,6 +362,7 @@ export function MessageList({
 }
 
 export function EmailContextMenu({
+  accountId,
   email,
   x,
   y,
@@ -369,6 +375,8 @@ export function EmailContextMenu({
   onMoveTo,
   onSearchSender,
 }: {
+  /** The account of the message; with it, the menu can label the conversation. */
+  accountId?: string;
   email: Email;
   x: number;
   y: number;
@@ -385,6 +393,7 @@ export function EmailContextMenu({
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   const [moveOpen, setMoveOpen] = useState(false);
+  const [labelOpen, setLabelOpen] = useState(false);
   const [flipSubmenuLeft, setFlipSubmenuLeft] = useState(false);
 
   // Keep the menu fully within the viewport.
@@ -520,6 +529,38 @@ export function EmailContextMenu({
             </div>
           )}
 
+          {accountId && (
+            <div className="relative" onMouseEnter={() => setLabelOpen(true)} onMouseLeave={() => setLabelOpen(false)}>
+              <button
+                type="button"
+                role="menuitem"
+                aria-haspopup="menu"
+                aria-expanded={labelOpen}
+                onClick={() => setLabelOpen(true)}
+                className={cx(
+                  "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface-muted",
+                  labelOpen && "bg-surface-muted",
+                )}
+              >
+                <span className="shrink-0 text-text2" aria-hidden="true">
+                  <Tag className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1 truncate">{t("mail.labels.action")}</span>
+                <ChevronRight className="size-3.5 shrink-0 text-text2" aria-hidden="true" />
+              </button>
+              {labelOpen && (
+                <div
+                  className={cx(
+                    "absolute top-0 z-50 w-60 rounded-2xl border border-line/80 bg-popover p-1.5 shadow-xl",
+                    flipSubmenuLeft ? "right-full mr-1" : "left-full ml-1",
+                  )}
+                >
+                  <LabelPicker accountId={accountId} threadId={email.threadId} emails={[email]} />
+                </div>
+              )}
+            </div>
+          )}
+
           {roles.junk && (
             <MenuItem
               icon={<ShieldAlert className="size-4" />}
@@ -610,6 +651,7 @@ function MenuSeparator() {
 export function Row({
   e,
   showTo,
+  labels,
   active,
   contextOpen,
   accountBadge,
@@ -623,6 +665,8 @@ export function Row({
 }: {
   e: Email;
   showTo: boolean;
+  /** The account's labels, to show the ones the message has. */
+  labels?: Label[];
   active: boolean;
   contextOpen: boolean;
   accountBadge?: string;
@@ -687,6 +731,7 @@ export function Row({
             {e.keywords.$draft && <span className="mr-1.5 font-medium text-danger">{t("mail.draft")}</span>}
             {e.subject || t("mail.noSubject")}
           </span>
+          <LabelChips keywords={e.keywords} labels={labels} max={2} className="max-w-[45%]" />
           {unread && <span className="size-2 shrink-0 rounded-full bg-sail" aria-hidden="true" />}
         </span>
         <span className="flex items-center gap-1.5">

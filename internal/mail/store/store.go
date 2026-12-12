@@ -141,6 +141,17 @@ func File(ctx context.Context, q *dbgen.Queries, m Message) (uuid.UUID, error) {
 	if err != nil {
 		return uuid.Nil, err
 	}
+	// A new message in a conversation takes on the conversation's labels.
+	inherited, err := q.ThreadLabelKeywords(ctx, dbgen.ThreadLabelKeywordsParams{MailboxID: m.MailboxID, ThreadID: threadID})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	keywords := nonNil(m.Keywords)
+	for _, k := range inherited {
+		if !slices.Contains(keywords, k) {
+			keywords = append(keywords, k)
+		}
+	}
 
 	searchText := p.Subject + " " + addressText(p.From) + " " + addressesText(p.To) + " " + addressesText(p.Cc)
 	for _, a := range p.Attachments {
@@ -182,7 +193,7 @@ func File(ctx context.Context, q *dbgen.Queries, m Message) (uuid.UUID, error) {
 		FromAddr: fromAddr, FromName: fromName,
 		ToAddrs: addrJSON(p.To), CcAddrs: addrJSON(p.Cc), ReplyTo: addrJSON(p.ReplyTo),
 		Subject: p.Subject, Preview: mailmime.Preview(p.Text, 256), Size: m.RawSize,
-		HasAttachment: hasAttachment, Keywords: nonNil(m.Keywords), SentAt: sentAt, ReceivedAt: m.ReceivedAt,
+		HasAttachment: hasAttachment, Keywords: keywords, SentAt: sentAt, ReceivedAt: m.ReceivedAt,
 		RawBlobID: m.RawBlobID,
 		Spf:       spf, Dkim: dkim, Dmarc: dmarc, DmarcPolicy: m.Auth.DMARCPolicy,
 		SpamScore: m.Auth.SpamScore, AuthDetails: details, SearchText: searchText, BccAddrs: addrJSON(p.Bcc),

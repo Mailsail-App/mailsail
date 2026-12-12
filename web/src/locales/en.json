@@ -834,7 +834,10 @@
     "domain_not_verified": "Verify that domain before adding addresses on it.",
     "invalid_alias_target": "Choose another of this workspace's domains that is not itself an alias.",
     "domain_has_aliases": "Other domains are aliases of this one; change them first.",
-    "hosted_domain": "The workspace's free address can't be an alias of another domain."
+    "hosted_domain": "The workspace's free address can't be an alias of another domain.",
+    "label_exists": "There is already a label with this name.",
+    "invalid_color": "Pick one of the label colors.",
+    "too_many_labels": "A mailbox can have at most 500 labels."
   },
   "mail": {
     "folders": "Folders",
@@ -1014,7 +1017,32 @@
       "sharedTag": "Workspace"
     },
     "promotions": "Promotions",
-    "allInboxes": "All Inboxes"
+    "allInboxes": "All Inboxes",
+    "labels": {
+      "title": "Labels",
+      "new": "New label",
+      "newTitle": "New label",
+      "editTitle": "Edit label",
+      "edit": "Edit {{name}}",
+      "name": "Name",
+      "color": "Color",
+      "action": "Label",
+      "search": "Find or create a label",
+      "create": "Create “{{name}}”",
+      "none": "No labels yet",
+      "confirmDelete": "Delete the label “{{name}}”? Its conversations stay where they are.",
+      "colors": {
+        "gray": "Gray",
+        "red": "Red",
+        "orange": "Orange",
+        "yellow": "Yellow",
+        "green": "Green",
+        "teal": "Teal",
+        "blue": "Blue",
+        "purple": "Purple",
+        "pink": "Pink"
+      }
+    }
   },
   "settings": {
     "title": "Settings",

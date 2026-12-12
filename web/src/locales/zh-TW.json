@@ -823,7 +823,10 @@
     "domain_not_verified": "請先驗證該網域，再在上面新增地址。",
     "invalid_alias_target": "請選擇本工作區中另一個本身不是別名的網域。",
     "domain_has_aliases": "有其他網域是它的別名，請先修改那些網域。",
-    "hosted_domain": "工作區的免費地址不能設為其他網域的別名。"
+    "hosted_domain": "工作區的免費地址不能設為其他網域的別名。",
+    "label_exists": "已經有同名的標籤。",
+    "invalid_color": "請選擇一種標籤顏色。",
+    "too_many_labels": "一個信箱最多可以有 500 個標籤。"
   },
   "mail": {
     "folders": "資料夾",
@@ -998,7 +1001,32 @@
       "sharedTag": "工作區"
     },
     "promotions": "促銷",
-    "allInboxes": "所有收件匣"
+    "allInboxes": "所有收件匣",
+    "labels": {
+      "title": "標籤",
+      "new": "新增標籤",
+      "newTitle": "新增標籤",
+      "editTitle": "編輯標籤",
+      "edit": "編輯 {{name}}",
+      "name": "名稱",
+      "color": "顏色",
+      "action": "標籤",
+      "search": "尋找或新增標籤",
+      "create": "新增「{{name}}」",
+      "none": "還沒有標籤",
+      "confirmDelete": "要刪除標籤「{{name}}」嗎？相關對話會留在原本的資料夾。",
+      "colors": {
+        "gray": "灰色",
+        "red": "紅色",
+        "orange": "橙色",
+        "yellow": "黃色",
+        "green": "綠色",
+        "teal": "青色",
+        "blue": "藍色",
+        "purple": "紫色",
+        "pink": "粉紅色"
+      }
+    }
   },
   "settings": {
     "title": "設定",

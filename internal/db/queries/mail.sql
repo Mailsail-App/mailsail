@@ -169,3 +169,9 @@ UPDATE blobs SET ref_count = ref_count + 1 WHERE id = $1;
 -- name: LockMailbox :exec
 -- Serialises thread assignment within one mailbox for the transaction.
 SELECT pg_advisory_xact_lock(hashtextextended(@lock_key::text, 0));
+
+-- name: ThreadLabelKeywords :many
+-- The labels on a thread's messages, which a new message in it takes on.
+SELECT DISTINCT l.keyword::text FROM mail_labels l
+WHERE l.mailbox_id = $1
+  AND EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = $2 AND m.keywords @> ARRAY[l.keyword]);

@@ -11,6 +11,7 @@ import { AllInboxesList } from "./AllInboxesList";
 import { useCompose } from "./Compose";
 import { defaultPreferences, invalidateAccount, rolesOf, useAccounts, useAllMailboxes, useMailboxes, usePreferences, usePush } from "./hooks";
 import type { Email } from "./jmap";
+import { labelSlug, useLabels } from "./labels";
 import { MessageList } from "./MessageList";
 import { folderSlug, mailPath } from "./paths";
 import { Reader, type ReaderAction, type ReaderHandle } from "./Reader";
@@ -63,6 +64,9 @@ export function MailPage() {
   // The path names a folder by role (inbox, sent, …) or by id.
   const folder = roles[folderParam] ?? folderParam;
   const isAllInboxes = folder === "all-inboxes";
+  const labels = useLabels(accountId);
+  const isLabel = folder.startsWith("label-");
+  const label = isLabel ? labels.data?.find((l) => labelSlug(l) === folder) : undefined;
   const allInboxesAccountParam = params.get("a");
   const [query, setQuery] = useState(q);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -97,6 +101,11 @@ export function MailPage() {
   } else if (folder === "starred") {
     filter = { hasKeyword: "$flagged" };
     title = t("mail.starred");
+  } else if (label) {
+    // A label's conversations, outside Trash and Junk.
+    const away = [roles.trash, roles.junk].filter(Boolean);
+    filter = { operator: "AND", conditions: [{ hasKeyword: label.keyword }, ...(away.length ? [{ inMailboxOtherThan: away }] : [])] };
+    title = label.name;
   } else if (mailbox) {
     filter = { inMailbox: mailbox.id };
     title = folderName(t, mailbox);
@@ -203,7 +212,8 @@ export function MailPage() {
     const first = mailboxes.data?.find((m) => m.role === "inbox") ?? mailboxes.data?.[0];
     return first ? <Navigate to={mailPath(accountId, defaultId, folderSlug(first))} replace /> : <Loading />;
   }
-  if (folder !== "search" && folder !== "starred" && folder !== "all-inboxes" && mailboxes.data && !mailbox) return <Navigate to={mailPath(accountId, defaultId)} replace />;
+  if (isLabel && labels.isSuccess && !label) return <Navigate to={mailPath(accountId, defaultId)} replace />;
+  if (!isLabel && folder !== "search" && folder !== "starred" && folder !== "all-inboxes" && mailboxes.data && !mailbox) return <Navigate to={mailPath(accountId, defaultId)} replace />;
 
   const collapse = prefs.conversation_view && folder !== roles.drafts && folder !== roles.scheduled;
   const showTo = folder === roles.sent || folder === roles.drafts || folder === roles.scheduled;
@@ -211,7 +221,7 @@ export function MailPage() {
     (sum, q) => sum + (q.data?.find((m) => m.role === "inbox")?.unreadEmails ?? 0),
     0,
   );
-  const unread = isAllInboxes ? allInboxesUnread : mailbox && mailbox.role !== "sent" && mailbox.role !== "drafts" ? mailbox.unreadEmails : 0;
+  const unread = isAllInboxes ? allInboxesUnread : label ? label.unread : mailbox && mailbox.role !== "sent" && mailbox.role !== "drafts" ? mailbox.unreadEmails : 0;
 
   const readerAccountId = isAllInboxes && allInboxesAccountParam ? allInboxesAccountParam : accountId;
   const readerAccountIdx = accounts.findIndex((a) => a.id === readerAccountId);

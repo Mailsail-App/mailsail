@@ -36,6 +36,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/directory"
 	"github.com/mailsail-app/mailsail/internal/mail/importer"
+	"github.com/mailsail-app/mailsail/internal/mail/labels"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/reader"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
@@ -82,6 +83,7 @@ type Deps struct {
 	// Subscriptions lists newsletters, unsubscribes and keeps the
 	// Promotions setting.
 	Subscriptions *subscriptions.Service
+	Labels        *labels.Service
 	Imports       *importer.Service
 	// JMAP is mounted at /.well-known/jmap and /jmap/ when set.
 	JMAP *jmap.Server
