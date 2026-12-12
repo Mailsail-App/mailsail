@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -246,6 +247,8 @@ type ImportResult struct {
 	Created int `json:"created"`
 	Updated int `json:"updated"`
 	Skipped int `json:"skipped"`
+	// Existing counts contacts ImportMissing found already there.
+	Existing int `json:"existing,omitempty"`
 }
 
 // MaxImportBytes is the largest .vcf file imported.
@@ -255,6 +258,17 @@ const MaxImportBytes = 20 << 20
 // export) to an address book. Contacts already there (same UID) are
 // replaced.
 func (s *Service) Import(ctx context.Context, id *auth.Identity, bookID uuid.UUID, data []byte) (ImportResult, error) {
+	return s.importCards(ctx, id, bookID, data, false)
+}
+
+// ImportMissing is Import that leaves contacts already there as they are,
+// counting them in Existing: a contact is there when its UID is, or, when
+// it has no UID, when one of its email addresses is.
+func (s *Service) ImportMissing(ctx context.Context, id *auth.Identity, bookID uuid.UUID, data []byte) (ImportResult, error) {
+	return s.importCards(ctx, id, bookID, data, true)
+}
+
+func (s *Service) importCards(ctx context.Context, id *auth.Identity, bookID uuid.UUID, data []byte, keep bool) (ImportResult, error) {
 	var res ImportResult
 	if len(data) > MaxImportBytes {
 		return res, apperr.New(http.StatusRequestEntityTooLarge, "file_too_large", "The file is larger than 20 MB.")
@@ -264,8 +278,12 @@ func (s *Service) Import(ctx context.Context, id *auth.Identity, bookID uuid.UUI
 		return res, err
 	}
 	byUID := map[string]string{}
+	byEmail := map[string]bool{}
 	for _, c := range existing {
 		byUID[c.UID] = c.Name
+		for _, e := range c.Emails {
+			byEmail[e] = true
+		}
 	}
 	dec := vcard.NewDecoder(bytes.NewReader(data))
 	n := 0
@@ -286,6 +304,10 @@ func (s *Service) Import(ctx context.Context, id *auth.Identity, bookID uuid.UUI
 			return res, apperr.Invalid("too_many_contacts", "A file can hold at most 50,000 contacts.")
 		}
 		uid := strings.TrimSpace(card.Value(vcard.FieldUID))
+		if keep && uid == "" && slices.ContainsFunc(describe(card).Emails, func(e string) bool { return byEmail[e] }) {
+			res.Existing++
+			continue
+		}
 		if uid == "" {
 			// Google exports have no UID: derive a stable one, so importing
 			// the same file again updates instead of duplicating.
@@ -300,6 +322,10 @@ func (s *Service) Import(ctx context.Context, id *auth.Identity, bookID uuid.UUI
 			continue
 		}
 		name, had := byUID[uid]
+		if had && keep {
+			res.Existing++
+			continue
+		}
 		if !had {
 			sum := sha256.Sum256([]byte(uid))
 			name = hex.EncodeToString(sum[:12]) + ".vcf"
@@ -309,6 +335,9 @@ func (s *Service) Import(ctx context.Context, id *auth.Identity, bookID uuid.UUI
 		case err == nil && created:
 			res.Created++
 			byUID[uid] = name
+			for _, e := range describe(card).Emails {
+				byEmail[e] = true
+			}
 		case err == nil:
 			res.Updated++
 		default:

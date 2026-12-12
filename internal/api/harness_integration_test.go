@@ -191,6 +191,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.exports.SetClock(e.clock)
 	e.cals = calendar.New(e.store, logger)
 	e.cards = contacts.New(e.store)
+	e.imports.SetTargets(e.cals, e.cards, e.drive)
 	mailReader := reader.New(e.store, blobs)
 	blocks := blocklist.New(e.store)
 	e.subs = subscriptions.New(e.store, e.sender, blocks, logger)

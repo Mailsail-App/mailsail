@@ -1067,11 +1067,11 @@
       }
     },
     "import": {
-      "title": "Import mail",
-      "description": "Bring mail over from Gmail or any other provider. Mail already in the mailbox is skipped, so an import can be run again safely.",
+      "title": "Import",
+      "description": "Bring mail, calendars, contacts and files over from Google or any other provider. What is already here is skipped, so an import can be run again safely.",
       "into": "Into",
       "source": "From",
-      "takeout": "Google Takeout file (.mbox)",
+      "takeout": "Google Takeout or files (.zip, .mbox, .eml, .ics, .vcf)",
       "imap": "Another server (IMAP)",
       "host": "IMAP server",
       "port": "Port",
@@ -1080,12 +1080,12 @@
       "password": "Password",
       "imapNote": "All folders are copied once, with read and starred state and dates. For Gmail, turn on 2-Step Verification and use an app password. The password is kept encrypted only until the copy ends.",
       "startImap": "Check and start",
-      "takeoutSteps": "At takeout.google.com, choose only Mail, export, and unzip the download. Then pick the .mbox file. Gmail labels become folders and tags.",
-      "choose": "Choose .mbox file",
-      "chooseAgain": "Choose the file again",
-      "resume": "{{name}} was {{percent}}% uploaded. Choose the same file to carry on, or another to start over.",
+      "takeoutSteps": "At takeout.google.com, choose Mail, Calendar, Contacts and Drive (or any of them) and export. Pick the downloaded .zip files as they are; you can pick several. Gmail labels become folders and tags; each calendar becomes a calendar of its own, contacts go to your address book, and Drive files to a “Google Drive” folder in Drive. You can also pick .mbox, .eml, .ics or .vcf files, or a .zip of them.",
+      "choose": "Choose files",
+      "chooseAgain": "Choose the files again",
+      "resume": "{{name}} was {{percent}}% uploaded. Choose the same files to carry on, or others to start over.",
       "uploading": "Uploading… {{percent}}%",
-      "keepOpen": "Keep this page open until the upload finishes. If it is interrupted, choose the same file again to carry on.",
+      "keepOpen": "Keep this page open until the upload finishes. If it is interrupted, choose the same files again to carry on.",
       "history": "Imports",
       "uploaded": "{{percent}}% uploaded",
       "counts": "{{imported, number}} imported, {{skipped, number}} skipped, {{failed, number}} failed",
@@ -1098,7 +1098,16 @@
         "canceled": "Canceled"
       },
       "tls": "TLS (port 993)",
-      "starttls": "STARTTLS (port 143)"
+      "starttls": "STARTTLS (port 143)",
+      "moreFiles": "{{name}} and {{count}} more",
+      "kinds": {
+        "mail": "Mail",
+        "events": "Events",
+        "contacts": "Contacts",
+        "files": "Drive files"
+      },
+      "kindCounts": "{{kind}}: {{imported, number}} imported, {{skipped, number}} skipped, {{failed, number}} failed",
+      "percentDone": "{{percent}}% read"
     },
     "blocked": {
       "title": "Blocked senders",

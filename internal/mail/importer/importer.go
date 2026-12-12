@@ -1,8 +1,10 @@
 // Package importer copies mail into a mailbox from another provider: from
-// an IMAP server, or from an mbox file such as Google Takeout's, uploaded
-// in parts. Imports run as background jobs that save how far they got
-// after every message, so they resume after a restart; mail already in
-// the mailbox is never copied twice.
+// an IMAP server, or from files uploaded in parts: .mbox, .eml, .ics,
+// .vcf, or a .zip of them such as a Google Takeout archive, whose
+// calendars, contacts and Drive files go to the mailbox owner's calendars,
+// address book and drive. Imports run as background jobs that save how
+// far they got as they go, so they resume after a restart; what is
+// already there is never copied twice.
 package importer
 
 import (
@@ -23,7 +25,10 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/calendar"
+	"github.com/mailsail-app/mailsail/internal/contacts"
 	"github.com/mailsail-app/mailsail/internal/db"
+	"github.com/mailsail-app/mailsail/internal/drive"
 	"github.com/mailsail-app/mailsail/internal/netguard"
 	"github.com/mailsail-app/mailsail/internal/queue"
 	"github.com/mailsail-app/mailsail/internal/secretbox"
@@ -33,8 +38,10 @@ import (
 const (
 	// PartSize is the size of every uploaded part but the last.
 	PartSize = 8 << 20
-	// MaxUpload is the largest mbox file accepted.
+	// MaxUpload is the largest upload accepted, all its files together.
 	MaxUpload = 200 << 30
+	// MaxFiles is the most files one upload may hold.
+	MaxFiles = 1000
 	// MaxMessageBytes is the largest message copied; larger ones are
 	// counted as failed.
 	MaxMessageBytes = 50 << 20
@@ -68,6 +75,17 @@ type Service struct {
 	tlsRoots *x509.CertPool
 	// runFor is how long one job run works before it yields.
 	runFor time.Duration
+	// Where a Takeout archive's calendars, contacts and Drive files go;
+	// nil skips them.
+	cals  *calendar.Service
+	cards *contacts.Service
+	drive *drive.Service
+}
+
+// SetTargets sets the services that take a Takeout archive's calendars,
+// contacts and Drive files.
+func (s *Service) SetTargets(cals *calendar.Service, cards *contacts.Service, files *drive.Service) {
+	s.cals, s.cards, s.drive = cals, cards, files
 }
 
 // New returns the import service.
@@ -103,24 +121,51 @@ type Import struct {
 	PartSize       int64     `json:"part_size,omitempty"`
 	// NextPart is the first part not uploaded yet; Uploaded is the bytes
 	// received so far.
-	NextPart     int        `json:"next_part"`
-	Uploaded     int64      `json:"uploaded"`
-	IMAPHost     string     `json:"imap_host,omitempty"`
-	IMAPUsername string     `json:"imap_username,omitempty"`
-	Total        int        `json:"total"`
-	Imported     int        `json:"imported"`
-	Skipped      int        `json:"skipped"`
-	Failed       int        `json:"failed"`
-	BytesDone    int64      `json:"bytes_done"`
-	Error        string     `json:"error,omitempty"`
-	CreatedAt    time.Time  `json:"created_at"`
-	StartedAt    *time.Time `json:"started_at"`
-	FinishedAt   *time.Time `json:"finished_at"`
+	NextPart     int    `json:"next_part"`
+	Uploaded     int64  `json:"uploaded"`
+	IMAPHost     string `json:"imap_host,omitempty"`
+	IMAPUsername string `json:"imap_username,omitempty"`
+	Total        int    `json:"total"`
+	Imported     int    `json:"imported"`
+	Skipped      int    `json:"skipped"`
+	Failed       int    `json:"failed"`
+	BytesDone    int64  `json:"bytes_done"`
+	// Files are an upload's files, in the order they are sent; empty for
+	// an upload of one file, named Filename.
+	Files []UploadFile `json:"files,omitempty"`
+	// Counts are what an upload brought besides mail (Total, Imported,
+	// Skipped and Failed count mail).
+	Counts     Counts     `json:"counts"`
+	Error      string     `json:"error,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
+	StartedAt  *time.Time `json:"started_at"`
+	FinishedAt *time.Time `json:"finished_at"`
+}
+
+// UploadFile is one file of an upload.
+type UploadFile struct {
+	Name string `json:"name"`
+	Size int64  `json:"size"`
+}
+
+// Tally counts one kind of item.
+type Tally struct {
+	Imported int `json:"imported"`
+	Skipped  int `json:"skipped"`
+	Failed   int `json:"failed"`
+}
+
+// Counts are an import's calendar events, contacts and Drive files.
+type Counts struct {
+	Events   Tally `json:"events"`
+	Contacts Tally `json:"contacts"`
+	Files    Tally `json:"files"`
 }
 
 const selectImport = `
 	SELECT i.id, i.mailbox_id, b.address, i.kind, i.status, i.filename, i.upload_size, i.imap_host, i.imap_username,
 	       i.total, i.imported, i.skipped, i.failed, i.bytes_done, i.error, i.created_at, i.started_at, i.finished_at,
+	       i.files, i.counts,
 	       coalesce((SELECT sum(size) FROM mail_import_parts p WHERE p.import_id = i.id), 0),
 	       coalesce((SELECT min(g) FROM generate_series(0, (SELECT count(*) FROM mail_import_parts p WHERE p.import_id = i.id)::int) g
 	                 WHERE NOT EXISTS (SELECT 1 FROM mail_import_parts p WHERE p.import_id = i.id AND p.n = g)), 0)
@@ -130,7 +175,7 @@ func scanImport(row pgx.Row) (Import, error) {
 	var v Import
 	err := row.Scan(&v.ID, &v.MailboxID, &v.MailboxAddress, &v.Kind, &v.Status, &v.Filename, &v.UploadSize, &v.IMAPHost, &v.IMAPUsername,
 		&v.Total, &v.Imported, &v.Skipped, &v.Failed, &v.BytesDone, &v.Error, &v.CreatedAt, &v.StartedAt, &v.FinishedAt,
-		&v.Uploaded, &v.NextPart)
+		&v.Files, &v.Counts, &v.Uploaded, &v.NextPart)
 	if v.Kind == "mbox" {
 		v.PartSize = PartSize
 	}
@@ -306,30 +351,56 @@ func connectReason(err error) string {
 	}
 }
 
-// MboxInput announces an mbox upload.
+// MboxInput announces an upload: one file (.mbox, .eml, .zip, .ics or
+// .vcf) of Size bytes, or several sent one after the other as one stream
+// of Size bytes, listed in Files.
 type MboxInput struct {
-	MailboxID uuid.UUID `json:"mailbox_id"`
-	Filename  string    `json:"filename"`
-	Size      int64     `json:"size"`
+	MailboxID uuid.UUID    `json:"mailbox_id"`
+	Filename  string       `json:"filename"`
+	Size      int64        `json:"size"`
+	Files     []UploadFile `json:"files,omitempty"`
 }
 
-// StartMbox creates an import that waits for the file's parts.
+func validFilename(name string) bool {
+	return name != "" && len(name) <= 255 && !strings.ContainsAny(name, "\x00\r\n")
+}
+
+// StartMbox creates an import that waits for the upload's parts.
 func (s *Service) StartMbox(ctx context.Context, id *auth.Identity, in MboxInput) (Import, error) {
 	in.Filename = strings.TrimSpace(in.Filename)
-	if in.Filename == "" || len(in.Filename) > 255 || strings.ContainsAny(in.Filename, "\x00\r\n") {
+	if !validFilename(in.Filename) {
 		return Import{}, apperr.Invalid("invalid_filename", "The file needs a name of at most 255 characters.")
 	}
 	if in.Size < 1 || in.Size > MaxUpload {
-		return Import{}, apperr.Invalid("invalid_upload_size", "The file must be between 1 byte and 200 GB.")
+		return Import{}, apperr.Invalid("invalid_upload_size", "The upload must be between 1 byte and 200 GB.")
+	}
+	if len(in.Files) > MaxFiles {
+		return Import{}, apperr.Invalid("too_many_files", "Upload at most %d files at once.", MaxFiles)
+	}
+	if len(in.Files) > 0 {
+		var sum int64
+		for i := range in.Files {
+			f := &in.Files[i]
+			f.Name = strings.TrimSpace(f.Name)
+			if !validFilename(f.Name) || f.Size < 1 || f.Size > MaxUpload {
+				return Import{}, apperr.Invalid("invalid_files", "Every file needs a name of at most 255 characters and at least one byte.")
+			}
+			sum += f.Size
+		}
+		if sum != in.Size {
+			return Import{}, apperr.Invalid("invalid_files", "The files add up to %d bytes, not %d.", sum, in.Size)
+		}
+	} else {
+		in.Files = []UploadFile{}
 	}
 	return s.create(ctx, id, func(tx pgx.Tx, importID uuid.UUID) error {
 		if err := canWrite(ctx, tx, id, in.MailboxID); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `
-			INSERT INTO mail_imports (id, tenant_id, mailbox_id, created_by, kind, status, filename, upload_size)
-			VALUES ($1, $2, $3, $4, 'mbox', 'uploading', $5, $6)`,
-			importID, id.TenantID, in.MailboxID, id.UserID, in.Filename, in.Size)
+			INSERT INTO mail_imports (id, tenant_id, mailbox_id, created_by, kind, status, filename, upload_size, files)
+			VALUES ($1, $2, $3, $4, 'mbox', 'uploading', $5, $6, $7)`,
+			importID, id.TenantID, in.MailboxID, id.UserID, in.Filename, in.Size, in.Files)
 		return err
 	})
 }

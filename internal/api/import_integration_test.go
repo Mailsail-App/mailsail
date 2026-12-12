@@ -360,7 +360,7 @@ func TestImportGoogleTakeout(t *testing.T) {
 	w.owner.post("/mail/imports/mbox", map[string]any{"mailbox_id": w.account, "filename": "takeout.zip", "size": len(junk)}).want(200).decode(&imp)
 	w.owner.do("PUT", "/mail/imports/"+imp.ID.String()+"/parts/0", junk).want(200)
 	w.owner.post("/mail/imports/"+imp.ID.String()+"/start", nil).want(200)
-	if failed := w.owner.waitImport(imp.ID.String()); failed.Status != importer.StatusFailed || !strings.Contains(failed.Error, "not an mbox") {
+	if failed := w.owner.waitImport(imp.ID.String()); failed.Status != importer.StatusFailed || !strings.Contains(failed.Error, "takeout.zip is not a zip file") {
 		t.Errorf("%+v", failed)
 	}
 

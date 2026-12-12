@@ -243,6 +243,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	files := drive.New(dbStore, store, box, logger)
 	cals := calendar.New(dbStore, logger)
 	cards := contacts.New(dbStore)
+	imports.SetTargets(cals, cards, files)
 	davHandler := dav.New(dbStore, cals, cards, logger)
 	mailReader := reader.New(dbStore, store)
 	blocks := blocklist.New(dbStore)
