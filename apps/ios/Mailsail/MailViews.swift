@@ -1138,6 +1138,7 @@ struct MessageView: View {
     @State var current: Email?
     @State var replying = false
     @State var showDetails = false
+    @State var mailto: MailtoDraft?
     @Environment(\.dynamicTypeSize) var typeSize
 
     /// Sender and time on one line, stacked at accessibility text sizes.
@@ -1239,7 +1240,9 @@ struct MessageView: View {
 
                 Divider()
 
-                if let body = MessageText.plain(e) {
+                if let html = MessageHTML.source(e) {
+                    HTMLMessageBody(account: account, email: e, html: html) { mailto = MailtoDraft($0) }
+                } else if let body = MessageText.plain(e) {
                     Text(body)
                         .font(.body)
                         .lineSpacing(4)
@@ -1312,6 +1315,9 @@ struct MessageView: View {
         .sheet(isPresented: $replying) {
             ComposeView(account: account, accountId: e.accountId, replyTo: e)
         }
+        .sheet(item: $mailto) { d in
+            ComposeView(account: account, accountId: e.accountId, to: d.to, cc: d.cc, showCc: !d.cc.isEmpty, subject: d.subject, text: d.body)
+        }
         .task(id: email.id) {
             if email.isUnread { await act { try await account.sync.setUnread(email, false) } }
             if MessageText.plain(email) == nil { try? await account.sync.fetchBodies(account: email.accountId) }
@@ -1332,6 +1338,28 @@ struct MessageView: View {
 
     func act(_ f: () async throws -> Void) async {
         do { try await f() } catch { model.handle(error) }
+    }
+}
+
+/// A mailto: link from a message, opened in the app's compose.
+struct MailtoDraft: Identifiable {
+    let id = UUID()
+    var to = "", cc = "", subject = "", body = ""
+
+    init(_ url: URL) {
+        let c = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        var to = [c?.path ?? ""]
+        for item in c?.queryItems ?? [] {
+            let v = item.value ?? ""
+            switch item.name.lowercased() {
+            case "to": to.append(v)
+            case "cc": cc = v
+            case "subject": subject = v
+            case "body": body = v
+            default: break
+            }
+        }
+        self.to = to.filter { !$0.isEmpty }.joined(separator: " ")
     }
 }
 

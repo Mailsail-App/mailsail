@@ -161,6 +161,41 @@ public actor Sync {
         }
     }
 
+    // MARK: Attachments
+
+    /// An attachment or inline part of a message.
+    public struct Part: Sendable, Hashable {
+        public var blobId: String
+        public var type: String
+        public var name: String
+        /// The Content-ID, without angle brackets.
+        public var cid: String?
+        public var disposition: String?
+        public var size: Int
+    }
+
+    /// The attachments (inline images included) of a message.
+    public func attachments(of email: Email) async throws -> [Part] {
+        let s = try await currentSession()
+        let g = try client.result(try await client.call(s, [Invocation("Email/get", [
+            "accountId": .string(email.accountId), "ids": [.string(email.id)], "properties": ["attachments"],
+            "bodyProperties": ["blobId", "type", "name", "cid", "disposition", "size"],
+        ], id: "a")]), "a")
+        let list = g["list"]?.array?.first?["attachments"]?.array ?? []
+        return list.compactMap { p in
+            guard let blob = p["blobId"]?.string else { return nil }
+            let cid = p["cid"]?.string?.trimmingCharacters(in: CharacterSet(charactersIn: "<> "))
+            return Part(blobId: blob, type: (p["type"]?.string ?? "application/octet-stream").lowercased(),
+                        name: p["name"]?.string ?? "", cid: cid?.isEmpty == false ? cid : nil,
+                        disposition: p["disposition"]?.string, size: p["size"]?.int ?? 0)
+        }
+    }
+
+    /// Downloads a part from the user's own server.
+    public func download(_ part: Part, accountId: String) async throws -> Data {
+        try await client.download(try await currentSession(), accountId: accountId, blobId: part.blobId, name: part.name, type: part.type)
+    }
+
     // MARK: Changes
 
     func changes(account: String) async throws {

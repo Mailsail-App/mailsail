@@ -146,3 +146,53 @@ import Testing
         #expect(AppLock(defaults: defaults, authenticate: { _ in false }).locked)
     }
 }
+
+@Suite struct EmailHTMLTests {
+    @Test func stripsActiveContent() {
+        let r = EmailHTML.sanitize("""
+            <html><head><meta http-equiv="refresh" content="0;url=https://evil.example"><title>T</title>
+            <link rel="stylesheet" href="https://evil.example/a.css"><base href="https://evil.example/">
+            <script>alert(1)</script><style>@import url(https://evil.example/x.css); p{color:red}</style></head>
+            <body onload="alert(2)"><p onclick="alert(3)" style="color:blue">Hi</p>
+            <a href="javascript:alert(4)">x</a><a href="jav&#x61;script:alert(5)">y</a><a href="https://ok.example/" target="_blank">ok</a>
+            <iframe src="https://evil.example"></iframe><form action="https://evil.example"><input name=p><button>Go</button></form>
+            <object data="x"><embed src="y"></object><svg><script>alert(6)</script></svg><SCRIPT>alert(7)</SCRIPT>
+            </body></html>
+            """)
+        for bad in ["<script", "alert(", "onclick", "onload", "javascript", "<iframe", "<form", "<input", "<meta", "<link",
+                    "<base", "@import", "<object", "<embed", "<svg", "target=", "<title"] {
+            #expect(!r.html.lowercased().contains(bad.lowercased()), "\(bad) in \(r.html)")
+        }
+        #expect(r.html.contains("<p style=\"color:blue\">Hi</p>"))
+        #expect(r.html.contains("<a href=\"https://ok.example/\">ok</a>"))
+        #expect(r.html.contains("Go"))
+        #expect(r.html.contains("p{color:red}"))
+        #expect(r.html.contains("<div class=\"ms-body\">"))
+    }
+
+    @Test func imagesAndRemoteCount() {
+        let r = EmailHTML.sanitize("""
+            <img src="https://t.example/p.gif" width=1><img src="//cdn.example/a.png"><img src="cid:logo@x">
+            <img src="data:image/png;base64,AAAA"><img src="file:///etc/passwd">
+            <td background="http://bg.example/b.jpg" style="background-image:url('https://bg.example/c.jpg')">
+            <div style="background:url(cid:bg%40x)">
+            """)
+        #expect(r.remoteImages == 4)
+        #expect(r.cids == ["logo@x", "bg@x"])
+        #expect(r.html.contains("src=\"mailsail-cid://part/logo%40x\""))
+        #expect(r.html.contains("src=\"https://cdn.example/a.png\""))
+        #expect(r.html.contains("data:image/png;base64,AAAA"))
+        #expect(!r.html.contains("file:"))
+        #expect(EmailHTML.cid(from: URL(string: "mailsail-cid://part/logo%40x")!) == "logo@x")
+    }
+
+    @Test func richness() {
+        #expect(!EmailHTML.sanitize("<p>Hello <b>there</b></p>").isRich)
+        #expect(!EmailHTML.sanitize("<div style=\"background: transparent\">x</div>").isRich)
+        #expect(EmailHTML.sanitize("<body bgcolor=\"#f4f4f4\">x</body>").isRich)
+        #expect(EmailHTML.sanitize("<table width=\"600\"><tr><td>x</td></tr></table>").isRich)
+        #expect(EmailHTML.sanitize("<style>.a{background-color:#fff}</style>").isRich)
+        #expect(EmailHTML.looksLikeHTML("<div>Hi</div>"))
+        #expect(!EmailHTML.looksLikeHTML("a </ b"))
+    }
+}
