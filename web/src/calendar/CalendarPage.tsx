@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { api, errorText } from "../api";
+import { weekStartOf } from "../i18n";
 import { useShell } from "../layout";
 import { usePreferences } from "../mail/hooks";
 import { Alert, Button, cx, IconButton, Modal, Select, SelectField, TextField } from "../ui";
@@ -26,7 +27,7 @@ export function CalendarPage() {
   const { t, i18n } = useTranslation();
   const prefs = usePreferences();
   const tz = prefs.data?.time_zone || browserZone();
-  const weekStart = i18n.resolvedLanguage === "zh" ? 1 : 0;
+  const weekStart = weekStartOf(i18n.resolvedLanguage);
   const [view, setView] = useStored<View>("mailsail.calendar.view", "week");
   const [anchor, setAnchor] = useState(() => dayOf(new Date(), tz));
   const [hiddenRaw, setHiddenRaw] = useStored<string>("mailsail.calendar.hidden", "");

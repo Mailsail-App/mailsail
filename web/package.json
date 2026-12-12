@@ -10,6 +10,7 @@
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
+    "i18n:missing": "node scripts/i18n-missing.ts",
     "e2e": "playwright test"
   },
   "dependencies": {

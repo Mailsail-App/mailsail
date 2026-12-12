@@ -453,7 +453,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
     <Select
       aria-label={t("language.label")}
       value={i18n.resolvedLanguage}
-      onChange={(e) => setLanguage(e.target.value as Language)}
+      onChange={(e) => void setLanguage(e.target.value as Language)}
       className={cn("h-8 w-auto px-2.5 text-[13px]", className)}
     >
       {languages.map((lang) => (

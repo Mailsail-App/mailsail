@@ -8,9 +8,9 @@ import { ConfirmProvider } from "./confirm";
 import { initI18n } from "./i18n";
 import "./index.css";
 
-initI18n();
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
 
+await initI18n();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
