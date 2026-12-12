@@ -19,6 +19,9 @@ settings:
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
     MAILSAIL_ENTITLEMENTS: Store
+    # Sparkle's public key; the private one signs each release's disk image.
+    MAILSAIL_APPCAST_URL: https://mailsail.app/appcast.xml
+    MAILSAIL_SPARKLE_PUBLIC_KEY: AOcRxvFAnZCc1+fcCG2JyeJFCm90KTWBFtGCAQPNb7Q=
   # Listed per configuration: a base value would replace Debug's DEBUG.
   configs:
     Debug:
@@ -28,6 +31,10 @@ settings:
 packages:
   MailsailKit:
     path: ../MailsailKit
+  # Updates for the Developer ID build; see scripts/release.sh.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.10.1"
 targets:
   Mailsail:
     type: application
@@ -39,6 +46,7 @@ targets:
       - path: ../ios/Mailsail/PrivacyInfo.xcprivacy
     dependencies:
       - package: MailsailKit
+      - package: Sparkle
       - target: NotificationService
         embed: true
     info:
@@ -57,6 +65,13 @@ targets:
             CFBundleURLSchemes: [mailsail]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Sparkle: the feed, the key updates are signed with, and its
+        # installer service, which a sandboxed app needs.
+        SUFeedURL: "$(MAILSAIL_APPCAST_URL)"
+        SUPublicEDKey: "$(MAILSAIL_SPARKLE_PUBLIC_KEY)"
+        SUEnableInstallerLauncherService: true
+        SUEnableAutomaticChecks: true
+        SUVerifyUpdateBeforeExtraction: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.mailsail.mac

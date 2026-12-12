@@ -4,7 +4,9 @@
 #
 #   apps/macos/scripts/release.sh [version]     # default: the VERSION file
 #
-# Writes apps/macos/build/release/Mailsail-<version>.dmg and its .sha256.
+# Writes apps/macos/build/release/Mailsail-<version>.dmg, its .sha256, and
+# Mailsail-<version>.dmg.json: what mailsail.app/appcast.xml tells Sparkle
+# about the update, with the image's EdDSA signature.
 #
 # Environment:
 #   MAILSAIL_TEAM_ID         the Apple team to sign with (required)
@@ -14,7 +16,10 @@
 #   let Xcode create the Developer ID provisioning profiles:
 #   MAILSAIL_ASC_KEY_PATH, MAILSAIL_ASC_KEY_ID, MAILSAIL_ASC_ISSUER
 #   MAILSAIL_KEYCHAIN        a keychain to sign from (CI), else the default
+#   MAILSAIL_SPARKLE_KEY_FILE  Sparkle's private key (CI); else the key
+#                            stored by Sparkle's generate_keys --account mailsail
 #   MAILSAIL_SKIP_NOTARIZE=1 stop after signing, to check a build locally
+#   MAILSAIL_BUILD, MAILSAIL_APPCAST_URL  another build number or update feed (tests)
 #   MAILSAIL_UPLOAD=1        attach the image to the GitHub release v<version>
 set -eu
 
@@ -23,7 +28,7 @@ ROOT=$(pwd)
 VERSION=${1:-$(tr -d ' \n' < VERSION)}
 VERSION=${VERSION#v}
 # A build number that only grows: the commit count.
-BUILD=$(git rev-list --count HEAD)
+BUILD=${MAILSAIL_BUILD:-$(git rev-list --count HEAD)}
 : "${MAILSAIL_TEAM_ID:?set MAILSAIL_TEAM_ID to the Apple team that signs the app}"
 
 OUT=$ROOT/apps/macos/build/release
@@ -73,6 +78,7 @@ xcodebuild archive -quiet -project apps/macos/Mailsail.xcodeproj -scheme Mailsai
   -destination 'generic/platform=macOS' -archivePath "$OUT/Mailsail.xcarchive" -derivedDataPath apps/macos/build/dd \
   -allowProvisioningUpdates "$@" \
   DEVELOPMENT_TEAM="$MAILSAIL_TEAM_ID" MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
+  ${MAILSAIL_APPCAST_URL:+MAILSAIL_APPCAST_URL="$MAILSAIL_APPCAST_URL"} \
   ${KEYCHAIN:+OTHER_CODE_SIGN_FLAGS="$KEYCHAIN"}
 
 step "Export with Developer ID"
@@ -132,10 +138,24 @@ if [ "${MAILSAIL_SKIP_NOTARIZE:-}" != 1 ]; then
   spctl --assess --type execute --verbose=2 "$APP"
 fi
 
+step "Sign the update for Sparkle"
+SIGN_UPDATE=$(find apps/macos/build/dd/SourcePackages/artifacts -path '*/Sparkle/bin/sign_update' -type f | head -1)
+[ -n "$SIGN_UPDATE" ] || { echo "Sparkle's sign_update is missing." >&2; exit 1; }
+if [ -n "${MAILSAIL_SPARKLE_KEY_FILE:-}" ]; then
+  SIG=$("$SIGN_UPDATE" -p --ed-key-file "$MAILSAIL_SPARKLE_KEY_FILE" "$DMG")
+else
+  SIG=$("$SIGN_UPDATE" -p --account mailsail "$DMG")
+fi
+LENGTH=$(stat -f %z "$DMG")
+MIN_OS=$(plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist")
+printf '{"version": "%s", "build": "%s", "minimum_system_version": "%s", "length": %s, "ed_signature": "%s"}\n' \
+  "$VERSION" "$BUILD" "$MIN_OS" "$LENGTH" "$SIG" > "$DMG.json"
+python3 -I -c 'import json, sys; json.load(open(sys.argv[1]))' "$DMG.json"
+
 (cd "$OUT" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")
 step "Done: $DMG"
 
 if [ "${MAILSAIL_UPLOAD:-}" = 1 ]; then
   step "Attach to the GitHub release v$VERSION"
-  gh release upload "v$VERSION" "$DMG" "$DMG.sha256" --clobber
+  gh release upload "v$VERSION" "$DMG" "$DMG.sha256" "$DMG.json" --clobber
 fi
