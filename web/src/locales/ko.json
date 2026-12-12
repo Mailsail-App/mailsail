@@ -997,7 +997,8 @@
       "none": "아직 템플릿이 없습니다. 설정 → 템플릿에서 추가하세요.",
       "sharedTag": "워크스페이스"
     },
-    "promotions": "프로모션"
+    "promotions": "프로모션",
+    "allInboxes": "모든 받은편지함"
   },
   "settings": {
     "title": "설정",

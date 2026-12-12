@@ -1029,7 +1029,8 @@
       "none": "Todavía no hay plantillas. Añade alguna en Ajustes → Plantillas.",
       "sharedTag": "Espacio de trabajo"
     },
-    "promotions": "Promociones"
+    "promotions": "Promociones",
+    "allInboxes": "Todas las bandejas"
   },
   "settings": {
     "title": "Ajustes",

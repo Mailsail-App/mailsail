@@ -997,7 +997,8 @@
       "none": "还没有模板。可以在“设置 → 模板”中添加。",
       "sharedTag": "工作区"
     },
-    "promotions": "推广"
+    "promotions": "推广",
+    "allInboxes": "所有收件箱"
   },
   "settings": {
     "title": "设置",

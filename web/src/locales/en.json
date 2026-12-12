@@ -1013,7 +1013,8 @@
       "none": "No templates yet. Add some under Settings → Templates.",
       "sharedTag": "Workspace"
     },
-    "promotions": "Promotions"
+    "promotions": "Promotions",
+    "allInboxes": "All Inboxes"
   },
   "settings": {
     "title": "Settings",

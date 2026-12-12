@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { AlarmClock, Archive, CalendarClock, FileText, Folder, Inbox, MoreHorizontal, Pencil, Plus, Send, ShieldAlert, Star, Trash2 } from "lucide-react";
+import { AlarmClock, Archive, CalendarClock, FileText, Folder, Inbox, Layers, MoreHorizontal, Pencil, Plus, Send, ShieldAlert, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useNavigate } from "react-router";
@@ -9,7 +9,7 @@ import { useConfirm } from "../confirm";
 import { useShell } from "../layout";
 import { Alert, Button, cx, Modal, SelectField, TextField } from "../ui";
 import { useCompose } from "./Compose";
-import { invalidateAccount, useAccounts, useMailboxes } from "./hooks";
+import { invalidateAccount, useAccounts, useAllMailboxes, useMailboxes } from "./hooks";
 import { call, checkSet, JmapError, type Mailbox } from "./jmap";
 import { folderSlug, mailPath } from "./paths";
 
@@ -61,6 +61,11 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
   const compose = useCompose();
   const { accounts } = useAccounts();
   const mailboxes = useMailboxes(accountId);
+  const allMailboxQueries = useAllMailboxes(accounts.map((a) => a.id));
+  const allInboxesUnread = allMailboxQueries.reduce(
+    (sum, q) => sum + (q.data?.find((m) => m.role === "inbox")?.unreadEmails ?? 0),
+    0,
+  );
   const account = accounts.find((a) => a.id === accountId);
   const defaultId = accounts[0]?.id;
   const [editing, setEditing] = useState<Mailbox | "new" | null>(null);
@@ -92,6 +97,21 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
             <Pencil className="size-[18px]" aria-hidden="true" />
           </TooltipTrigger>
           <TooltipContent side="right">{t("mail.compose.new")}</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <NavLink
+                to={mailPath(accountId, defaultId, "all-inboxes")}
+                aria-label={t("mail.allInboxes")}
+                className={() => rail(folder === "all-inboxes")}
+              />
+            }
+          >
+            <Layers className={cx("size-[17px]", folder === "all-inboxes" ? "text-sail-deep" : "text-text2")} aria-hidden="true" />
+            {allInboxesUnread > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-sail ring-2 ring-rail" />}
+          </TooltipTrigger>
+          <TooltipContent side="right">{t("mail.allInboxes")}</TooltipContent>
         </Tooltip>
         {standard.map((m) => (
           <Tooltip key={m.id}>
@@ -143,6 +163,15 @@ export function Sidebar({ accountId, folder }: { accountId: string; folder: stri
       </div>
       <div className="sidebar-scroll-fade flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain py-2">
         <nav className="flex flex-col gap-0.5" aria-label={t("mail.folders")}>
+          <NavLink to={mailPath(accountId, defaultId, "all-inboxes")} className={() => item(folder === "all-inboxes")}>
+            <Layers className={cx("size-[17px] shrink-0", folder === "all-inboxes" ? "text-sail-deep" : "text-text2")} aria-hidden="true" />
+            <span className="flex-1 truncate">{t("mail.allInboxes")}</span>
+            {allInboxesUnread > 0 && (
+              <span className={cx("text-xs tabular-nums", folder === "all-inboxes" ? "font-semibold text-sail-deep" : "font-medium text-text2")}>
+                {allInboxesUnread}
+              </span>
+            )}
+          </NavLink>
           {standard.map((m) => (
             <NavLink key={m.id} to={mailPath(accountId, defaultId, folderSlug(m))} className={() => item(folder === m.id)}>
               <RoleIcon role={m.role} active={folder === m.id} />

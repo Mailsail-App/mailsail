@@ -997,7 +997,8 @@
       "none": "尚無範本。可以在「設定 → 範本」中新增。",
       "sharedTag": "工作區"
     },
-    "promotions": "促銷"
+    "promotions": "促銷",
+    "allInboxes": "所有收件匣"
   },
   "settings": {
     "title": "設定",

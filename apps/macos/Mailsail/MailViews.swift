@@ -105,6 +105,8 @@ struct SenderAvatar: View {
 /// The main window: top Gmail search bar, collapsible left pill sidebar,
 /// and a unified rounded card split between the message list and reader.
 struct MailView: View {
+    static let allInboxesID = "__all_inboxes__"
+
     let account: Account
     @Environment(AccountModel.self) var model
     @EnvironmentObject var delegate: AppDelegate
@@ -113,19 +115,38 @@ struct MailView: View {
     @State var groups: [MailboxGroup] = []
     @State var mailboxID: String?
     @State var emailID: String?
+    @State var selectedLoginAccountID: String?
+    @State var selectedMailboxLabel: String?
     @State var email: Email?
+    @State var allInboxUnreadByAccount: [String: Int] = [:]
     @State var sidebarVisible = true
     @State var searchText = ""
     @State var unreadOnly = false
     @State var showAccountPopover = false
     @FocusState var searchFocused: Bool
 
+    var isAllInboxes: Bool {
+        mailboxID == Self.allInboxesID
+    }
+
     var mailbox: Mailbox? {
-        groups.lazy.flatMap(\.mailboxes).first { $0.id == mailboxID }
+        guard !isAllInboxes else { return nil }
+        return groups.lazy.flatMap(\.mailboxes).first { $0.id == mailboxID }
     }
 
     var activeAccountId: String? {
         mailbox?.accountId ?? groups.first?.accountId
+    }
+
+    var readerAccount: Account {
+        if let id = selectedLoginAccountID, let match = model.accounts.first(where: { $0.id == id }) {
+            return match
+        }
+        return account
+    }
+
+    var totalAllInboxesUnread: Int {
+        allInboxUnreadByAccount.values.reduce(0, +)
     }
 
     var body: some View {
@@ -145,7 +166,7 @@ struct MailView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(GmailPalette.chrome)
-        .focusedSceneValue(\.mail, MailFocus(account: account, accountId: activeAccountId, email: email))
+        .focusedSceneValue(\.mail, MailFocus(account: readerAccount, accountId: email?.accountId ?? activeAccountId, email: email))
         .task {
             do {
                 for try await all in MailboxGroup.observe(account) {
@@ -157,13 +178,34 @@ struct MailView: View {
                 }
             } catch {}
         }
-        .task(id: emailID) {
+        .task(id: model.accounts.map(\.id)) {
+            let entries = model.accounts.map { (id: $0.id, db: $0.store.db) }
+            allInboxUnreadByAccount = [:]
+            await withTaskGroup(of: Void.self) { group in
+                for entry in entries {
+                    let acctId = entry.id
+                    let db = entry.db
+                    group.addTask {
+                        let req = Store.inboxUnreadCountRequest()
+                        do {
+                            for try await count in ValueObservation.tracking({ try req.fetchOne($0) ?? 0 }).values(in: db) {
+                                await MainActor.run {
+                                    allInboxUnreadByAccount[acctId] = count
+                                }
+                            }
+                        } catch {}
+                    }
+                }
+            }
+        }
+        .task(id: "\(selectedLoginAccountID ?? account.id)-\(emailID ?? "")") {
             guard let emailID else {
                 email = nil
                 return
             }
+            let target = readerAccount
             do {
-                for try await fresh in ValueObservation.tracking({ try Email.fetchOne($0, key: emailID) }).values(in: account.store.db) {
+                for try await fresh in ValueObservation.tracking({ try Email.fetchOne($0, key: emailID) }).values(in: target.store.db) {
                     email = fresh
                 }
             } catch {}
@@ -176,12 +218,15 @@ struct MailView: View {
         }
         .onChange(of: mailboxID) {
             emailID = nil
+            selectedLoginAccountID = nil
+            selectedMailboxLabel = nil
             searchText = ""
         }
         .onReceive(delegate.$openEmail) { id in
             guard let id else { return }
             if let e = try? account.store.email(id) {
                 mailboxID = e.mailboxIds.first
+                selectedLoginAccountID = account.id
                 emailID = e.id
                 delegate.openEmail = nil
             } else if let owner = model.accounts.first(where: { (try? $0.store.email(id)) != nil }) {
@@ -265,7 +310,7 @@ struct MailView: View {
             // Right utility icons + account avatar
             HStack(spacing: 4) {
                 Button {
-                    Task { await model.refresh() }
+                    Task { await model.refreshAll() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 13.5, weight: .medium))
@@ -377,6 +422,17 @@ struct MailView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
+                    GmailCustomSidebarRow(
+                        title: String(localized: "All Inboxes"),
+                        icon: isAllInboxes ? "tray.2.fill" : "tray.2",
+                        unreadCount: totalAllInboxesUnread,
+                        isSelected: isAllInboxes,
+                        identifier: "mailbox-all-inboxes"
+                    ) {
+                        mailboxID = Self.allInboxesID
+                    }
+                    .padding(.bottom, 6)
+
                     if groups.isEmpty && model.syncing {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
@@ -425,7 +481,17 @@ struct MailView: View {
     private var mainCard: some View {
         HStack(spacing: 0) {
             Group {
-                if let mailbox {
+                if isAllInboxes {
+                    AllInboxesMessageList(
+                        accounts: model.accounts,
+                        searchText: searchText,
+                        unreadOnly: $unreadOnly,
+                        selectedAccountID: $selectedLoginAccountID,
+                        selectedEmailID: $emailID,
+                        selectedLabel: $selectedMailboxLabel,
+                        onSearchSender: { sender in searchText = sender }
+                    )
+                } else if let mailbox {
                     let accountMailboxes = groups.first(where: { $0.accountId == mailbox.accountId })?.mailboxes ?? []
                     MessageList(
                         account: account,
@@ -450,11 +516,11 @@ struct MailView: View {
             Group {
                 if let email {
                     MessageView(
-                        account: account,
+                        account: readerAccount,
                         email: email,
-                        mailboxName: mailbox.map(MailboxStyle.name)
+                        mailboxName: isAllInboxes ? (selectedMailboxLabel ?? readerAccount.user.email) : mailbox.map(MailboxStyle.name)
                     )
-                    .id(email.id)
+                    .id("\(readerAccount.id)-\(email.id)")
                 } else {
                     emptyReader
                 }
@@ -488,6 +554,53 @@ struct MailView: View {
 }
 
 // MARK: - Sidebar Row
+
+private struct GmailCustomSidebarRow: View {
+    let title: String
+    let icon: String
+    let unreadCount: Int
+    let isSelected: Bool
+    let identifier: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
+                    .frame(width: 18)
+                Text(title)
+                    .font(.system(size: 13.5, weight: isSelected || unreadCount > 0 ? .semibold : .regular))
+                    .lineLimit(1)
+                Spacer(minLength: 6)
+                if unreadCount > 0 {
+                    Text("\(unreadCount)")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .monospacedDigit()
+                }
+            }
+            .foregroundStyle(isSelected ? GmailPalette.activePillText : GmailPalette.ink)
+            .padding(.leading, 18)
+            .padding(.trailing, 14)
+            .frame(height: 34)
+            .background(
+                UnevenRoundedRectangle(
+                    topLeadingRadius: 0,
+                    bottomLeadingRadius: 0,
+                    bottomTrailingRadius: 17,
+                    topTrailingRadius: 17,
+                    style: .continuous
+                )
+                .fill(isSelected ? GmailPalette.activePill : (hovering ? GmailPalette.surfaceHover : .clear))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityIdentifier(identifier)
+    }
+}
 
 private struct GmailSidebarRow: View {
     let mailbox: Mailbox
@@ -977,8 +1090,291 @@ struct MessageList: View {
     }
 }
 
+// MARK: - Unified All Inboxes List (Across All Signed-In Accounts & Mailboxes)
+
+private struct UnifiedInboxItem: Identifiable {
+    let id: String
+    let account: Account
+    let email: Email
+    let accountLabel: String
+    let accountMailboxes: [Mailbox]
+}
+
+private struct AllInboxesMessageList: View {
+    let accounts: [Account]
+    let searchText: String
+    @Binding var unreadOnly: Bool
+    @Binding var selectedAccountID: String?
+    @Binding var selectedEmailID: String?
+    @Binding var selectedLabel: String?
+    var onSearchSender: ((String) -> Void)? = nil
+    @Environment(AccountModel.self) var model
+    @Environment(\.openWindow) var openWindow
+    @State private var emailsByAccount: [String: [Email]] = [:]
+    @State private var groupsByAccount: [String: [MailboxGroup]] = [:]
+    @State private var limit = 200
+
+    private var mergedItems: [UnifiedInboxItem] {
+        var out: [UnifiedInboxItem] = []
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        for acct in accounts {
+            let groups = groupsByAccount[acct.id] ?? []
+            let groupByJmapId = Dictionary(uniqueKeysWithValues: groups.map { ($0.accountId, $0) })
+            for e in emailsByAccount[acct.id] ?? [] {
+                if unreadOnly && !e.isUnread { continue }
+                let group = groupByJmapId[e.accountId]
+                let label = (group?.name.isEmpty == false ? group?.name : nil) ?? acct.user.email
+                if !q.isEmpty {
+                    let matches = (e.fromName?.lowercased().contains(q) == true)
+                        || (e.fromEmail?.lowercased().contains(q) == true)
+                        || e.subject.lowercased().contains(q)
+                        || e.preview.lowercased().contains(q)
+                        || label.lowercased().contains(q)
+                    if !matches { continue }
+                }
+                out.append(UnifiedInboxItem(
+                    id: "\(acct.id)::\(e.id)",
+                    account: acct,
+                    email: e,
+                    accountLabel: label,
+                    accountMailboxes: group?.mailboxes ?? []
+                ))
+            }
+        }
+        return out.sorted { $0.email.receivedAt > $1.email.receivedAt }
+    }
+
+    var body: some View {
+        let items = mergedItems
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text("All Inboxes")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(GmailPalette.ink)
+                    .lineLimit(1)
+                Spacer()
+                if !items.isEmpty {
+                    Text("\(items.count)")
+                        .font(.system(size: 11.5))
+                        .monospacedDigit()
+                        .foregroundStyle(GmailPalette.secondaryText)
+                }
+                Button {
+                    unreadOnly.toggle()
+                } label: {
+                    Image(systemName: unreadOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                        .font(.system(size: 13.5))
+                        .foregroundStyle(unreadOnly ? GmailPalette.accent : GmailPalette.secondaryText)
+                        .frame(width: 26, height: 26)
+                }
+                .buttonStyle(GmailIconHoverButtonStyle())
+                .help(unreadOnly ? "Show all messages" : "Unread only")
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+
+            Rectangle()
+                .fill(GmailPalette.hairline)
+                .frame(height: 1)
+
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(items) { item in
+                        let isSelected = selectedAccountID == item.account.id && selectedEmailID == item.email.id
+                        GmailDesktopMessageRow(
+                            email: item.email,
+                            accountBadge: item.accountLabel,
+                            isSelected: isSelected,
+                            onSelect: {
+                                selectedAccountID = item.account.id
+                                selectedEmailID = item.email.id
+                                selectedLabel = item.accountLabel
+                            },
+                            onToggleRead: { act(item.account) { try await item.account.sync.setUnread(item.email, !item.email.isUnread) } },
+                            onToggleFlag: { act(item.account) { try await item.account.sync.setFlagged(item.email, !item.email.isFlagged) } },
+                            onTrash: { trash(item) }
+                        )
+                        .contextMenu { menu(item) }
+                        .onAppear {
+                            if item.id == items.last?.id, items.count >= limit { limit += 200 }
+                        }
+                    }
+                }
+            }
+            .overlay {
+                if items.isEmpty {
+                    if model.syncing && emailsByAccount.values.allSatisfy(\.isEmpty) {
+                        ProgressView()
+                    } else {
+                        ContentUnavailableView(
+                            searchText.isEmpty && !unreadOnly ? "No mail" : "No matches",
+                            systemImage: searchText.isEmpty && !unreadOnly ? "tray" : "magnifyingglass"
+                        )
+                    }
+                }
+            }
+        }
+        .onDeleteCommand {
+            if let item = items.first(where: { $0.account.id == selectedAccountID && $0.email.id == selectedEmailID }) {
+                trash(item)
+            }
+        }
+        .task(id: "\(accounts.map(\.id).joined(separator: ","))-\(limit)") {
+            let currentLimit = limit
+            let targets = accounts.map { (id: $0.id, db: $0.store.db, stream: MailboxGroup.observe($0)) }
+            emailsByAccount = [:]
+            groupsByAccount = [:]
+            await withTaskGroup(of: Void.self) { group in
+                for target in targets {
+                    let acctId = target.id
+                    let db = target.db
+                    let stream = target.stream
+                    group.addTask {
+                        let req = Store.allInboxEmailsRequest(limit: currentLimit)
+                        do {
+                            for try await list in ValueObservation.tracking({ try req.fetchAll($0) }).values(in: db) {
+                                await MainActor.run {
+                                    emailsByAccount[acctId] = list
+                                }
+                            }
+                        } catch {}
+                    }
+                    group.addTask {
+                        do {
+                            for try await all in stream {
+                                await MainActor.run {
+                                    groupsByAccount[acctId] = all
+                                }
+                            }
+                        } catch {}
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder func menu(_ item: UnifiedInboxItem) -> some View {
+        let e = item.email
+        let acct = item.account
+        let boxes = item.accountMailboxes
+        let archiveBox = boxes.first(where: { $0.role == "archive" })
+        let junkBox = boxes.first(where: { $0.role == "junk" })
+        let moveTargets = boxes.filter { m in
+            m.role != "drafts" && m.role != "sent" && !e.mailboxIds.contains(m.id)
+        }
+
+        Button {
+            openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: acct.id, replyTo: e.id))
+        } label: {
+            Label("Reply", systemImage: "arrowshape.turn.up.left")
+        }
+
+        Divider()
+
+        Button {
+            act(acct) { try await acct.sync.setUnread(e, !e.isUnread) }
+        } label: {
+            Label(e.isUnread ? "Mark as Read" : "Mark as Unread", systemImage: e.isUnread ? "envelope.open" : "envelope.badge")
+        }
+
+        Button {
+            act(acct) { try await acct.sync.setFlagged(e, !e.isFlagged) }
+        } label: {
+            Label(e.isFlagged ? "Unflag" : "Flag", systemImage: e.isFlagged ? "star.slash" : "star")
+        }
+
+        Divider()
+
+        if let archiveBox, !e.mailboxIds.contains(archiveBox.id) {
+            Button {
+                move(item, to: archiveBox.id)
+            } label: {
+                Label("Archive", systemImage: "archivebox")
+            }
+        }
+
+        if !moveTargets.isEmpty {
+            Menu {
+                ForEach(moveTargets) { target in
+                    Button {
+                        move(item, to: target.id)
+                    } label: {
+                        Label(MailboxStyle.name(target), systemImage: MailboxStyle.icon(target.role))
+                    }
+                }
+            } label: {
+                Label("Move to", systemImage: "folder")
+            }
+        }
+
+        if let junkBox {
+            Button {
+                move(item, to: junkBox.id)
+            } label: {
+                Label("Report spam", systemImage: "xmark.bin")
+            }
+        }
+
+        if let sender = e.fromEmail, !sender.isEmpty {
+            Divider()
+            if let onSearchSender {
+                Button {
+                    onSearchSender(sender)
+                } label: {
+                    Label("Find emails from sender", systemImage: "magnifyingglass")
+                }
+            }
+            Button {
+                copyToPasteboard(sender)
+            } label: {
+                Label("Copy sender address", systemImage: "doc.on.doc")
+            }
+        }
+
+        if !e.subject.isEmpty {
+            Button {
+                copyToPasteboard(e.subject)
+            } label: {
+                Label("Copy subject", systemImage: "doc.on.doc")
+            }
+        }
+
+        Divider()
+
+        Button(role: .destructive) {
+            trash(item)
+        } label: {
+            Label("Move to Trash", systemImage: "trash")
+        }
+    }
+
+    func move(_ item: UnifiedInboxItem, to targetId: String) {
+        if selectedAccountID == item.account.id && selectedEmailID == item.email.id {
+            selectedEmailID = nil
+        }
+        act(item.account) { try await item.account.sync.move(item.email, to: targetId) }
+    }
+
+    func trash(_ item: UnifiedInboxItem) {
+        if selectedAccountID == item.account.id && selectedEmailID == item.email.id {
+            selectedEmailID = nil
+        }
+        act(item.account) { try await item.account.sync.trash(item.email) }
+    }
+
+    func copyToPasteboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    func act(_ acct: Account, _ f: @escaping @MainActor () async throws -> Void) {
+        Task { do { try await f() } catch { model.handle(error, for: acct) } }
+    }
+}
+
 private struct GmailDesktopMessageRow: View {
     let email: Email
+    var accountBadge: String? = nil
     let isSelected: Bool
     let onSelect: () -> Void
     let onToggleRead: () -> Void
@@ -1059,6 +1455,20 @@ private struct GmailDesktopMessageRow: View {
                                     .font(.system(size: 12))
                                     .foregroundStyle(GmailPalette.secondaryText)
                                     .lineLimit(1)
+                            }
+
+                            if let accountBadge, !accountBadge.isEmpty {
+                                Text(accountBadge)
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(GmailPalette.secondaryText)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 1.5)
+                                    .background(
+                                        Capsule()
+                                            .fill(GmailPalette.chipFill)
+                                    )
+                                    .padding(.top, 2)
                             }
                         }
 

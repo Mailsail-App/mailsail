@@ -1029,7 +1029,8 @@
       "none": "Aucun modèle pour l’instant. Ajoutez-en dans Paramètres → Modèles.",
       "sharedTag": "Espace de travail"
     },
-    "promotions": "Promotions"
+    "promotions": "Promotions",
+    "allInboxes": "Toutes les boîtes"
   },
   "settings": {
     "title": "Paramètres",
