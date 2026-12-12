@@ -17,8 +17,8 @@
 #   MAILSAIL_ASC_KEY_PATH, MAILSAIL_ASC_KEY_ID, MAILSAIL_ASC_ISSUER
 #   MAILSAIL_KEYCHAIN        a keychain to sign from (CI), else the default
 #   MAILSAIL_PROFILES        a folder of Developer ID provisioning profiles
-#                            (CI): export with them instead of letting
-#                            Xcode fetch or make them
+#                            (CI): installed, and the export uses them
+#                            without asking Apple for profiles
 #   MAILSAIL_SPARKLE_KEY_FILE  Sparkle's private key (CI); else the key
 #                            stored by Sparkle's generate_keys --account mailsail
 #   MAILSAIL_SKIP_NOTARIZE=1 stop after signing, to check a build locally
@@ -85,19 +85,14 @@ xcodebuild archive -quiet -project apps/macos/Mailsail.xcodeproj -scheme Mailsai
   ${KEYCHAIN:+OTHER_CODE_SIGN_FLAGS="$KEYCHAIN"}
 
 step "Export with Developer ID"
-STYLE=automatic
-PROFILES=""
 if [ -n "${MAILSAIL_PROFILES:-}" ]; then
-  # Install the given profiles and name one per bundle id.
-  STYLE=manual
+  # Install the given profiles; Xcode picks them up without asking Apple,
+  # which an API key without profile access cannot.
   dest="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
   mkdir -p "$dest"
   for p in "$MAILSAIL_PROFILES"/*.provisionprofile; do
     security cms -D -i "$p" > "$OUT/profile.plist"
-    uuid=$(plutil -extract UUID raw "$OUT/profile.plist")
-    app=$(plutil -extract Entitlements.com\\.apple\\.application-identifier raw "$OUT/profile.plist")
-    cp "$p" "$dest/$uuid.provisionprofile"
-    PROFILES="$PROFILES<key>${app#*.}</key><string>$uuid</string>"
+    cp "$p" "$dest/$(plutil -extract UUID raw "$OUT/profile.plist").provisionprofile"
   done
   rm -f "$OUT/profile.plist"
 fi
@@ -108,13 +103,12 @@ cat > "$OUT/ExportOptions.plist" <<EOF
 <dict>
   <key>method</key><string>developer-id</string>
   <key>teamID</key><string>$MAILSAIL_TEAM_ID</string>
-  <key>signingStyle</key><string>$STYLE</string>
+  <key>signingStyle</key><string>automatic</string>
   <key>destination</key><string>export</string>
-$( [ "$STYLE" = manual ] && printf '  <key>signingCertificate</key><string>Developer ID Application</string>\n  <key>provisioningProfiles</key><dict>%s</dict>\n' "$PROFILES" )
 </dict>
 </plist>
 EOF
-if [ "$STYLE" = manual ]; then
+if [ -n "${MAILSAIL_PROFILES:-}" ]; then
   xcodebuild -exportArchive -quiet -archivePath "$OUT/Mailsail.xcarchive" -exportPath "$OUT/export" \
     -exportOptionsPlist "$OUT/ExportOptions.plist"
 else
