@@ -163,7 +163,10 @@
       "mx": "MX",
       "spf": "SPF",
       "dkim": "DKIM",
-      "dmarc": "DMARC"
+      "dmarc": "DMARC",
+      "mta_sts": "MTA-STS",
+      "mta_sts_host": "MTA-STS policy host",
+      "tls_rpt": "TLS reporting"
     },
     "recordStatuses": {
       "pass": "Pass",
@@ -216,6 +219,63 @@
       "replaceConfirm": "Replace on Cloudflare",
       "replaced_one": "{{count}} existing record was replaced with Mailsail's.",
       "replaced_other": "{{count}} existing records were replaced with Mailsail's."
+    },
+    "reportingRecords": "Deliverability reporting",
+    "reportingRecordsHint": "Optional. With these records, other mail systems tell you how your mail and your inbound TLS fare, and require TLS when they send here.",
+    "reports": {
+      "title": "Deliverability reports",
+      "hint": "What other mail systems report about mail from and to this domain.",
+      "period": "Period",
+      "lastDays_one": "Last {{count}} day",
+      "lastDays_other": "Last {{count}} days",
+      "received": "Reports received",
+      "reporter": "Reporter",
+      "covers": "Period covered",
+      "dmarc": {
+        "title": "DMARC",
+        "hint": "Aggregate reports sent to {{address}} by the receivers of this domain's mail.",
+        "empty": "No DMARC reports yet. Add rua=mailto:{{address}} to the DMARC record above; large receivers such as Gmail and Outlook send a report about a day after they see mail from the domain.",
+        "messages": "Messages",
+        "passed": "Passed",
+        "failed": "Failed",
+        "chart": "Messages per day",
+        "pass": "Passed",
+        "fail": "Failed",
+        "failing": "Top failing sources",
+        "noFailing": "No mail failed DMARC in this period.",
+        "source": "Source IP",
+        "authenticatedAs": "Authenticated as",
+        "reporters": "Reported by",
+        "failingHint": "Mail from these addresses claimed to be from this domain but passed neither SPF nor DKIM. If one of them is a service you use, add it to SPF or set up DKIM there; otherwise it is likely spoofing."
+      },
+      "tls": {
+        "title": "TLS",
+        "hint": "SMTP TLS reports sent to {{address}} by servers that delivered mail to this domain.",
+        "empty": "No TLS reports yet. Add the TLS reporting record above; senders such as Gmail send one report a day.",
+        "sessions": "Sessions",
+        "success": "Succeeded",
+        "failure": "Failed",
+        "chart": "Sessions per day",
+        "counts": "{{success}} succeeded · {{failure}} failed",
+        "failureLine_one": "{{count}} session failed: {{type}} at {{mx}} ({{policy}} policy)",
+        "failureLine_other": "{{count}} sessions failed: {{type}} at {{mx}} ({{policy}} policy)"
+      },
+      "mtaSts": {
+        "title": "MTA-STS mode",
+        "modes": {
+          "testing": "Testing",
+          "enforce": "Enforce",
+          "none": "Off",
+          "testingHint": "Senders report TLS problems but still deliver. Watch the TLS reports for a while, then enforce.",
+          "enforceHint": "Senders that support MTA-STS deliver only over valid TLS to this server.",
+          "noneHint": "The policy is withdrawn; senders stop applying it once their copy expires."
+        },
+        "enforceTitle": "Enforce MTA-STS?",
+        "enforceBody": "Senders will refuse to deliver mail for {{name}} unless this server presents a valid certificate. Do this only after the TLS reports show no failures. After the change, update the MTA-STS record to its new id.",
+        "enforceConfirm": "Enforce"
+      },
+      "showAll_one": "Show all {{count}}",
+      "showAll_other": "Show all {{count}}"
     }
   },
   "mailboxes": {
@@ -441,7 +501,8 @@
       "sending_resumed": "Sending resumed",
       "auth_recovery_set": "Recovery email changed",
       "auth_recovery_verified": "Recovery email confirmed",
-      "auth_password_reset": "Password reset by email"
+      "auth_password_reset": "Password reset by email",
+      "domain_mta_sts": "MTA-STS mode changed"
     }
   },
   "security": {
@@ -680,7 +741,8 @@
     "name_mismatch": "Type the workspace's name exactly to confirm.",
     "invalid_link": "This link is not valid any more. Ask for a new one.",
     "recovery_in_workspace": "Use an address outside this workspace: one you can still read if you cannot sign in.",
-    "too_many_links": "Too many links were sent in the last hour. Try again later."
+    "too_many_links": "Too many links were sent in the last hour. Try again later.",
+    "invalid_mta_sts_mode": "The mode must be testing, enforce or none."
   },
   "mail": {
     "folders": "Folders",

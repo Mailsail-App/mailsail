@@ -182,7 +182,7 @@ func TestExpectedRecords(t *testing.T) {
 		{TypeMX, "MX", "northquay.co", "10 mx.mailsail.example", true},
 		{TypeSPF, "TXT", "northquay.co", "v=spf1 mx ~all", true},
 		{TypeDKIM, "TXT", "ms1._domainkey.northquay.co", "v=DKIM1; k=rsa; p=" + testKey, true},
-		{TypeDMARC, "TXT", "_dmarc.northquay.co", "v=DMARC1; p=none", false},
+		{TypeDMARC, "TXT", "_dmarc.northquay.co", "v=DMARC1; p=none; rua=mailto:dmarc-reports@northquay.co", false},
 	}
 	if len(recs) != len(want) {
 		t.Fatalf("%d records", len(recs))

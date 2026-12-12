@@ -352,7 +352,7 @@ func (q *Queries) SetUserTOTPSecret(ctx context.Context, arg SetUserTOTPSecretPa
 }
 
 const systemDomain = `-- name: SystemDomain :one
-SELECT id, tenant_id, name, status, verified_at, dkim_selector, dkim_private_key_enc, dkim_public_key, last_checked_at, created_at, relay_status FROM domains
+SELECT id, tenant_id, name, status, verified_at, dkim_selector, dkim_private_key_enc, dkim_public_key, last_checked_at, created_at, relay_status, mta_sts_mode FROM domains
 WHERE status = 'active' AND verified_at IS NOT NULL
 ORDER BY created_at, id
 LIMIT 1
@@ -375,6 +375,7 @@ func (q *Queries) SystemDomain(ctx context.Context) (Domain, error) {
 		&i.LastCheckedAt,
 		&i.CreatedAt,
 		&i.RelayStatus,
+		&i.MtaStsMode,
 	)
 	return i, err
 }

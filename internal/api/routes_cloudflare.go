@@ -8,6 +8,10 @@ import (
 	"github.com/mailsail-app/mailsail/internal/apperr"
 )
 
+type mtaSTSModeBody struct {
+	Mode string `json:"mode"`
+}
+
 type cloudflareStartRequest struct {
 	// Replace removes records of the same kind with other values, moving
 	// the domain's mail to Mailsail.

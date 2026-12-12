@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -100,6 +101,9 @@ func NewRouter(d Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(observe(d.Logger, obs.NewHTTPMetrics(d.Registry)))
 	r.Use(recoverer(d.Logger))
+	if d.Domains != nil {
+		r.Use(mtaSTSPolicy(d))
+	}
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -114,6 +118,14 @@ func NewRouter(d Deps) http.Handler {
 			if !ok {
 				var err error
 				if _, ok, err = d.Tenants.HostWorkspace(req.Context(), host); err != nil {
+					http.Error(w, "unavailable", http.StatusServiceUnavailable)
+					return
+				}
+			}
+			if !ok && d.Domains != nil {
+				// mta-sts.<domain> serves the domain's MTA-STS policy.
+				var err error
+				if ok, err = d.Domains.IsPolicyHost(req.Context(), host); err != nil {
 					http.Error(w, "unavailable", http.StatusServiceUnavailable)
 					return
 				}
@@ -190,6 +202,34 @@ func NewRouter(d Deps) http.Handler {
 		})
 	}
 	return r
+}
+
+// mtaSTSPolicy serves https://mta-sts.<domain>/.well-known/mta-sts.txt
+// for verified domains (RFC 8461 §3.3). Other requests to an mta-sts host
+// fall through to the usual routes.
+func mtaSTSPolicy(d Deps) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if req.URL.Path != domain.MTASTSWellKnown || !strings.HasPrefix(strings.ToLower(req.Host), "mta-sts.") ||
+				(req.Method != http.MethodGet && req.Method != http.MethodHead) {
+				next.ServeHTTP(w, req)
+				return
+			}
+			policy, err := d.Domains.PolicyForHost(req.Context(), req.Host)
+			if errors.Is(err, apperr.ErrNotFound) {
+				http.NotFound(w, req)
+				return
+			}
+			if err != nil {
+				d.Logger.WarnContext(req.Context(), "mta-sts policy", "host", req.Host, "error", err)
+				http.Error(w, "unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			w.Header().Set("Content-Type", "text/plain")
+			w.Header().Set("Cache-Control", "max-age=300")
+			_, _ = w.Write([]byte(policy))
+		})
+	}
 }
 
 func readyz(d Deps) http.HandlerFunc {

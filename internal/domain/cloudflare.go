@@ -376,8 +376,10 @@ func (s *Service) cfZone(ctx context.Context, token, name string) (string, error
 // sending relay keeps its own, the relay's.
 func wantedRecords(v View) []cfRecord {
 	var out []cfRecord
-	for _, r := range v.Records {
+	for _, r := range append(append([]RecordView{}, v.Records...), v.Reporting...) {
 		switch r.DNSType {
+		case "CNAME":
+			out = append(out, cfRecord{Type: "CNAME", Name: r.Host, Content: r.Expected})
 		case "MX":
 			prio, host := 10, r.Expected
 			if p, h, ok := strings.Cut(r.Expected, " "); ok {
@@ -428,10 +430,10 @@ func sameContent(a, b cfRecord) bool {
 }
 
 // family is what makes two TXT records the same kind, so that one would
-// replace the other: SPF, DKIM or DMARC.
+// replace the other: SPF, DKIM, DMARC, MTA-STS or TLS-RPT.
 func family(txt string) string {
 	t := strings.ToLower(unquote(txt))
-	for _, p := range []string{"v=spf1", "v=dkim1", "v=dmarc1"} {
+	for _, p := range []string{"v=spf1", "v=dkim1", "v=dmarc1", "v=stsv1", "v=tlsrptv1"} {
 		if strings.HasPrefix(t, p) {
 			return p
 		}

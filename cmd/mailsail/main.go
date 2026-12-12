@@ -204,6 +204,10 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	if cfg.MultiTenant {
 		domains.SetHostedDomain(cfg.HostedDomain)
 	}
+	if cfg.PublicURL.Scheme == "https" {
+		// MTA-STS policies are served over HTTPS from the public host.
+		domains.SetWebHost(cfg.PublicURL.Hostname())
+	}
 	if c := cfg.Cloudflare; c.ClientID != "" {
 		domains.SetCloudflare(domain.Cloudflare{ClientID: c.ClientID, ClientSecret: c.ClientSecret, Scopes: c.Scopes,
 			AuthURL: c.AuthURL, TokenURL: c.TokenURL, RedirectURL: strings.TrimRight(cfg.PublicURL.String(), "/") + domain.CloudflareCallbackPath})
