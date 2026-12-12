@@ -679,7 +679,9 @@
     "name_mismatch": "请准确输入工作区名称以确认。",
     "invalid_link": "链接已失效，请重新获取。",
     "recovery_in_workspace": "请使用本工作区之外的地址，确保无法登录时也能收信。",
-    "too_many_links": "过去一小时发送的链接太多，请稍后再试。"
+    "too_many_links": "过去一小时发送的链接太多，请稍后再试。",
+    "invalid_forward_address": "请输入一个要转发到的地址，例如 name@example.com，不能是本邮箱自己的地址。",
+    "unsubscribe_unavailable": "该发件人目前没有可用的退订方式。"
   },
   "mail": {
     "folders": "文件夹",
@@ -815,7 +817,8 @@
     "totalCount_one": "{{count}} 封邮件",
     "totalCount_other": "{{count}} 封邮件",
     "details": "邮件详情",
-    "detailsDate": "日期"
+    "detailsDate": "日期",
+    "promotions": "推广"
   },
   "settings": {
     "title": "设置",
@@ -912,7 +915,36 @@
         "move": "移到文件夹",
         "mark_read": "标为已读",
         "star": "加星标",
-        "keyword": "添加标签"
+        "keyword": "添加标签",
+        "forward": "转发到",
+        "reject": "拒收（不保存）"
+      },
+      "forwardTo": "转发到 {{to}}",
+      "rejectBecause": "拒收（{{reason}}）",
+      "forwardAddress": "转发到的地址",
+      "reason": "原因",
+      "reasonPlaceholder": "原因（可选）",
+      "forwardNote": "只转发通过 SPF、DKIM 或 DMARC 验证且不是垃圾邮件的邮件，每天有数量上限。转发的副本从本邮箱发出，回复会发给原发件人。",
+      "rejectNote": "被拒收的邮件不会保存，也不会通知发件人。可以在“最近记录”里查看。",
+      "activity": "最近记录",
+      "noSubject": "（无主题）",
+      "eventDetail": "来自 {{sender}}，规则“{{rule}}”",
+      "events": {
+        "forwarded": "已转发",
+        "skipped": "未转发",
+        "rejected": "已拒收"
+      },
+      "skip": {
+        "no_sender": "邮件没有发件人",
+        "unauthenticated": "发件人未通过验证（SPF、DKIM、DMARC）",
+        "too_large": "邮件太大，无法转发",
+        "too_many_hops": "已被转发过太多次",
+        "off": "服务器已关闭转发",
+        "self": "会转发回本邮箱",
+        "loop": "转发循环",
+        "daily_limit": "已达到每日转发上限",
+        "cannot_send": "工作区目前无法发信",
+        "send_failed": "发送失败"
       }
     },
     "import": {
@@ -957,6 +989,33 @@
       "unblock": "取消屏蔽",
       "empty": "你还没有屏蔽任何人。",
       "domain": "{{domain}} 的所有人"
+    },
+    "subscriptions": {
+      "title": "订阅",
+      "description": "提供退订方式的新闻邮件和邮件列表，统计自本功能上线后收到的邮件。",
+      "promotions": "把新闻邮件和推广邮件放进“推广”文件夹",
+      "promotionsHint": "根据邮件列表的邮件头识别。它们同时会加上标签，放在哪里都能找到。",
+      "empty": "还没有订阅。",
+      "seen_one": "{{count}} 封邮件，最近一封在 {{date}}",
+      "seen_other": "{{count}} 封邮件，最近一封在 {{date}}",
+      "unsubscribe": "退订",
+      "left": "已于 {{date}} 退订",
+      "confirmTitle": "退订 {{sender}}",
+      "how": {
+        "post": "发件人支持一键退订，会立即完成。",
+        "mail": "将从本邮箱发送一封退订请求。",
+        "browser": "将在新标签页打开发件人的退订页面，请在那里完成退订。"
+      },
+      "archive": "把他们的邮件从收件箱和“推广”移到归档",
+      "block": "屏蔽该发件人：以后的邮件进入垃圾邮件",
+      "done": {
+        "post": "已退订。",
+        "mail": "已发送退订请求，发件人可能需要几天才会停止发送。",
+        "browser": "请在刚打开的发件人页面上完成退订。如果没有打开，请使用这个链接："
+      },
+      "archived_one": "已将 {{count}} 封邮件移到归档。",
+      "archived_other": "已将 {{count}} 封邮件移到归档。",
+      "blocked": "已屏蔽该发件人。"
     }
   },
   "calendar": {

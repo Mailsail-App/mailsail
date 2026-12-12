@@ -680,7 +680,9 @@
     "name_mismatch": "Type the workspace's name exactly to confirm.",
     "invalid_link": "This link is not valid any more. Ask for a new one.",
     "recovery_in_workspace": "Use an address outside this workspace: one you can still read if you cannot sign in.",
-    "too_many_links": "Too many links were sent in the last hour. Try again later."
+    "too_many_links": "Too many links were sent in the last hour. Try again later.",
+    "invalid_forward_address": "Enter one address like name@example.com to forward to. It can't be this mailbox's own address.",
+    "unsubscribe_unavailable": "This sender offers no way to unsubscribe that works right now."
   },
   "mail": {
     "folders": "Folders",
@@ -816,7 +818,8 @@
     "totalCount_one": "{{count}} message",
     "totalCount_other": "{{count}} messages",
     "details": "Message details",
-    "detailsDate": "Date"
+    "detailsDate": "Date",
+    "promotions": "Promotions"
   },
   "settings": {
     "title": "Settings",
@@ -913,7 +916,36 @@
         "move": "Move to folder",
         "mark_read": "Mark as read",
         "star": "Star",
-        "keyword": "Add a label"
+        "keyword": "Add a label",
+        "forward": "Forward to",
+        "reject": "Reject (don't keep)"
+      },
+      "forwardTo": "forward to {{to}}",
+      "rejectBecause": "reject ({{reason}})",
+      "forwardAddress": "Forward to address",
+      "reason": "Reason",
+      "reasonPlaceholder": "Why (optional)",
+      "forwardNote": "Only mail from senders that pass SPF, DKIM or DMARC and isn't spam is forwarded, a limited number per day. The copy goes out from this mailbox, with replies going to the original sender.",
+      "rejectNote": "Rejected messages are not kept and the sender is not told. They are listed under Recent activity.",
+      "activity": "Recent activity",
+      "noSubject": "(no subject)",
+      "eventDetail": "From {{sender}}, rule “{{rule}}”",
+      "events": {
+        "forwarded": "Forwarded",
+        "skipped": "Not forwarded",
+        "rejected": "Rejected"
+      },
+      "skip": {
+        "no_sender": "the message has no sender",
+        "unauthenticated": "the sender is not verified (SPF, DKIM, DMARC)",
+        "too_large": "too large to forward",
+        "too_many_hops": "already forwarded too many times",
+        "off": "forwarding is turned off on this server",
+        "self": "it would forward to this mailbox",
+        "loop": "forwarding loop",
+        "daily_limit": "daily forwarding limit reached",
+        "cannot_send": "the workspace can't send right now",
+        "send_failed": "sending failed"
       }
     },
     "import": {
@@ -958,6 +990,33 @@
       "unblock": "Unblock",
       "empty": "You have not blocked anyone.",
       "domain": "Everyone at {{domain}}"
+    },
+    "subscriptions": {
+      "title": "Subscriptions",
+      "description": "Newsletters and mailing lists that offer a way to unsubscribe, from mail received since this feature arrived.",
+      "promotions": "Put newsletters and promotions in the Promotions folder",
+      "promotionsHint": "Recognised by their mailing-list headers. They are also labelled, so you can find them wherever they are.",
+      "empty": "No subscriptions yet.",
+      "seen_one": "{{count}} message, last on {{date}}",
+      "seen_other": "{{count}} messages, last on {{date}}",
+      "unsubscribe": "Unsubscribe",
+      "left": "Unsubscribed {{date}}",
+      "confirmTitle": "Unsubscribe from {{sender}}",
+      "how": {
+        "post": "The sender supports one-click unsubscribe, so it happens right away.",
+        "mail": "An unsubscribe request will be sent from this mailbox.",
+        "browser": "The sender's unsubscribe page will open in a new tab, where you finish."
+      },
+      "archive": "Move their mail out of the Inbox and Promotions into Archive",
+      "block": "Block the sender: their future mail goes to Spam",
+      "done": {
+        "post": "You're unsubscribed.",
+        "mail": "An unsubscribe request was sent. The sender may take a few days to stop.",
+        "browser": "Finish on the sender's page that just opened. If it didn't open, use this link:"
+      },
+      "archived_one": "{{count}} message moved to Archive.",
+      "archived_other": "{{count}} messages moved to Archive.",
+      "blocked": "The sender is blocked."
     }
   },
   "calendar": {

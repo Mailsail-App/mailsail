@@ -74,6 +74,7 @@ func forwardHops(m *mailmime.Message) []string {
 }
 
 // forwardable says why a message may not be forwarded at all, or "".
+// Reasons of skipped forwards are codes the apps translate.
 // Forwarding sends mail out under the workspace's name, so only mail whose
 // sender is proven (and not junk, which never reaches the rules) goes on.
 func (p *prepared) forwardable() string {
@@ -81,13 +82,13 @@ func (p *prepared) forwardable() string {
 	authenticated := a.DMARC == msgauth.Pass || (a.DMARC != msgauth.Fail && (a.DKIM == msgauth.Pass || a.SPF == msgauth.Pass))
 	switch {
 	case p.msg.From == nil || p.msg.From.Email == "":
-		return "the message has no sender"
+		return "no_sender"
 	case !authenticated:
-		return "the sender is not authenticated (SPF, DKIM and DMARC)"
+		return "unauthenticated"
 	case len(p.raw) > MaxForwardSize:
-		return "the message is too large to forward"
+		return "too_large"
 	case len(forwardHops(p.msg)) >= MaxForwardHops:
-		return "the message was already forwarded too many times"
+		return "too_many_hops"
 	}
 	return ""
 }
@@ -150,13 +151,13 @@ func (s *Service) decideForwards(ctx context.Context, tx pgx.Tx, p *prepared, ma
 		switch {
 		case reason != "":
 		case s.forwarder == nil || s.forwardLimit == 0:
-			reason = "forwarding is turned off on this server"
+			reason = "off"
 		case f.To == address:
-			reason = "the rule forwards to the mailbox itself"
+			reason = "self"
 		case containsFold(forwardHops(p.msg), address) || containsFold(forwardHops(p.msg), f.To):
-			reason = "forwarding loop"
+			reason = "loop"
 		case sent >= s.forwardLimit:
-			reason = "the mailbox's daily forwarding limit is reached"
+			reason = "daily_limit"
 		}
 		status := "forwarded"
 		if reason != "" {
@@ -192,10 +193,10 @@ func (s *Service) sendForwards(ctx context.Context, p *prepared) {
 		var reason string
 		switch {
 		case errors.Is(err, ErrNotSent):
-			reason = "the workspace cannot send now (relay, domain, suppression or sending limit)"
+			reason = "cannot_send"
 		case err != nil:
 			s.logger.WarnContext(ctx, "forward failed", "mailbox_id", f.mailboxID, "error", err)
-			reason = "sending failed"
+			reason = "send_failed"
 		}
 		werr := s.store.TenantTx(ctx, p.delivery.TenantID, func(tx pgx.Tx) error {
 			if reason != "" {

@@ -560,13 +560,16 @@ func (s *Service) Reorder(ctx context.Context, id *auth.Identity, mailboxID uuid
 // mailbox: a forwarded copy (or one that was not sent, and why) or a
 // rejected message.
 type Event struct {
-	ID        uuid.UUID `json:"id"`
-	Kind      string    `json:"kind"`   // forward, reject
-	Status    string    `json:"status"` // forwarded, skipped, rejected
-	Rule      string    `json:"rule"`
-	Target    string    `json:"target"`
-	Sender    string    `json:"sender"`
-	Subject   string    `json:"subject"`
+	ID      uuid.UUID `json:"id"`
+	Kind    string    `json:"kind"`   // forward, reject
+	Status  string    `json:"status"` // forwarded, skipped, rejected
+	Rule    string    `json:"rule"`
+	Target  string    `json:"target"`
+	Sender  string    `json:"sender"`
+	Subject string    `json:"subject"`
+	// Reason is the user's own note for a rejection, and for a forward
+	// that was not sent a code: no_sender, unauthenticated, too_large,
+	// too_many_hops, off, self, loop, daily_limit, cannot_send, send_failed.
 	Reason    string    `json:"reason"`
 	CreatedAt time.Time `json:"created_at"`
 }

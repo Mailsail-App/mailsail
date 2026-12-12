@@ -116,16 +116,16 @@ func TestRuleForward(t *testing.T) {
 	skipped := func(reason string) {
 		t.Helper()
 		ev := w.ruleEvents()
-		if ev[0].Status != "skipped" || !strings.Contains(ev[0].Reason, reason) {
+		if ev[0].Status != "skipped" || ev[0].Reason != reason {
 			t.Errorf("want skipped for %q, got %+v", reason, ev[0])
 		}
 	}
 	w.e.deliverFrom(strings.Replace(msg, "plan1@", "plan2@", 1), "boss@partner.example", w.address)
-	skipped("not authenticated")
+	skipped("unauthenticated")
 	w.e.deliverAuthed("X-Mailsail-Forwarded-For: me@personal.example\r\n"+strings.Replace(msg, "plan1@", "plan3@", 1), "boss@partner.example", w.address)
 	skipped("loop")
 	w.e.deliverAuthed("X-Mailsail-Forwarded-For: a@x.example, b@y.example, c@z.example\r\n"+strings.Replace(msg, "plan1@", "plan4@", 1), "boss@partner.example", w.address)
-	skipped("too many times")
+	skipped("too_many_hops")
 	w.e.inbound.SetForwardLimit(2)
 	t.Cleanup(func() { w.e.inbound.SetForwardLimit(inbound.DefaultForwardLimit) })
 	w.e.deliverAuthed(strings.Replace(msg, "plan1@", "plan5@", 1), "boss@partner.example", w.address)
@@ -133,7 +133,7 @@ func TestRuleForward(t *testing.T) {
 		t.Errorf("%+v", ev[0])
 	}
 	w.e.deliverAuthed(strings.Replace(msg, "plan1@", "plan6@", 1), "boss@partner.example", w.address)
-	skipped("daily forwarding limit")
+	skipped("daily_limit")
 	time.Sleep(300 * time.Millisecond)
 	if n := len(w.e.relay.messages()) - before; n != 2 {
 		t.Errorf("%d forwards sent, want 2", n)
@@ -172,7 +172,7 @@ func TestRuleReject(t *testing.T) {
 	}
 	// Another workspace's member cannot read them.
 	staff, _ := w.e.member(w.owner, "staff@northquay.co", "member")
-	staff.get("/mail/mailboxes/" + acct + "/rule-events").wantError(404, "not_found")
+	staff.get("/mail/mailboxes/"+acct+"/rule-events").wantError(404, "not_found")
 }
 
 const newsletter = "From: Shop News <news@shop.example>\r\nTo: harriet@northquay.co\r\nSubject: %s\r\nMessage-ID: <%s@shop.example>\r\n" +
@@ -377,7 +377,7 @@ func TestSubscriptionsUnsubscribe(t *testing.T) {
 	}
 	// Read-only members may look but not unsubscribe; others see nothing.
 	staff, member := w.e.member(w.owner, "staff@northquay.co", "member")
-	staff.get("/mail/mailboxes/" + acct + "/subscriptions").wantError(404, "not_found")
+	staff.get("/mail/mailboxes/"+acct+"/subscriptions").wantError(404, "not_found")
 	c.do("PUT", "/admin/mailboxes/"+acct+"/members/"+member.ID.String(), map[string]string{"permission": "read"}).want(204)
 	staff.get("/mail/mailboxes/" + acct + "/subscriptions").want(200)
 	staff.post("/mail/mailboxes/"+acct+"/subscriptions/"+shop.ID.String()+"/unsubscribe", map[string]any{}).wantError(403, "forbidden")
