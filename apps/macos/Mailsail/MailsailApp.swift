@@ -13,9 +13,10 @@ struct MailsailApp: App {
                 .environment(delegate.model)
                 .environment(delegate.lock)
                 .environmentObject(delegate)
-                .frame(minWidth: 900, minHeight: 560)
+                .frame(minWidth: 960, minHeight: 580)
         }
-        .defaultSize(width: 1200, height: 760)
+        .defaultSize(width: 1240, height: 780)
+        .windowStyle(.hiddenTitleBar)
         .commands { MailCommands(delegate: delegate) }
 
         // One window per message being written.
@@ -34,6 +35,7 @@ struct MailsailApp: App {
             SettingsView()
                 .environment(delegate.model)
                 .environment(delegate.lock)
+                .environmentObject(delegate)
         }
     }
 }
@@ -42,6 +44,7 @@ struct MailsailApp: App {
 struct Draft: Codable, Hashable {
     var id = UUID()
     var accountId: String
+    var loginAccountId: String?
     var replyTo: String?
 }
 
@@ -54,6 +57,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
     @Published var pendingPairing: PairingLink?
     /// An email to open, from a clicked notification.
     @Published var openEmail: String?
+    /// Presents the "Add another account" sheet in the main window.
+    @Published var addingAccount = false
 
     static let keychainGroup = Bundle.main.object(forInfoDictionaryKey: "MailsailKeychainGroup") as? String
 
@@ -121,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
     func applicationDidHide(_: Notification) { lock.lock() }
 
     func applicationDidBecomeActive(_: Notification) {
-        if model.account != nil { Task { await model.refresh() } }
+        if model.account != nil { Task { await model.refreshAll() } }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { false }
@@ -187,18 +192,30 @@ struct MailCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Message") {
-                if let id = focus?.accountId { openWindow(id: "compose", value: Draft(accountId: id)) }
+                if let focus, let id = focus.accountId {
+                    openWindow(id: "compose", value: Draft(accountId: id, loginAccountId: focus.account.id))
+                }
             }
             .keyboardShortcut("n")
             .disabled(focus?.accountId == nil)
+
+            Divider()
+
+            Button("Add Account…") {
+                delegate.addingAccount = true
+            }
+            .keyboardShortcut("a", modifiers: [.command, .shift])
+            .disabled(delegate.model.accounts.isEmpty)
         }
         CommandMenu("Message") {
-            Button("Get New Mail") { Task { await delegate.model.refresh() } }
+            Button("Get New Mail") { Task { await delegate.model.refreshAll() } }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(focus == nil)
             Divider()
             Button("Reply") {
-                if let e = focus?.email { openWindow(id: "compose", value: Draft(accountId: e.accountId, replyTo: e.id)) }
+                if let focus, let e = focus.email {
+                    openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: focus.account.id, replyTo: e.id))
+                }
             }
             .keyboardShortcut("r")
             .disabled(focus?.email == nil)
@@ -217,6 +234,25 @@ struct MailCommands: Commands {
             }
             .keyboardShortcut(.delete, modifiers: .command)
             .disabled(focus?.email == nil)
+        }
+        if delegate.model.accounts.count > 1 {
+            CommandMenu("Account") {
+                ForEach(delegate.model.accounts) { acct in
+                    Button {
+                        delegate.model.selectAccount(acct.id)
+                    } label: {
+                        if acct.id == delegate.model.account?.id {
+                            Label(acct.user.email, systemImage: "checkmark")
+                        } else {
+                            Text(acct.user.email)
+                        }
+                    }
+                }
+                Divider()
+                Button("Add Account…") {
+                    delegate.addingAccount = true
+                }
+            }
         }
     }
 

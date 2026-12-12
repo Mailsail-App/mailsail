@@ -235,6 +235,19 @@ public actor Sync {
         }
     }
 
+    /// Moves an email into another mailbox on the server and updates local storage.
+    public func move(_ email: Email, to mailboxId: String) async throws {
+        let s = try await currentSession()
+        let args: JSON = ["accountId": .string(email.accountId), "update": .object([email.id: ["mailboxIds": .object([mailboxId: true])]])]
+        let r = try client.result(try await client.call(s, [Invocation("Email/set", args, id: "s")]), "s")
+        try Self.checkSet(r, email.id)
+        try await store.db.write { db in
+            var moved = email
+            moved.mailboxIds = [mailboxId]
+            try self.store.save(db, [moved])
+        }
+    }
+
     /// Moves to Trash (or deletes for good when already there).
     public func trash(_ email: Email) async throws {
         let s = try await currentSession()

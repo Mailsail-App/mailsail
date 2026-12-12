@@ -6,24 +6,38 @@ import os
 
 /// One signed-in account and everything the UI needs from it.
 @MainActor
-public final class Account {
+public final class Account: Identifiable {
+    public let id: String
     public let server: URL
     public let user: User
     public let api: MobileAPI
     public let store: Store
     public let sync: Sync
+    let jmapURL: URL
+    let legacyStore: Bool
 
-    init(server: URL, user: User, api: MobileAPI, store: Store, sync: Sync) {
+    init(id: String, server: URL, jmapURL: URL, user: User, api: MobileAPI, store: Store, sync: Sync, legacyStore: Bool) {
+        self.id = id
         self.server = server
+        self.jmapURL = jmapURL
         self.user = user
         self.api = api
         self.store = store
         self.sync = sync
+        self.legacyStore = legacyStore
     }
 }
 
-/// The app's state: signed out, or signed in to one server. Shared by the
-/// iOS and macOS apps.
+private struct StoredAccount: Codable, Sendable, Equatable {
+    var id: String
+    var server: URL
+    var jmapURL: URL
+    var user: User
+    var legacyStore: Bool
+}
+
+/// The app's state: signed out, or signed in to one or more servers/accounts.
+/// Shared by the iOS and macOS apps.
 @MainActor
 @Observable
 public final class AccountModel {
@@ -34,9 +48,14 @@ public final class AccountModel {
         case deleted
     }
 
-    public private(set) var account: Account?
+    public private(set) var accounts: [Account] = []
+    public private(set) var activeAccountID: String?
+    public var account: Account? {
+        accounts.first { $0.id == activeAccountID } ?? accounts.first
+    }
+
     public private(set) var signedOutReason: SignedOutReason?
-    /// The first sync of the inbox is under way.
+    /// A sync is under way for the active account.
     public private(set) var syncing = false
     /// Mail from the last 30 days is still being fetched for offline use.
     public private(set) var backfilling = false
@@ -50,10 +69,11 @@ public final class AccountModel {
     let http: URLSession
     let log = Logger(subsystem: "app.mailsail", category: "account")
     let monitor = NWPathMonitor()
-    var backfillTask: Task<Void, Never>?
+    var backfillTasks: [String: Task<Void, Never>] = [:]
+    var lastPushToken: (app: String, token: Data, environment: String)?
 
     /// - Parameters:
-    ///   - directory: where the encrypted store lives.
+    ///   - directory: where the encrypted stores live.
     public init(device: DeviceInput, keychain: any SecretStore, directory: URL, http: URLSession = .shared) {
         self.device = device
         self.keychain = keychain
@@ -67,29 +87,97 @@ public final class AccountModel {
         monitor.start(queue: DispatchQueue(label: "app.mailsail.network"))
     }
 
-    var storeURL: URL { directory.appending(path: "mail.sqlite") }
+    func storeURL(for id: String, legacy: Bool) -> URL {
+        if legacy { return directory.appending(path: "mail.sqlite") }
+        return directory.appending(path: "accounts/\(id)/mail.sqlite")
+    }
 
     func restore() {
+        if let raw = keychain.data(Keys.accounts),
+           let stored = try? JSONDecoder().decode([StoredAccount].self, from: raw),
+           !stored.isEmpty {
+            var opened: [Account] = []
+            for item in stored {
+                guard let token = keychain.string(Keys.deviceKey(for: item.id)) ?? (item.legacyStore ? keychain.string(Keys.deviceKey) : nil) else {
+                    continue
+                }
+                do {
+                    opened.append(try openAccount(id: item.id, server: item.server, token: token, jmapURL: item.jmapURL, user: item.user, legacyStore: item.legacyStore))
+                } catch {
+                    log.error("cannot open store for \(item.user.email, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                }
+            }
+            accounts = opened
+            let preferred = keychain.string(Keys.activeAccount)
+            activeAccountID = opened.first { $0.id == preferred }?.id ?? opened.first?.id
+            updateOutboxCount()
+            return
+        }
+
+        // Migrate an existing single-account install seamlessly.
         guard let serverText = keychain.string(Keys.server), let server = URL(string: serverText),
               let token = keychain.string(Keys.deviceKey),
               let jmap = keychain.string(Keys.jmapURL).flatMap(URL.init(string:)),
               let userData = keychain.data(Keys.user),
               let user = try? JSONDecoder().decode(User.self, from: userData)
         else { return }
+
+        let id = "default"
         do {
-            try open(server: server, token: token, jmapURL: jmap, user: user)
+            let acct = try openAccount(id: id, server: server, token: token, jmapURL: jmap, user: user, legacyStore: true)
+            accounts = [acct]
+            activeAccountID = acct.id
+            try? keychain.set(token, for: Keys.deviceKey(for: id))
+            persistAccountList()
+            updateOutboxCount()
         } catch {
             log.error("cannot open the store: \(error.localizedDescription, privacy: .public)")
             wipeLocal()
         }
     }
 
-    func open(server: URL, token: String, jmapURL: URL, user: User) throws {
-        let store = try Store(url: storeURL, key: try keychain.secret(Keys.storeKey))
+    func openAccount(id: String, server: URL, token: String, jmapURL: URL, user: User, legacyStore: Bool) throws -> Account {
+        let url = storeURL(for: id, legacy: legacyStore)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let keyName = legacyStore ? Keys.storeKey : Keys.storeKey(for: id)
+        let store = try Store(url: url, key: try keychain.secret(keyName))
         let client = JMAPClient(sessionURL: jmapURL, token: token, http: http)
-        account = Account(server: server, user: user, api: MobileAPI(server: server, token: token, http: http),
-                          store: store, sync: Sync(client: client, store: store))
-        outboxCount = (try? store.outbox().count) ?? 0
+        return Account(id: id, server: server, jmapURL: jmapURL, user: user,
+                       api: MobileAPI(server: server, token: token, http: http),
+                       store: store, sync: Sync(client: client, store: store), legacyStore: legacyStore)
+    }
+
+    func persistAccountList() {
+        let stored = accounts.map {
+            StoredAccount(id: $0.id, server: $0.server, jmapURL: $0.jmapURL, user: $0.user, legacyStore: $0.legacyStore)
+        }
+        if stored.isEmpty {
+            keychain.remove(Keys.accounts)
+            keychain.remove(Keys.activeAccount)
+            return
+        }
+        if let data = try? JSONEncoder().encode(stored) {
+            try? keychain.set(data, for: Keys.accounts)
+        }
+        if let active = activeAccountID ?? accounts.first?.id {
+            try? keychain.set(active, for: Keys.activeAccount)
+        }
+    }
+
+    func updateOutboxCount() {
+        outboxCount = (try? account?.store.outbox().count) ?? 0
+    }
+
+    // MARK: Switching accounts
+
+    public func selectAccount(_ id: String) {
+        guard accounts.contains(where: { $0.id == id }) else { return }
+        activeAccountID = id
+        try? keychain.set(id, for: Keys.activeAccount)
+        lastError = nil
+        updateOutboxCount()
+        backfilling = backfillTasks[id] != nil
+        Task { await refresh() }
     }
 
     // MARK: Signing in
@@ -109,55 +197,137 @@ public final class AccountModel {
     }
 
     func finishSignIn(server: URL, _ s: SignIn) throws {
-        wipeLocal()
-        try keychain.set(server.absoluteString, for: Keys.server)
-        try keychain.set(s.token, for: Keys.deviceKey)
-        try keychain.set(s.jmapUrl.absoluteString, for: Keys.jmapURL)
-        try keychain.set(try JSONEncoder().encode(s.user), for: Keys.user)
-        try open(server: server, token: s.token, jmapURL: s.jmapUrl, user: s.user)
+        // Re-signing in to an already added account updates its credentials in place.
+        let existing = accounts.first {
+            $0.server.absoluteString.lowercased() == server.absoluteString.lowercased() && $0.user.id == s.user.id
+        }
+        let id = existing?.id ?? UUID().uuidString
+        let legacyStore = existing?.legacyStore ?? false
+
+        if let existing {
+            backfillTasks[existing.id]?.cancel()
+            backfillTasks[existing.id] = nil
+            try? existing.store.db.close()
+        }
+
+        try keychain.set(s.token, for: Keys.deviceKey(for: id))
+        let opened = try openAccount(id: id, server: server, token: s.token, jmapURL: s.jmapUrl, user: s.user, legacyStore: legacyStore)
+
+        if let idx = accounts.firstIndex(where: { $0.id == id }) {
+            accounts[idx] = opened
+        } else {
+            accounts.append(opened)
+        }
+        activeAccountID = opened.id
         signedOutReason = nil
-        Task { await refresh() }
+        lastError = nil
+        persistAccountList()
+        updateOutboxCount()
+
+        Task {
+            await refresh(opened)
+            if let push = lastPushToken {
+                await registerPush(for: opened, app: push.app, token: push.token, environment: push.environment)
+            }
+        }
     }
 
     // MARK: Signing out
 
-    /// Signs this device out on the server and wipes it.
-    public func signOut() async {
-        if let account { try? await account.api.signOut() }
+    /// Signs one account (default: the active account) out on the server and removes its local copy.
+    public func signOut(_ target: Account? = nil) async {
+        guard let target = target ?? account else { return }
+        try? await target.api.signOut()
+        removeAccount(target.id, reason: .signedOut)
+    }
+
+    /// Signs every account out on the server and wipes all local data.
+    public func signOutAll() async {
+        for acct in accounts {
+            try? await acct.api.signOut()
+        }
         wipe(.signedOut)
     }
 
-    /// Deletes the user's account on the server, then wipes the device.
-    public func deleteAccount(password: String) async throws {
-        guard let account else { return }
-        try await account.api.deleteAccount(password: password)
-        wipe(.deleted)
+    /// Deletes the user's account on the server, then removes its local copy.
+    public func deleteAccount(password: String, target: Account? = nil) async throws {
+        guard let target = target ?? account else { return }
+        try await target.api.deleteAccount(password: password)
+        removeAccount(target.id, reason: .deleted)
     }
 
-    /// Forgets the account and every message on this device.
+    /// Forgets every account and message on this device.
     public func wipe(_ reason: SignedOutReason) {
         wipeLocal()
         signedOutReason = reason
     }
 
-    func wipeLocal() {
-        backfillTask?.cancel()
-        backfillTask = nil
-        if let account { try? account.store.db.close() }
-        account = nil
-        keychain.wipe()
-        for suffix in ["", "-wal", "-shm"] {
-            try? FileManager.default.removeItem(at: URL(filePath: storeURL.path + suffix))
+    func removeAccount(_ id: String, reason: SignedOutReason) {
+        guard let idx = accounts.firstIndex(where: { $0.id == id }) else { return }
+        let removed = accounts.remove(at: idx)
+        backfillTasks[id]?.cancel()
+        backfillTasks[id] = nil
+        try? removed.store.db.close()
+
+        keychain.remove(Keys.deviceKey(for: id))
+        if removed.legacyStore {
+            for k in [Keys.deviceKey, Keys.server, Keys.storeKey, Keys.user, Keys.jmapURL] {
+                keychain.remove(k)
+            }
+        } else {
+            keychain.remove(Keys.storeKey(for: id))
         }
-        outboxCount = 0
-        lastError = nil
+
+        let url = storeURL(for: id, legacy: removed.legacyStore)
+        for suffix in ["", "-wal", "-shm"] {
+            try? FileManager.default.removeItem(at: URL(filePath: url.path + suffix))
+        }
+        if !removed.legacyStore {
+            try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+        }
+
+        if accounts.isEmpty {
+            activeAccountID = nil
+            persistAccountList()
+            outboxCount = 0
+            lastError = nil
+            backfilling = false
+            signedOutReason = reason
+        } else {
+            if activeAccountID == id {
+                activeAccountID = accounts.first?.id
+            }
+            persistAccountList()
+            updateOutboxCount()
+            backfilling = activeAccountID.flatMap { backfillTasks[$0] } != nil
+        }
     }
 
-    /// Every failure goes through here: a revoked device wipes itself.
-    public func handle(_ error: Error) {
+    func wipeLocal() {
+        for task in backfillTasks.values { task.cancel() }
+        backfillTasks.removeAll()
+        for acct in accounts { try? acct.store.db.close() }
+        accounts = []
+        activeAccountID = nil
+        keychain.wipe()
+        for suffix in ["", "-wal", "-shm"] {
+            try? FileManager.default.removeItem(at: URL(filePath: directory.appending(path: "mail.sqlite").path + suffix))
+        }
+        try? FileManager.default.removeItem(at: directory.appending(path: "accounts"))
+        outboxCount = 0
+        lastError = nil
+        backfilling = false
+    }
+
+    /// Every failure goes through here: a revoked device removes that account.
+    public func handle(_ error: Error, for target: Account? = nil) {
         if let e = error as? APIError, e.isSignedOut {
-            log.info("device signed out by the server; wiping")
-            wipe(.revoked)
+            log.info("device signed out by the server; removing account")
+            if let acct = target ?? account {
+                removeAccount(acct.id, reason: .revoked)
+            } else {
+                wipe(.revoked)
+            }
             return
         }
         if (error as? URLError) != nil {
@@ -169,69 +339,83 @@ public final class AccountModel {
 
     // MARK: Sync
 
-    /// Syncs, sends the outbox, and fills in the last 30 days.
-    public func refresh() async {
-        guard let account else { return }
-        syncing = true
-        defer { syncing = false }
+    /// Syncs the active (or specified) account, sends its outbox, and fills in the last 30 days.
+    public func refresh(_ target: Account? = nil) async {
+        guard let acct = target ?? account else { return }
+        let isActive = acct.id == account?.id
+        if isActive { syncing = true }
+        defer { if acct.id == account?.id { syncing = false } }
         do {
-            try await account.sync.sync()
+            try await acct.sync.sync()
             online = true
-            lastError = nil
-            try await account.sync.flushOutbox()
-            outboxCount = (try? account.store.outbox().count) ?? 0
+            if acct.id == account?.id { lastError = nil }
+            try await acct.sync.flushOutbox()
+            if acct.id == account?.id { updateOutboxCount() }
         } catch {
-            handle(error)
+            handle(error, for: acct)
             return
         }
-        if backfillTask == nil {
-            backfillTask = Task { [weak self] in
-                self?.backfilling = true
-                do { try await account.sync.backfill() } catch { self?.handle(error) }
-                self?.backfilling = false
-                self?.backfillTask = nil
+        if backfillTasks[acct.id] == nil {
+            let id = acct.id
+            backfillTasks[id] = Task { [weak self] in
+                if self?.account?.id == id { self?.backfilling = true }
+                do { try await acct.sync.backfill() } catch { self?.handle(error, for: acct) }
+                self?.backfillTasks[id] = nil
+                if self?.account?.id == id { self?.backfilling = false }
             }
+        }
+    }
+
+    /// Refreshes all signed-in accounts.
+    public func refreshAll() async {
+        for acct in accounts {
+            await refresh(acct)
         }
     }
 
     func networkChanged(_ up: Bool) {
         let wasOffline = !online
         online = up
-        if up && wasOffline { Task { await refresh() } }
+        if up && wasOffline { Task { await refreshAll() } }
     }
 
     // MARK: Sending
 
     /// Puts a message in the outbox and sends it if the network allows.
-    public func send(account accountID: String, to: [Address], cc: [Address] = [], subject: String, body: String, inReplyTo: String? = nil) async throws {
-        guard let account else { return }
-        try account.store.enqueue(account: accountID, to: to, cc: cc, subject: subject, body: body, inReplyTo: inReplyTo)
-        outboxCount = (try? account.store.outbox().count) ?? 0
+    public func send(account accountID: String, loginAccountId: String? = nil, to: [Address], cc: [Address] = [], subject: String, body: String, inReplyTo: String? = nil) async throws {
+        guard let target = (loginAccountId.flatMap { id in accounts.first { $0.id == id } }) ?? account else { return }
+        try target.store.enqueue(account: accountID, to: to, cc: cc, subject: subject, body: body, inReplyTo: inReplyTo)
+        if target.id == account?.id { updateOutboxCount() }
         do {
-            try await account.sync.flushOutbox()
+            try await target.sync.flushOutbox()
         } catch {
-            handle(error)
+            handle(error, for: target)
         }
-        outboxCount = (try? account.store.outbox().count) ?? 0
+        if target.id == account?.id { updateOutboxCount() }
     }
 
     // MARK: Push
 
-    /// Registers this device for new-mail pushes through the server's first
-    /// relay. app is ios, macos or android; token the APNs token.
+    /// Registers this device for new-mail pushes across every signed-in account.
     public func registerPush(app: String, token: Data, environment: String) async {
-        guard let account else { return }
+        lastPushToken = (app, token, environment)
+        for acct in accounts {
+            await registerPush(for: acct, app: app, token: token, environment: environment)
+        }
+    }
+
+    func registerPush(for acct: Account, app: String, token: Data, environment: String) async {
         do {
-            let info = try await account.api.info()
+            let info = try await acct.api.info()
             guard let relayURL = info.pushRelays.first else { return }
             let hex = token.map { String(format: "%02x", $0) }.joined()
             let reg = try await RelayClient(url: relayURL, http: http).register(app: app, token: hex, environment: environment)
             let key = try keychain.pushKey()
-            try await account.api.registerPush(PushRegistration(platform: reg.platform, token: reg.handle, relayURL: relayURL,
-                                                                publicKey: key.publicKey.rawRepresentation.base64EncodedString(),
-                                                                environment: environment))
+            try await acct.api.registerPush(PushRegistration(platform: reg.platform, token: reg.handle, relayURL: relayURL,
+                                                             publicKey: key.publicKey.rawRepresentation.base64EncodedString(),
+                                                             environment: environment))
         } catch {
-            handle(error)
+            handle(error, for: acct)
         }
     }
 }
