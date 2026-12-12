@@ -1431,6 +1431,8 @@ private struct AllInboxesMessageList: View {
 }
 
 private struct DesktopMessageRow: View {
+    private static let lineHeight: CGFloat = 18
+
     let email: Email
     var accountBadge: String? = nil
     let isSelected: Bool
@@ -1461,7 +1463,22 @@ private struct DesktopMessageRow: View {
                         .foregroundStyle(GmailPalette.ink)
                         .lineLimit(1)
                     Spacer(minLength: 0)
-                    if hovering {
+                    ZStack(alignment: .trailing) {
+                        HStack(spacing: 6) {
+                            if email.hasAttachment {
+                                Image(systemName: "paperclip")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(GmailPalette.secondaryText)
+                            }
+                            Text(email.receivedAt, format: MessageRow.dateStyle(email.receivedAt))
+                                .font(.system(size: 11.5, weight: email.isUnread ? .medium : .regular))
+                                .monospacedDigit()
+                                .foregroundStyle(email.isUnread ? GmailPalette.accent : GmailPalette.secondaryText)
+                                .fixedSize()
+                        }
+                        .opacity(hovering ? 0 : 1)
+                        .accessibilityHidden(hovering)
+
                         HStack(spacing: 1) {
                             rowActionIcon(email.isUnread ? "envelope.open" : "envelope.badge",
                                           help: email.isUnread ? "Mark as Read" : "Mark as Unread", action: onToggleRead)
@@ -1470,20 +1487,13 @@ private struct DesktopMessageRow: View {
                                           help: email.isFlagged ? "Unflag" : "Flag", action: onToggleFlag)
                             rowActionIcon("trash", tint: GmailPalette.danger, help: "Move to Trash", action: onTrash)
                         }
-                    } else {
-                        if email.hasAttachment {
-                            Image(systemName: "paperclip")
-                                .font(.system(size: 11))
-                                .foregroundStyle(GmailPalette.secondaryText)
-                        }
-                        Text(email.receivedAt, format: MessageRow.dateStyle(email.receivedAt))
-                            .font(.system(size: 11.5, weight: email.isUnread ? .medium : .regular))
-                            .monospacedDigit()
-                            .foregroundStyle(email.isUnread ? GmailPalette.accent : GmailPalette.secondaryText)
-                            .fixedSize()
+                        .opacity(hovering ? 1 : 0)
+                        .allowsHitTesting(hovering)
+                        .accessibilityHidden(!hovering)
                     }
+                    .fixedSize()
                 }
-                .frame(height: 18)
+                .frame(height: Self.lineHeight)
 
                 HStack(spacing: 6) {
                     Text(email.subject.isEmpty ? String(localized: "(no subject)") : email.subject)
@@ -1491,20 +1501,23 @@ private struct DesktopMessageRow: View {
                         .foregroundStyle(GmailPalette.ink)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if email.isFlagged && !hovering {
+                    if email.isFlagged {
                         Image(systemName: "star.fill")
                             .font(.system(size: 11.5))
                             .foregroundStyle(GmailPalette.star)
+                            .opacity(hovering ? 0 : 1)
+                            .accessibilityHidden(hovering)
                             .accessibilityLabel("Flag")
                     }
                 }
+                .frame(height: Self.lineHeight)
 
-                if !email.preview.isEmpty {
-                    Text(email.preview)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(GmailPalette.secondaryText)
-                        .lineLimit(1)
-                }
+                // Keep the snippet's space even while it is empty or syncing.
+                Text(email.preview)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(GmailPalette.secondaryText)
+                    .lineLimit(1)
+                    .frame(height: Self.lineHeight)
 
                 if let accountBadge, !accountBadge.isEmpty {
                     Text(accountBadge)
@@ -1516,11 +1529,15 @@ private struct DesktopMessageRow: View {
                         .padding(.vertical, 2)
                         .background(GmailPalette.chipFill, in: Capsule())
                         .padding(.top, 2)
+                        .frame(height: 19)
                 }
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
+        // Stable bounds also keep LazyVStack's scroll position when a message
+        // is selected, marked read, or reveals its hover actions.
+        .frame(height: accountBadge?.isEmpty == false ? 106 : 84, alignment: .top)
         .background(isSelected ? GmailPalette.selectedRow : (hovering ? GmailPalette.surfaceSubtle : .clear))
         .overlay(alignment: .leading) {
             if isSelected {
