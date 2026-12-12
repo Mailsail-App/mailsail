@@ -1,0 +1,218 @@
+{
+ "en-US": [
+  [
+   "Your mail, your server",
+   "Mailsail Cloud or your own server, in one app"
+  ],
+  [
+   "Read offline",
+   "The last 30 days are kept on your phone, encrypted"
+  ],
+  [
+   "Every mailbox, one tap away",
+   "Drafts, sent, archive, scheduled and snoozed"
+  ],
+  [
+   "Write anywhere",
+   "Mail written offline is sent once, when you're back online"
+  ]
+ ],
+ "zh-CN": [
+  [
+   "邮件存在自己的服务器上",
+   "Mailsail Cloud 或自建服务器，一个应用搞定"
+  ],
+  [
+   "离线也能读",
+   "最近 30 天的邮件加密保存在手机上"
+  ],
+  [
+   "所有邮箱，一点即达",
+   "草稿、已发送、归档、定时发送和稍后提醒"
+  ],
+  [
+   "随时随地写信",
+   "离线写好的邮件，联网后只发送一次"
+  ]
+ ],
+ "zh-TW": [
+  [
+   "郵件存在自己的伺服器上",
+   "Mailsail Cloud 或自架伺服器，一個 App 搞定"
+  ],
+  [
+   "離線也能讀",
+   "最近 30 天的郵件加密保存在手機上"
+  ],
+  [
+   "所有信箱，一點即達",
+   "草稿、寄件備份、封存、排程傳送與延後提醒"
+  ],
+  [
+   "隨時隨地寫信",
+   "離線寫好的郵件，連網後只寄出一次"
+  ]
+ ],
+ "ja-JP": [
+  [
+   "自分のサーバーでメール",
+   "Mailsail Cloud でも自分のサーバーでも、ひとつのアプリで"
+  ],
+  [
+   "オフラインでも読める",
+   "直近 30 日分を暗号化してスマートフォンに保存"
+  ],
+  [
+   "全メールボックスにすぐ",
+   "下書き、送信済み、アーカイブ、予約送信、スヌーズ"
+  ],
+  [
+   "どこでも書ける",
+   "オフラインで書いたメールは、つながったときに一度だけ送信"
+  ]
+ ],
+ "ko-KR": [
+  [
+   "내 메일을 내 서버에",
+   "Mailsail Cloud든 직접 운영하는 서버든, 앱 하나로"
+  ],
+  [
+   "오프라인에서도 읽기",
+   "최근 30일 메일을 휴대폰에 암호화해 보관"
+  ],
+  [
+   "모든 메일함을 한 번에",
+   "임시보관함, 보낸편지함, 보관, 예약 발송, 다시 알림"
+  ],
+  [
+   "어디서나 작성",
+   "오프라인에서 쓴 메일은 연결되면 한 번만 발송"
+  ]
+ ],
+ "de-DE": [
+  [
+   "Deine Mails auf deinem Server",
+   "Mailsail Cloud oder eigener Server – in einer App"
+  ],
+  [
+   "Offline lesen",
+   "Die letzten 30 Tage liegen verschlüsselt auf dem Handy"
+  ],
+  [
+   "Jedes Postfach mit einem Tipp",
+   "Entwürfe, Gesendet, Archiv, geplant und zurückgestellt"
+  ],
+  [
+   "Überall schreiben",
+   "Offline Geschriebenes geht einmal raus, sobald du online bist"
+  ]
+ ],
+ "es-ES": [
+  [
+   "Tu correo, en tu propio servidor",
+   "Mailsail Cloud o tu servidor, en una sola app"
+  ],
+  [
+   "Lee sin conexión",
+   "Los últimos 30 días se guardan cifrados en tu teléfono"
+  ],
+  [
+   "Cada buzón, a un toque",
+   "Borradores, enviados, archivo, programados y pospuestos"
+  ],
+  [
+   "Escribe donde sea",
+   "Lo que escribes sin conexión se envía una vez al volver la red"
+  ]
+ ],
+ "fr-FR": [
+  [
+   "Vos e-mails, sur votre serveur",
+   "Mailsail Cloud ou votre serveur, dans une seule app"
+  ],
+  [
+   "Lisez hors ligne",
+   "Les 30 derniers jours sont chiffrés sur votre téléphone"
+  ],
+  [
+   "Chaque boîte, d'un geste",
+   "Brouillons, envoyés, archives, programmés et reportés"
+  ],
+  [
+   "Écrivez partout",
+   "Écrit hors ligne, envoyé une seule fois au retour du réseau"
+  ]
+ ],
+ "it-IT": [
+  [
+   "La tua posta, sul tuo server",
+   "Mailsail Cloud o il tuo server, in un'unica app"
+  ],
+  [
+   "Leggi offline",
+   "Gli ultimi 30 giorni restano cifrati sul telefono"
+  ],
+  [
+   "Ogni casella a un tocco",
+   "Bozze, inviati, archivio, programmati e posticipati"
+  ],
+  [
+   "Scrivi ovunque",
+   "Ciò che scrivi offline parte una volta sola, appena torni online"
+  ]
+ ],
+ "pt-BR": [
+  [
+   "Seu e-mail, no seu servidor",
+   "Mailsail Cloud ou seu próprio servidor, em um só app"
+  ],
+  [
+   "Leia offline",
+   "Os últimos 30 dias ficam criptografados no celular"
+  ],
+  [
+   "Todas as caixas a um toque",
+   "Rascunhos, enviados, arquivo, agendados e adiados"
+  ],
+  [
+   "Escreva em qualquer lugar",
+   "O que você escreve offline é enviado uma vez ao voltar a rede"
+  ]
+ ],
+ "ru-RU": [
+  [
+   "Ваша почта на вашем сервере",
+   "Mailsail Cloud или свой сервер — в одном приложении"
+  ],
+  [
+   "Читайте без сети",
+   "Последние 30 дней хранятся на телефоне в зашифрованном виде"
+  ],
+  [
+   "Все папки в одно касание",
+   "Черновики, отправленные, архив, запланированные и отложенные"
+  ],
+  [
+   "Пишите где угодно",
+   "Написанное без сети уйдёт один раз, когда появится связь"
+  ]
+ ],
+ "tr-TR": [
+  [
+   "Postanız, kendi sunucunuzda",
+   "Mailsail Cloud ya da kendi sunucunuz, tek uygulamada"
+  ],
+  [
+   "Çevrimdışı okuyun",
+   "Son 30 gün telefonunuzda şifreli olarak saklanır"
+  ],
+  [
+   "Her posta kutusu bir dokunuşta",
+   "Taslaklar, gönderilenler, arşiv, planlananlar ve ertelenenler"
+  ],
+  [
+   "Her yerde yazın",
+   "Çevrimdışı yazılanlar, bağlantı gelince bir kez gönderilir"
+  ]
+ ]
+}

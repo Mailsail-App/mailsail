@@ -47,7 +47,12 @@ def nodes():
 
 def find(text, exact=True, tries=10):
     for _ in range(tries):
-        for t, x, y in nodes():
+        here = nodes()
+        if any(t == "android:id/aerr_close" for t, _, _ in here):  # a slow emulator's "isn't responding"
+            ours = any("Mailsail" in t for t, _, _ in here)
+            tap(*[(x, y) for t, x, y in here if t == ("android:id/aerr_wait" if ours else "android:id/aerr_close")][0])
+            continue
+        for t, x, y in here:
             if (t == text if exact else text in t):
                 return x, y
         time.sleep(1)
@@ -59,8 +64,15 @@ def tap(x, y, wait=2.0):
     time.sleep(wait)
 
 
+GBOARD = "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME"
+
+
 def typ(text):
-    sh("input text " + text.replace(" ", "%s").replace("@", "\\@"))
+    # With the keyboard off, keys reach the field as typed: Gboard would turn
+    # them into pinyin or kana in the Chinese and Japanese locales.
+    sh(f"ime disable {GBOARD}")
+    sh("input text " + text.replace(" ", "%s").replace("@", "\\@").replace("'", ""))
+    sh(f"ime enable {GBOARD}"); sh(f"ime set {GBOARD}")
     time.sleep(0.5)
 
 
@@ -95,25 +107,46 @@ def sign_in():
     find("Harbour walk on Saturday?", tries=30)
 
 
+def front():
+    """True when the app is the window in front (an emulator hang can push it back)."""
+    return PKG in adb("shell", "dumpsys window | grep mCurrentFocus", out=True).decode()
+
+
+def checked_shot(path, *expect):
+    """Take the shot only when the app is in front and shows every expected text."""
+    for _ in range(3):
+        find(expect[0], exact=False)
+        time.sleep(1.5)
+        texts = [t for t, _, _ in nodes()]
+        if front() and all(any(e in t for t in texts) for e in expect):
+            shot(path)
+            return
+        time.sleep(2)
+    raise SystemExit(f"{path}: the screen did not show {expect}")
+
+
 def capture(lang, out):
     os.makedirs(out, exist_ok=True)
     sh(f"cmd locale set-app-locales {PKG} --locales {LOCALES[lang]}")
     sh(f"am force-stop {PKG}")
     sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(5)
-    find("Harbour walk on Saturday?", tries=20)
-    shot(f"{out}/01-inbox.png")
-    tap(*find("Lee Wong"), wait=3)          # already read, so the inbox stays the same
-    shot(f"{out}/02-message.png")
+    checked_shot(f"{out}/01-inbox.png", "Harbour walk on Saturday?", "Coastline Rail")
+    tap(*find("Lee Wong"), wait=3)         # already read, so the inbox stays the same
+    checked_shot(f"{out}/02-message.png", "Q4 budget: final numbers", "Final numbers are in")
     sh("input keyevent 4"); time.sleep(2)
-    tap(116, 150)                          # the drawer button, left of the search field
-    shot(f"{out}/03-mailboxes.png")
+    find("Harbour walk on Saturday?")
+    tap(116, 150, wait=3)                  # the drawer button, left of the search field
+    checked_shot(f"{out}/03-mailboxes.png", "Mailsail")
     tap(900, 1200)                         # close it
+    find("Harbour walk on Saturday?")
     tap(865, 2220, wait=3)                 # the compose button
+    find("owner@northquay.co")
     tap(574, 451, wait=0.5); typ("ana@northquay.co")
     tap(540, 601, wait=0.5); typ("Re: Harbour walk on Saturday?")
     tap(540, 1000, wait=0.5); typ("Ten at the ferry terminal works. I will bring the scones!")
+    time.sleep(2)
     sh("input keyevent 4"); time.sleep(1)  # hide the keyboard
-    shot(f"{out}/04-compose.png")
+    checked_shot(f"{out}/04-compose.png", "owner@northquay.co", "scones!")
     sh(f"am force-stop {PKG}")
     print("done", lang)
 

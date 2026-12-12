@@ -7,7 +7,9 @@
 # track: internal (default), alpha, beta or production. Further options go to
 # play/upload.py, e.g. --status inProgress --fraction 0.2, or --notes file.
 # Needs the upload key (keystore.properties or MAILSAIL_UPLOAD_KEYSTORE, see
-# play/README.md) and, for pushes, the mailsail.fcm.* Gradle properties.
+# play/README.md) and, for pushes, the mailsail.fcm.* Gradle properties
+# (~/.gradle/gradle.properties, or MAILSAIL_FCM_PROJECT_ID, _APP_ID, _API_KEY
+# and _SENDER_ID in the environment).
 set -eu
 cd "$(dirname "$0")/.."
 : "${PLAY_KEY:?set PLAY_KEY to the Play service account JSON key}"
@@ -19,8 +21,16 @@ if [ ! -f keystore.properties ] && [ -z "${MAILSAIL_UPLOAD_KEYSTORE:-}" ]; then
   exit 1
 fi
 
+set -- --track "$TRACK" "$@"
+FCM=""
+[ -n "${MAILSAIL_FCM_APP_ID:-}" ] && FCM="-Pmailsail.fcm.projectId=$MAILSAIL_FCM_PROJECT_ID -Pmailsail.fcm.appId=$MAILSAIL_FCM_APP_ID -Pmailsail.fcm.apiKey=$MAILSAIL_FCM_API_KEY -Pmailsail.fcm.senderId=$MAILSAIL_FCM_SENDER_ID"
+if [ -z "$FCM" ] && ! grep -qs '^mailsail.fcm.appId=.' "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"; then
+  echo "warning: no mailsail.fcm.* properties; this build will get no pushes" >&2
+fi
+
 CODE=$(python3 play/upload.py --next-version-code)
 echo "versionCode $CODE"
-./gradlew --no-daemon -q :app:bundleRelease -Pmailsail.versionCode="$CODE"
+# shellcheck disable=SC2086 # one argument per property
+./gradlew --no-daemon -q :app:bundleRelease -Pmailsail.versionCode="$CODE" $FCM
 AAB=app/build/outputs/bundle/release/app-release.aab
-python3 play/upload.py "$AAB" --track "$TRACK" "$@"
+python3 play/upload.py "$AAB" "$@"

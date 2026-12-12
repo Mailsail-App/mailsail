@@ -56,6 +56,8 @@
     <string name="mb_archive">보관함</string>
     <string name="mb_junk">스팸</string>
     <string name="mb_trash">휴지통</string>
+    <string name="mb_scheduled">예약됨</string>
+    <string name="mb_snoozed">다시 알림</string>
     <string name="status_offline_waiting">오프라인. %1$d개 전송 대기 중.</string>
     <string name="status_offline">오프라인. 이 기기에 저장된 메일을 표시합니다.</string>
     <string name="status_sending">%1$d개 보내는 중…</string>

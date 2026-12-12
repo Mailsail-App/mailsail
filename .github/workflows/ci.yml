@@ -200,3 +200,5 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       # The emulator tests run locally: apps/android/scripts/test.sh
       - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
+      - name: Play listing within Play's limits
+        run: python3 play/listing.py --check

@@ -64,3 +64,10 @@ app's HPKE (Tink), so the two sides stay compatible.
 - Signed out from the web, or the account deleted: the next request gets
   401 and the app erases everything it stored.
 - English and Simplified Chinese.
+
+## Google Play
+
+Release builds, the store listing, screenshots and the Play Console steps
+are in [play/README.md](play/README.md):
+`PLAY_KEY=… play/release.sh` builds the signed bundle with the next version
+code and uploads it to internal testing.

@@ -51,6 +51,8 @@ import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Report
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
@@ -173,6 +175,8 @@ fun mailboxName(m: Mailbox): String = when (m.role) {
     "archive" -> stringResource(R.string.mb_archive)
     "junk" -> stringResource(R.string.mb_junk)
     "trash" -> stringResource(R.string.mb_trash)
+    "scheduled" -> stringResource(R.string.mb_scheduled)
+    "snoozed" -> stringResource(R.string.mb_snoozed)
     else -> m.name
 }
 
@@ -183,6 +187,8 @@ private fun mailboxIcon(role: String?): ImageVector = when (role) {
     "archive" -> Icons.Default.Archive
     "junk" -> Icons.Default.Report
     "trash" -> Icons.Default.Delete
+    "scheduled" -> Icons.Default.Schedule
+    "snoozed" -> Icons.Default.Snooze
     else -> Icons.Default.Folder
 }
 

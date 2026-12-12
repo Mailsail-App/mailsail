@@ -56,6 +56,8 @@
     <string name="mb_archive">アーカイブ</string>
     <string name="mb_junk">迷惑メール</string>
     <string name="mb_trash">ゴミ箱</string>
+    <string name="mb_scheduled">送信予約済み</string>
+    <string name="mb_snoozed">スヌーズ中</string>
     <string name="status_offline_waiting">オフラインです。%1$d 件が送信待ちです。</string>
     <string name="status_offline">オフラインです。このデバイスに保存されたメールを表示しています。</string>
     <string name="status_sending">%1$d 件を送信中…</string>

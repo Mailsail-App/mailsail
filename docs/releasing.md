@@ -18,6 +18,10 @@ To release X.Y.Z:
    tags `vX.Y.Z` and publishes the image (`X.Y.Z`, `X.Y`, `latest`),
    binaries, the Helm chart and the GitHub release.
 
+The same run uploads the Android app to the Play internal testing track
+(apps/android/play/README.md), once its secrets are set; promote it to
+production in Play Console.
+
 A push to `main` whose `VERSION` is already tagged publishes nothing. For a
 security fix, fix it on `main` with a patch version, then merge `main` back
 into `dev`.
