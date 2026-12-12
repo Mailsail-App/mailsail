@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowLeft, Ban, Check, ChevronDown, FileText, Forward, HardDriveDownload, ImageOff, Mail, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from "lucide-react";
+import { Archive, ArrowLeft, Inbox, Ban, Check, ChevronDown, FileText, Forward, HardDriveDownload, ImageOff, Mail, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from "lucide-react";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -17,7 +17,7 @@ import { addressText, call, downloadUrl, renderUrl, type Email } from "./jmap";
 import { Avatar } from "./MessageList";
 import { folderName } from "./Sidebar";
 
-export type ReaderAction = "archive" | "trash" | "junk" | "block" | "star" | "unread" | "reply" | "replyAll" | "forward";
+export type ReaderAction = "inbox" | "archive" | "trash" | "junk" | "block" | "star" | "unread" | "reply" | "replyAll" | "forward";
 
 export interface ReaderHandle {
   run(action: ReaderAction): void;
@@ -92,6 +92,9 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
         case "archive":
           if (roles.archive) await move(accountId, here, roles.archive);
           break;
+        case "inbox":
+          if (roles.inbox) await move(accountId, here, roles.inbox);
+          break;
         case "junk":
           if (roles.junk) await move(accountId, here, mailboxId === roles.junk ? roles.inbox! : roles.junk);
           break;
@@ -110,7 +113,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
           break;
       }
       invalidateAccount(client, accountId);
-      if (action === "archive" || action === "trash" || action === "junk" || (action === "block" && mailboxId !== roles.junk)) onGone();
+      if (action === "archive" || action === "inbox" || action === "trash" || action === "junk" || (action === "block" && mailboxId !== roles.junk)) onGone();
     } catch {
       setError(t("mail.actionFailed"));
     }
@@ -151,6 +154,14 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
         </Tooltip>
         {!readOnly && (
           <>
+            {roles.inbox && mailboxId && (mailboxId === roles.archive || mailboxId === roles.trash) && (
+              <Tooltip>
+                <TooltipTrigger render={<IconButton aria-label={t("mail.actions.moveToInbox")} onClick={() => void run("inbox")} />}>
+                  <Inbox className="size-4" aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent>{t("mail.actions.moveToInbox")}</TooltipContent>
+              </Tooltip>
+            )}
             {mailboxId !== roles.archive && (
               <Tooltip>
                 <TooltipTrigger render={<IconButton aria-label={t("mail.actions.archive")} onClick={() => void run("archive")} />}>

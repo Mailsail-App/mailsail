@@ -743,7 +743,8 @@
       "reply": "Reply",
       "replyAll": "Reply all",
       "forward": "Forward",
-      "block": "Block sender"
+      "block": "Block sender",
+      "moveToInbox": "Move to Inbox"
     },
     "folder": {
       "new": "New folder",
