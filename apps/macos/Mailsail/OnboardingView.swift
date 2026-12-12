@@ -104,7 +104,11 @@ struct OnboardingView: View {
     var onFinished: (() -> Void)? = nil
     @Environment(AccountModel.self) var model
     @EnvironmentObject var delegate: AppDelegate
-    @State var address = ""
+    private static var defaultServerAddress: String {
+        ProcessInfo.processInfo.arguments.contains("-resetForUITests") ? "" : "cloud.mailsail.app"
+    }
+
+    @State var address = OnboardingView.defaultServerAddress
     @State var server: URL?
     @State var serverName = ""
     @State var email = ""
@@ -278,11 +282,23 @@ struct OnboardingView: View {
                     } else {
                         VStack(alignment: .leading, spacing: 10) {
                             labeledField(label: String(localized: "Server address")) {
-                                TextField("mail.example.com", text: $address)
-                                    .textFieldStyle(.plain)
-                                    .textContentType(.URL)
-                                    .onSubmit { Task { await connect() } }
-                                    .accessibilityIdentifier("server")
+                                HStack(spacing: 6) {
+                                    TextField("cloud.mailsail.app", text: $address)
+                                        .textFieldStyle(.plain)
+                                        .textContentType(.URL)
+                                        .onSubmit { Task { await connect() } }
+                                        .accessibilityIdentifier("server")
+                                    if !address.isEmpty {
+                                        Button {
+                                            address = ""
+                                        } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(.system(size: 13))
+                                                .foregroundStyle(GmailPalette.secondaryText)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
                             }
                             Text("The address you open Mailsail at in a browser.")
                                 .font(.system(size: 12))
