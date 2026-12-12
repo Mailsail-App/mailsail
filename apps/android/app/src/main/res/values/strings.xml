@@ -80,4 +80,6 @@
     <string name="date">Date</string>
     <string name="no_matches">No matches</string>
     <string name="open_drawer">Open navigation drawer</string>
+    <string name="custom_server">Custom server</string>
+    <string name="use_mailsail_cloud">Use Mailsail Cloud</string>
 </resources>

@@ -11,12 +11,14 @@ struct OnboardingView: View {
     var onFinished: (() -> Void)? = nil
     @Environment(AccountModel.self) var model
     @EnvironmentObject var delegate: AppDelegate
-    private static var defaultServerAddress: String {
-        ProcessInfo.processInfo.arguments.contains("-resetForUITests") ? "" : "cloud.mailsail.app"
+    private static let defaultServerHost = "cloud.mailsail.app"
+    private static let defaultServerURL = try! ServerAddress.parse(defaultServerHost)
+    private static var isUITesting: Bool {
+        ProcessInfo.processInfo.arguments.contains("-resetForUITests")
     }
 
-    @State var address = OnboardingView.defaultServerAddress
-    @State var server: URL?
+    @State var address = ""
+    @State var server: URL? = OnboardingView.isUITesting ? nil : OnboardingView.defaultServerURL
     @State var serverName = ""
     @State var email = ""
     @State var password = ""
@@ -25,6 +27,10 @@ struct OnboardingView: View {
     @State var busy = false
     @State var error: String?
     @State var scanning = false
+
+    private var isDefaultServer: Bool {
+        server?.absoluteString.lowercased() == Self.defaultServerURL.absoluteString.lowercased()
+    }
 
     var body: some View {
         NavigationStack {
@@ -68,23 +74,26 @@ struct OnboardingView: View {
 
                     VStack(spacing: 16) {
                         if let server {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(serverName.isEmpty ? (server.host() ?? "") : serverName)
-                                        .font(.headline)
-                                    Text(server.host() ?? server.absoluteString)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                            if !isDefaultServer {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(serverName.isEmpty ? (server.host() ?? "") : serverName)
+                                            .font(.headline)
+                                        Text(server.host() ?? server.absoluteString)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Button("Change") {
+                                        self.address = server.host() ?? ""
+                                        self.server = nil
+                                        self.needsCode = false
+                                        self.error = nil
+                                    }
+                                    .font(.footnote.weight(.semibold))
                                 }
-                                Spacer()
-                                Button("Change") {
-                                    self.server = nil
-                                    self.needsCode = false
-                                    self.error = nil
-                                }
-                                .font(.footnote.weight(.semibold))
+                                .padding(.bottom, 4)
                             }
-                            .padding(.bottom, 4)
 
                             fieldBox(title: "Email") {
                                 TextField("name@company.com", text: $email)
@@ -128,10 +137,23 @@ struct OnboardingView: View {
                             .clipShape(Capsule())
                             .disabled(busy || email.isEmpty || password.isEmpty)
                             .accessibilityIdentifier("signIn")
+
+                            if DataScannerViewController.isSupported {
+                                Button {
+                                    scanning = true
+                                } label: {
+                                    Label("Scan the code from the web app", systemImage: "qrcode.viewfinder")
+                                        .font(.subheadline.weight(.medium))
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 46)
+                                }
+                                .buttonStyle(.bordered)
+                                .clipShape(Capsule())
+                            }
                         } else {
                             fieldBox(title: "Server address", hint: "The address you open Mailsail at in a browser.") {
                                 HStack(spacing: 6) {
-                                    TextField("cloud.mailsail.app", text: $address)
+                                    TextField("mail.example.com", text: $address)
                                         .keyboardType(.URL)
                                         .textContentType(.URL)
                                         .textInputAutocapitalization(.never)
@@ -197,6 +219,45 @@ struct OnboardingView: View {
                     }
                     .padding(20)
                     .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+
+                    if isDefaultServer {
+                        Button {
+                            withAnimation(.snappy(duration: 0.2)) {
+                                address = ""
+                                server = nil
+                                serverName = ""
+                                needsCode = false
+                                error = nil
+                            }
+                        } label: {
+                            Label("Custom server", systemImage: "server.rack")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("customServer")
+                    } else {
+                        Button {
+                            withAnimation(.snappy(duration: 0.2)) {
+                                server = Self.defaultServerURL
+                                serverName = ""
+                                needsCode = false
+                                error = nil
+                            }
+                        } label: {
+                            Label("Use Mailsail Cloud", systemImage: "cloud")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("defaultServer")
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)

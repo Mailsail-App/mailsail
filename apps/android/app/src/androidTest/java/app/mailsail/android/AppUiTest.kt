@@ -64,6 +64,8 @@ fun ComposeTestRule.waitFor(matcher: androidx.compose.ui.test.SemanticsMatcher, 
 fun SemanticsNodeInteractionsProvider.tag(tag: String) = onNodeWithTag(tag, useUnmergedTree = false)
 
 fun ComposeTestRule.signIn(email: String) {
+    waitFor("customServer")
+    tag("customServer").performClick()
     waitFor("server")
     tag("server").performTextInput(TestServer.url)
     tag("continue").performClick()
@@ -126,7 +128,7 @@ class AppUiTest {
         compose.tag("signOut").performClick()
         compose.waitFor("confirmSignOut")
         compose.tag("confirmSignOut").performClick()
-        compose.waitFor("server")
+        compose.waitFor("email")
         compose.waitFor(hasText(string(R.string.reason_signed_out)))
         assertEquals(null, fresh.app.model.account.value)
     }
@@ -143,7 +145,7 @@ class AppUiTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         Thread.sleep(1500)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        compose.waitFor("server", 15_000)
+        compose.waitFor("email", 15_000)
         compose.waitFor(hasText(string(R.string.reason_revoked)))
         val dir = java.io.File(fresh.app.noBackupFilesDir, "mail")
         assertTrue("mail left on the device", dir.listFiles().orEmpty().none { it.name.startsWith("mail.db") })

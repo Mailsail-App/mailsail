@@ -79,4 +79,6 @@
     <string name="date">日付</string>
     <string name="no_matches">一致するメールはありません</string>
     <string name="open_drawer">ナビゲーションドロワーを開く</string>
+    <string name="custom_server">カスタムサーバー</string>
+    <string name="use_mailsail_cloud">Mailsail Cloud を使用</string>
 </resources>

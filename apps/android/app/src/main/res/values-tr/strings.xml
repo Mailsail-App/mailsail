@@ -79,4 +79,6 @@
     <string name="date">Tarih</string>
     <string name="no_matches">Eşleşme yok</string>
     <string name="open_drawer">Gezinme çekmecesini aç</string>
+    <string name="custom_server">Özel sunucu</string>
+    <string name="use_mailsail_cloud">Mailsail Cloud kullan</string>
 </resources>

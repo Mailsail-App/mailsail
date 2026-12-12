@@ -79,4 +79,6 @@
     <string name="date">Data</string>
     <string name="no_matches">Nessun risultato</string>
     <string name="open_drawer">Apri il menu di navigazione</string>
+    <string name="custom_server">Server personalizzato</string>
+    <string name="use_mailsail_cloud">Usa Mailsail Cloud</string>
 </resources>

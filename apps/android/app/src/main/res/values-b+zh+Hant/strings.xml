@@ -79,4 +79,6 @@
     <string name="date">日期</string>
     <string name="no_matches">沒有相符的郵件</string>
     <string name="open_drawer">開啟導覽匣</string>
+    <string name="custom_server">自訂伺服器</string>
+    <string name="use_mailsail_cloud">使用 Mailsail Cloud</string>
 </resources>

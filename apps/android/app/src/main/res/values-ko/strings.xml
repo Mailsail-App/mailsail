@@ -79,4 +79,6 @@
     <string name="date">날짜</string>
     <string name="no_matches">일치하는 항목 없음</string>
     <string name="open_drawer">탐색 창 열기</string>
+    <string name="custom_server">사용자 지정 서버</string>
+    <string name="use_mailsail_cloud">Mailsail Cloud 사용</string>
 </resources>

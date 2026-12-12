@@ -79,4 +79,6 @@
     <string name="date">Дата</string>
     <string name="no_matches">Ничего не найдено</string>
     <string name="open_drawer">Открыть панель навигации</string>
+    <string name="custom_server">Свой сервер</string>
+    <string name="use_mailsail_cloud">Использовать Mailsail Cloud</string>
 </resources>
