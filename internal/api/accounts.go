@@ -122,19 +122,36 @@ type resolvedAccount struct {
 }
 
 // accounts resolves the browser's accounts, dropping those signed out or
-// expired from the cookie.
+// expired from the cookie. A user signed in twice, as after signing in
+// again with the same account, is listed once: with the session in use on
+// this address if it is one of them, else the newest. The other session
+// stays valid wherever its own cookie holds it, until it expires.
 func (a *app) accounts(ctx context.Context, w http.ResponseWriter, r *http.Request) []resolvedAccount {
 	list := a.readAccounts(r)
+	current := ""
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		current = c.Value
+	}
 	var out []resolvedAccount
-	var keep []string
 	for _, t := range list {
 		id, err := a.d.Auth.Authenticate(ctx, t)
 		if err != nil {
 			continue
 		}
-		out, keep = append(out, resolvedAccount{t, id}), append(keep, t)
+		i := slices.IndexFunc(out, func(x resolvedAccount) bool { return x.id.UserID == id.UserID })
+		if i < 0 {
+			out = append(out, resolvedAccount{t, id})
+			continue
+		}
+		if t == current {
+			out[i] = resolvedAccount{t, id}
+		}
 	}
-	if len(keep) != len(list) {
+	if len(out) != len(list) {
+		keep := make([]string, len(out))
+		for i, x := range out {
+			keep[i] = x.token
+		}
 		a.writeAccounts(w, keep)
 	}
 	return out
@@ -226,4 +243,19 @@ func (a *app) signOutAll(w http.ResponseWriter, r *http.Request) error {
 	a.clearCookie(w, sessionCookie, "/")
 	a.writeAccounts(w, nil)
 	return nil
+}
+
+// signInLink signs in with a one-time link from sign-up and opens the web
+// app; an expired or used link opens the sign-in page instead.
+func (a *app) signInLink(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	token, err := a.d.Auth.RedeemSignInLink(r.Context(), r.URL.Query().Get("token"), a.meta(r))
+	if err != nil {
+		a.d.Logger.InfoContext(r.Context(), "sign-in link", "error", err)
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	a.setSessionCookie(w, token)
+	a.rememberAccount(w, r, token)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

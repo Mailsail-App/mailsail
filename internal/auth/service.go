@@ -667,13 +667,17 @@ func (s *Service) VerifyAPIKey(ctx context.Context, secret string, m Meta) (*Ide
 	return id, nil
 }
 
-// PurgeExpiredSessions deletes sessions past their expiry.
+// PurgeExpiredSessions deletes sessions past their expiry, and unused
+// sign-in links with them.
 func (s *Service) PurgeExpiredSessions(ctx context.Context) (int64, error) {
 	var n int64
 	err := s.store.System(ctx, func(q *dbgen.Queries) (err error) {
 		n, err = q.DeleteExpiredSessions(ctx)
 		return err
 	})
+	if err == nil {
+		_, err = s.store.Pool().Exec(ctx, `DELETE FROM sign_in_links WHERE expires_at <= now()`)
+	}
 	return n, err
 }
 

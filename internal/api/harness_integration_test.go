@@ -241,6 +241,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.control.SetStorage(blobs)
 	e.recovery = recovery.New(e.store, e.sender, origin, logger)
 	e.control.SetRecovery(e.recovery)
+	e.control.SetSignInLinks(e.auth)
 	deps.Recovery = e.recovery
 	deps.Control = control.NewHandler(e.control, testControlKey, deps.ClientIP)
 	e.deps = deps

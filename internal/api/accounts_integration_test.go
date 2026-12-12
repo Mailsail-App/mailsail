@@ -79,6 +79,14 @@ func TestSeveralAccountsOnOneBrowser(t *testing.T) {
 	// Another browser cannot switch to accounts it never signed in.
 	e.client().post("/auth/switch", map[string]string{"user_id": list.id("ivy@northquay.co")}).wantError(404, "account_not_signed_in")
 
+	// Signing in again with an account already listed lists it once.
+	b.login("ivy@northquay.co", testPassword).want(200)
+	b.get("/auth/accounts").want(200).decode(&list)
+	if got := list.emails(); len(got) != 2 || got[0] != "ivy@northquay.co*" || got[1] != "owner@northquay.co" {
+		t.Fatalf("after signing in again %v", got)
+	}
+	b.post("/auth/switch", map[string]string{"user_id": list.id("owner@northquay.co")}).want(200)
+
 	// Signing out ends the account in use; the other stays.
 	b.post("/auth/logout", nil).want(204)
 	if whoAmI(b) != "" {
