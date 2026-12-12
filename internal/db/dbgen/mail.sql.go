@@ -750,6 +750,37 @@ func (q *Queries) ResolveDomain(ctx context.Context, name string) (ResolveDomain
 	return i, err
 }
 
+const resolveSender = `-- name: ResolveSender :one
+SELECT x.mailbox_id FROM (
+  SELECT m.id AS mailbox_id, 0 AS ord FROM mailboxes m WHERE m.domain_id = $1 AND m.address = $2::text
+  UNION ALL
+  SELECT a.mailbox_id, 1 FROM aliases a WHERE a.domain_id = $1 AND a.address = $2::text AND NOT a.is_catch_all
+  UNION ALL
+  SELECT m.id, 2 FROM domains d JOIN domains t ON t.id = d.alias_of AND t.verified_at IS NOT NULL
+    JOIN mailboxes m ON m.domain_id = t.id AND m.address = split_part($2::text, '@', 1) || '@' || t.name
+  WHERE d.id = $1
+  UNION ALL
+  SELECT a.mailbox_id, 3 FROM domains d JOIN domains t ON t.id = d.alias_of AND t.verified_at IS NOT NULL
+    JOIN aliases a ON a.domain_id = t.id AND NOT a.is_catch_all AND a.address = split_part($2::text, '@', 1) || '@' || t.name
+  WHERE d.id = $1
+) x ORDER BY x.ord LIMIT 1
+`
+
+type ResolveSenderParams struct {
+	DomainID uuid.UUID
+	Address  string
+}
+
+// The mailbox that may send as address at a domain: the mailbox or alias
+// with that address, else, at a domain alias, the one with the same local
+// part at the verified domain it stands for. Catch-alls send as nobody.
+func (q *Queries) ResolveSender(ctx context.Context, arg ResolveSenderParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, resolveSender, arg.DomainID, arg.Address)
+	var mailbox_id uuid.UUID
+	err := row.Scan(&mailbox_id)
+	return mailbox_id, err
+}
+
 const retainBlob = `-- name: RetainBlob :exec
 UPDATE blobs SET ref_count = ref_count + 1 WHERE id = $1
 `
