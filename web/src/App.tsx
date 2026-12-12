@@ -13,6 +13,7 @@ import { Security } from "./pages/account/Security";
 import { Settings } from "./pages/account/Settings";
 import { AdminLayout } from "./pages/admin/AdminLayout";
 import { AuditLog } from "./pages/admin/AuditLog";
+import { Backups } from "./pages/admin/Backups";
 import { DomainDetail } from "./pages/admin/DomainDetail";
 import { Domains } from "./pages/admin/Domains";
 import { MailboxDetail } from "./pages/admin/MailboxDetail";
@@ -103,6 +104,7 @@ export function App() {
             <Route path="workspace" element={<Workspace />} />
             <Route path="ai" element={<AI />} />
             <Route path="webhooks" element={<Webhooks />} />
+            <Route path="backups" element={<Backups hosted={hosted} me={user} workspace={session.data.workspace?.name ?? ""} />} />
             <Route path="audit-log" element={<AuditLog />} />
           </Route>
         )}

@@ -22,6 +22,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/ai"
 	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/backup"
 	"github.com/mailsail-app/mailsail/internal/booking"
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
@@ -95,6 +96,9 @@ type Deps struct {
 	Drive *drive.Service
 	// Exports builds zips of a workspace's data.
 	Exports *export.Service
+	// Backups makes and restores whole-install backups from the admin
+	// pages (self-hosted installs only).
+	Backups *backup.Service
 	// Control is the hosted service's control-plane API, at /control/v1.
 	Control *control.Handler
 	// Push sends notifications to the apps; nil turns push off.

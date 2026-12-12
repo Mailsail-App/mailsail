@@ -271,6 +271,9 @@ func (a *app) routes() []Route {
 	if a.d.Templates != nil {
 		list = append(list, a.templateRoutes()...)
 	}
+	if a.d.Backups != nil {
+		list = append(list, a.backupRoutes()...)
+	}
 	return list
 }
 

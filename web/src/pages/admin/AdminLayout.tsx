@@ -1,4 +1,4 @@
-import { Building2, ClipboardList, Globe, Mail, Send, Server, Sparkles, Users, Webhook, type LucideIcon } from "lucide-react";
+import { Building2, ClipboardList, DatabaseBackup, Globe, Mail, Send, Server, Sparkles, Users, Webhook, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router";
 
@@ -28,6 +28,7 @@ const groups: AdminNavGroup[] = [
       { to: "members", key: "admin.nav.members", Icon: Users },
       { to: "ai", key: "admin.nav.ai", Icon: Sparkles },
       { to: "webhooks", key: "admin.nav.webhooks", Icon: Webhook },
+      { to: "backups", key: "admin.nav.backups", Icon: DatabaseBackup },
       { to: "audit-log", key: "admin.nav.auditLog", Icon: ClipboardList },
     ],
   },

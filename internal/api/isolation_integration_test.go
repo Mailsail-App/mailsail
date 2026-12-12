@@ -290,6 +290,10 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"id": b.share}
 		case strings.HasPrefix(path, "/admin/exports"):
 			return map[string]string{"id": b.export}
+		case strings.HasPrefix(path, "/admin/backups"):
+			// Whole-install backups do not exist with more than one
+			// workspace.
+			return map[string]string{"id": uuid.NewString()}
 		case strings.HasPrefix(path, "/shares/"):
 			// Links work across workspaces by design (anyone with the
 			// token); a token that names nothing must be 404.

@@ -50,8 +50,10 @@ const (
 )
 
 // skipped are tables that describe the schema or a running process, not
-// data: the target has its own.
-var skipped = []string{"goose_db_version", "river_migration", "river_leader"}
+// data: the target has its own. The backups made from the admin pages, their
+// schedule and restores describe the install's backups themselves: a backup
+// leaves them out and a restore keeps the target's.
+var skipped = []string{"goose_db_version", "river_migration", "river_leader", "backups", "backup_settings", "backup_restores"}
 
 // Header is backup.json.
 type Header struct {

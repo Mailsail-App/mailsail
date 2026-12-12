@@ -62,3 +62,9 @@ release time this becomes docs/releases/vX.Y.Z.md and VERSION names X.Y.Z.
 - Templates: save messages you send often under Settings → Templates and
   insert them from the composer. Admins can add workspace templates that
   everyone can use.
+- Backups in the admin pages (self-hosted installs, owner only): create a
+  backup of the whole server now (the same archive as `mailsail backup`,
+  kept in the server's storage), list, download and delete backups, back up
+  daily or weekly and keep the newest N, and restore a listed or uploaded
+  backup after typing the workspace's name. On a hosted install, workspace
+  admins get the workspace export there instead.

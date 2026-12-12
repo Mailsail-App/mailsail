@@ -26,6 +26,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/ai"
 	"github.com/mailsail-app/mailsail/internal/aitools"
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/backup"
 	"github.com/mailsail-app/mailsail/internal/booking"
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/calendar/itip"
@@ -96,6 +97,7 @@ type env struct {
 	webhooks *webhook.Service
 	exports  *export.Service
 	snoozes  *snooze.Service
+	backups  *backup.Service
 	blobs    storage.Store
 	blobDir  string
 	cals     *calendar.Service
@@ -192,6 +194,9 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.exports = export.New(e.store, blobs, logger)
 	e.exports.TempDir = t.TempDir()
 	e.exports.SetClock(e.clock)
+	e.backups = backup.NewService(pool, blobs, bytes.Repeat([]byte{3}, 32), "test", logger)
+	e.backups.TempDir = t.TempDir()
+	e.backups.SetClock(e.clock)
 	e.cals = calendar.New(e.store, logger)
 	e.snoozes = snooze.New(e.store, logger)
 	e.snoozes.SetClock(e.clock)
@@ -214,7 +219,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	hubCtx, stopHub := context.WithCancel(context.Background())
 	t.Cleanup(stopHub)
 	go e.jmap.Hub().Run(hubCtx)
-	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register, e.cals.Register, e.push.RegisterWorkers, e.exports.Register, e.webhooks.Register, e.snoozes.Register}})
+	q, err := queue.New(pool, logger, reg, queue.Config{Register: []func(*river.Workers){e.inbound.Register, e.sender.Register, e.imports.Register, e.cals.Register, e.push.RegisterWorkers, e.exports.Register, e.webhooks.Register, e.snoozes.Register, e.backups.Register}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,6 +227,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.sender.SetQueue(q)
 	e.imports.SetQueue(q)
 	e.exports.SetQueue(q)
+	e.backups.SetQueue(q)
 	e.push.SetQueue(q)
 	e.webhooks.SetQueue(q)
 	if err := q.Start(ctx); err != nil {
@@ -266,6 +272,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 		Exports:        e.exports,
 		Webhooks:       e.webhooks,
 		Templates:      templates.New(e.store),
+		Backups:        e.backups,
 	}
 	e.control = control.New(e.store, e.domains, deps.Directory, relays, "hosted.test", logger)
 	e.control.SetClock(e.clock)
