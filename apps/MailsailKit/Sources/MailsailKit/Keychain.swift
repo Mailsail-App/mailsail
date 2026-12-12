@@ -16,7 +16,17 @@ public enum Keys {
     public static let pushKey = "push-key"
     public static let user = "user"
     public static let jmapURL = "jmap-url"
-    static let all = [deviceKey, server, storeKey, pushKey, user, jmapURL]
+    public static let accounts = "accounts-v1"
+    public static let activeAccount = "active-account"
+
+    public static func deviceKey(for id: String) -> String { "acct.\(id).device-key" }
+    public static func storeKey(for id: String) -> String { "acct.\(id).store-key" }
+
+    static let all = [deviceKey, server, storeKey, pushKey, user, jmapURL, accounts, activeAccount]
+}
+
+private struct WipeAccountID: Decodable {
+    var id: String
 }
 
 extension SecretStore {
@@ -42,6 +52,12 @@ extension SecretStore {
 
     /// Forgets everything the app stored.
     public func wipe() {
+        if let raw = data(Keys.accounts), let list = try? JSONDecoder().decode([WipeAccountID].self, from: raw) {
+            for item in list {
+                remove(Keys.deviceKey(for: item.id))
+                remove(Keys.storeKey(for: item.id))
+            }
+        }
         for k in Keys.all { remove(k) }
     }
 }

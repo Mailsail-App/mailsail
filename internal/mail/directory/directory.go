@@ -363,8 +363,13 @@ type CreateAliasInput struct {
 	IsCatchAll bool      `json:"is_catch_all"`
 }
 
+// MaxAliasesPerMailbox is how many addresses (catch-alls aside) one
+// mailbox may have as aliases.
+const MaxAliasesPerMailbox = 30
+
 // CreateAlias adds an address, or a domain's catch-all, that delivers to a
-// mailbox.
+// mailbox. The address may be on any of the workspace's domains; one other
+// than the mailbox's own must be verified first.
 func (s *Service) CreateAlias(ctx context.Context, id *auth.Identity, in CreateAliasInput, m auth.Meta) (AliasView, error) {
 	var out AliasView
 	err := s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
@@ -372,9 +377,21 @@ func (s *Service) CreateAlias(ctx context.Context, id *auth.Identity, in CreateA
 		if err != nil {
 			return apperr.From(err)
 		}
+		if !in.IsCatchAll {
+			n, err := q.CountMailboxAliases(ctx, box.ID)
+			if err != nil {
+				return err
+			}
+			if n >= MaxAliasesPerMailbox {
+				return apperr.Invalid("too_many_aliases", "A mailbox can have at most %d aliases.", MaxAliasesPerMailbox)
+			}
+		}
 		d, address, err := claimAddress(ctx, q, in.Address, in.IsCatchAll)
 		if err != nil {
 			return err
+		}
+		if d.ID != box.DomainID && d.VerifiedAt == nil {
+			return apperr.Invalid("domain_not_verified", "Verify %s before adding addresses on it to another domain's mailbox.", d.Name)
 		}
 		a, err := q.CreateAlias(ctx, dbgen.CreateAliasParams{
 			ID: uuid.Must(uuid.NewV7()), TenantID: id.TenantID, MailboxID: box.ID,

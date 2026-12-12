@@ -696,6 +696,23 @@ func (q *Queries) ResolveAddress(ctx context.Context, arg ResolveAddressParams) 
 	return mailbox_id, err
 }
 
+const resolveAliasTarget = `-- name: ResolveAliasTarget :one
+SELECT id, name FROM domains WHERE id = $1 AND verified_at IS NOT NULL
+`
+
+type ResolveAliasTargetRow struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// System scope. The domain a domain alias stands for, while it is verified.
+func (q *Queries) ResolveAliasTarget(ctx context.Context, id uuid.UUID) (ResolveAliasTargetRow, error) {
+	row := q.db.QueryRow(ctx, resolveAliasTarget, id)
+	var i ResolveAliasTargetRow
+	err := row.Scan(&i.ID, &i.Name)
+	return i, err
+}
+
 const resolveCatchAll = `-- name: ResolveCatchAll :one
 SELECT mailbox_id FROM aliases WHERE domain_id = $1 AND is_catch_all
 `
@@ -708,7 +725,7 @@ func (q *Queries) ResolveCatchAll(ctx context.Context, domainID uuid.UUID) (uuid
 }
 
 const resolveDomain = `-- name: ResolveDomain :one
-SELECT d.id, d.tenant_id, d.name FROM domains d JOIN tenants t ON t.id = d.tenant_id
+SELECT d.id, d.tenant_id, d.name, d.alias_of FROM domains d JOIN tenants t ON t.id = d.tenant_id
 WHERE d.name = $1 AND d.verified_at IS NOT NULL AND t.status <> 'deleted'
 `
 
@@ -716,6 +733,7 @@ type ResolveDomainRow struct {
 	ID       uuid.UUID
 	TenantID uuid.UUID
 	Name     string
+	AliasOf  *uuid.UUID
 }
 
 // System scope. Mail is only accepted for verified domains, and at most one
@@ -723,7 +741,12 @@ type ResolveDomainRow struct {
 func (q *Queries) ResolveDomain(ctx context.Context, name string) (ResolveDomainRow, error) {
 	row := q.db.QueryRow(ctx, resolveDomain, name)
 	var i ResolveDomainRow
-	err := row.Scan(&i.ID, &i.TenantID, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Name,
+		&i.AliasOf,
+	)
 	return i, err
 }
 

@@ -1,39 +1,9 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "%@ — this signs %@ out of this Mac.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ — this signs %@ out of this Mac."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ — 这会让 %2$@ 在这台 Mac 上退出登录。"
-          }
-        }
-      }
-    },
-    "%@ — this signs %@ out of this device.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ — this signs %@ out of this device."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ — 这会让 %2$@ 在此设备上退出登录。"
-          }
-        }
-      }
-    },
+    "": {},
     "(no sender)": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -50,6 +20,7 @@
       }
     },
     "(no subject)": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -65,7 +36,45 @@
         }
       }
     },
+    "%@": {},
+    "%@ — this signs %@ out of this device.": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — this signs %@ out of this device."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ — 这会让 %2$@ 在此设备上退出登录。"
+          }
+        }
+      }
+    },
+    "%@ — this signs %@ out of this Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — this signs %@ out of this Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ — 这会让 %2$@ 在这台 Mac 上退出登录。"
+          }
+        }
+      }
+    },
+    "⇧⌘↩": {},
+    "<%@>": {},
+    "⌘,": {},
     "Account": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -82,6 +91,7 @@
       }
     },
     "Archive": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -98,6 +108,7 @@
       }
     },
     "Ask for %@ or your passcode when Mailsail opens.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -130,6 +141,7 @@
       }
     },
     "Cancel": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -146,6 +158,7 @@
       }
     },
     "Cc": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -162,6 +175,7 @@
       }
     },
     "Cc %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -178,6 +192,7 @@
       }
     },
     "Cc:": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -193,7 +208,25 @@
         }
       }
     },
+    "Change": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改"
+          }
+        }
+      }
+    },
     "Choose a mailbox": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -210,6 +243,7 @@
       }
     },
     "Code from your authenticator app": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -221,6 +255,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "身份验证器中的验证码"
+          }
+        }
+      }
+    },
+    "Compose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compose"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写邮件"
+          }
+        }
+      }
+    },
+    "Compose email": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compose email"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撰写邮件"
           }
         }
       }
@@ -241,7 +307,42 @@
         }
       }
     },
+    "Copy sender address": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy sender address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制发件人地址"
+          }
+        }
+      }
+    },
+    "Copy subject": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy subject"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制主题"
+          }
+        }
+      }
+    },
     "Could not reach a Mailsail server at that address.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -258,6 +359,7 @@
       }
     },
     "Could not sign in": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -273,34 +375,19 @@
         }
       }
     },
-    "Delete Account": {
+    "Date": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete Account"
+            "value": "Date"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除账户"
-          }
-        }
-      }
-    },
-    "Delete Account…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete Account…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除账户…"
+            "value": "日期"
           }
         }
       }
@@ -321,7 +408,25 @@
         }
       }
     },
+    "Delete Account": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除账户"
+          }
+        }
+      }
+    },
     "Delete account and mail": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -337,7 +442,41 @@
         }
       }
     },
+    "Delete Account…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Account…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除账户…"
+          }
+        }
+      }
+    },
+    "Delete for good": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete for good"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "永久删除"
+          }
+        }
+      }
+    },
     "Delete your account?": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -353,7 +492,25 @@
         }
       }
     },
+    "Discard draft": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard draft"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "舍弃草稿"
+          }
+        }
+      }
+    },
     "Done": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -370,6 +527,7 @@
       }
     },
     "Drafts": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -386,6 +544,7 @@
       }
     },
     "Email": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -402,6 +561,7 @@
       }
     },
     "Face ID lock": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -417,7 +577,25 @@
         }
       }
     },
+    "Find emails from sender": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find emails from sender"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查找来自此发件人的邮件"
+          }
+        }
+      }
+    },
     "Flag": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -433,7 +611,25 @@
         }
       }
     },
+    "From": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发件人"
+          }
+        }
+      }
+    },
     "Get New Mail": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -498,6 +694,7 @@
       }
     },
     "In Mailsail on the web, open Security → Phones and computers → Sign in an app.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -514,6 +711,7 @@
       }
     },
     "Inbox": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -530,6 +728,7 @@
       }
     },
     "Junk": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -541,6 +740,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "垃圾邮件"
+          }
+        }
+      }
+    },
+    "Mail from the last 30 days is kept on this device, encrypted, so you can read it offline.": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mail from the last 30 days is kept on this device, encrypted, so you can read it offline."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近 30 天的邮件会加密保存在本设备上，离线也能阅读。"
           }
         }
       }
@@ -561,18 +777,19 @@
         }
       }
     },
-    "Mail from the last 30 days is kept on this device, encrypted, so you can read it offline.": {
+    "Mail stored on this device will be erased. Your account and mail stay on the server.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mail from the last 30 days is kept on this device, encrypted, so you can read it offline."
+            "value": "Mail stored on this device will be erased. Your account and mail stay on the server."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最近 30 天的邮件会加密保存在本设备上，离线也能阅读。"
+            "value": "本设备上保存的邮件将被清除。你的账户和邮件仍保留在服务器上。"
           }
         }
       }
@@ -593,18 +810,19 @@
         }
       }
     },
-    "Mail stored on this device will be erased. Your account and mail stay on the server.": {
+    "mail.example.com": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mail stored on this device will be erased. Your account and mail stay on the server."
+            "value": "mail.example.com"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本设备上保存的邮件将被清除。你的账户和邮件仍保留在服务器上。"
+            "value": "mail.example.com"
           }
         }
       }
@@ -658,6 +876,7 @@
       }
     },
     "Mark as Read": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -674,6 +893,7 @@
       }
     },
     "Mark as Unread": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -690,6 +910,7 @@
       }
     },
     "Message": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -705,7 +926,25 @@
         }
       }
     },
+    "Move to": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移动到"
+          }
+        }
+      }
+    },
     "Move to Trash": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -721,23 +960,8 @@
         }
       }
     },
-    "New Message": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Message"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新邮件"
-          }
-        }
-      }
-    },
     "New mail": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -754,6 +978,7 @@
       }
     },
     "New message": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -769,7 +994,25 @@
         }
       }
     },
+    "New Message": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Message"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新邮件"
+          }
+        }
+      }
+    },
     "No mail": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -781,6 +1024,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有邮件"
+          }
+        }
+      }
+    },
+    "No matches": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matches"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的邮件"
           }
         }
       }
@@ -801,23 +1061,25 @@
         }
       }
     },
-    "OK": {
+    "Not spam": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OK"
+            "value": "Not spam"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "好"
+            "value": "不是垃圾邮件"
           }
         }
       }
     },
     "Offline. %lld waiting to send.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -834,6 +1096,7 @@
       }
     },
     "Offline. Showing mail stored on this device.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -849,7 +1112,25 @@
         }
       }
     },
+    "OK": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "好"
+          }
+        }
+      }
+    },
     "On %@, %@ wrote:": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -882,6 +1163,7 @@
       }
     },
     "Optic ID lock": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -914,6 +1196,7 @@
       }
     },
     "Password": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -930,6 +1213,7 @@
       }
     },
     "Password lock": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -946,6 +1230,7 @@
       }
     },
     "Read": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -977,7 +1262,25 @@
         }
       }
     },
+    "Report spam": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report spam"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报垃圾邮件"
+          }
+        }
+      }
+    },
     "Saving recent mail for offline reading…": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -994,6 +1297,7 @@
       }
     },
     "Scan the code from the web app": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1005,6 +1309,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "扫描网页版中的二维码"
+          }
+        }
+      }
+    },
+    "Search in mail": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search in mail"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在邮件中搜索"
           }
         }
       }
@@ -1026,6 +1347,7 @@
       }
     },
     "Sending %lld…": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1042,6 +1364,7 @@
       }
     },
     "Sent": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1058,6 +1381,7 @@
       }
     },
     "Server": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1074,6 +1398,7 @@
       }
     },
     "Server address": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1105,34 +1430,19 @@
         }
       }
     },
-    "Sign Out": {
+    "Show all messages": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign Out"
+            "value": "Show all messages"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退出登录"
-          }
-        }
-      }
-    },
-    "Sign Out of This Mac…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign Out of This Mac…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在这台 Mac 上退出登录…"
+            "value": "显示全部邮件"
           }
         }
       }
@@ -1170,6 +1480,7 @@
       }
     },
     "Sign in to this server?": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1186,6 +1497,7 @@
       }
     },
     "Sign out": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1201,7 +1513,25 @@
         }
       }
     },
+    "Sign Out": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign Out"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出登录"
+          }
+        }
+      }
+    },
     "Sign out of this device": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1217,7 +1547,24 @@
         }
       }
     },
+    "Sign Out of This Mac…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign Out of This Mac…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这台 Mac 上退出登录…"
+          }
+        }
+      }
+    },
     "Sign out?": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1234,6 +1581,7 @@
       }
     },
     "Sign-in link": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1250,6 +1598,7 @@
       }
     },
     "Subject": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1266,6 +1615,7 @@
       }
     },
     "Subject:": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1282,6 +1632,7 @@
       }
     },
     "That is not a Mailsail sign-in link.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1346,6 +1697,7 @@
       }
     },
     "This device was signed out, and the mail stored on it was erased.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1362,6 +1714,7 @@
       }
     },
     "To": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1378,6 +1731,7 @@
       }
     },
     "To %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1393,7 +1747,25 @@
         }
       }
     },
+    "to me": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "to me"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发给我"
+          }
+        }
+      }
+    },
     "To:": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1409,7 +1781,25 @@
         }
       }
     },
+    "Toggle Sidebar": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle Sidebar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换侧边栏"
+          }
+        }
+      }
+    },
     "Touch ID lock": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1426,6 +1816,7 @@
       }
     },
     "Trash": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1442,6 +1833,7 @@
       }
     },
     "Unflag": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1473,7 +1865,25 @@
         }
       }
     },
+    "unlock to see your mail": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "unlock to see your mail"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁以查看你的邮件"
+          }
+        }
+      }
+    },
     "Unlock to see your mail.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1505,7 +1915,25 @@
         }
       }
     },
+    "Unread only": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unread only"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅看未读"
+          }
+        }
+      }
+    },
     "Use another server": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1538,6 +1966,7 @@
       }
     },
     "You signed out. The mail stored on this device was erased.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1554,6 +1983,7 @@
       }
     },
     "Your account was deleted.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1585,34 +2015,178 @@
         }
       }
     },
-    "mail.example.com": {
+    "Accounts": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "mail.example.com"
+            "value": "Accounts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "mail.example.com"
+            "value": "账号"
           }
         }
       }
     },
-    "unlock to see your mail": {
+    "Add Account…": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "unlock to see your mail"
+            "value": "Add Account…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "解锁以查看你的邮件"
+            "value": "添加账号…"
+          }
+        }
+      }
+    },
+    "Add another account": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add another account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加其他账号"
+          }
+        }
+      }
+    },
+    "Sign in to another Mailsail account on this Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to another Mailsail account on this Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这台 Mac 上登录另一个 Mailsail 账号。"
+          }
+        }
+      }
+    },
+    "Add account from this server?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add account from this server?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要添加此服务器的账号吗？"
+          }
+        }
+      }
+    },
+    "%@ — this adds the account alongside your existing accounts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — this adds the account alongside your existing accounts."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — 这会将该账号添加到现有账号列表中。"
+          }
+        }
+      }
+    },
+    "Switch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换"
+          }
+        }
+      }
+    },
+    "Sign Out All…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign Out All…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出全部账号…"
+          }
+        }
+      }
+    },
+    "Sign out of all accounts?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out of all accounts?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确定退出全部账号吗？"
+          }
+        }
+      }
+    },
+    "Sign Out All": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign Out All"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出全部账号"
+          }
+        }
+      }
+    },
+    "Mail stored on this Mac for every account will be erased. Your accounts and mail stay on the server.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mail stored on this Mac for every account will be erased. Your accounts and mail stay on the server."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 Mac 上为所有账号缓存的邮件都会被清除，服务器上的账号和邮件不受影响。"
           }
         }
       }

@@ -141,6 +141,10 @@ type View struct {
 	Reporting []RecordView `json:"reporting"`
 	// MTASTSMode is the mode of the policy served for the domain.
 	MTASTSMode string `json:"mta_sts_mode"`
+	// AliasOf is the domain this one is an alias of: mail to an address
+	// here with no mailbox or alias of its own goes to the same address
+	// there. Nil for a domain of its own.
+	AliasOf *uuid.UUID `json:"alias_of"`
 	// DNSHost names the service hosting the domain's DNS when Mailsail can
 	// add the records there for the admin ("cloudflare"); only on a
 	// single domain's view.
@@ -156,7 +160,7 @@ func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sendin
 		Hosted: s.isHosted(d.Name),
 		ID:     d.ID, Name: d.Name, Status: d.Status, VerifiedAt: d.VerifiedAt,
 		LastCheckedAt: d.LastCheckedAt, CreatedAt: d.CreatedAt, SendingRelay: snd.Kind,
-		MTASTSMode: d.MtaStsMode, Reporting: []RecordView{},
+		MTASTSMode: d.MtaStsMode, Reporting: []RecordView{}, AliasOf: d.AliasOf,
 	}
 	if len(d.RelayStatus) > 0 && !snd.OwnDKIM() {
 		var rs RelayStatus

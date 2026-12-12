@@ -276,7 +276,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
   );
 }
 
-async function loadBody(accountId: string, e: Email): Promise<Email> {
+export async function loadBody(accountId: string, e: Email): Promise<Email> {
   const res = await call<{ list: Email[] }>("Email/get", {
     accountId,
     ids: [e.id],
@@ -286,7 +286,7 @@ async function loadBody(accountId: string, e: Email): Promise<Email> {
   return { ...e, ...res.list[0] };
 }
 
-function draftFrom(e: Email, accountId: string, identityId: string): Draft {
+export function draftFrom(e: Email, accountId: string, identityId: string): Draft {
   const part = e.textBody?.[0]?.partId;
   const list = (l: Email["to"]) => (l ?? []).map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(", ");
   return {
@@ -521,7 +521,7 @@ function Body({ accountId, emailId, images, onShowImages }: { accountId: string;
   }, [dark]);
   const frame = useRef<HTMLIFrameElement>(null);
   const observer = useRef<ResizeObserver | null>(null);
-  const [height, setHeight] = useState(0);
+  const [height, setHeight] = useState(24);
   const [ready, setReady] = useState(false);
   const [richHtml, setRichHtml] = useState(false);
   const [blocked, setBlocked] = useState(0);
@@ -532,6 +532,7 @@ function Body({ accountId, emailId, images, onShowImages }: { accountId: string;
     setShownId(emailId);
     setReady(false);
     setRichHtml(false);
+    setHeight(24);
   }
 
   useEffect(() => () => observer.current?.disconnect(), []);
@@ -543,6 +544,9 @@ function Body({ accountId, emailId, images, onShowImages }: { accountId: string;
     const isRich = hasRichHtmlStyling(doc);
     setRichHtml(isRich);
     const adaptDark = isDark && !isRich;
+    const surfaceBg =
+      getComputedStyle(document.documentElement).getPropertyValue("--color-surface").trim() ||
+      (isDark ? "#292a2d" : "#ffffff");
 
     let styleEl = doc.getElementById("mailsail-theme") as HTMLStyleElement | null;
     if (!styleEl) {
@@ -553,8 +557,8 @@ function Body({ accountId, emailId, images, onShowImages }: { accountId: string;
 
     if (adaptDark) {
       styleEl.textContent = `
-        html { color-scheme: dark !important; background: transparent !important; height: auto !important; overflow-y: hidden !important; }
-        body { display: flow-root !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 2px 0 !important; background: transparent !important; color: #e8eaed !important; overflow-y: hidden !important; }
+        html { color-scheme: dark !important; background: ${surfaceBg} !important; height: auto !important; overflow-y: hidden !important; }
+        body { display: block !important; overflow-y: hidden !important; overflow-x: auto; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 2px 0 !important; background: ${surfaceBg} !important; color: #e8eaed !important; }
         a { color: #8ab4f8 !important; }
         blockquote { border-left-color: #3c4043 !important; color: #9aa0a6 !important; }
         hr { border-color: #3c4043 !important; }
@@ -562,12 +566,12 @@ function Body({ accountId, emailId, images, onShowImages }: { accountId: string;
     } else if (isDark && isRich) {
       styleEl.textContent = `
         html { color-scheme: light !important; background: #ffffff !important; height: auto !important; overflow-y: hidden !important; }
-        body { display: flow-root !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 16px !important; background: #ffffff !important; color: #1f2328 !important; overflow-y: hidden !important; }
+        body { display: block !important; overflow-y: hidden !important; overflow-x: auto; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 16px !important; background: #ffffff !important; color: #1f2328 !important; }
       `;
     } else {
       styleEl.textContent = `
-        html { color-scheme: light !important; background: transparent !important; height: auto !important; overflow-y: hidden !important; }
-        body { display: flow-root !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: ${isRich ? "8px 0" : "2px 0"} !important; background: transparent !important; color: #1f2328 !important; overflow-y: hidden !important; }
+        html { color-scheme: light !important; background: ${surfaceBg} !important; height: auto !important; overflow-y: hidden !important; }
+        body { display: block !important; overflow-y: hidden !important; overflow-x: auto; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: ${isRich ? "8px 0" : "2px 0"} !important; background: ${surfaceBg} !important; color: #1f2328 !important; }
       `;
     }
 
@@ -627,11 +631,10 @@ function Body({ accountId, emailId, images, onShowImages }: { accountId: string;
         referrerPolicy="no-referrer"
         scrolling="no"
         className={cx(
-          "w-full overflow-hidden transition-opacity duration-150",
-          ready ? "opacity-100" : "opacity-0",
-          showLightPaper ? "rounded-xl border border-line/60 bg-[#ffffff]" : "border-0 bg-transparent",
+          "block w-full overflow-hidden",
+          showLightPaper ? "rounded-xl border border-line/60 bg-[#ffffff]" : "border-0 bg-surface",
         )}
-        style={{ height: ready ? height : 24 }}
+        style={{ height }}
         onLoad={() => {
           applyThemeAndMeasure(darkRef.current);
           attachObserver();

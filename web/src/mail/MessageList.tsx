@@ -1,13 +1,38 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Archive, Mail, MailOpen, Paperclip, Star, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  Archive,
+  Ban,
+  ChevronRight,
+  Copy,
+  FileEdit,
+  FolderInput,
+  Forward,
+  Mail,
+  MailOpen,
+  Paperclip,
+  Reply,
+  ReplyAll,
+  Search,
+  ShieldAlert,
+  Star,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
+import { api } from "../api";
+import { useConfirm } from "../confirm";
 import { cx, SkeletonRows } from "../ui";
-import { move, setKeyword } from "./actions";
-import { invalidateAccount, rolesOf, useAccounts, useEmailList, useMailboxes } from "./hooks";
-import { addressText, type Email } from "./jmap";
+import { destroy, move, setKeyword } from "./actions";
+import { useCompose } from "./Compose";
+import { replyDraft } from "./compose-model";
+import { invalidateAccount, rolesOf, useAccounts, useEmailList, useIdentities, useMailboxes } from "./hooks";
+import { Icon, roleIcon } from "./icons";
+import { addressText, type Email, type Mailbox } from "./jmap";
+import { draftFrom, loadBody } from "./Reader";
+import { folderName } from "./Sidebar";
 
 const tints: [string, string][] = [
   ["#dbeafe", "#1e3a8a"],
@@ -62,6 +87,8 @@ export function useShortDate(timeZone: string) {
 
 export interface ListProps {
   accountId: string;
+  /** The folder currently being viewed, or null for search and Starred. */
+  mailboxId?: string | null;
   filter: unknown;
   collapse: boolean;
   /** Shows recipients instead of senders (Sent, Drafts). */
@@ -69,6 +96,8 @@ export interface ListProps {
   selected: string | null;
   timeZone: string;
   onOpen: (e: Email) => void;
+  onSearchSender?: (senderEmail: string) => void;
+  onRemoved?: (e: Email) => void;
   /** Receives the ids of the loaded rows, in order, for keyboard navigation. */
   onIds: (ids: string[]) => void;
   /** Receives the loaded rows by email id. */
@@ -78,17 +107,45 @@ export interface ListProps {
   empty: string;
 }
 
-const ROW = 84;
+type ContextMenuState = {
+  email: Email;
+  x: number;
+  y: number;
+};
 
-export function MessageList({ accountId, filter, collapse, showTo, selected, timeZone, onOpen, onIds, onEmails, onTotal, empty }: ListProps) {
-  const { t } = useTranslation();
+type QuickAction = "star" | "toggleRead" | "archive" | "trash" | "junk" | "block" | "reply" | "replyAll" | "forward" | "editDraft";
+
+const ROW = 84;
+const roleOrder: Record<string, number> = { inbox: 0, archive: 1, junk: 2, trash: 3 };
+
+export function MessageList({
+  accountId,
+  mailboxId = null,
+  filter,
+  collapse,
+  showTo,
+  selected,
+  timeZone,
+  onOpen,
+  onSearchSender,
+  onRemoved,
+  onIds,
+  onEmails,
+  onTotal,
+  empty,
+}: ListProps) {
+  const { t, i18n } = useTranslation();
+  const confirm = useConfirm();
+  const compose = useCompose();
   const client = useQueryClient();
   const { accounts } = useAccounts();
   const mailboxes = useMailboxes(accountId);
+  const identities = useIdentities(accountId);
   const roles = rolesOf(mailboxes.data);
   const readOnly = accounts.find((a) => a.id === accountId)?.isReadOnly ?? true;
   const scroller = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState({ start: 0, end: 30 });
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const list = useEmailList(accountId, filter, collapse, range);
   const date = useShortDate(timeZone);
   const virtual = useVirtualizer({ count: list.total, getScrollElement: () => scroller.current, estimateSize: () => ROW, overscan: 10 });
@@ -126,72 +183,454 @@ export function MessageList({ accountId, filter, collapse, showTo, selected, tim
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
-  const runQuick = async (e: Email, action: "star" | "toggleRead" | "archive" | "trash") => {
+  // Close the context menu when scrolling the message list.
+  useEffect(() => {
+    if (!menu) return;
+    const el = scroller.current;
+    if (!el) return;
+    const onScroll = () => setMenu(null);
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [menu]);
+
+  const fmt = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short", timeZone: timeZone || undefined });
+  const mine = (identities.data ?? []).map((i) => i.email);
+  const quoteHeader = (e: Email) => t("mail.quoteHeader", { date: fmt.format(new Date(e.sentAt ?? e.receivedAt)), name: addressText(e.from) });
+
+  const moveEmail = async (e: Email, targetMailboxId: string) => {
     try {
-      if (action === "star") await setKeyword(accountId, [e], "$flagged", !e.keywords.$flagged);
-      else if (action === "toggleRead") await setKeyword(accountId, [e], "$seen", !e.keywords.$seen);
-      else if (action === "archive" && roles.archive) await move(accountId, [e], roles.archive);
-      else if (action === "trash" && roles.trash) await move(accountId, [e], roles.trash);
+      await move(accountId, [e], targetMailboxId);
+      invalidateAccount(client, accountId);
+      if (mailboxId && targetMailboxId !== mailboxId) onRemoved?.(e);
+    } catch {
+      // ignore transient errors; reader/list refresh handles recovery
+    }
+  };
+
+  const runQuick = async (e: Email, action: QuickAction) => {
+    try {
+      switch (action) {
+        case "reply":
+        case "replyAll":
+        case "forward": {
+          const identity =
+            identities.data?.find((i) => (e.to ?? []).concat(e.cc ?? []).some((a) => a.email.toLowerCase() === i.email.toLowerCase())) ??
+            identities.data?.[0];
+          const full = await loadBody(accountId, e);
+          compose.open(replyDraft(full, action, accountId, identity, mine, quoteHeader));
+          return;
+        }
+        case "editDraft": {
+          const full = await loadBody(accountId, e);
+          compose.open(draftFrom(full, accountId, identities.data?.[0]?.id ?? ""));
+          return;
+        }
+        case "star":
+          await setKeyword(accountId, [e], "$flagged", !e.keywords.$flagged);
+          break;
+        case "toggleRead":
+          await setKeyword(accountId, [e], "$seen", !e.keywords.$seen);
+          break;
+        case "archive":
+          if (roles.archive) {
+            await move(accountId, [e], roles.archive);
+            onRemoved?.(e);
+          }
+          break;
+        case "junk": {
+          const inJunk = Boolean(roles.junk && (mailboxId === roles.junk || e.mailboxIds[roles.junk]));
+          const target = inJunk ? roles.inbox : roles.junk;
+          if (target) {
+            await move(accountId, [e], target);
+            onRemoved?.(e);
+          }
+          break;
+        }
+        case "block": {
+          const sender = e.from?.[0]?.email;
+          if (!sender || !(await confirm(t("mail.confirmBlock", { address: sender }), { action: t("mail.actions.block") }))) return;
+          await api("POST", `/mail/mailboxes/${accountId}/blocked`, { address: sender });
+          if (roles.junk && !e.mailboxIds[roles.junk]) {
+            await move(accountId, [e], roles.junk);
+            onRemoved?.(e);
+          }
+          break;
+        }
+        case "trash": {
+          const inTrash = Boolean(roles.trash && (mailboxId === roles.trash || e.mailboxIds[roles.trash]));
+          if (inTrash) {
+            if (!(await confirm(t("mail.confirmDeleteForever")))) return;
+            await destroy(accountId, [e]);
+            onRemoved?.(e);
+          } else if (roles.trash) {
+            await move(accountId, [e], roles.trash);
+            onRemoved?.(e);
+          }
+          break;
+        }
+      }
       invalidateAccount(client, accountId);
     } catch {
       // ignore transient errors; reader/list refresh handles recovery
     }
   };
 
+  // Folders available as "Move to" targets (exclude Drafts/Sent system folders).
+  const moveTargets: Mailbox[] = (mailboxes.data ?? [])
+    .filter((m) => m.role !== "drafts" && m.role !== "sent")
+    .sort((a, b) => {
+      const ra = a.role && a.role in roleOrder ? roleOrder[a.role]! : 10;
+      const rb = b.role && b.role in roleOrder ? roleOrder[b.role]! : 10;
+      return ra - rb || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name);
+    });
+
   if (list.isPending) return <SkeletonRows count={8} />;
   if (list.isError) return <p className="px-5 py-10 text-center text-sm text-danger">{t("mail.loadFailed")}</p>;
   if (list.total === 0) return <p className="px-5 py-12 text-center text-sm text-text2">{empty}</p>;
 
   return (
-    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" role="list" aria-label={t("mail.messages")}>
-      <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
-        {items.map((row) => {
-          const e = list.at(row.index);
-          return (
-            <div key={row.key} role="listitem" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: row.size, transform: `translateY(${row.start}px)` }}>
-              {e ? (
-                <Row
-                  e={e}
-                  showTo={showTo}
-                  active={e.id === selected || e.threadId === selected}
-                  date={date(e.receivedAt)}
-                  readOnly={readOnly}
-                  canArchive={Boolean(roles.archive && !e.mailboxIds[roles.archive])}
-                  canTrash={Boolean(roles.trash && !e.mailboxIds[roles.trash])}
-                  onOpen={onOpen}
-                  onQuick={runQuick}
-                />
-              ) : (
-                <div className="h-full border-b border-line-subtle" />
+    <>
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" role="list" aria-label={t("mail.messages")}>
+        <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
+          {items.map((row) => {
+            const e = list.at(row.index);
+            return (
+              <div key={row.key} role="listitem" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: row.size, transform: `translateY(${row.start}px)` }}>
+                {e ? (
+                  <Row
+                    e={e}
+                    showTo={showTo}
+                    active={e.id === selected || e.threadId === selected}
+                    contextOpen={menu?.email.id === e.id}
+                    date={date(e.receivedAt)}
+                    readOnly={readOnly}
+                    canArchive={Boolean(roles.archive && !e.mailboxIds[roles.archive])}
+                    canTrash={Boolean(roles.trash && !e.mailboxIds[roles.trash])}
+                    onOpen={onOpen}
+                    onContextMenu={(ev) => {
+                      ev.preventDefault();
+                      setMenu({ email: e, x: ev.clientX, y: ev.clientY });
+                    }}
+                    onQuick={runQuick}
+                  />
+                ) : (
+                  <div className="h-full border-b border-line-subtle" />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {menu && (
+        <EmailContextMenu
+          email={menu.email}
+          x={menu.x}
+          y={menu.y}
+          readOnly={readOnly}
+          mailboxId={mailboxId}
+          roles={roles}
+          moveTargets={moveTargets}
+          onClose={() => setMenu(null)}
+          onAction={(action) => {
+            const target = menu.email;
+            setMenu(null);
+            void runQuick(target, action);
+          }}
+          onMoveTo={(targetMailboxId) => {
+            const target = menu.email;
+            setMenu(null);
+            void moveEmail(target, targetMailboxId);
+          }}
+          onSearchSender={
+            onSearchSender
+              ? (sender) => {
+                  setMenu(null);
+                  onSearchSender(sender);
+                }
+              : undefined
+          }
+        />
+      )}
+    </>
+  );
+}
+
+function EmailContextMenu({
+  email,
+  x,
+  y,
+  readOnly,
+  mailboxId,
+  roles,
+  moveTargets,
+  onClose,
+  onAction,
+  onMoveTo,
+  onSearchSender,
+}: {
+  email: Email;
+  x: number;
+  y: number;
+  readOnly: boolean;
+  mailboxId: string | null;
+  roles: Record<string, string>;
+  moveTargets: Mailbox[];
+  onClose: () => void;
+  onAction: (action: QuickAction) => void;
+  onMoveTo: (targetMailboxId: string) => void;
+  onSearchSender?: (senderEmail: string) => void;
+}) {
+  const { t } = useTranslation();
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: x, top: y });
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [flipSubmenuLeft, setFlipSubmenuLeft] = useState(false);
+
+  // Keep the menu fully within the viewport.
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const pad = 8;
+    const left = Math.max(pad, Math.min(x, window.innerWidth - rect.width - pad));
+    const top = Math.max(pad, Math.min(y, window.innerHeight - rect.height - pad));
+    setPos({ left, top });
+    setFlipSubmenuLeft(left + rect.width + 216 > window.innerWidth);
+  }, [x, y]);
+
+  useEffect(() => {
+    const onPointerDown = (ev: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(ev.target as Node)) onClose();
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        onClose();
+      }
+    };
+    const onResize = () => onClose();
+    window.addEventListener("mousedown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [onClose]);
+
+  const unread = !email.keywords.$seen;
+  const starred = !!email.keywords.$flagged;
+  const isDraft = !!email.keywords.$draft;
+  const inArchive = Boolean(roles.archive && (mailboxId === roles.archive || email.mailboxIds[roles.archive]));
+  const inJunk = Boolean(roles.junk && (mailboxId === roles.junk || email.mailboxIds[roles.junk]));
+  const inTrash = Boolean(roles.trash && (mailboxId === roles.trash || email.mailboxIds[roles.trash]));
+  const senderEmail = email.from?.[0]?.email ?? "";
+  const availableTargets = moveTargets.filter((m) => !email.mailboxIds[m.id]);
+
+  const copyText = (text: string) => {
+    void navigator.clipboard.writeText(text);
+    onClose();
+  };
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label={t("mail.messages")}
+      style={{ left: pos.left, top: pos.top }}
+      onContextMenu={(ev) => ev.preventDefault()}
+      className="fixed z-50 min-w-[232px] rounded-2xl border border-line/80 bg-popover p-1.5 text-ink shadow-xl backdrop-blur-sm"
+    >
+      {!readOnly && (
+        <>
+          {isDraft ? (
+            <MenuItem icon={<FileEdit className="size-4" />} label={t("mail.editDraft")} onClick={() => onAction("editDraft")} />
+          ) : (
+            <>
+              <MenuItem icon={<Reply className="size-4" />} label={t("mail.actions.reply")} shortcut="r" onClick={() => onAction("reply")} />
+              <MenuItem icon={<ReplyAll className="size-4" />} label={t("mail.actions.replyAll")} shortcut="a" onClick={() => onAction("replyAll")} />
+              <MenuItem icon={<Forward className="size-4" />} label={t("mail.actions.forward")} shortcut="f" onClick={() => onAction("forward")} />
+            </>
+          )}
+
+          <MenuSeparator />
+
+          <MenuItem
+            icon={unread ? <MailOpen className="size-4" /> : <Mail className="size-4" />}
+            label={unread ? t("mail.actions.markRead") : t("mail.actions.markUnread")}
+            onClick={() => onAction("toggleRead")}
+          />
+          <MenuItem
+            icon={<Star className={cx("size-4", starred && "fill-amber-400 text-amber-500")} />}
+            label={starred ? t("mail.actions.unstar") : t("mail.actions.star")}
+            shortcut="s"
+            onClick={() => onAction("star")}
+          />
+
+          <MenuSeparator />
+
+          {roles.archive && !inArchive && (
+            <MenuItem icon={<Archive className="size-4" />} label={t("mail.actions.archive")} shortcut="e" onClick={() => onAction("archive")} />
+          )}
+
+          {availableTargets.length > 0 && (
+            <div
+              className="relative"
+              onMouseEnter={() => setMoveOpen(true)}
+              onMouseLeave={() => setMoveOpen(false)}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                aria-haspopup="menu"
+                aria-expanded={moveOpen}
+                onClick={() => setMoveOpen((v) => !v)}
+                className={cx(
+                  "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface-muted",
+                  moveOpen && "bg-surface-muted",
+                )}
+              >
+                <span className="shrink-0 text-text2" aria-hidden="true">
+                  <FolderInput className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1 truncate">{t("mail.actions.moveTo")}</span>
+                <ChevronRight className="size-3.5 shrink-0 text-text2" aria-hidden="true" />
+              </button>
+
+              {moveOpen && (
+                <div
+                  role="menu"
+                  className={cx(
+                    "absolute top-0 z-50 max-h-72 min-w-[200px] overflow-y-auto overscroll-contain rounded-2xl border border-line/80 bg-popover p-1.5 shadow-xl",
+                    flipSubmenuLeft ? "right-full mr-1" : "left-full ml-1",
+                  )}
+                >
+                  {availableTargets.map((m) => (
+                    <MenuItem
+                      key={m.id}
+                      icon={<Icon d={roleIcon(m.role)} className="size-4" />}
+                      label={folderName(t, m)}
+                      onClick={() => onMoveTo(m.id)}
+                    />
+                  ))}
+                </div>
               )}
             </div>
-          );
-        })}
-      </div>
-    </div>
+          )}
+
+          {roles.junk && (
+            <MenuItem
+              icon={<ShieldAlert className="size-4" />}
+              label={inJunk ? t("mail.actions.notJunk") : t("mail.actions.junk")}
+              shortcut="!"
+              onClick={() => onAction("junk")}
+            />
+          )}
+
+          {senderEmail && !isDraft && (
+            <MenuItem icon={<Ban className="size-4" />} label={t("mail.actions.block")} onClick={() => onAction("block")} />
+          )}
+        </>
+      )}
+
+      {(senderEmail || email.subject) && (
+        <>
+          {!readOnly && <MenuSeparator />}
+          {senderEmail && onSearchSender && (
+            <MenuItem icon={<Search className="size-4" />} label={t("mail.actions.findFromSender")} onClick={() => onSearchSender(senderEmail)} />
+          )}
+          {senderEmail && (
+            <MenuItem icon={<Copy className="size-4" />} label={t("mail.actions.copySender")} onClick={() => copyText(senderEmail)} />
+          )}
+          {email.subject && (
+            <MenuItem icon={<Copy className="size-4" />} label={t("mail.actions.copySubject")} onClick={() => copyText(email.subject ?? "")} />
+          )}
+        </>
+      )}
+
+      {!readOnly && roles.trash && (
+        <>
+          <MenuSeparator />
+          <MenuItem
+            icon={<Trash2 className="size-4" />}
+            label={inTrash ? t("mail.actions.deleteForever") : t("mail.actions.trash")}
+            shortcut="#"
+            danger
+            onClick={() => onAction("trash")}
+          />
+        </>
+      )}
+    </div>,
+    document.body,
   );
+}
+
+function MenuItem({
+  icon,
+  label,
+  shortcut,
+  danger = false,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  shortcut?: string;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className={cx(
+        "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] transition-colors",
+        danger ? "text-danger hover:bg-red-50 dark:hover:bg-red-500/15" : "text-ink hover:bg-surface-muted",
+      )}
+    >
+      <span className={cx("shrink-0", danger ? "text-danger" : "text-text2")} aria-hidden="true">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {shortcut && (
+        <kbd className="shrink-0 font-mono text-[11px] text-text2/80" aria-hidden="true">
+          {shortcut}
+        </kbd>
+      )}
+    </button>
+  );
+}
+
+function MenuSeparator() {
+  return <div role="separator" className="my-1.5 h-px bg-line-subtle" />;
 }
 
 function Row({
   e,
   showTo,
   active,
+  contextOpen,
   date,
   readOnly,
   canArchive,
   canTrash,
   onOpen,
+  onContextMenu,
   onQuick,
 }: {
   e: Email;
   showTo: boolean;
   active: boolean;
+  contextOpen: boolean;
   date: string;
   readOnly: boolean;
   canArchive: boolean;
   canTrash: boolean;
   onOpen: (e: Email) => void;
-  onQuick: (e: Email, action: "star" | "toggleRead" | "archive" | "trash") => Promise<void>;
+  onContextMenu: (ev: React.MouseEvent) => void;
+  onQuick: (e: Email, action: QuickAction) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [hovered, setHovered] = useState(false);
@@ -204,9 +643,11 @@ function Row({
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onContextMenu={onContextMenu}
       className={cx(
         "group relative flex h-full w-full items-stretch border-b border-l-2 border-b-line-subtle transition-colors",
         active ? "border-l-sail bg-sail-tint" : "border-l-transparent bg-surface hover:bg-surface-subtle",
+        contextOpen && "ring-1 ring-inset ring-sail/55",
       )}
     >
       {!readOnly && (

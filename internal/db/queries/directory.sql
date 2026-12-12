@@ -42,3 +42,6 @@ SELECT * FROM aliases ORDER BY address;
 
 -- name: DeleteAlias :execrows
 DELETE FROM aliases WHERE id = $1;
+
+-- name: CountMailboxAliases :one
+SELECT count(*) FROM aliases WHERE mailbox_id = $1 AND NOT is_catch_all;

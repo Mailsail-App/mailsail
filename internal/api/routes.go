@@ -592,6 +592,18 @@ func (a *app) coreRoutes() []Route {
 				days, _ := strconv.Atoi(r.URL.Query().Get("days"))
 				return dm.Reports(r.Context(), id, domainID, days)
 			}},
+		{Method: "PUT", Path: "/admin/domains/{id}/alias-of", Summary: "Make the domain an alias of another of the workspace's domains (domain_id), or a domain of its own again (null)", Access: Admin, Request: aliasOfBody{}, Response: domain.View{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				domainID, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				var in aliasOfBody
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return dm.SetAliasOf(r.Context(), id, domainID, in.DomainID, a.meta(r))
+			}},
 		{Method: "PUT", Path: "/admin/domains/{id}/mta-sts", Summary: "Set the mode of the domain's MTA-STS policy: testing, enforce or none", Access: Admin, Request: mtaSTSModeBody{}, Response: domain.View{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				domainID, err := pathID(r, "id")
@@ -1007,4 +1019,9 @@ func (a *app) coreRoutes() []Route {
 				return a.d.Sender.Send(r.Context(), id, in)
 			}},
 	}
+}
+
+type aliasOfBody struct {
+	// DomainID is the domain this one becomes an alias of; null for none.
+	DomainID *uuid.UUID `json:"domain_id"`
 }

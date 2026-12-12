@@ -295,6 +295,14 @@
       "showAll_one": "Mostrar {{count}}",
       "showAll_many": "Mostrar todos os {{count}}",
       "showAll_other": "Mostrar todos os {{count}}"
+    },
+    "alias": {
+      "title": "Alias de domínio",
+      "hint": "Torna {{name}} um alias de outro domínio: e-mails para qualquer endereço em {{name}} sem caixa ou alias próprio vão para o mesmo endereço no outro domínio.",
+      "none": "Não é alias (caixas próprias)",
+      "of": "Alias de {{name}}",
+      "active": "E-mails para alguem@{{name}} chegam a alguem@{{target}}.",
+      "aliasedBy": "{{names}} usam este domínio como destino, então ele não pode ser um alias."
     }
   },
   "mailboxes": {
@@ -358,7 +366,8 @@
     "accessHint": "Escolha quem pode abrir, organizar ou enviar e-mails desta caixa de correio.",
     "dangerZone": "Excluir caixa de correio",
     "dangerHint": "Remove permanentemente esta caixa de correio, seus aliases e todas as mensagens dela.",
-    "noMatches": "Nenhuma caixa de correio corresponde ao filtro."
+    "noMatches": "Nenhuma caixa de correio corresponde ao filtro.",
+    "aliasDomain": "Domínio do alias"
   },
   "relays": {
     "title": "Relays",
@@ -831,7 +840,12 @@
     "invalid_messages": "A conversa é longa demais. Limpe-a e pergunte de novo.",
     "scope_missing": "Esta chave não tem permissão para fazer isso.",
     "invalid_forward_address": "Digite um único endereço, como name@example.com, para encaminhar. Ele não pode ser o endereço desta própria caixa de correio.",
-    "unsubscribe_unavailable": "Este remetente não oferece, no momento, uma forma de cancelar a inscrição que funcione."
+    "unsubscribe_unavailable": "Este remetente não oferece, no momento, uma forma de cancelar a inscrição que funcione.",
+    "too_many_aliases": "Uma caixa pode ter no máximo 30 aliases.",
+    "domain_not_verified": "Verifique esse domínio antes de adicionar endereços nele.",
+    "invalid_alias_target": "Escolha outro domínio deste espaço de trabalho que não seja um alias.",
+    "domain_has_aliases": "Outros domínios são aliases deste; altere-os primeiro.",
+    "hosted_domain": "O endereço gratuito do espaço de trabalho não pode ser alias de outro domínio."
   },
   "mail": {
     "folders": "Pastas",
@@ -899,7 +913,11 @@
       "replyAll": "Responder a todos",
       "forward": "Encaminhar",
       "block": "Bloquear remetente",
-      "moveToInbox": "Mover para a Caixa de entrada"
+      "moveToInbox": "Mover para a Caixa de entrada",
+      "moveTo": "Mover para",
+      "findFromSender": "Buscar e-mails deste remetente",
+      "copySender": "Copiar endereço do remetente",
+      "copySubject": "Copiar assunto"
     },
     "folder": {
       "new": "Nova pasta",

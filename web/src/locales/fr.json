@@ -295,6 +295,14 @@
       "showAll_one": "Tout afficher ({{count}})",
       "showAll_many": "Tout afficher ({{count}})",
       "showAll_other": "Tout afficher ({{count}})"
+    },
+    "alias": {
+      "title": "Alias de domaine",
+      "hint": "Faire de {{name}} un alias d'un autre domaine : le courrier adressé à une adresse de {{name}} sans boîte ni alias propre est remis à la même adresse sur l'autre domaine.",
+      "none": "Pas un alias (ses propres boîtes)",
+      "of": "Alias de {{name}}",
+      "active": "Le courrier pour quelquun@{{name}} arrive à quelquun@{{target}}.",
+      "aliasedBy": "{{names}} utilisent ce domaine comme cible ; il ne peut donc pas être lui-même un alias."
     }
   },
   "mailboxes": {
@@ -358,7 +366,8 @@
     "accessHint": "Choisissez qui peut ouvrir, organiser ou envoyer des e-mails depuis cette boîte aux lettres.",
     "dangerZone": "Supprimer la boîte aux lettres",
     "dangerHint": "Supprimer définitivement cette boîte aux lettres, ses alias et tous les messages qu’elle contient.",
-    "noMatches": "Aucune boîte aux lettres ne correspond à votre filtre."
+    "noMatches": "Aucune boîte aux lettres ne correspond à votre filtre.",
+    "aliasDomain": "Domaine de l'alias"
   },
   "relays": {
     "title": "Relais",
@@ -831,7 +840,12 @@
     "invalid_messages": "La conversation est trop longue. Effacez-la et posez à nouveau votre question.",
     "scope_missing": "Cette clé n’est pas autorisée à faire cela.",
     "invalid_forward_address": "Saisissez une seule adresse, comme nom@exemple.com, vers laquelle transférer. Ce ne peut pas être l’adresse de cette boîte aux lettres.",
-    "unsubscribe_unavailable": "Cet expéditeur n’offre actuellement aucun moyen de se désabonner qui fonctionne."
+    "unsubscribe_unavailable": "Cet expéditeur n’offre actuellement aucun moyen de se désabonner qui fonctionne.",
+    "too_many_aliases": "Une boîte peut avoir au plus 30 alias.",
+    "domain_not_verified": "Vérifiez ce domaine avant d'y ajouter des adresses.",
+    "invalid_alias_target": "Choisissez un autre domaine de cet espace de travail qui n'est pas lui-même un alias.",
+    "domain_has_aliases": "D'autres domaines sont des alias de celui-ci ; modifiez-les d'abord.",
+    "hosted_domain": "L'adresse gratuite de l'espace de travail ne peut pas être un alias d'un autre domaine."
   },
   "mail": {
     "folders": "Dossiers",
@@ -899,7 +913,11 @@
       "replyAll": "Répondre à tous",
       "forward": "Transférer",
       "block": "Bloquer l’expéditeur",
-      "moveToInbox": "Déplacer vers la boîte de réception"
+      "moveToInbox": "Déplacer vers la boîte de réception",
+      "moveTo": "Déplacer vers",
+      "findFromSender": "Rechercher les messages de cet expéditeur",
+      "copySender": "Copier l’adresse de l’expéditeur",
+      "copySubject": "Copier l’objet"
     },
     "folder": {
       "new": "Nouveau dossier",

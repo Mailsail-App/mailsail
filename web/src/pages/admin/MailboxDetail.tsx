@@ -27,6 +27,7 @@ export function MailboxDetail() {
   const [nameInput, setNameInput] = useState<string | null>(null);
   const [savedName, setSavedName] = useState(false);
   const [alias, setAlias] = useState("");
+  const [aliasDomain, setAliasDomain] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [userID, setUserID] = useState("");
   const [permission, setPermission] = useState<Permission>("read");
@@ -81,6 +82,10 @@ export function MailboxDetail() {
   const users = members.data ?? [];
   const candidates = users.filter((u) => !mb.members.some((m) => m.user_id === u.id));
   const hasCatchAll = mb.aliases.some((a) => a.is_catch_all);
+  // Aliases may be on any of the workspace's verified domains, besides the
+  // mailbox's own.
+  const aliasDomains = [domainName, ...(domains.data ?? []).filter((d) => d.verified_at && d.name !== domainName).map((d) => d.name)];
+  const chosenDomain = aliasDomains.includes(aliasDomain) ? aliasDomain : domainName;
   const displayName = nameInput ?? mb.display_name;
   const nameDirty = displayName.trim() !== mb.display_name.trim();
   const base = `/admin/mailboxes/${mb.id}`;
@@ -101,7 +106,7 @@ export function MailboxDetail() {
   const onAddAlias = (e: FormEvent) => {
     e.preventDefault();
     if (!alias.trim()) return;
-    change.mutate({ method: "POST", path: "/admin/aliases", body: { mailbox_id: mb.id, address: `${alias.trim()}@${domainName}` } });
+    change.mutate({ method: "POST", path: "/admin/aliases", body: { mailbox_id: mb.id, address: `${alias.trim()}@${chosenDomain}` } });
     setAlias("");
   };
 
@@ -112,7 +117,7 @@ export function MailboxDetail() {
     setUserID("");
   };
 
-  const aliasLabel = (a: Alias) => (a.is_catch_all ? t("mailboxes.catchAllOf", { domain: domainName }) : a.address);
+  const aliasLabel = (a: Alias) => (a.is_catch_all ? t("mailboxes.catchAllOf", { domain: a.address.split("@")[1] ?? domainName }) : a.address);
 
   return (
     <>
@@ -277,9 +282,24 @@ export function MailboxDetail() {
                 autoCapitalize="none"
                 className="h-full min-w-0 flex-1 bg-transparent px-3 font-mono text-sm text-ink outline-none placeholder:text-text2/70"
               />
-              <span className="flex h-full shrink-0 items-center border-l border-line-subtle bg-surface-subtle/70 px-3 font-mono text-xs text-text2">
-                @{domainName}
-              </span>
+              {aliasDomains.length > 1 ? (
+                <Select
+                  aria-label={t("mailboxes.aliasDomain")}
+                  value={chosenDomain}
+                  onChange={(e) => setAliasDomain(e.target.value)}
+                  className="h-full shrink-0 rounded-none border-0 border-l border-line-subtle bg-surface-subtle/70 font-mono text-xs text-text2"
+                >
+                  {aliasDomains.map((name) => (
+                    <option key={name} value={name}>
+                      @{name}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <span className="flex h-full shrink-0 items-center border-l border-line-subtle bg-surface-subtle/70 px-3 font-mono text-xs text-text2">
+                  @{domainName}
+                </span>
+              )}
             </div>
             <Button type="submit" variant="secondary" disabled={!alias.trim() || change.isPending} className="h-10">
               {t("common.add")}

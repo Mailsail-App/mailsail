@@ -28,6 +28,17 @@ func (q *Queries) AddressTaken(ctx context.Context, arg AddressTakenParams) (boo
 	return taken, err
 }
 
+const countMailboxAliases = `-- name: CountMailboxAliases :one
+SELECT count(*) FROM aliases WHERE mailbox_id = $1 AND NOT is_catch_all
+`
+
+func (q *Queries) CountMailboxAliases(ctx context.Context, mailboxID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countMailboxAliases, mailboxID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAlias = `-- name: CreateAlias :one
 INSERT INTO aliases (id, tenant_id, mailbox_id, domain_id, address, is_catch_all)
 VALUES ($1, $2, $3, $4, $5, $6)

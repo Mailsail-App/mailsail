@@ -283,6 +283,14 @@
         "enforceConfirm": "強制"
       },
       "showAll_other": "顯示全部 {{count}} 份"
+    },
+    "alias": {
+      "title": "網域別名",
+      "hint": "將 {{name}} 設為另一個網域的別名：寄往 {{name}} 上任何地址、而該地址本身沒有信箱或別名的郵件，會投遞到另一個網域上的同名地址。",
+      "none": "不是別名（使用自己的信箱）",
+      "of": "{{name}} 的別名",
+      "active": "寄往 某人@{{name}} 的郵件會送到 某人@{{target}}。",
+      "aliasedBy": "{{names}} 以這個網域為目標，所以它本身不能再設為別名。"
     }
   },
   "mailboxes": {
@@ -340,7 +348,8 @@
     "accessHint": "選擇哪些人可以開啟、整理此信箱，或以此信箱寄信。",
     "dangerZone": "刪除信箱",
     "dangerHint": "永久移除此信箱、其別名和其中的所有郵件。",
-    "noMatches": "沒有符合篩選條件的信箱。"
+    "noMatches": "沒有符合篩選條件的信箱。",
+    "aliasDomain": "別名所在網域"
   },
   "relays": {
     "title": "中繼服務",
@@ -809,7 +818,12 @@
     "invalid_messages": "對話太長了。請清除後重新提問。",
     "scope_missing": "此金鑰沒有執行此操作的權限。",
     "invalid_forward_address": "請輸入一個要轉寄到的地址，例如 name@example.com，且不能是此信箱本身的地址。",
-    "unsubscribe_unavailable": "此寄件者目前沒有可用的取消訂閱方式。"
+    "unsubscribe_unavailable": "此寄件者目前沒有可用的取消訂閱方式。",
+    "too_many_aliases": "一個信箱最多 30 個別名。",
+    "domain_not_verified": "請先驗證該網域，再在上面新增地址。",
+    "invalid_alias_target": "請選擇本工作區中另一個本身不是別名的網域。",
+    "domain_has_aliases": "有其他網域是它的別名，請先修改那些網域。",
+    "hosted_domain": "工作區的免費地址不能設為其他網域的別名。"
   },
   "mail": {
     "folders": "資料夾",
@@ -873,7 +887,11 @@
       "replyAll": "全部回覆",
       "forward": "轉寄",
       "block": "封鎖寄件者",
-      "moveToInbox": "移至收件匣"
+      "moveToInbox": "移至收件匣",
+      "moveTo": "移至",
+      "findFromSender": "尋找來自此寄件者的郵件",
+      "copySender": "複製寄件者地址",
+      "copySubject": "複製主旨"
     },
     "folder": {
       "new": "新增資料夾",

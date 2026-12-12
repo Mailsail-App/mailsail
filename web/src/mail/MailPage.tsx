@@ -306,6 +306,7 @@ export function MailPage() {
               <MessageList
                 key={`${accountId}-${folder}-${q}-${unreadOnly}`}
                 accountId={accountId}
+                mailboxId={mailbox?.id ?? null}
                 filter={filter}
                 collapse={collapse}
                 showTo={showTo}
@@ -315,6 +316,20 @@ export function MailPage() {
                 onOpen={(e) => {
                   threadIndex.current = ids.current.indexOf(e.id);
                   open(e);
+                }}
+                onSearchSender={(sender) => {
+                  const nextQ = `from:${sender}`;
+                  setQuery(nextQ);
+                  navigate(`${mailPath(accountId, defaultId, "search")}?q=${encodeURIComponent(nextQ)}`);
+                }}
+                onRemoved={(e) => {
+                  if (e.threadId !== threadId && e.id !== threadId) return;
+                  const list = ids.current;
+                  const i = list.indexOf(e.id);
+                  const next = list[i + 1] ?? list[i - 1];
+                  const nextEmail = next ? emailsById.current.get(next) : undefined;
+                  if (nextEmail && nextEmail.threadId !== threadId) open(nextEmail);
+                  else close();
                 }}
                 onIds={onIds}
                 onEmails={onEmails}
