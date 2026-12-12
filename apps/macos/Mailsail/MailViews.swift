@@ -235,19 +235,19 @@ struct MailView: View {
         }
     }
 
-    // MARK: Top Gmail Bar (Unified with macOS Traffic Lights)
+    // MARK: Top Gmail Bar
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            // Left brand + sidebar toggle (offset right of macOS traffic lights)
-            HStack(spacing: 8) {
+            // Left sidebar toggle + brand (flush left, aligned with Compose & sidebar width)
+            HStack(spacing: 10) {
                 Button {
                     withAnimation(.snappy(duration: 0.2)) { sidebarVisible.toggle() }
                 } label: {
                     Image(systemName: "line.3.horizontal")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(GmailPalette.secondaryText)
-                        .frame(width: 28, height: 28)
+                        .frame(width: 30, height: 30)
                         .contentShape(Circle())
                 }
                 .buttonStyle(GmailIconHoverButtonStyle())
@@ -257,17 +257,17 @@ struct MailView: View {
                     ZStack {
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
                             .fill(GmailPalette.accent)
-                            .frame(width: 22, height: 22)
+                            .frame(width: 24, height: 24)
                         Image(systemName: "sailboat.fill")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(.white)
                     }
                     Text("Mailsail")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(GmailPalette.ink)
                 }
             }
-            .frame(width: 136, alignment: .leading)
+            .frame(width: 202, alignment: .leading)
 
             // Center Gmail pill search bar
             HStack(spacing: 8) {
@@ -376,9 +376,9 @@ struct MailView: View {
                 }
             }
         }
-        .padding(.leading, 78)
+        .padding(.leading, 12)
         .padding(.trailing, 14)
-        .frame(height: 46)
+        .frame(height: 44)
         .background(
             ZStack {
                 GmailPalette.chrome
@@ -616,6 +616,8 @@ private struct GmailSidebarRow: View {
         case "archive": filled ? "archivebox.fill" : "archivebox"
         case "junk": filled ? "xmark.bin.fill" : "xmark.bin"
         case "trash": filled ? "trash.fill" : "trash"
+        case "scheduled": "calendar.badge.clock"
+        case "snoozed": filled ? "alarm.fill" : "alarm"
         default: filled ? "folder.fill" : "folder"
         }
     }
