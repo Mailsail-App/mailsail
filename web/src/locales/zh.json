@@ -1185,7 +1185,6 @@
       "promotions": "把新闻邮件和推广邮件放进“推广”文件夹",
       "promotionsHint": "根据邮件列表的邮件头识别。它们同时会加上标签，放在哪里都能找到。",
       "empty": "还没有订阅。",
-      "seen_one": "{{count}} 封邮件，最近一封在 {{date}}",
       "seen_other": "{{count}} 封邮件，最近一封在 {{date}}",
       "unsubscribe": "退订",
       "left": "已于 {{date}} 退订",
@@ -1202,7 +1201,6 @@
         "mail": "已发送退订请求，发件人可能需要几天才会停止发送。",
         "browser": "请在刚打开的发件人页面上完成退订。如果没有打开，请使用这个链接："
       },
-      "archived_one": "已将 {{count}} 封邮件移到归档。",
       "archived_other": "已将 {{count}} 封邮件移到归档。",
       "blocked": "已屏蔽该发件人。"
     }
@@ -1548,12 +1546,10 @@
     "turnOff": "关闭",
     "sendTest": "发送测试",
     "rotate": "更换密钥",
-    "someMailboxes_one": "{{count}} 个邮箱",
     "someMailboxes_other": "{{count}} 个邮箱",
     "withBody": "包含邮件正文",
     "lastSuccess": "上次成功：{{when}}",
     "lastFailure": "上次失败：{{when}}",
-    "failures_one": "连续失败 {{count}} 次",
     "failures_other": "连续失败 {{count}} 次",
     "oldSecretUntil": "旧密钥签名至 {{when}}",
     "testOk": "测试事件已送达：HTTP {{status}}，耗时 {{ms}} 毫秒。",

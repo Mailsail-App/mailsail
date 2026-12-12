@@ -43,7 +43,9 @@ export function required(en: object, lang: string): Map<string, string> {
     if (base !== key && flat.has(`${base}_other`)) {
       // A plural: lang needs its own categories, whatever English has.
       if (!key.endsWith("_other")) continue;
-      for (const c of categories) out.set(`${base}_${c}`, text);
+      // Placeholders are checked against English's own form of the
+      // category when it has one ("Last day" for _one), else _other.
+      for (const c of categories) out.set(`${base}_${c}`, flat.get(`${base}_${c}`) ?? text);
     } else {
       out.set(key, text);
     }

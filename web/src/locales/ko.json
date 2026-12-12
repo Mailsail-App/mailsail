@@ -103,7 +103,10 @@
       "auditLog": "감사 로그",
       "relays": "릴레이",
       "sending": "발송",
-      "workspace": "워크스페이스"
+      "workspace": "워크스페이스",
+      "backups": "백업",
+      "webhooks": "웹훅",
+      "ai": "AI 어시스턴트"
     }
   },
   "members": {
@@ -171,7 +174,10 @@
       "mx": "MX",
       "spf": "SPF",
       "dkim": "DKIM",
-      "dmarc": "DMARC"
+      "dmarc": "DMARC",
+      "mta_sts": "MTA-STS",
+      "mta_sts_host": "MTA-STS 정책 호스트",
+      "tls_rpt": "TLS 보고"
     },
     "recordStatuses": {
       "pass": "통과",
@@ -223,6 +229,60 @@
       "replaceWarning": "이후 {{name}}의 메일은 다른 서비스 대신 Mailsail로 들어옵니다. 이 도메인의 메일을 Mailsail로 옮기는 경우에만 진행하세요.",
       "replaceConfirm": "Cloudflare에서 교체",
       "replaced_other": "기존 레코드 {{count}}개를 Mailsail 레코드로 교체했습니다."
+    },
+    "reportingRecords": "전달률 보고",
+    "reportingRecordsHint": "선택 사항입니다. 이 레코드를 추가하면 다른 메일 시스템이 내 메일과 수신 TLS 상태를 알려 주며, 이곳으로 보낼 때 TLS를 요구합니다.",
+    "reports": {
+      "title": "전달률 보고서",
+      "hint": "다른 메일 시스템이 이 도메인에서 보내거나 이 도메인으로 온 메일에 대해 보고한 내용입니다.",
+      "period": "기간",
+      "lastDays_other": "최근 {{count}}일",
+      "received": "받은 보고서",
+      "reporter": "보고자",
+      "covers": "대상 기간",
+      "dmarc": {
+        "title": "DMARC",
+        "hint": "이 도메인의 메일을 받는 쪽에서 {{address}}(으)로 보낸 집계 보고서입니다.",
+        "empty": "아직 DMARC 보고서가 없습니다. 위의 DMARC 레코드에 rua=mailto:{{address}}를 추가하세요. Gmail, Outlook 같은 대형 수신처는 이 도메인의 메일을 받은 지 하루쯤 지나 보고서를 보냅니다.",
+        "messages": "메시지",
+        "passed": "통과",
+        "failed": "실패",
+        "chart": "일별 메시지",
+        "pass": "통과",
+        "fail": "실패",
+        "failing": "실패가 많은 발신처",
+        "noFailing": "이 기간에 DMARC에 실패한 메일이 없습니다.",
+        "source": "소스 IP",
+        "authenticatedAs": "인증된 도메인",
+        "reporters": "보고한 곳",
+        "failingHint": "이 주소에서 온 메일은 이 도메인에서 보낸 것처럼 주장했지만 SPF와 DKIM 모두 통과하지 못했습니다. 내가 쓰는 서비스라면 SPF에 추가하거나 해당 서비스에서 DKIM을 설정하세요. 그렇지 않다면 사칭일 가능성이 높습니다."
+      },
+      "tls": {
+        "title": "TLS",
+        "hint": "이 도메인으로 메일을 전달한 서버가 {{address}}(으)로 보낸 SMTP TLS 보고서입니다.",
+        "empty": "아직 TLS 보고서가 없습니다. 위의 TLS 보고 레코드를 추가하세요. Gmail 같은 발신처는 하루에 한 번 보고서를 보냅니다.",
+        "sessions": "세션",
+        "success": "성공",
+        "failure": "실패",
+        "chart": "일별 세션",
+        "counts": "성공 {{success}} · 실패 {{failure}}",
+        "failureLine_other": "세션 {{count}}개 실패: {{mx}}에서 {{type}}({{policy}} 정책)"
+      },
+      "mtaSts": {
+        "title": "MTA-STS 모드",
+        "modes": {
+          "testing": "테스트",
+          "enforce": "강제",
+          "none": "꺼짐",
+          "testingHint": "발신처가 TLS 문제를 보고하지만 메일은 그대로 전달합니다. TLS 보고서를 한동안 지켜본 뒤 강제로 전환하세요.",
+          "enforceHint": "MTA-STS를 지원하는 발신처는 유효한 TLS로만 이 서버에 메일을 전달합니다.",
+          "noneHint": "정책이 철회되었습니다. 발신처는 저장된 사본이 만료되면 정책 적용을 멈춥니다."
+        },
+        "enforceTitle": "MTA-STS를 강제하시겠습니까?",
+        "enforceBody": "이 서버가 유효한 인증서를 제시하지 못하면 발신처가 {{name}}(으)로 가는 메일 전달을 거부합니다. TLS 보고서에 실패가 없는 것을 확인한 후에만 진행하세요. 변경한 뒤에는 MTA-STS 레코드를 새 id로 업데이트하세요.",
+        "enforceConfirm": "강제"
+      },
+      "showAll_other": "{{count}}개 모두 보기"
     }
   },
   "mailboxes": {
@@ -444,7 +504,15 @@
       "sending_resumed": "발송 재개됨",
       "auth_recovery_set": "복구 이메일 변경됨",
       "auth_recovery_verified": "복구 이메일 확인됨",
-      "auth_password_reset": "이메일로 비밀번호 재설정됨"
+      "auth_password_reset": "이메일로 비밀번호 재설정됨",
+      "domain_mta_sts": "MTA-STS 모드 변경됨",
+      "webhook_create": "웹훅 추가됨",
+      "webhook_update": "웹훅 변경됨",
+      "webhook_delete": "웹훅 삭제됨",
+      "webhook_rotate_secret": "웹훅 비밀 키 교체됨",
+      "webhook_disabled": "실패로 웹훅 꺼짐",
+      "ai_settings_change": "AI 키 변경됨",
+      "ai_settings_remove": "AI 키 제거됨"
     }
   },
   "security": {
@@ -495,7 +563,7 @@
     },
     "apiKeys": {
       "title": "API 키",
-      "description": "JMAP 메일 앱과 스크립트용입니다. 키를 Authorization: Bearer로 보내며, JMAP 주소는 {{url}}입니다.",
+      "description": "JMAP 메일 앱, 스크립트, AI 도구용입니다. 키를 Authorization: Bearer로 보내며, JMAP 주소는 {{url}}입니다. Claude 같은 AI 클라이언트는 {{mcp}}의 MCP 서버에 연결합니다.",
       "empty": "API 키가 없습니다.",
       "name": "이름",
       "namePlaceholder": "예: 백업 스크립트",
@@ -503,10 +571,20 @@
       "add": "키 만들기",
       "scopes": {
         "mail": "읽기 및 보내기",
-        "read": "읽기 전용"
+        "read": "읽기 전용",
+        "draft": "읽기 및 임시 저장",
+        "none": "메일 없음"
       },
       "createdTitle": "새 API 키",
-      "createdBody": "지금 복사하세요. 한 번만 표시됩니다. 이 키가 있으면 누구나 내 메일을 사용할 수 있습니다."
+      "createdBody": "지금 복사하세요. 한 번만 표시됩니다. 이 키가 있으면 누구나 내 메일을 사용할 수 있습니다.",
+      "calendar": "캘린더",
+      "calendarScopes": {
+        "none": "캘린더 없음",
+        "read": "읽기 전용",
+        "calendar": "읽기 및 일정 추가"
+      },
+      "limit": "일부 메일함만",
+      "limitedTo_other": "메일함 {{count}}개"
     },
     "devices": {
       "title": "휴대전화 및 컴퓨터",
@@ -627,7 +705,7 @@
     "invalid_rule_conditions": "규칙에는 1~20개의 조건이 필요합니다.",
     "invalid_rule_name": "규칙 이름은 100자 이내로 지정하세요.",
     "too_many_rules": "메일함에는 규칙을 최대 200개까지 만들 수 있습니다.",
-    "invalid_scope": "키의 권한을 선택하세요.",
+    "invalid_scope": "키로 메일이나 캘린더에서 할 수 있는 작업을 선택하세요.",
     "invalid_theme": "테마를 선택하세요.",
     "invalid_time_zone": "올바른 시간대가 아닙니다.",
     "invalid_undo_send": "보내기 전에 기다릴 시간을 선택하세요.",
@@ -683,7 +761,55 @@
     "name_mismatch": "확인하려면 워크스페이스 이름을 정확히 입력하세요.",
     "invalid_link": "이 링크는 더 이상 유효하지 않습니다. 새 링크를 요청하세요.",
     "recovery_in_workspace": "이 워크스페이스 외부의 주소를 사용하세요. 로그인할 수 없을 때에도 읽을 수 있는 주소여야 합니다.",
-    "too_many_links": "지난 1시간 동안 너무 많은 링크를 보냈습니다. 나중에 다시 시도하세요."
+    "too_many_links": "지난 1시간 동안 너무 많은 링크를 보냈습니다. 나중에 다시 시도하세요.",
+    "owner_only": "워크스페이스 소유자만 할 수 있습니다.",
+    "confirmation_mismatch": "확인을 위해 워크스페이스 이름을 정확히 입력하세요.",
+    "not_a_backup": "이 파일은 Mailsail 백업이 아닙니다.",
+    "backup_without_files": "이 백업에는 저장된 파일이 포함되어 있지 않고 목록만 있습니다. `mailsail restore`로 복원하세요.",
+    "backup_running": "백업을 만드는 중입니다. 끝날 때까지 기다리세요.",
+    "restore_running": "복원이 진행 중입니다. 끝날 때까지 기다리세요.",
+    "backup_not_ready": "이 백업은 아직 완료되지 않았습니다.",
+    "backup_other_version": "이 백업은 다른 버전의 Mailsail에서 만들어졌습니다. 해당 버전으로 복원한 다음 업그레이드하세요.",
+    "backup_other_key": "이 백업은 다른 마스터 키로 만들어졌습니다. 같은 MAILSAIL_MASTER_KEY를 설정하거나 `mailsail restore --other-key`로 복원하세요.",
+    "too_large": "파일이 너무 큽니다.",
+    "invalid_mta_sts_mode": "모드는 testing, enforce, none 중 하나여야 합니다.",
+    "too_many_webhooks": "이 워크스페이스는 웹훅 엔드포인트를 허용된 최대 개수까지 이미 만들었습니다.",
+    "https_required": "웹훅 엔드포인트는 https://를 사용해야 합니다.",
+    "private_address": "웹훅은 공용 인터넷의 주소로만 보낼 수 있습니다.",
+    "invalid_event": "존재하지 않는 이벤트입니다.",
+    "events_required": "이벤트를 하나 이상 선택하세요.",
+    "webhook_disabled": "다시 전송하기 전에 엔드포인트를 켜세요.",
+    "description_too_long": "설명이 너무 깁니다.",
+    "invalid_webhook_url": "엔드포인트의 전체 https:// 주소를 입력하세요.",
+    "slug_taken": "이미 사용 중인 링크입니다. 다른 링크를 선택하세요.",
+    "slot_unavailable": "이 시간은 더 이상 예약할 수 없습니다. 다른 시간을 선택하세요.",
+    "too_fast": "너무 빠릅니다. 잠시 후에 다시 시도하세요.",
+    "rejected": "예약을 만들 수 없습니다.",
+    "invalid_form": "페이지를 새로고침하고 다시 시도하세요.",
+    "booking_cancelled": "이 예약은 취소되었습니다.",
+    "booking_past": "이 예약은 이미 시작되었습니다.",
+    "invalid_answers": "필수 질문에 답하세요.",
+    "invalid_availability": "가능한 시간마다 요일과 종료 시간보다 이른 시작 시간이 필요합니다.",
+    "invalid_booking_type": "미팅 이름을 200자 이내로 입력하세요.",
+    "invalid_duration": "미팅 시간은 5분에서 12시간 사이여야 합니다.",
+    "invalid_buffer": "앞뒤 여유 시간은 최대 12시간입니다.",
+    "invalid_notice": "최소 사전 예약 시간은 최대 1년입니다.",
+    "invalid_horizon": "예약은 1일에서 365일 앞까지 받을 수 있습니다.",
+    "invalid_daily_limit": "하루 한도는 최대 100입니다.",
+    "invalid_questions": "질문은 최대 10개이며, 각 질문에 내용이 있어야 합니다.",
+    "invalid_calendar": "예약은 내 캘린더 중 하나에 추가됩니다.",
+    "invalid_slug": "링크에는 영문 소문자, 숫자, '-'만 사용할 수 있습니다.",
+    "invalid_range": "날짜 범위를 더 짧게 지정하세요.",
+    "ai_not_configured": "어시스턴트가 설정되지 않았습니다. 관리자가 관리 → AI 어시스턴트에서 키를 추가할 수 있습니다.",
+    "invalid_provider": "제공업체를 선택하세요.",
+    "invalid_model": "모델 이름을 입력하세요.",
+    "invalid_base_url": "제공업체 API의 https 주소를 입력하세요.",
+    "invalid_ai_key": "키가 올바르지 않은 것 같습니다. 다시 붙여넣으세요.",
+    "ai_key_required": "제공업체의 API 키를 입력하세요.",
+    "invalid_messages": "대화가 너무 깁니다. 대화를 지우고 다시 질문하세요.",
+    "scope_missing": "이 키로는 할 수 없는 작업입니다.",
+    "invalid_forward_address": "전달할 name@example.com 같은 주소를 하나 입력하세요. 이 메일함 자체의 주소는 사용할 수 없습니다.",
+    "unsubscribe_unavailable": "이 발신자는 지금 사용할 수 있는 수신 거부 방법을 제공하지 않습니다."
   },
   "mail": {
     "folders": "폴더",
@@ -697,7 +823,9 @@
       "sent": "보낸편지함",
       "archive": "보관함",
       "junk": "스팸",
-      "trash": "휴지통"
+      "trash": "휴지통",
+      "scheduled": "예약됨",
+      "snoozed": "다시 알림"
     },
     "search": "메일 검색",
     "searchPlaceholder": "from:ana has:attachment",
@@ -814,14 +942,52 @@
     "resizeList": "메시지 목록 크기 조정",
     "totalCount_other": "메시지 {{count}}개",
     "details": "메시지 세부 정보",
-    "detailsDate": "날짜"
+    "detailsDate": "날짜",
+    "later": {
+      "action": "나중에 보내기",
+      "title": "나중에 보내기",
+      "schedule": "예약",
+      "custom": "날짜와 시간 선택({{zone}})",
+      "pastTime": "미래의 시간을 선택하세요.",
+      "scheduled": "{{time}}에 보내도록 예약했습니다. 그때까지 예약됨 폴더에 보관됩니다.",
+      "presets": {
+        "tomorrowMorning": "내일 아침",
+        "tomorrowAfternoon": "내일 오후",
+        "monday": "월요일 아침"
+      }
+    },
+    "snooze": {
+      "action": "다시 알림",
+      "until": "다음 시간까지 다시 알림…",
+      "notice": "{{time}}까지 다시 알림으로 설정했습니다. 그때 받은편지함으로 돌아옵니다.",
+      "noticeNoTime": "다시 알림으로 설정했습니다.",
+      "unsnooze": "다시 알림 해제",
+      "presets": {
+        "laterToday": "오늘 늦게",
+        "tomorrow": "내일",
+        "weekend": "이번 주말",
+        "nextWeek": "다음 주"
+      }
+    },
+    "scheduled": {
+      "notice": "{{time}}에 보내도록 예약됨.",
+      "edit": "편집",
+      "cancel": "전송 취소"
+    },
+    "templates": {
+      "insert": "템플릿 삽입",
+      "none": "아직 템플릿이 없습니다. 설정 → 템플릿에서 추가하세요.",
+      "sharedTag": "워크스페이스"
+    },
+    "promotions": "프로모션"
   },
   "settings": {
     "title": "설정",
     "description": "메일의 표시 방식과 동작을 설정합니다.",
     "groups": {
       "mail": "메일",
-      "account": "계정"
+      "account": "계정",
+      "calendar": "캘린더"
     },
     "nav": {
       "security": "비밀번호 및 2단계 인증",
@@ -910,15 +1076,44 @@
         "move": "폴더로 이동",
         "mark_read": "읽음으로 표시",
         "star": "별표",
-        "keyword": "라벨 추가"
+        "keyword": "라벨 추가",
+        "forward": "전달 대상",
+        "reject": "거부(보관하지 않음)"
+      },
+      "forwardTo": "{{to}}(으)로 전달",
+      "rejectBecause": "거부({{reason}})",
+      "forwardAddress": "전달할 주소",
+      "reason": "사유",
+      "reasonPlaceholder": "이유(선택 사항)",
+      "forwardNote": "SPF, DKIM 또는 DMARC를 통과한 발신자의 메일 중 스팸이 아닌 메일만 하루 제한 횟수 안에서 전달됩니다. 사본은 이 메일함에서 발송되며, 회신은 원래 발신자에게 갑니다.",
+      "rejectNote": "거부된 메시지는 보관되지 않으며 발신자에게 알리지 않습니다. 최근 활동에 표시됩니다.",
+      "activity": "최근 활동",
+      "noSubject": "(제목 없음)",
+      "eventDetail": "{{sender}}에서 온 메일, 규칙 “{{rule}}”",
+      "events": {
+        "forwarded": "전달됨",
+        "skipped": "전달 안 됨",
+        "rejected": "거부됨"
+      },
+      "skip": {
+        "no_sender": "메시지에 발신자가 없음",
+        "unauthenticated": "발신자가 확인되지 않음(SPF, DKIM, DMARC)",
+        "too_large": "전달하기에는 너무 큼",
+        "too_many_hops": "이미 너무 많이 전달됨",
+        "off": "이 서버에서 전달이 꺼져 있음",
+        "self": "이 메일함으로 전달하게 됨",
+        "loop": "전달 루프",
+        "daily_limit": "하루 전달 한도에 도달함",
+        "cannot_send": "워크스페이스에서 지금 메일을 보낼 수 없음",
+        "send_failed": "발송 실패"
       }
     },
     "import": {
-      "title": "메일 가져오기",
-      "description": "Gmail이나 다른 메일 서비스에서 메일을 가져옵니다. 메일함에 이미 있는 메일은 건너뛰므로 가져오기를 다시 실행해도 안전합니다.",
+      "title": "가져오기",
+      "description": "Google 또는 다른 제공업체의 메일, 캘린더, 연락처, 파일을 가져옵니다. 이미 있는 항목은 건너뛰므로 가져오기를 다시 실행해도 안전합니다.",
       "into": "가져올 위치",
       "source": "가져올 곳",
-      "takeout": "Google Takeout 파일(.mbox)",
+      "takeout": "Google Takeout 또는 파일(.zip, .mbox, .eml, .ics, .vcf)",
       "imap": "다른 서버(IMAP)",
       "host": "IMAP 서버",
       "port": "포트",
@@ -927,10 +1122,10 @@
       "password": "비밀번호",
       "imapNote": "모든 폴더를 읽음 및 별표 상태, 날짜와 함께 한 번 복사합니다. Gmail의 경우 2단계 인증을 켜고 앱 비밀번호를 사용하세요. 비밀번호는 복사가 끝날 때까지만 암호화되어 보관됩니다.",
       "startImap": "확인 후 시작",
-      "takeoutSteps": "takeout.google.com에서 메일만 선택해 내보낸 다음 다운로드한 파일의 압축을 푸세요. 그런 다음 .mbox 파일을 선택하세요. Gmail 라벨은 폴더와 태그가 됩니다.",
-      "choose": ".mbox 파일 선택",
+      "takeoutSteps": "takeout.google.com에서 메일, 캘린더, 연락처, 드라이브(또는 그중 일부)를 선택해 내보내세요. 다운로드한 .zip 파일을 그대로 선택하면 되며, 여러 개를 선택할 수 있습니다. Gmail 라벨은 폴더와 태그가 되고, 캘린더는 각각 별도의 캘린더가 되며, 연락처는 주소록으로, 드라이브 파일은 드라이브의 “Google Drive” 폴더로 들어갑니다. .mbox, .eml, .ics, .vcf 파일이나 이를 묶은 .zip도 선택할 수 있습니다.",
+      "choose": "파일 선택",
       "chooseAgain": "파일 다시 선택",
-      "resume": "{{name}}이(가) {{percent}}% 업로드되었습니다. 이어서 하려면 같은 파일을, 처음부터 다시 하려면 다른 파일을 선택하세요.",
+      "resume": "{{name}}이(가) {{percent}}% 업로드되었습니다. 이어서 하려면 같은 파일을, 새로 시작하려면 다른 파일을 선택하세요.",
       "uploading": "업로드 중… {{percent}}%",
       "keepOpen": "업로드가 끝날 때까지 이 페이지를 열어 두세요. 중단되면 같은 파일을 다시 선택해 이어서 진행하세요.",
       "history": "가져오기 기록",
@@ -945,7 +1140,16 @@
         "canceled": "취소됨"
       },
       "tls": "TLS(포트 993)",
-      "starttls": "STARTTLS(포트 143)"
+      "starttls": "STARTTLS(포트 143)",
+      "moreFiles": "{{name}} 외 {{count}}개",
+      "kinds": {
+        "mail": "메일",
+        "events": "일정",
+        "contacts": "연락처",
+        "files": "드라이브 파일"
+      },
+      "kindCounts": "{{kind}}: {{imported, number}}개 가져옴, {{skipped, number}}개 건너뜀, {{failed, number}}개 실패",
+      "percentDone": "{{percent}}% 읽음"
     },
     "blocked": {
       "title": "차단한 보낸 사람",
@@ -955,6 +1159,50 @@
       "unblock": "차단 해제",
       "empty": "차단한 사람이 없습니다.",
       "domain": "{{domain}}의 모든 사용자"
+    },
+    "templates": {
+      "title": "템플릿",
+      "description": "작성을 시작할 때 쓰는 저장된 메시지입니다. 작성창에서 삽입하세요. 워크스페이스 템플릿은 모두에게 공유되며 관리자가 관리합니다.",
+      "mine": "내 템플릿",
+      "shared": "워크스페이스 템플릿",
+      "emptyMine": "아직 템플릿이 없습니다.",
+      "emptyShared": "워크스페이스에 공유 템플릿이 없습니다.",
+      "emptySharedAdmin": "아직 공유 템플릿이 없습니다. 워크스페이스의 모든 사람이 쓸 수 있는 템플릿을 추가하세요.",
+      "add": "템플릿 추가",
+      "addShared": "워크스페이스 템플릿 추가",
+      "newTitle": "새 템플릿",
+      "newSharedTitle": "새 워크스페이스 템플릿",
+      "editTitle": "템플릿 편집",
+      "name": "이름",
+      "subject": "제목",
+      "subjectHint": "메시지에 아직 제목이 없을 때 사용됩니다.",
+      "body": "메시지",
+      "confirmDelete": "템플릿 “{{name}}”을(를) 삭제하시겠습니까?"
+    },
+    "subscriptions": {
+      "title": "구독",
+      "description": "수신 거부 방법을 제공하는 뉴스레터와 메일링 리스트입니다. 이 기능이 도입된 이후에 받은 메일만 표시됩니다.",
+      "promotions": "뉴스레터와 프로모션을 프로모션 폴더에 넣기",
+      "promotionsHint": "메일링 리스트 헤더로 인식합니다. 라벨도 붙으므로 어느 폴더에 있든 찾을 수 있습니다.",
+      "empty": "아직 구독이 없습니다.",
+      "seen_other": "메시지 {{count}}개, 마지막 수신 {{date}}",
+      "unsubscribe": "수신 거부",
+      "left": "{{date}}에 수신 거부함",
+      "confirmTitle": "{{sender}} 수신 거부",
+      "how": {
+        "post": "발신자가 원클릭 수신 거부를 지원하므로 바로 처리됩니다.",
+        "mail": "이 메일함에서 수신 거부 요청이 발송됩니다.",
+        "browser": "발신자의 수신 거부 페이지가 새 탭에서 열립니다. 그곳에서 마무리하세요."
+      },
+      "archive": "받은편지함과 프로모션에 있는 이 발신자의 메일을 보관함으로 이동",
+      "block": "발신자 차단: 앞으로 오는 메일은 스팸으로 이동",
+      "done": {
+        "post": "수신 거부되었습니다.",
+        "mail": "수신 거부 요청을 보냈습니다. 발신자가 메일을 멈추기까지 며칠 걸릴 수 있습니다.",
+        "browser": "방금 열린 발신자 페이지에서 마무리하세요. 열리지 않았다면 이 링크를 사용하세요:"
+      },
+      "archived_other": "메시지 {{count}}개를 보관함으로 이동했습니다.",
+      "blocked": "발신자를 차단했습니다."
     }
   },
   "calendar": {
@@ -1236,6 +1484,286 @@
       "title": "복구 이메일 확인",
       "done": "{{email}}이(가) 확인되었습니다. 이 주소로 비밀번호를 재설정할 수 있습니다.",
       "toSecurity": "계정 보안으로 돌아가기"
+    }
+  },
+  "backups": {
+    "title": "백업",
+    "description": "모든 워크스페이스의 메일, 캘린더, 연락처, 파일, 설정을 포함해 서버 전체를 백업하고 복원합니다.",
+    "hostedDescription": "이 워크스페이스의 모든 데이터 사본을 다운로드합니다.",
+    "hostedNote": "호스팅 서비스에서 서버 전체를 대신 백업합니다. 직접 사본을 보관하려면 워크스페이스를 내보내세요. 모든 메일함, 캘린더, 연락처, 드라이브 파일이 하나의 아카이브로 저장됩니다.",
+    "ownerOnly": "서버 백업을 만들고 복원하는 것은 워크스페이스 소유자만 할 수 있습니다. 아래에서 워크스페이스 데이터를 내보낼 수 있습니다.",
+    "listTitle": "서버 백업",
+    "listHint": "`mailsail backup`과 같은 아카이브이며 서버 저장소에 보관됩니다. 다른 곳에도 사본을 두려면 다운로드하세요.",
+    "create": "지금 백업 만들기",
+    "upload": "백업 업로드",
+    "none": "아직 백업이 없습니다.",
+    "download": "다운로드",
+    "restore": "복원",
+    "delete": "백업 삭제",
+    "deleteConfirm": "이 백업을 삭제하시겠습니까? 복구할 수 없습니다.",
+    "version": "Mailsail {{version}}",
+    "problemSchema": "다른 Mailsail 버전에서 만들어짐",
+    "problemKey": "다른 마스터 키로 만들어짐",
+    "status": {
+      "queued": "대기 중",
+      "running": "만드는 중…",
+      "done": "준비됨",
+      "failed": "실패"
+    },
+    "origin": {
+      "manual": "직접 생성",
+      "scheduled": "예약됨",
+      "uploaded": "업로드됨"
+    },
+    "restoreTitle": "백업 복원",
+    "restoreWarning": "서버의 모든 워크스페이스, 사용자, 메시지, 일정, 연락처, 파일, 설정이 {{date}}의 백업으로 교체됩니다. 그 이후에 추가하거나 변경한 내용은 사라집니다. 이 작업은 취소할 수 없습니다.",
+    "restoreSignOut": "복원하는 동안 서버가 응답하지 않습니다. 끝난 후 모두 다시 로그인해야 할 수 있습니다.",
+    "typeName": "확인하려면 {{name}}을(를) 입력하세요",
+    "restoreButton": "모두 교체",
+    "restoreRunning": "복원하는 중… 시간이 걸릴 수 있습니다. 이 페이지를 열어 두세요.",
+    "restoreDone": "백업을 복원했습니다. 계속하려면 새로고침하세요. 다시 로그인해야 할 수 있습니다.",
+    "restoreFailed": "복원에 실패했으며 변경된 내용은 없습니다.",
+    "reload": "새로고침",
+    "scheduleTitle": "일정",
+    "scheduleHint": "백업을 자동으로 만듭니다. 오래된 예약 백업은 삭제되고, 직접 만들거나 업로드한 백업은 삭제할 때까지 유지됩니다.",
+    "schedule": "백업 주기",
+    "scheduleOff": "안 함(꺼짐)",
+    "scheduleDaily": "매일",
+    "scheduleWeekly": "매주",
+    "keep": "보관할 예약 백업 수",
+    "keepHint": "1에서 100 사이.",
+    "nextRun": "다음 예약 백업: {{date}}경."
+  },
+  "webhooks": {
+    "title": "웹훅",
+    "description": "이 워크스페이스의 이벤트를 내 시스템으로 보냅니다. 각 요청은 https 주소로 가는 서명된 JSON POST입니다.",
+    "add": "엔드포인트 추가",
+    "editTitle": "엔드포인트 편집",
+    "empty": "아직 웹훅 엔드포인트가 없습니다.",
+    "on": "켜짐",
+    "off": "꺼짐",
+    "turnOn": "켜기",
+    "turnOff": "끄기",
+    "sendTest": "테스트 보내기",
+    "rotate": "비밀 키 교체",
+    "someMailboxes_other": "메일함 {{count}}개",
+    "withBody": "메시지 본문 포함",
+    "lastSuccess": "마지막 성공: {{when}}",
+    "lastFailure": "마지막 실패: {{when}}",
+    "failures_other": "{{count}}회 연속 실패",
+    "oldSecretUntil": "이전 비밀 키도 {{when}}까지 서명에 사용됨",
+    "testOk": "테스트 이벤트를 전달했습니다: HTTP {{status}}, {{ms}}ms.",
+    "testFailed": "테스트 이벤트가 수락되지 않았습니다: {{reason}}",
+    "httpStatus": "HTTP {{status}}",
+    "showDeliveries": "최근 전송 내역",
+    "hideDeliveries": "전송 내역 숨기기",
+    "noDeliveries": "이 엔드포인트로 보낸 내역이 아직 없습니다.",
+    "when": "시각",
+    "event": "이벤트",
+    "result": "결과",
+    "attempts": "시도 횟수",
+    "response": "응답:",
+    "nextAttempt": "다음 시도 {{when}}",
+    "redeliver": "다시 전송",
+    "status": {
+      "pending": "재시도 중",
+      "succeeded": "전달됨",
+      "failed": "실패",
+      "cancelled": "취소됨"
+    },
+    "verifyTitle": "요청 확인",
+    "verifyBody": "각 요청에는 Mailsail-Timestamp와 Mailsail-Signature 헤더가 포함됩니다. 엔드포인트의 비밀 키로 타임스탬프, 점, 원본 본문을 이어 붙인 값의 HMAC-SHA256을 계산해 v1= 값과 비교하고, 5분 넘은 타임스탬프는 거부하세요. 실패한 요청은 약 하루 동안 재시도되며, 그 기간 내내 실패한 엔드포인트는 꺼지고 관리자에게 이메일이 갑니다.",
+    "secretTitle": "서명 비밀 키",
+    "secretBody": "지금 이 비밀 키를 수신 측에 복사하세요. 다시 표시되지 않으며, 잃어버리면 교체해야 합니다.",
+    "copySecret": "비밀 키 복사",
+    "deleteTitle": "엔드포인트를 삭제하시겠습니까?",
+    "deleteBody": "{{url}}은(는) 더 이상 이벤트를 받지 않으며 전송 로그도 삭제됩니다.",
+    "url": "엔드포인트 URL",
+    "urlHint": "공용 인터넷의 https:// 주소입니다.",
+    "descriptionField": "설명(선택 사항)",
+    "eventsField": "이벤트",
+    "mailboxesField": "메일함",
+    "mailboxesHint": "메시지 이벤트용입니다. 모든 메일함에 적용하려면 아무것도 선택하지 마세요.",
+    "includeBody": "message.received에 메시지의 텍스트와 HTML 포함",
+    "includeBodyHint": "기본값은 꺼짐입니다. 켜면 수신 시스템이 메일 사본을 보관하게 됩니다. 신뢰할 수 있는 시스템에만 켜세요.",
+    "events": {
+      "message_received": "메시지 수신",
+      "message_sent": "메시지 발송",
+      "message_bounced": "메시지 반송",
+      "mailbox_created": "메일함 생성",
+      "mailbox_deleted": "메일함 삭제",
+      "user_created": "구성원 추가",
+      "user_deleted": "구성원 삭제",
+      "domain_verified": "도메인 인증"
+    }
+  },
+  "booking": {
+    "settings": {
+      "nav": "예약 페이지",
+      "title": "예약 페이지",
+      "description": "워크스페이스 밖의 사람도 로그인 없이 공개 페이지에서 나와의 시간을 예약할 수 있습니다. 예약은 내 캘린더에 추가되고 방문자에게 초대장이 갑니다.",
+      "handle": "내 링크",
+      "handleHint": "내 미팅 주소: {{url}}…"
+    },
+    "types": {
+      "title": "미팅 유형",
+      "description": "미팅 유형마다 고유한 링크, 시간, 가능한 시간대가 있습니다.",
+      "add": "새 미팅 유형",
+      "needHandle": "미팅 유형을 공유하려면 위에서 링크를 선택하세요.",
+      "empty": "아직 미팅 유형이 없습니다.",
+      "on": "켜짐",
+      "off": "꺼짐",
+      "minutes_other": "{{count}}분",
+      "copyLink": "링크 복사",
+      "enabled": "예약 가능",
+      "confirmDelete": "“{{name}}”을(를) 삭제하시겠습니까? 이미 예약된 미팅은 캘린더에 남습니다."
+    },
+    "editor": {
+      "newTitle": "새 미팅 유형",
+      "editTitle": "미팅 유형 편집",
+      "name": "이름",
+      "slug": "링크",
+      "duration": "시간",
+      "interval": "시작 시간",
+      "intervalSame": "연속으로",
+      "every_other": "{{count}}분마다",
+      "calendar": "캘린더",
+      "calendarHint": "바쁜 시간은 이 캘린더에서 읽고, 예약은 이 캘린더에 추가됩니다.",
+      "timeZone": "가능한 시간대의 시간대",
+      "location": "장소",
+      "locationHint": "주소, 전화번호 또는 화상 회의 링크입니다.",
+      "about": "설명",
+      "availability": "주간 가능 시간",
+      "unavailable": "불가",
+      "from": "시작",
+      "until": "종료",
+      "addHours": "시간 추가",
+      "badHours": "각 시간대는 시작 이후에 끝나야 합니다.",
+      "bufferBefore": "앞 여유 시간",
+      "bufferAfter": "뒤 여유 시간",
+      "inMinutes": "분 단위.",
+      "minNotice": "최소 사전 예약 시간",
+      "inHours": "시간 단위.",
+      "maxDays": "예약 가능 기간",
+      "inDays": "일 앞까지.",
+      "dailyLimit": "하루 최대 예약 수",
+      "dailyLimitHint": "0이면 제한 없음.",
+      "questions": "질문",
+      "questionsHint": "이름과 이메일은 항상 묻습니다. 그 밖에 알아야 할 내용을 추가하세요.",
+      "question": "질문",
+      "required": "필수",
+      "long": "긴 답변",
+      "addQuestion": "질문 추가"
+    },
+    "upcoming": {
+      "title": "예정된 예약",
+      "description": "사람들이 예약했고 아직 끝나지 않은 미팅입니다.",
+      "empty": "아직 예약이 없습니다.",
+      "confirmed": "예약됨",
+      "cancelled": "취소됨"
+    },
+    "public": {
+      "title": "미팅 예약",
+      "zone": "표시 시간대:",
+      "earlier": "이전",
+      "later": "다음",
+      "noTimes": "이번 주에는 가능한 시간이 없습니다. 다음 주를 확인하세요.",
+      "gone": "이 예약 페이지는 존재하지 않거나 꺼져 있습니다.",
+      "booked": "예약되었습니다",
+      "bookedSent": "{{email}}(으)로 초대장을 보내는 중입니다.",
+      "manageLink": "취소 또는 일정 변경",
+      "change": "변경",
+      "honeypot": "비워 두세요",
+      "confirm": "예약"
+    },
+    "manage": {
+      "gone": "유효하지 않은 예약 링크입니다.",
+      "at": "예약 시간",
+      "wasAt": "이전 예약 시간",
+      "cancelled": "이 예약은 취소되었습니다.",
+      "moved": "예약이 변경되었습니다. 업데이트된 초대장을 보내는 중입니다.",
+      "reschedule": "일정 변경",
+      "cancel": "예약 취소",
+      "confirmCancel": "이 예약을 취소하시겠습니까?",
+      "moveTo": "예약을 {{when}}(으)로 옮기시겠습니까?",
+      "confirmMove": "옮기기"
+    }
+  },
+  "ai": {
+    "title": "어시스턴트",
+    "clear": "대화 지우기",
+    "intro": "메일과 캘린더에 대해 물어보세요. 어시스턴트는 메일을 검색하고 읽고, 대화를 요약하고, 답장과 일정을 제안할 수 있습니다. 직접 보내거나 변경하지는 않으며, 결정은 내가 합니다.",
+    "example1": "이번 주 받은편지함에서 확인해야 할 메일은?",
+    "example2": "회계사와 나눈 최근 대화를 요약해 줘.",
+    "example3": "내일 캘린더에 뭐가 있어?",
+    "privacy": "질문과 어시스턴트가 읽은 메일은 워크스페이스의 AI 제공업체로 전송됩니다.",
+    "placeholder": "어시스턴트에게 물어보세요…",
+    "stop": "중지",
+    "send": "질문",
+    "thinking": "작업 중…",
+    "failed": "어시스턴트가 답할 수 없습니다. 다시 시도하세요.",
+    "summarize": "어시스턴트로 요약",
+    "summarizePrompt": "이 대화를 몇 문장으로 요약하고, 내가 해야 할 일이 있으면 정리해 줘.",
+    "draftProposal": "제안된 메시지",
+    "to": "받는 사람: {{list}}",
+    "openInComposer": "작성창에서 열기",
+    "messageGone": "해당 메시지가 더 이상 없습니다.",
+    "eventProposal": "제안된 일정",
+    "invites": "만들면 {{list}}에게 이메일로 초대장이 갑니다.",
+    "eventCreated": "캘린더에 추가했습니다.",
+    "createEvent": "캘린더에 추가",
+    "createAndInvite": "추가하고 초대",
+    "tools": {
+      "search_mail": "메일 검색함",
+      "read_message": "메시지 읽음",
+      "read_thread": "대화 읽음",
+      "list_mailboxes": "메일함 조회함",
+      "list_calendars": "캘린더 조회함",
+      "list_events": "캘린더 확인함",
+      "propose_reply_draft": "메시지 제안 작성함",
+      "propose_event": "일정 제안함",
+      "other": "도구 사용함"
+    }
+  },
+  "aiAdmin": {
+    "title": "AI 어시스턴트",
+    "description": "어시스턴트는 워크스페이스 자체의 모델 키를 사용합니다. 키를 설정하면 구성원이 메일에서 어시스턴트를 볼 수 있으며, 각 구성원 본인의 접근 권한으로만 동작합니다.",
+    "modelTitle": "모델",
+    "on": "켜짐",
+    "off": "꺼짐",
+    "provider": "제공업체",
+    "providers": {
+      "anthropic": "Anthropic(Claude)",
+      "openai": "OpenAI 호환"
+    },
+    "model": "모델",
+    "modelHintAnthropic": "claude-sonnet-5-5 같은 Claude 모델 ID입니다.",
+    "modelHintOpenAI": "제공업체가 요구하는 모델 이름입니다.",
+    "baseUrl": "API 주소",
+    "baseUrlHintAnthropic": "Anthropic 자체 API를 사용하려면 비워 두세요.",
+    "baseUrlHintOpenAI": "OpenAI를 사용하려면 비워 두세요. 다른 제공업체는 https://example.com/v1 같은 chat completions 기본 주소를 입력하세요.",
+    "key": "API 키",
+    "keyHint": "끝자리 {{hint}}",
+    "keyKeep": "저장된 키를 유지하려면 비워 두세요. 암호화되어 저장되며 다시 표시되지 않습니다.",
+    "keyNew": "암호화되어 저장되며 다시 표시되지 않습니다.",
+    "updated": "변경일",
+    "hosted": "서비스에서 이 워크스페이스의 모델을 제공합니다. 다른 모델을 쓰려면 직접 키를 설정하세요.",
+    "none": "설정된 키가 없어 어시스턴트가 숨겨져 있습니다. 켜려면 Anthropic 또는 OpenAI 호환 제공업체의 키를 추가하세요.",
+    "confirmRemove": "키를 제거하시겠습니까? 새 키를 설정할 때까지 모든 사람에게 어시스턴트가 숨겨집니다.",
+    "change": "변경",
+    "setUp": "설정",
+    "usageTitle": "사용량",
+    "usageHint": "구성원별 일일 요청 수와 토큰 수(UTC)입니다.",
+    "usageTotals": "요청 {{requests}}건 · 입력 토큰 {{input}}개 · 출력 토큰 {{output}}개",
+    "period": "기간",
+    "lastDays_other": "최근 {{count}}일",
+    "usageEmpty": "이 기간에 어시스턴트를 사용한 사람이 없습니다.",
+    "columns": {
+      "day": "날짜",
+      "member": "구성원",
+      "requests": "요청",
+      "input": "입력 토큰",
+      "output": "출력 토큰"
     }
   }
 }

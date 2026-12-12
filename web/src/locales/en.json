@@ -239,7 +239,7 @@
       "title": "Deliverability reports",
       "hint": "What other mail systems report about mail from and to this domain.",
       "period": "Period",
-      "lastDays_one": "Last {{count}} day",
+      "lastDays_one": "Last day",
       "lastDays_other": "Last {{count}} days",
       "received": "Reports received",
       "reporter": "Reporter",
