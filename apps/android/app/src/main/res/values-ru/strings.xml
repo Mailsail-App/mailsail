@@ -28,12 +28,16 @@
     <string name="unlock_title">Разблокируйте, чтобы увидеть почту.</string>
     <string name="mailboxes">Почтовые ящики</string>
     <string name="settings">Настройки</string>
+    <string name="labels">Ярлыки</string>
+    <string name="new_label">Новый ярлык</string>
+    <string name="create">Создать</string>
     <string name="back">Назад</string>
     <string name="getting_mail">Получение почты…</string>
     <string name="no_mail">Писем нет</string>
     <string name="new_message">Новое письмо</string>
     <string name="new_mail">Новая почта</string>
     <string name="reply">Ответить</string>
+    <string name="forward">Переслать</string>
     <string name="send">Отправить</string>
     <string name="to">Кому</string>
     <string name="cc">Копия</string>

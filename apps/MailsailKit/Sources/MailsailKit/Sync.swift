@@ -270,6 +270,81 @@ public actor Sync {
         }
     }
 
+    /// Puts a label on a conversation's emails, or takes it off, on the
+    /// server and then here.
+    public func setLabel(_ emails: [Email], keyword: String, on: Bool) async throws {
+        guard let accountId = emails.first?.accountId else { return }
+        let path = "keywords/" + keyword.replacingOccurrences(of: "~", with: "~0").replacingOccurrences(of: "/", with: "~1")
+        var update: [String: JSON] = [:]
+        for e in emails { update[e.id] = .object([path: on ? true : .null]) }
+        let s = try await currentSession()
+        let r = try client.result(try await client.call(s, [Invocation("Email/set", ["accountId": .string(accountId), "update": .object(update)], id: "s")]), "s")
+        for e in emails { try Self.checkSet(r, e.id) }
+        try await store.db.write { db in
+            var changed: [Email] = []
+            for e in emails {
+                guard var cur = try Email.fetchOne(db, key: e.id) else { continue }
+                cur.labels = on ? Array(Set(cur.labels + [keyword])).sorted() : cur.labels.filter { $0 != keyword }
+                changed.append(cur)
+            }
+            try self.store.save(db, changed)
+        }
+    }
+
+    /// Stores the labels of every account from the server. A server too
+    /// old to have labels leaves the list empty. The first time, it also
+    /// reads the keywords of the mail stored before labels came.
+    public func refreshLabels(api: MobileAPI) async throws {
+        for (id, _) in try await accounts() {
+            let list: [MailLabel]
+            do {
+                list = try await api.labels(mailbox: id).map {
+                    MailLabel(id: $0.id, accountId: id, name: $0.name, keyword: $0.keyword, color: $0.color, unread: $0.unread)
+                }
+            } catch let e as APIError where e.status == 404 {
+                list = []
+            }
+            try await store.db.write { db in try self.store.saveLabels(db, account: id, list) }
+            if !list.isEmpty, try store.state("labels:\(id)") == nil {
+                try await readKeywords(account: id)
+                try await store.db.write { db in try self.store.setState(db, "labels:\(id)", "1") }
+            }
+        }
+    }
+
+    /// Reads the keywords of the account's stored mail again, in pages.
+    func readKeywords(account: String) async throws {
+        let ids = try await store.db.read { db in
+            try String.fetchAll(db, sql: "SELECT id FROM email WHERE accountId = ?", arguments: [account])
+        }
+        let s = try await currentSession()
+        var start = 0
+        while start < ids.count {
+            let page = Array(ids[start..<min(start + Self.pageSize, ids.count)])
+            start += page.count
+            let r = try client.result(try await client.call(s, [Invocation("Email/get", [
+                "accountId": .string(account), "ids": .array(page.map { .string($0) }), "properties": ["id", "keywords"],
+            ], id: "g")]), "g")
+            var found: [String: [String]] = [:]
+            for e in r["list"]?.array ?? [] {
+                guard let id = e["id"]?.string else { continue }
+                var labels: [String] = []
+                if case .object(let o)? = e["keywords"] { labels = o.keys.filter { !$0.hasPrefix("$") }.sorted() }
+                found[id] = labels
+            }
+            let read = found
+            try await store.db.write { db in
+                var changed: [Email] = []
+                for (id, labels) in read {
+                    guard var cur = try Email.fetchOne(db, key: id), cur.labels != labels else { continue }
+                    cur.labels = labels
+                    changed.append(cur)
+                }
+                try self.store.save(db, changed)
+            }
+        }
+    }
+
     /// Moves an email into another mailbox on the server and updates local storage.
     public func move(_ email: Email, to mailboxId: String) async throws {
         let s = try await currentSession()
@@ -356,12 +431,14 @@ public actor Sync {
         let from = addresses(e["from"]).first
         var mailboxIds: [String] = []
         if case .object(let o)? = e["mailboxIds"] { mailboxIds = o.keys.sorted() }
+        var labels: [String] = []
+        if case .object(let o)? = keywords { labels = o.keys.filter { !$0.hasPrefix("$") }.sorted() }
         return Email(id: id, accountId: account, threadId: e["threadId"]?.string ?? id, receivedAt: received,
                      fromName: from?.name, fromEmail: from?.email, to: addresses(e["to"]), cc: addresses(e["cc"]),
                      subject: e["subject"]?.string ?? "", preview: e["preview"]?.string ?? "",
                      hasAttachment: e["hasAttachment"]?.bool ?? false,
                      isUnread: keywords?["$seen"]?.bool != true, isFlagged: keywords?["$flagged"]?.bool == true,
-                     mailboxIds: mailboxIds, bodyText: nil, bodyHTML: nil)
+                     mailboxIds: mailboxIds, bodyText: nil, bodyHTML: nil, labels: labels)
     }
 
     static func body(_ e: JSON, _ key: String) -> String? {

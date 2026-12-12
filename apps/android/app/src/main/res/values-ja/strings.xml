@@ -28,12 +28,16 @@
     <string name="unlock_title">ロックを解除してメールを表示します。</string>
     <string name="mailboxes">メールボックス</string>
     <string name="settings">設定</string>
+    <string name="labels">ラベル</string>
+    <string name="new_label">新しいラベル</string>
+    <string name="create">作成</string>
     <string name="back">戻る</string>
     <string name="getting_mail">メールを取得中…</string>
     <string name="no_mail">メールはありません</string>
     <string name="new_message">新規メッセージ</string>
     <string name="new_mail">新着メール</string>
     <string name="reply">返信</string>
+    <string name="forward">転送</string>
     <string name="send">送信</string>
     <string name="to">宛先</string>
     <string name="cc">Cc</string>

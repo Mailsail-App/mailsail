@@ -84,7 +84,9 @@ export async function labelThread(accountId: string, threadId: string, keyword: 
   const res = await call<{ list: { emailIds: string[] }[] }>("Thread/get", { accountId, ids: [threadId] });
   const ids = res.list[0]?.emailIds ?? [];
   const update: Record<string, unknown> = {};
-  for (const id of ids) update[id] = { [`keywords/${keyword}`]: on ? true : null };
+  // A patch path is a JSON pointer: "~" and "/" in the keyword are escaped.
+  const path = `keywords/${keyword.replaceAll("~", "~0").replaceAll("/", "~1")}`;
+  for (const id of ids) update[id] = { [path]: on ? true : null };
   if (ids.length) checkSet(await call("Email/set", { accountId, update }));
 }
 

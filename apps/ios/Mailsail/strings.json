@@ -91,5 +91,9 @@
   "Move to Trash": "移到废纸篓",
   "All Inboxes": "所有收件箱",
   "Custom server": "自定义服务器",
-  "Use Mailsail Cloud": "使用 Mailsail Cloud"
+  "Use Mailsail Cloud": "使用 Mailsail Cloud",
+  "Labels": "标签",
+  "New label": "新建标签",
+  "Create": "新建",
+  "Forward": "转发"
 }

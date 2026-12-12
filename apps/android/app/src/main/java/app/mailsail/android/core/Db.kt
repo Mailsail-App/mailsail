@@ -1,6 +1,7 @@
 package app.mailsail.android.core
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -14,6 +15,8 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -58,9 +61,31 @@ data class Email(
     /** Filled in the background for the last 30 days, so mail reads offline. */
     val bodyText: String? = null,
     val bodyHtml: String? = null,
+    /** The keywords of the mailbox's labels it carries (not \$seen and the like). */
+    @ColumnInfo(defaultValue = "[]") val labels: List<String> = emptyList(),
 ) {
     val from get() = fromEmail?.let { Address(fromName, it) }
 }
+
+/** A label of a mailbox: a name and colour for a keyword its messages carry. */
+@Entity(tableName = "label", indices = [Index("accountId")])
+data class Label(
+    @PrimaryKey val id: String,
+    val accountId: String,
+    val name: String,
+    val keyword: String,
+    val color: String,
+    /** Conversations with the label that have unread mail, outside Trash and Junk. */
+    val unread: Int,
+) {
+    /** The id its mail is listed under, next to real mailboxes. */
+    val listId get() = labelListId(accountId, keyword)
+
+    /** The label as a mailbox to list. */
+    fun asMailbox() = Mailbox(listId, accountId, name, "label", null, 0, 0, unread)
+}
+
+fun labelListId(account: String, keyword: String) = "label:$account:$keyword"
 
 @Entity(tableName = "emailMailbox", primaryKeys = ["mailboxId", "emailId"], indices = [Index("emailId")])
 data class EmailMailbox(val emailId: String, val mailboxId: String)
@@ -123,6 +148,27 @@ interface MailDao {
 
     @Query("SELECT * FROM email WHERE id = :id")
     fun email(id: String): Flow<Email?>
+
+    @Query("SELECT * FROM label ORDER BY name COLLATE NOCASE")
+    fun labels(): Flow<List<Label>>
+
+    @Query("DELETE FROM label WHERE accountId = :account")
+    suspend fun deleteLabels(account: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLabels(l: List<Label>)
+
+    @Query("SELECT * FROM email WHERE accountId = :account AND threadId = :threadId ORDER BY receivedAt")
+    suspend fun thread(account: String, threadId: String): List<Email>
+
+    @Query("SELECT id FROM email WHERE accountId = :account")
+    suspend fun emailIds(account: String): List<String>
+
+    @Query("SELECT * FROM email WHERE id IN (:ids)")
+    suspend fun emailsNow(ids: List<String>): List<Email>
+
+    @Query("SELECT id FROM mailbox WHERE role IN ('trash', 'junk')")
+    suspend fun awayIds(): List<String>
 
     @Query("SELECT * FROM email WHERE id = :id")
     suspend fun emailNow(id: String): Email?
@@ -191,7 +237,7 @@ interface MailDao {
     suspend fun failed(id: String, error: String?)
 }
 
-@Database(entities = [Mailbox::class, Email::class, EmailMailbox::class, OutboxItem::class, SyncState::class], version = 1)
+@Database(entities = [Mailbox::class, Email::class, EmailMailbox::class, OutboxItem::class, SyncState::class, Label::class], version = 2)
 @TypeConverters(Converters::class)
 abstract class MailDb : RoomDatabase() {
     abstract fun mail(): MailDao
@@ -212,7 +258,20 @@ abstract class MailDb : RoomDatabase() {
             val raw = "x'" + key.joinToString("") { "%02x".format(it) } + "'"
             return Room.databaseBuilder(context, MailDb::class.java, file.path)
                 .openHelperFactory(SupportOpenHelperFactory(raw.toByteArray()))
+                .addMigrations(LABELS)
                 .build()
+        }
+
+        /** Version 2: labels, and the label keywords of each email. */
+        val LABELS = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `label` (`id` TEXT NOT NULL, `accountId` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                        "`keyword` TEXT NOT NULL, `color` TEXT NOT NULL, `unread` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_label_accountId` ON `label` (`accountId`)")
+                db.execSQL("ALTER TABLE `email` ADD COLUMN `labels` TEXT NOT NULL DEFAULT '[]'")
+            }
         }
 
         fun delete(file: File) {
@@ -235,7 +294,12 @@ suspend fun MailDao.save(emails: List<Email>) {
         if (e.bodyText == null && e.bodyHtml == null && o != null) e.copy(bodyText = o.bodyText, bodyHtml = o.bodyHtml) else e
     })
     ids.chunked(500).forEach { unlink(it) }
-    link(emails.flatMap { e -> e.mailboxIds.map { EmailMailbox(e.id, it) } })
+    // Labelled mail in Trash or Junk is not listed under its labels.
+    val away = awayIds().toSet()
+    link(emails.flatMap { e ->
+        val labels = if (e.mailboxIds.any { it in away }) emptyList() else e.labels.map { EmailMailbox(e.id, labelListId(e.accountId, it)) }
+        e.mailboxIds.map { EmailMailbox(e.id, it) } + labels
+    })
 }
 
 suspend fun MailDao.deleteEmails(ids: List<String>) {

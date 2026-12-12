@@ -348,6 +348,8 @@ public final class AccountModel {
         do {
             try await acct.sync.sync()
             online = true
+            // Labels come from the REST API; mail still works without them.
+            try? await acct.sync.refreshLabels(api: acct.api)
             if acct.id == account?.id { lastError = nil }
             try await acct.sync.flushOutbox()
             if acct.id == account?.id { updateOutboxCount() }

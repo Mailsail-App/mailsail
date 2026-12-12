@@ -43,6 +43,8 @@ struct MailboxGroup: Sendable, Equatable {
     var accountId: String
     var name: String
     var mailboxes: [Mailbox]
+    /// The mailbox's labels, by name.
+    var labels: [MailLabel] = []
 
     /// Groups every stored mailbox by account, named from the session.
     @MainActor static func observe(_ account: Account) -> AsyncThrowingStream<[MailboxGroup], Error> {
@@ -50,12 +52,16 @@ struct MailboxGroup: Sendable, Equatable {
         return AsyncThrowingStream { continuation in
             let task = Task {
                 let names = (try? await sync.accounts())?.reduce(into: [String: String]()) { $0[$1.id] = $1.account.name } ?? [:]
-                let observation = ValueObservation.tracking { db in try Mailbox.order(Column("sortOrder"), Column("name")).fetchAll(db) }
+                let observation = ValueObservation.tracking { db in
+                    (try Mailbox.order(Column("sortOrder"), Column("name")).fetchAll(db), try MailLabel.fetchAll(db))
+                }
                 do {
-                    for try await all in observation.values(in: db) {
+                    for try await (all, labels) in observation.values(in: db) {
                         let grouped = Dictionary(grouping: all, by: \.accountId)
+                        let labelled = Dictionary(grouping: labels, by: \.accountId)
                         continuation.yield(grouped.keys.sorted { (names[$0] ?? $0) < (names[$1] ?? $1) }.map { id in
-                            MailboxGroup(accountId: id, name: names[id] ?? "", mailboxes: (grouped[id] ?? []).sorted(by: MailboxStyle.order))
+                            MailboxGroup(accountId: id, name: names[id] ?? "", mailboxes: (grouped[id] ?? []).sorted(by: MailboxStyle.order),
+                                         labels: (labelled[id] ?? []).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending })
                         })
                     }
                     continuation.finish()
@@ -174,6 +180,51 @@ extension AccountModel.SignedOutReason {
         case .revoked: "This device was signed out, and the mail stored on it was erased."
         case .signedOut: "You signed out. The mail stored on this device was erased."
         case .deleted: "Your account was deleted."
+        }
+    }
+}
+
+/// The colours a label may have, as the web app shows them.
+enum LabelColor {
+    static func color(_ name: String) -> Color {
+        switch name {
+        case "red": Color(red: 0.94, green: 0.27, blue: 0.27)
+        case "orange": Color(red: 0.98, green: 0.45, blue: 0.09)
+        case "yellow": Color(red: 0.98, green: 0.75, blue: 0.14)
+        case "green": Color(red: 0.06, green: 0.73, blue: 0.51)
+        case "teal": Color(red: 0.08, green: 0.72, blue: 0.65)
+        case "blue": Color(red: 0.23, green: 0.51, blue: 0.96)
+        case "purple": Color(red: 0.55, green: 0.36, blue: 0.96)
+        case "pink": Color(red: 0.93, green: 0.28, blue: 0.60)
+        default: Color(red: 0.63, green: 0.63, blue: 0.67)
+        }
+    }
+}
+
+/// The labels a message carries, as small coloured chips.
+struct LabelChips: View {
+    let keywords: [String]
+    let labels: [MailLabel]
+    var max = 3
+
+    var body: some View {
+        let on = labels.filter { keywords.contains($0.keyword) }
+        if !on.isEmpty {
+            HStack(spacing: 4) {
+                ForEach(on.prefix(max), id: \.id) { l in
+                    Text(l.name)
+                        .font(.caption2.weight(.medium))
+                        .lineLimit(1)
+                        .foregroundStyle(LabelColor.color(l.color))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(LabelColor.color(l.color).opacity(0.16), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                }
+                if on.count > max {
+                    Text("+\(on.count - max)").font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 }

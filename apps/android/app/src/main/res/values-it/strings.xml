@@ -28,12 +28,16 @@
     <string name="unlock_title">Sblocca per vedere la tua posta.</string>
     <string name="mailboxes">Caselle</string>
     <string name="settings">Impostazioni</string>
+    <string name="labels">Etichette</string>
+    <string name="new_label">Nuova etichetta</string>
+    <string name="create">Crea</string>
     <string name="back">Indietro</string>
     <string name="getting_mail">Recupero della posta…</string>
     <string name="no_mail">Nessun messaggio</string>
     <string name="new_message">Nuovo messaggio</string>
     <string name="new_mail">Nuova posta</string>
     <string name="reply">Rispondi</string>
+    <string name="forward">Inoltra</string>
     <string name="send">Invia</string>
     <string name="to">A</string>
     <string name="cc">Cc</string>

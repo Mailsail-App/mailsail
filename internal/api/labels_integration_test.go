@@ -139,3 +139,34 @@ func TestMailLabels(t *testing.T) {
 	outsider, _ := e.member(owner, "outsider@northquay.co", "member")
 	outsider.get(base).wantError(404, "not_found")
 }
+
+// The apps read and make labels with their device key, under the mobile
+// API; the web API refuses that key.
+func TestMobileLabels(t *testing.T) {
+	w := newJMAPWorld(t)
+	e := w.e
+	_, ana := e.member(w.owner, "ana@northquay.co", "member")
+	var box directory.MailboxView
+	w.owner.post("/admin/mailboxes", map[string]any{"address": "ana@northquay.co", "type": "personal", "user_id": ana.ID}).want(200).decode(&box)
+	d := e.signInDevice("ana@northquay.co", "Ana's phone")
+	base := MobilePrefix + "/mailboxes/" + box.ID.String() + "/labels"
+
+	var made labels.Label
+	d.post(base, map[string]any{"name": "Travel", "color": "blue"}).want(200).decode(&made)
+	if made.Keyword != "travel" || made.Color != "blue" {
+		t.Fatalf("made = %+v", made)
+	}
+	var list []labels.Label
+	d.get(base).want(200).decode(&list)
+	if len(list) != 1 || list[0].ID != made.ID {
+		t.Fatalf("list = %+v", list)
+	}
+	d.do("PUT", base+"/"+made.ID.String(), map[string]any{"name": "Trips", "color": "teal"}).want(200)
+	d.do("DELETE", base+"/"+made.ID.String(), nil).want(204)
+
+	// Someone else's mailbox stays out of reach, and the web API does not
+	// take a device key.
+	o := e.signInDevice("owner@northquay.co", "phone")
+	o.get(base).wantError(404, "not_found")
+	d.get("/mail/mailboxes/" + box.ID.String() + "/labels").want(401)
+}

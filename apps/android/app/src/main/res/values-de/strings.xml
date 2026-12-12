@@ -28,12 +28,16 @@
     <string name="unlock_title">Entsperre, um deine Mail zu sehen.</string>
     <string name="mailboxes">Postfächer</string>
     <string name="settings">Einstellungen</string>
+    <string name="labels">Labels</string>
+    <string name="new_label">Neues Label</string>
+    <string name="create">Erstellen</string>
     <string name="back">Zurück</string>
     <string name="getting_mail">Mail wird abgerufen…</string>
     <string name="no_mail">Keine Mail</string>
     <string name="new_message">Neue Nachricht</string>
     <string name="new_mail">Neue Mail</string>
     <string name="reply">Antworten</string>
+    <string name="forward">Weiterleiten</string>
     <string name="send">Senden</string>
     <string name="to">An</string>
     <string name="cc">Cc</string>
