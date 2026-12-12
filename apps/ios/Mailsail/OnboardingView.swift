@@ -11,7 +11,11 @@ struct OnboardingView: View {
     var onFinished: (() -> Void)? = nil
     @Environment(AccountModel.self) var model
     @EnvironmentObject var delegate: AppDelegate
-    @State var address = ""
+    private static var defaultServerAddress: String {
+        ProcessInfo.processInfo.arguments.contains("-resetForUITests") ? "" : "cloud.mailsail.app"
+    }
+
+    @State var address = OnboardingView.defaultServerAddress
     @State var server: URL?
     @State var serverName = ""
     @State var email = ""
@@ -126,13 +130,25 @@ struct OnboardingView: View {
                             .accessibilityIdentifier("signIn")
                         } else {
                             fieldBox(title: "Server address", hint: "The address you open Mailsail at in a browser.") {
-                                TextField("mail.example.com", text: $address)
-                                    .keyboardType(.URL)
-                                    .textContentType(.URL)
-                                    .textInputAutocapitalization(.never)
-                                    .autocorrectionDisabled()
-                                    .onSubmit { Task { await connect() } }
-                                    .accessibilityIdentifier("server")
+                                HStack(spacing: 6) {
+                                    TextField("cloud.mailsail.app", text: $address)
+                                        .keyboardType(.URL)
+                                        .textContentType(.URL)
+                                        .textInputAutocapitalization(.never)
+                                        .autocorrectionDisabled()
+                                        .onSubmit { Task { await connect() } }
+                                        .accessibilityIdentifier("server")
+                                    if !address.isEmpty {
+                                        Button {
+                                            address = ""
+                                        } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel("Clear")
+                                    }
+                                }
                             }
 
                             Button {
