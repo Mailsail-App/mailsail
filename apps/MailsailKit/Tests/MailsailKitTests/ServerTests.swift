@@ -58,6 +58,40 @@ struct ServerTests {
         print("first sync of 100,000 messages: 50 shown after \(took)")
     }
 
+    @Test func readActionsRefreshUnreadCountsWithoutFullSync() async throws {
+        let (_, sync, store) = try await signedIn("lee@northquay.co")
+        try await sync.sync()
+        let inboxId = try inbox(store)
+        let email = try #require(try store.emails(mailbox: inboxId).first(where: \.isUnread))
+        let before = try #require(try store.mailboxes(account: email.accountId).first { $0.id == inboxId })
+        let emailState = try store.state("email:\(email.accountId)")
+        // The server knows more unread mail than the newest 50 cached here.
+        #expect(before.unreadEmails > (try store.emailCount()))
+        try await store.db.write { db in
+            try Mailbox(id: "other-inbox", accountId: "other-account", name: "Other inbox", role: "inbox",
+                        parentId: nil, sortOrder: 0, totalEmails: 9, unreadEmails: 7).insert(db)
+        }
+        let totalBefore = try #require(try await store.db.read { try Store.inboxUnreadCountRequest().fetchOne($0) })
+
+        for unread in [false, false, true, true] {
+            // Reuse the stale row to catch double-decrementing on repeat reads.
+            try await sync.setUnread(email, unread)
+            let after = try #require(try store.mailboxes(account: email.accountId).first { $0.id == inboxId })
+            #expect(try store.email(email.id)?.isUnread == unread)
+            #expect(after.unreadEmails == before.unreadEmails - (unread ? 0 : 1))
+            #expect(after.totalEmails == before.totalEmails)
+            #expect(try await store.db.read { try Store.inboxUnreadCountRequest().fetchOne($0) } == totalBefore - (unread ? 0 : 1))
+            #expect(try store.mailboxes(account: "other-account").first?.unreadEmails == 7)
+            #expect(try store.state("email:\(email.accountId)") == emailState)
+            #expect(try store.emailCount() == 50)
+        }
+
+        var missing = email
+        missing.id = UUID().uuidString
+        await #expect(throws: JMAPError.self) { try await sync.setUnread(missing, false) }
+        #expect(try store.mailboxes(account: email.accountId).first { $0.id == inboxId }?.unreadEmails == before.unreadEmails)
+    }
+
     /// Mail written offline waits in the outbox, goes out when the network
     /// is back, and a retry after a lost answer does not send it twice.
     @Test func outboxSendsWhenBackOnline() async throws {

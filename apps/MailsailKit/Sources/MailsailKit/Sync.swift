@@ -198,6 +198,18 @@ public actor Sync {
 
     // MARK: Changes
 
+    private func refreshMailboxes(account: String) async throws {
+        let s = try await currentSession()
+        let mailboxes = try client.result(try await client.call(s, [
+            Invocation("Mailbox/get", ["accountId": .string(account)], id: "m"),
+        ]), "m")
+        try await store.db.write { db in
+            try Mailbox.filter(Column("accountId") == account).deleteAll(db)
+            for m in mailboxes["list"]?.array ?? [] { try Self.mailbox(m, account: account).save(db) }
+            try self.store.setState(db, "mailbox:\(account)", mailboxes["state"]?.string)
+        }
+    }
+
     func changes(account: String) async throws {
         let s = try await currentSession()
         // Mailboxes: few, so fetch them all when anything changed.
@@ -206,12 +218,7 @@ public actor Sync {
             "accountId": .string(account), "sinceState": mstate.map { .string($0) } ?? .null,
         ], id: "c")]), "c")
         if mc["newState"]?.string != mstate {
-            let mailboxes = try client.result(try await client.call(s, [Invocation("Mailbox/get", ["accountId": .string(account)], id: "m")]), "m")
-            try await store.db.write { db in
-                try Mailbox.filter(Column("accountId") == account).deleteAll(db)
-                for m in mailboxes["list"]?.array ?? [] { try Self.mailbox(m, account: account).save(db) }
-                try self.store.setState(db, "mailbox:\(account)", mailboxes["state"]?.string)
-            }
+            try await refreshMailboxes(account: account)
         }
         var since = try store.state("email:\(account)")
         while let state = since {
@@ -261,6 +268,8 @@ public actor Sync {
         try await store.db.write { db in
             try db.execute(sql: "UPDATE email SET isUnread = ? WHERE id = ?", arguments: [unread, email.id])
         }
+        // Badges observe mailbox totals, not the partially cached email list.
+        try await refreshMailboxes(account: email.accountId)
     }
 
     public func setFlagged(_ email: Email, _ flagged: Bool) async throws {

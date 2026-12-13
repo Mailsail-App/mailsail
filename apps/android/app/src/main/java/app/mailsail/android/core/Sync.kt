@@ -162,6 +162,16 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
 
     // Changes
 
+    private suspend fun refreshMailboxes(account: String) {
+        val s = currentSession()
+        val mailboxes = client.result(client.call(s, listOf(Invocation("Mailbox/get", args("accountId" to account), "m"))), "m")
+        db.withTransaction {
+            dao.deleteMailboxes(account)
+            dao.upsertMailboxes(mailboxes.objects("list").map { mailbox(it, account) })
+            dao.setState("mailbox:$account", mailboxes.str("state"))
+        }
+    }
+
     private suspend fun changes(account: String) {
         val s = currentSession()
         // Mailboxes: few, so fetch them all when anything changed.
@@ -169,12 +179,7 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         val mc = client.result(client.call(s, listOf(Invocation("Mailbox/changes",
             args("accountId" to account, "sinceState" to mstate), "c"))), "c")
         if (mc.str("newState") != mstate) {
-            val mailboxes = client.result(client.call(s, listOf(Invocation("Mailbox/get", args("accountId" to account), "m"))), "m")
-            db.withTransaction {
-                dao.deleteMailboxes(account)
-                dao.upsertMailboxes(mailboxes.objects("list").map { mailbox(it, account) })
-                dao.setState("mailbox:$account", mailboxes.str("state"))
-            }
+            refreshMailboxes(account)
         }
         var since = dao.state("email:$account")
         while (since != null) {
@@ -222,6 +227,8 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
     suspend fun setUnread(email: Email, unread: Boolean) {
         update(email, mapOf("keywords/\$seen" to if (unread) null else true))
         dao.setUnread(email.id, unread)
+        // Badges observe mailbox totals, not the partially cached email list.
+        refreshMailboxes(email.accountId)
     }
 
     suspend fun setFlagged(email: Email, flagged: Boolean) {
