@@ -172,6 +172,22 @@ public final class JMAPClient: Sendable {
         return data
     }
 
+    /// Fetches a sender picture (an email's `avatar`, a path on the user's
+    /// own server). nil when the server has none (404).
+    public func avatar(_ path: String) async throws -> Data? {
+        guard path.hasPrefix("/jmap/avatar/"), let url = URL(string: path, relativeTo: sessionURL)?.absoluteURL,
+              url.host == sessionURL.host, url.port == sessionURL.port, url.scheme == sessionURL.scheme else {
+            throw JMAPError(type: "invalidResponse", description: "Bad avatar URL")
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 30
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, res) = try await http.data(for: req)
+        if (res as? HTTPURLResponse)?.statusCode == 404 { return nil }
+        try check(res, data)
+        return data
+    }
+
     /// The arguments of a call's answer, or its error.
     public func result(_ answers: [String: Invocation], _ id: String) throws -> JSON {
         guard let a = answers[id] else { throw JMAPError(type: "missingResponse", description: "No answer to \(id)") }

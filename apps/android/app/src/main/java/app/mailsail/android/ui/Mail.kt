@@ -83,6 +83,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -140,30 +141,32 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
         nav.navigate("message/$id")
     }
 
-    NavHost(nav, startDestination = "home") {
-        composable("home") {
-            GmailHomeScreen(
-                account = account,
-                model = model,
-                mailboxes = mailboxes,
-                labels = labels,
-                activeMailboxId = activeMailboxId,
-                onSelectMailbox = { activeMailboxId = it },
-                nav = nav,
-            )
+    CompositionLocalProvider(LocalAvatars provides account.avatars) {
+        NavHost(nav, startDestination = "home") {
+            composable("home") {
+                GmailHomeScreen(
+                    account = account,
+                    model = model,
+                    mailboxes = mailboxes,
+                    labels = labels,
+                    activeMailboxId = activeMailboxId,
+                    onSelectMailbox = { activeMailboxId = it },
+                    nav = nav,
+                )
+            }
+            composable("message/{id}") {
+                val activeMailbox = mailboxes.firstOrNull { it.id == activeMailboxId }
+                MessageScreen(account, model, nav, it.arguments?.getString("id") ?: "", activeMailbox?.let { mb -> mailboxName(mb) }, labels)
+            }
+            composable("compose/{account}?reply={reply}&forward={forward}") {
+                ComposeScreen(
+                    account, model, nav, it.arguments?.getString("account") ?: "", it.arguments?.getString("reply"),
+                    it.arguments?.getString("forward"),
+                )
+            }
+            composable("settings") { SettingsScreen(account, model, activity, nav) }
+            composable("delete") { DeleteAccountScreen(model, nav) }
         }
-        composable("message/{id}") {
-            val activeMailbox = mailboxes.firstOrNull { it.id == activeMailboxId }
-            MessageScreen(account, model, nav, it.arguments?.getString("id") ?: "", activeMailbox?.let { mb -> mailboxName(mb) }, labels)
-        }
-        composable("compose/{account}?reply={reply}&forward={forward}") {
-            ComposeScreen(
-                account, model, nav, it.arguments?.getString("account") ?: "", it.arguments?.getString("reply"),
-                it.arguments?.getString("forward"),
-            )
-        }
-        composable("settings") { SettingsScreen(account, model, activity, nav) }
-        composable("delete") { DeleteAccountScreen(model, nav) }
     }
 }
 
@@ -710,6 +713,7 @@ fun MessageRow(e: Email, onToggleStar: () -> Unit = {}, modifier: Modifier = Mod
             email = e.fromEmail ?: e.from?.display ?: "",
             size = 40.dp,
             modifier = Modifier.padding(top = 2.dp),
+            picture = e.avatar,
         )
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -918,7 +922,7 @@ fun MessageScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                GmailAvatar(name = e.fromName ?: "", email = e.fromEmail ?: "", size = 42.dp)
+                GmailAvatar(name = e.fromName ?: "", email = e.fromEmail ?: "", size = 42.dp, picture = e.avatar)
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(

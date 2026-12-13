@@ -58,6 +58,9 @@ struct SenderAvatar: View {
     let name: String
     let email: String
     var size: CGFloat = 40
+    /// The sender's picture on the server (`Email.avatar`), shown instead
+    /// of the initials when it loads.
+    var picture: String? = nil
 
     private var initial: String {
         let trimmed = (name.isEmpty ? email : name).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -65,13 +68,15 @@ struct SenderAvatar: View {
     }
 
     var body: some View {
-        let pair = GmailPalette.tint(for: email.isEmpty ? name : email)
-        Text(initial)
-            .font(.system(size: size * 0.43, weight: .semibold, design: .rounded))
-            .foregroundStyle(pair.fg)
-            .frame(width: size, height: size)
-            .background(pair.bg, in: Circle())
-            .accessibilityHidden(true)
+        AvatarPicture(path: picture, size: size) {
+            let pair = GmailPalette.tint(for: email.isEmpty ? name : email)
+            Text(initial)
+                .font(.system(size: size * 0.43, weight: .semibold, design: .rounded))
+                .foregroundStyle(pair.fg)
+                .frame(width: size, height: size)
+                .background(pair.bg, in: Circle())
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -205,6 +210,7 @@ struct MailView: View {
                 iPhoneGmailShell
             }
         }
+        .environment(\.avatarLoader, account.avatars)
         .sheet(isPresented: $settings) { SettingsView(account: account) }
         .sheet(isPresented: $accountSheet, onDismiss: runAfterAccountSheet) {
             AccountSwitcherSheet(
@@ -1001,6 +1007,7 @@ struct GmailMessageList: View {
             .accessibilityLabel("Compose")
             .accessibilityIdentifier("compose")
         }
+        .environment(\.avatarLoader, account.avatars)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $composing) {
             ComposeView(account: account, accountId: mailbox.accountId)
@@ -1443,6 +1450,7 @@ struct GmailAllInboxesList: View {
             GmailMessageRow(email: e, labels: groupsByAccount[acct.id]?.first { $0.accountId == e.accountId }?.labels ?? []) {
                 Task { await act { try await acct.sync.setFlagged(e, !e.isFlagged) } }
             }
+            .environment(\.avatarLoader, acct.avatars)
         }
         .buttonStyle(RowPressStyle())
         .accessibilityIdentifier("message")
@@ -1563,7 +1571,8 @@ struct GmailMessageRow: View {
             SenderAvatar(
                 name: email.fromName ?? "",
                 email: email.fromEmail ?? email.from?.display ?? "",
-                size: 40
+                size: 40,
+                picture: email.avatar
             )
             .padding(.top, 2)
 
@@ -1717,7 +1726,7 @@ struct MessageView: View {
 
                 // Sender header row (Gmail layout)
                 HStack(alignment: .center, spacing: 12) {
-                    SenderAvatar(name: e.fromName ?? "", email: e.fromEmail ?? "", size: 42)
+                    SenderAvatar(name: e.fromName ?? "", email: e.fromEmail ?? "", size: 42, picture: e.avatar)
                     VStack(alignment: .leading, spacing: 2) {
                         senderLayout {
                             Text(e.from?.display ?? String(localized: "(no sender)"))
@@ -1790,6 +1799,7 @@ struct MessageView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(GmailPalette.canvas)
+        .environment(\.avatarLoader, account.avatars)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {

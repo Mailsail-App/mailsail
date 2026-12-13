@@ -26,7 +26,7 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         const val PAGE_SIZE = 250
         const val BODY_BATCH = 40
         val SUMMARY_PROPS = listOf("id", "threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "cc",
-            "subject", "preview", "hasAttachment")
+            "subject", "preview", "hasAttachment", "avatar")
 
         fun parseDate(s: String): Long? =
             runCatching { Instant.parse(s).toEpochMilli() }.getOrNull()
@@ -418,6 +418,7 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
             isUnread = keywords?.bool("\$seen") != true, isFlagged = keywords?.bool("\$flagged") == true,
             mailboxIds = e.obj("mailboxIds")?.keys?.sorted() ?: emptyList(),
             labels = keywords?.keys?.filter { !it.startsWith("\$") }?.sorted() ?: emptyList(),
+            avatar = e.str("avatar"),
         )
     }
 

@@ -24,7 +24,7 @@ public actor Sync {
     }
 
     static let summaryProps: JSON = ["id", "threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "cc",
-                                     "subject", "preview", "hasAttachment"]
+                                     "subject", "preview", "hasAttachment", "avatar"]
 
     public func currentSession() async throws -> JMAPSession {
         if let session { return session }
@@ -438,7 +438,8 @@ public actor Sync {
                      subject: e["subject"]?.string ?? "", preview: e["preview"]?.string ?? "",
                      hasAttachment: e["hasAttachment"]?.bool ?? false,
                      isUnread: keywords?["$seen"]?.bool != true, isFlagged: keywords?["$flagged"]?.bool == true,
-                     mailboxIds: mailboxIds, bodyText: nil, bodyHTML: nil, labels: labels)
+                     mailboxIds: mailboxIds, bodyText: nil, bodyHTML: nil, labels: labels,
+                     avatar: e["avatar"]?.string)
     }
 
     static func body(_ e: JSON, _ key: String) -> String? {

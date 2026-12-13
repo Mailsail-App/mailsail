@@ -61,6 +61,19 @@ open class JmapClient(val sessionUrl: String, private val token: String, private
         return answers
     }
 
+    /**
+     * Fetches a sender picture (an email's `avatar`, a path on the user's own
+     * server). Null when the server has none (404).
+     */
+    open suspend fun avatar(path: String): ByteArray? {
+        val base = sessionUrl.toHttpUrl()
+        val url = base.resolve(path)
+        if (!path.startsWith("/jmap/avatar/") || url == null || url.host != base.host || url.port != base.port || url.scheme != base.scheme) {
+            throw JmapError("invalidResponse", "Bad avatar URL")
+        }
+        return http.fetchBytes(url, token)
+    }
+
     /** The arguments of a call's answer, or its error. */
     fun result(answers: Map<String, Invocation>, id: String): JsonObject {
         val a = answers[id] ?: throw JmapError("missingResponse", "No answer to $id")

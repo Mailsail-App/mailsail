@@ -121,6 +121,18 @@ suspend fun OkHttpClient.send(method: String, url: HttpUrl, token: String? = nul
     }
 }
 
+/** GETs bytes; null on 404. */
+suspend fun OkHttpClient.fetchBytes(url: HttpUrl, token: String? = null): ByteArray? = withContext(Dispatchers.IO) {
+    val req = Request.Builder().url(url).get()
+    if (token != null) req.header("Authorization", "Bearer $token")
+    newCall(req.build()).await().use { res ->
+        if (res.code == 404) return@use null
+        val data = res.body?.bytes() ?: ByteArray(0)
+        if (!res.isSuccessful) throw ApiError.from(res.code, String(data))
+        data
+    }
+}
+
 /** The server's API for apps (`/api/mobile/v1`). Everything else goes through JMAP. */
 class MobileApi(val server: HttpUrl, private val token: String? = null, private val http: OkHttpClient = defaultHttp) {
     fun authorized(token: String) = MobileApi(server, token, http)

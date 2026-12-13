@@ -2,6 +2,11 @@
 // this file, so its strings are in each app's own String Catalog.
 import MailsailKit
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
 
 /// How mailboxes are named, ordered and drawn.
 enum MailboxStyle {
@@ -227,6 +232,54 @@ struct LabelChips: View {
             // Chips keep their full width; a long subject next to them truncates instead.
             .fixedSize()
             .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+// MARK: - Sender pictures
+
+extension EnvironmentValues {
+    /// Loads the sender pictures of the account whose mail is shown.
+    @Entry var avatarLoader: AvatarLoader? = nil
+}
+
+/// A sender's picture from the server (a contact photo or brand logo), or
+/// the placeholder (initials) while it loads and when there is none.
+struct AvatarPicture<Placeholder: View>: View {
+    let path: String?
+    let size: CGFloat
+    @ViewBuilder let placeholder: () -> Placeholder
+    @Environment(\.avatarLoader) private var loader
+    @State private var loaded: (path: String, data: Data)?
+
+    private var image: Image? {
+        guard let path else { return nil }
+        let data = loaded?.path == path ? loaded?.data : loader?.cached(path)
+        guard let data else { return nil }
+        #if canImport(UIKit)
+        return UIImage(data: data).map { Image(uiImage: $0) }
+        #else
+        return NSImage(data: data).map { Image(nsImage: $0) }
+        #endif
+    }
+
+    var body: some View {
+        Group {
+            if let image {
+                image
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .background(Color.white)
+                    .clipShape(Circle())
+                    .accessibilityHidden(true)
+            } else {
+                placeholder()
+            }
+        }
+        .task(id: path) {
+            guard let path, let loader, loaded?.path != path else { return }
+            if let data = await loader.image(path) { loaded = (path, data) }
         }
     }
 }

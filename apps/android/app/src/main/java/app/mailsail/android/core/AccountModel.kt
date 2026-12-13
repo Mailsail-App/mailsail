@@ -20,7 +20,15 @@ import java.io.IOException
 import java.util.Base64
 
 /** One signed-in account and everything the UI needs from it. */
-class Account(val server: HttpUrl, val user: User, val api: MobileApi, val db: MailDb, val sync: Sync) {
+class Account(
+    val server: HttpUrl,
+    val user: User,
+    val api: MobileApi,
+    val db: MailDb,
+    val sync: Sync,
+    /** Loads the sender pictures of this account's mail. */
+    val avatars: AvatarLoader = AvatarLoader { null },
+) {
     val mail get() = db.mail()
 }
 
@@ -92,7 +100,7 @@ class AccountModel(
         directory.mkdirs()
         val db = MailDb.open(context, storeFile, secrets.secret(Keys.STORE_KEY))
         val client = JmapClient(jmapUrl, token, http)
-        _account.value = Account(server, user, MobileApi(server, token, http), db, Sync(client, db))
+        _account.value = Account(server, user, MobileApi(server, token, http), db, Sync(client, db), AvatarLoader { client.avatar(it) })
     }
 
     // Signing in

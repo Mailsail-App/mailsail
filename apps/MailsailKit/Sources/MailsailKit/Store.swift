@@ -46,6 +46,9 @@ public struct Email: Codable, Sendable, Hashable, Identifiable, FetchableRecord,
     public var bodyHTML: String?
     /// The keywords of the mailbox's labels it carries (not `$seen` and the like).
     public var labels: [String] = []
+    /// Path on the server of the sender's picture (a contact photo or BIMI
+    /// logo); nil when the app draws initials. Load it with `AvatarLoader`.
+    public var avatar: String? = nil
 
     public var from: Address? { fromEmail.map { Address(name: fromName, email: $0) } }
 }
@@ -181,6 +184,11 @@ public final class Store: Sendable {
             }
             try db.alter(table: "email") { t in
                 t.add(column: "labels", .jsonText).notNull().defaults(to: "[]")
+            }
+        }
+        m.registerMigration("v3-avatar") { db in
+            try db.alter(table: "email") { t in
+                t.add(column: "avatar", .text)
             }
         }
         return m

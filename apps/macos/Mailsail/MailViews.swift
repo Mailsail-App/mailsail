@@ -55,6 +55,9 @@ struct SenderAvatar: View {
     let name: String
     let email: String
     var size: CGFloat = 34
+    /// The sender's picture on the server (`Email.avatar`), shown instead
+    /// of the initials when it loads.
+    var picture: String? = nil
 
     private var seed: String {
         let base = email.isEmpty ? name : email
@@ -86,14 +89,16 @@ struct SenderAvatar: View {
     }
 
     var body: some View {
-        ZStack {
-            Circle().fill(fillColor.opacity(0.14))
-            Text(initials)
-                .font(.system(size: size * 0.38, weight: .semibold, design: .rounded))
-                .foregroundStyle(fillColor)
+        AvatarPicture(path: picture, size: size) {
+            ZStack {
+                Circle().fill(fillColor.opacity(0.14))
+                Text(initials)
+                    .font(.system(size: size * 0.38, weight: .semibold, design: .rounded))
+                    .foregroundStyle(fillColor)
+            }
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
         }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
     }
 }
 
@@ -174,6 +179,7 @@ struct MailView: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .background(GmailPalette.chrome)
+        .environment(\.avatarLoader, account.avatars)
         .focusedSceneValue(\.mail, MailFocus(account: readerAccount, accountId: email?.accountId ?? activeAccountId, email: email))
         .task {
             do {
@@ -1039,6 +1045,7 @@ struct MessageList: View {
                 }
             }
         }
+        .environment(\.avatarLoader, account.avatars)
         .onDeleteCommand {
             if let e = emails.first(where: { $0.id == selection }) { trash(e) }
         }
@@ -1252,6 +1259,7 @@ private struct AllInboxesMessageList: View {
                             onToggleFlag: { act(item.account) { try await item.account.sync.setFlagged(item.email, !item.email.isFlagged) } },
                             onTrash: { trash(item) }
                         )
+                        .environment(\.avatarLoader, item.account.avatars)
                         .contextMenu { menu(item) }
                         .onAppear {
                             if item.id == items.last?.id, items.count >= limit { limit += 200 }
@@ -1444,7 +1452,7 @@ private struct DesktopMessageRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 11) {
-            SenderAvatar(name: email.fromName ?? "", email: email.fromEmail ?? "", size: 34)
+            SenderAvatar(name: email.fromName ?? "", email: email.fromEmail ?? "", size: 34, picture: email.avatar)
                 .overlay(alignment: .topLeading) {
                     if email.isUnread {
                         Circle()
@@ -1647,7 +1655,7 @@ struct MessageView: View {
 
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(alignment: .top, spacing: 11) {
-                            SenderAvatar(name: e.fromName ?? "", email: e.fromEmail ?? "", size: 38)
+                            SenderAvatar(name: e.fromName ?? "", email: e.fromEmail ?? "", size: 38, picture: e.avatar)
                             VStack(alignment: .leading, spacing: 4) {
                                 ViewThatFits(in: .horizontal) {
                                     HStack(alignment: .firstTextBaseline, spacing: 6) { sender }
@@ -1757,6 +1765,7 @@ struct MessageView: View {
             }
         }
         .background(GmailPalette.surface)
+        .environment(\.avatarLoader, account.avatars)
         .task {
             if email.isUnread { act { try await account.sync.setUnread(email, false) } }
             if MessageText.plain(email) == nil { try? await account.sync.fetchBodies(account: email.accountId) }
