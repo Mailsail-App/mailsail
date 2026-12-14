@@ -19,7 +19,6 @@
     <string name="err_insecure">伺服器必須使用 HTTPS。</string>
     <string name="err_unreachable">無法連線至此位址的 Mailsail 伺服器。</string>
     <string name="pair_title">要登入此伺服器嗎？</string>
-    <string name="pair_replaces">%1$s — 這會將 %2$s 從此裝置登出。</string>
     <string name="reason_revoked">此裝置已被登出，儲存在裝置上的郵件已清除。</string>
     <string name="reason_signed_out">你已登出。儲存在此裝置上的郵件已清除。</string>
     <string name="reason_deleted">你的帳號已刪除。</string>
@@ -87,4 +86,10 @@
     <string name="open_drawer">開啟導覽匣</string>
     <string name="custom_server">自訂伺服器</string>
     <string name="use_mailsail_cloud">使用 Mailsail Cloud</string>
+    <string name="pair_adds">%1$s — 這會將該帳號加入現有帳號之中。</string>
+    <string name="add_account">新增其他帳號</string>
+    <string name="sign_out_one_hint">儲存在此裝置上的 %1$s 郵件將被清除。你的其他帳號仍會保持登入。</string>
+    <string name="sign_out_all_hint">儲存在此裝置上所有帳號的郵件都將被清除。你的帳號和郵件仍會保留在伺服器上。</string>
+    <string name="sign_out_all">登出所有帳號</string>
+    <string name="sign_out_all_q">要登出所有帳號嗎？</string>
 </resources>

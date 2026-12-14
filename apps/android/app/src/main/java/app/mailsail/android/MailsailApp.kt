@@ -35,7 +35,7 @@ class MailsailApp : Application() {
         lock = AppLock(this)
         createChannel()
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) { model.scope.launch { model.refresh() } }
+            override fun onStart(owner: LifecycleOwner) { model.scope.launch { model.refreshAll() } }
             override fun onStop(owner: LifecycleOwner) = lock.lock()
         })
         startPush()

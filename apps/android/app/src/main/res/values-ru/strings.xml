@@ -19,7 +19,6 @@
     <string name="err_insecure">Сервер должен использовать HTTPS.</string>
     <string name="err_unreachable">Не удалось подключиться к серверу Mailsail по этому адресу.</string>
     <string name="pair_title">Войти на этом сервере?</string>
-    <string name="pair_replaces">%1$s — при этом на устройстве будет выполнен выход из %2$s.</string>
     <string name="reason_revoked">На этом устройстве выполнен выход, а сохранённая на нём почта удалена.</string>
     <string name="reason_signed_out">Вы вышли из аккаунта. Сохранённая на устройстве почта удалена.</string>
     <string name="reason_deleted">Ваш аккаунт удалён.</string>
@@ -87,4 +86,10 @@
     <string name="open_drawer">Открыть панель навигации</string>
     <string name="custom_server">Свой сервер</string>
     <string name="use_mailsail_cloud">Использовать Mailsail Cloud</string>
+    <string name="pair_adds">%1$s — аккаунт будет добавлен к уже имеющимся.</string>
+    <string name="add_account">Добавить другой аккаунт</string>
+    <string name="sign_out_one_hint">Сохранённая на устройстве почта %1$s будет удалена. Другие аккаунты останутся в системе.</string>
+    <string name="sign_out_all_hint">Сохранённая на устройстве почта всех аккаунтов будет удалена. Аккаунты и почта останутся на сервере.</string>
+    <string name="sign_out_all">Выйти из всех аккаунтов</string>
+    <string name="sign_out_all_q">Выйти из всех аккаунтов?</string>
 </resources>

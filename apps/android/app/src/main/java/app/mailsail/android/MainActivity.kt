@@ -25,7 +25,10 @@ class MainActivity : FragmentActivity() {
     /** A mailsail://pair link waiting for the user to confirm. */
     val pendingPairing = MutableStateFlow<PairingLink?>(null)
 
-    /** A message to open, from a notification. */
+    /** Signing in to one more account, over the mail screen. */
+    val addingAccount = MutableStateFlow(false)
+
+    /** A message to open, from a notification, once its account is shown and synced. */
     val openEmail = MutableStateFlow<String?>(null)
 
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -52,7 +55,15 @@ class MainActivity : FragmentActivity() {
 
     private fun handle(intent: Intent?) {
         intent?.data?.toString()?.let(PairingLink::parse)?.let { pendingPairing.value = it }
-        intent?.getStringExtra(EXTRA_EMAIL)?.let { openEmail.value = it }
+        val email = intent?.getStringExtra(EXTRA_EMAIL) ?: return
+        val mailbox = intent.getStringExtra(EXTRA_ACCOUNT)
+        intent.removeExtra(EXTRA_EMAIL)
+        // Show the account the mail is for (syncing it first when the mail is
+        // not here yet); that account's screen then opens it.
+        lifecycleScope.launch {
+            mailsail.model.prepareToOpen(email, mailbox)
+            openEmail.value = email
+        }
     }
 
     val canLock get() = BiometricManager.from(this).canAuthenticate(BIOMETRIC_WEAK or DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
@@ -76,5 +87,7 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         const val EXTRA_EMAIL = "app.mailsail.android.EMAIL"
+        /** The JMAP account (mailbox) the mail is in. */
+        const val EXTRA_ACCOUNT = "app.mailsail.android.ACCOUNT"
     }
 }

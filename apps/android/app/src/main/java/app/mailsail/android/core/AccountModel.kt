@@ -18,9 +18,14 @@ import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
 import java.util.Base64
+import java.util.UUID
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 
 /** One signed-in account and everything the UI needs from it. */
 class Account(
+    /** This device's own id for the sign-in; "default" for the one made before several were possible. */
+    val id: String,
     val server: HttpUrl,
     val user: User,
     val api: MobileApi,
@@ -28,11 +33,17 @@ class Account(
     val sync: Sync,
     /** Loads the sender pictures of this account's mail. */
     val avatars: AvatarLoader = AvatarLoader { null },
+    internal val jmapUrl: String = "",
+    /** Its store and keys still use the single-account names. */
+    internal val legacyStore: Boolean = false,
 ) {
     val mail get() = db.mail()
 }
 
-/** The app's state: signed out, or signed in to one server. */
+@Serializable
+private data class StoredAccount(val id: String, val server: String, val jmapUrl: String, val user: User, val legacyStore: Boolean)
+
+/** The app's state: signed out, or signed in to one or more accounts, one of them shown. */
 class AccountModel(
     private val context: Context,
     var device: DeviceInput,
@@ -51,29 +62,34 @@ class AccountModel(
     /** Off the main thread: parsing and storing mail must not hold up drawing. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    private val _accounts = MutableStateFlow<List<Account>>(emptyList())
+    /** Every signed-in account, in the order they were added. */
+    val accounts: StateFlow<List<Account>> = _accounts.asStateFlow()
     private val _account = MutableStateFlow<Account?>(null)
+    /** The account shown. */
     val account: StateFlow<Account?> = _account.asStateFlow()
     private val _signedOutReason = MutableStateFlow<SignedOutReason?>(null)
     val signedOutReason = _signedOutReason.asStateFlow()
 
-    /** The first sync of the inbox is under way. */
+    /** The first sync of the shown account's inbox is under way. */
     val syncing = MutableStateFlow(false)
 
-    /** Mail from the last 30 days is still being fetched for offline use. */
+    /** Mail from the last 30 days is still being fetched for offline use (the shown account). */
     val backfilling = MutableStateFlow(false)
     val online = MutableStateFlow(true)
     val lastError = MutableStateFlow<String?>(null)
 
-    private var backfillJob: Job? = null
+    private val backfillJobs = mutableMapOf<String, Job>()
 
-    /** The FCM token, once Firebase hands one out; registered after every sign-in. */
+    /** The FCM token, once Firebase hands one out; registered for every account. */
     var pushToken: String? = null
         set(value) {
             field = value
             if (value != null) scope.launch { registerPush() }
         }
 
-    private val storeFile get() = File(directory, "mail.db")
+    private fun storeFile(id: String, legacy: Boolean) =
+        if (legacy) File(directory, "mail.db") else File(directory, "accounts/$id/mail.db")
 
     init {
         restore()
@@ -83,30 +99,109 @@ class AccountModel(
         })
     }
 
+    /** Publishes the account list and which one is shown. */
+    @Synchronized
+    private fun publish(list: List<Account>, activeId: String?) {
+        val active = list.firstOrNull { it.id == activeId } ?: list.firstOrNull()
+        _accounts.value = list
+        _account.value = active
+        backfilling.value = active != null && backfillJobs[active.id] != null
+        if (list.isEmpty()) {
+            secrets.remove(Keys.ACCOUNTS)
+            secrets.remove(Keys.ACTIVE_ACCOUNT)
+            return
+        }
+        val stored = list.map { StoredAccount(it.id, it.server.toString(), it.jmapUrl, it.user, it.legacyStore) }
+        secrets.setString(Keys.ACCOUNTS, plainJson.encodeToString(ListSerializer(StoredAccount.serializer()), stored))
+        active?.let { secrets.setString(Keys.ACTIVE_ACCOUNT, it.id) }
+    }
+
     private fun restore() {
+        val stored = secrets.string(Keys.ACCOUNTS)?.let {
+            runCatching { plainJson.decodeFromString(ListSerializer(StoredAccount.serializer()), it) }.getOrNull()
+        }
+        if (!stored.isNullOrEmpty()) {
+            val opened = stored.mapNotNull { item ->
+                val token = secrets.string(Keys.deviceKey(item.id)) ?: return@mapNotNull null
+                try {
+                    open(item.id, item.server.toHttpUrl(), token, item.jmapUrl, item.user, item.legacyStore)
+                } catch (e: Exception) {
+                    Log.e(tag, "cannot open a store: ${e.javaClass.simpleName}")
+                    null
+                }
+            }
+            publish(opened, secrets.string(Keys.ACTIVE_ACCOUNT))
+            return
+        }
+
+        // An install from before several accounts: keep it, under the id "default".
         val server = secrets.string(Keys.SERVER) ?: return
         val token = secrets.string(Keys.DEVICE_KEY) ?: return
         val jmap = secrets.string(Keys.JMAP_URL) ?: return
         val user = secrets.string(Keys.USER)?.let { runCatching { plainJson.decodeFromString(User.serializer(), it) }.getOrNull() } ?: return
         try {
-            open(server.toHttpUrl(), token, jmap, user)
+            val a = open("default", server.toHttpUrl(), token, jmap, user, legacy = true)
+            secrets.setString(Keys.deviceKey(a.id), token)
+            publish(listOf(a), a.id)
         } catch (e: Exception) {
             Log.e(tag, "cannot open the store: ${e.javaClass.simpleName}")
             wipeLocal()
         }
     }
 
-    private fun open(server: HttpUrl, token: String, jmapUrl: String, user: User) {
-        directory.mkdirs()
-        val db = MailDb.open(context, storeFile, secrets.secret(Keys.STORE_KEY))
+    private fun open(id: String, server: HttpUrl, token: String, jmapUrl: String, user: User, legacy: Boolean): Account {
+        val file = storeFile(id, legacy)
+        file.parentFile?.mkdirs()
+        val db = MailDb.open(context, file, secrets.secret(if (legacy) Keys.STORE_KEY else Keys.storeKey(id)))
         val client = JmapClient(jmapUrl, token, http)
-        _account.value = Account(server, user, MobileApi(server, token, http), db, Sync(client, db), AvatarLoader { client.avatar(it) })
+        return Account(id, server, user, MobileApi(server, token, http), db, Sync(client, db), AvatarLoader { client.avatar(it) }, jmapUrl, legacy)
+    }
+
+    // Switching
+
+    /** Shows another signed-in account and syncs it. */
+    fun selectAccount(id: String) {
+        val list = accounts.value
+        if (list.none { it.id == id }) return
+        lastError.value = null
+        publish(list, id)
+        scope.launch { refresh() }
+    }
+
+    /**
+     * The signed-in account a notification's mail belongs to: one that
+     * already has the mail, else one that syncs its mailbox (the push's
+     * accountId, a JMAP account), the shown account first.
+     */
+    suspend fun owner(emailId: String, mailbox: String?): Account? {
+        val shown = account.value
+        val ordered = accounts.value.sortedBy { if (it.id == shown?.id) 0 else 1 }
+        ordered.firstOrNull { it.mail.emailNow(emailId) != null }?.let { return it }
+        if (mailbox.isNullOrEmpty()) return null
+        return ordered.firstOrNull { it.mail.mailboxCount(mailbox) > 0 }
+    }
+
+    /**
+     * Gets ready to open a tapped notification's mail: syncs the account
+     * it belongs to when the mail is not on the device yet, and shows that
+     * account. Without a known owner, syncs every account.
+     */
+    suspend fun prepareToOpen(emailId: String, mailbox: String?) {
+        val owner = owner(emailId, mailbox)
+        if (owner == null) {
+            refreshAll()
+            owner(emailId, null)?.let { if (it.id != account.value?.id) selectAccount(it.id) }
+            return
+        }
+        if (owner.mail.emailNow(emailId) == null) refresh(owner)
+        if (owner.id != account.value?.id) selectAccount(owner.id)
     }
 
     // Signing in
 
     suspend fun info(server: HttpUrl): ServerInfo = MobileApi(server, http = http).info()
 
+    /** Signs in and adds the account (or renews it, when it is already here), then shows it. */
     suspend fun signIn(server: HttpUrl, email: String, password: String, totpCode: String?) {
         finishSignIn(server, MobileApi(server, http = http).login(email, password, totpCode, device))
     }
@@ -116,48 +211,90 @@ class AccountModel(
     }
 
     private fun finishSignIn(server: HttpUrl, s: SignIn) {
-        wipeLocal()
-        secrets.setString(Keys.SERVER, server.toString())
-        secrets.setString(Keys.DEVICE_KEY, s.token)
-        secrets.setString(Keys.JMAP_URL, s.jmapUrl)
-        secrets.setString(Keys.USER, plainJson.encodeToString(User.serializer(), s.user))
-        open(server, s.token, s.jmapUrl, s.user)
+        val list = accounts.value
+        // Signing in again to an account already here renews its key in place.
+        val existing = list.firstOrNull { it.server.toString().equals(server.toString(), ignoreCase = true) && it.user.id == s.user.id }
+        val id = existing?.id ?: UUID.randomUUID().toString()
+        if (existing != null) {
+            backfillJobs.remove(id)?.cancel()
+            existing.db.close()
+        }
+        secrets.setString(Keys.deviceKey(id), s.token)
+        val opened = open(id, server, s.token, s.jmapUrl, s.user, existing?.legacyStore ?: false)
+        publish(if (existing != null) list.map { if (it.id == id) opened else it } else list + opened, id)
         _signedOutReason.value = null
+        lastError.value = null
         scope.launch {
-            refresh()
-            registerPush()
+            refresh(opened)
+            registerPush(opened)
         }
     }
 
     // Signing out
 
-    /** Signs this device out on the server and wipes it. */
-    suspend fun signOut() {
-        account.value?.let { runCatching { it.api.signOut() } }
+    /** Signs one account (the shown one by default) out on the server and removes it from this device. */
+    suspend fun signOut(target: Account? = account.value) {
+        val a = target ?: return
+        runCatching { a.api.signOut() }
+        remove(a.id, SignedOutReason.SIGNED_OUT)
+    }
+
+    /** Signs every account out on the server and wipes the device. */
+    suspend fun signOutAll() {
+        accounts.value.forEach { runCatching { it.api.signOut() } }
         wipe(SignedOutReason.SIGNED_OUT)
     }
 
-    /** Deletes the user's account on the server, then wipes the device. */
-    suspend fun deleteAccount(password: String) {
-        val a = account.value ?: return
+    /** Deletes the user's account on the server, then removes it from this device. */
+    suspend fun deleteAccount(password: String, target: Account? = account.value) {
+        val a = target ?: return
         a.api.deleteAccount(password)
-        wipe(SignedOutReason.DELETED)
+        remove(a.id, SignedOutReason.DELETED)
     }
 
-    /** Forgets the account and every message on this device. */
+    /** Forgets every account and message on this device. */
     fun wipe(reason: SignedOutReason) {
         wipeLocal()
         _signedOutReason.value = reason
     }
 
+    /** Forgets one account: its keys and its mail. The others stay. */
+    @Synchronized
+    private fun remove(id: String, reason: SignedOutReason) {
+        val list = accounts.value
+        val gone = list.firstOrNull { it.id == id } ?: return
+        backfillJobs.remove(id)?.cancel()
+        gone.db.close()
+        secrets.remove(Keys.deviceKey(id))
+        if (gone.legacyStore) {
+            listOf(Keys.DEVICE_KEY, Keys.SERVER, Keys.STORE_KEY, Keys.USER, Keys.JMAP_URL).forEach(secrets::remove)
+        } else {
+            secrets.remove(Keys.storeKey(id))
+        }
+        val file = storeFile(id, gone.legacyStore)
+        MailDb.delete(file)
+        if (!gone.legacyStore) file.parentFile?.deleteRecursively()
+        val rest = list.filter { it.id != id }
+        val shown = account.value?.id?.takeIf { it != id }
+        publish(rest, shown)
+        lastError.value = null
+        if (rest.isEmpty()) {
+            secrets.wipe()
+            _signedOutReason.value = reason
+        }
+    }
+
     private fun wipeLocal() {
-        backfillJob?.cancel()
-        backfillJob = null
-        _account.value?.db?.close()
+        backfillJobs.values.forEach { it.cancel() }
+        backfillJobs.clear()
+        accounts.value.forEach { it.db.close() }
+        _accounts.value = emptyList()
         _account.value = null
         secrets.wipe()
-        MailDb.delete(storeFile)
+        MailDb.delete(File(directory, "mail.db"))
+        File(directory, "accounts").deleteRecursively()
         lastError.value = null
+        backfilling.value = false
     }
 
     /** Back to a fresh install (UI tests). */
@@ -166,59 +303,67 @@ class AccountModel(
         _signedOutReason.value = null
     }
 
-    /** Every failure goes through here: a revoked device wipes itself. */
-    fun handle(e: Throwable) {
+    /** Every failure goes through here: a revoked device removes that account. */
+    fun handle(e: Throwable, target: Account? = null) {
         // The kind of failure only: messages can carry server text.
         if (e !is kotlinx.coroutines.CancellationException) Log.w(tag, "request failed: ${e.javaClass.simpleName}")
         when {
             e is ApiError && e.isSignedOut -> {
-                Log.i(tag, "device signed out by the server; wiping")
-                wipe(SignedOutReason.REVOKED)
+                Log.i(tag, "device signed out by the server; removing the account")
+                val a = target ?: account.value
+                if (a != null) remove(a.id, SignedOutReason.REVOKED) else wipe(SignedOutReason.REVOKED)
             }
             e is IOException -> online.value = false
             e is kotlinx.coroutines.CancellationException -> throw e
-            else -> lastError.value = e.message
+            else -> if (target == null || target.id == account.value?.id) lastError.value = e.message
         }
     }
 
     // Sync
 
-    /** Syncs, sends the outbox, and fills in the last 30 days. */
-    suspend fun refresh() {
-        val a = account.value ?: return
-        syncing.value = true
+    /** Syncs an account (the shown one by default), sends its outbox, and fills in its last 30 days. */
+    suspend fun refresh(target: Account? = null) {
+        val a = target ?: account.value ?: return
+        val shown = a.id == account.value?.id
+        if (shown) syncing.value = true
         try {
             a.sync.sync()
             online.value = true
             // Labels come from the REST API; mail still works without them.
             runCatching { a.sync.refreshLabels(a.api) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-            lastError.value = null
+            if (shown) lastError.value = null
             a.sync.flushOutbox()
         } catch (e: Throwable) {
-            handle(e)
+            handle(e, a)
             return
         } finally {
-            syncing.value = false
+            if (shown) syncing.value = false
         }
-        if (backfillJob == null) {
-            backfillJob = scope.launch {
-                backfilling.value = true
+        synchronized(backfillJobs) {
+            if (backfillJobs[a.id] != null) return
+            if (a.id == account.value?.id) backfilling.value = true
+            backfillJobs[a.id] = scope.launch {
                 try {
                     a.sync.backfill()
                 } catch (e: Throwable) {
-                    if (e !is kotlinx.coroutines.CancellationException) handle(e)
+                    if (e !is kotlinx.coroutines.CancellationException) handle(e, a)
                 } finally {
-                    backfilling.value = false
-                    backfillJob = null
+                    synchronized(backfillJobs) { backfillJobs.remove(a.id) }
+                    if (a.id == account.value?.id) backfilling.value = false
                 }
             }
         }
     }
 
+    /** Syncs every signed-in account. */
+    suspend fun refreshAll() {
+        accounts.value.forEach { refresh(it) }
+    }
+
     private fun networkChanged(up: Boolean) {
         val wasOffline = !online.value
         online.value = up
-        if (up && wasOffline) scope.launch { refresh() }
+        if (up && wasOffline) scope.launch { refreshAll() }
     }
 
     /** Runs an action against the server, sending failures through [handle]. */
@@ -228,7 +373,7 @@ class AccountModel(
             try {
                 block(a)
             } catch (e: Throwable) {
-                handle(e)
+                handle(e, a)
             }
         }
     }
@@ -248,17 +393,18 @@ class AccountModel(
 
     // Push
 
-    /** Registers this device for new-mail pushes through the server's first relay. */
-    suspend fun registerPush() {
-        val a = account.value ?: return
+    /** Registers this device for new-mail pushes, for every account (or one), through its server's first relay. */
+    suspend fun registerPush(target: Account? = null) {
         val token = pushToken ?: return
-        try {
-            val relay = a.api.info().pushRelays.firstOrNull()?.toHttpUrl() ?: return
-            val reg = RelayClient(relay, http).register("android", token, "production")
-            val pub = PushCrypto.publicKey(secrets.pushKey())
-            a.api.registerPush(PushRegistration(reg.platform, reg.handle, relay.toString(), Base64.getEncoder().encodeToString(pub), "production"))
-        } catch (e: Throwable) {
-            handle(e)
+        for (a in target?.let(::listOf) ?: accounts.value) {
+            try {
+                val relay = a.api.info().pushRelays.firstOrNull()?.toHttpUrl() ?: continue
+                val reg = RelayClient(relay, http).register("android", token, "production")
+                val pub = PushCrypto.publicKey(secrets.pushKey())
+                a.api.registerPush(PushRegistration(reg.platform, reg.handle, relay.toString(), Base64.getEncoder().encodeToString(pub), "production"))
+            } catch (e: Throwable) {
+                handle(e, a)
+            }
         }
     }
 }

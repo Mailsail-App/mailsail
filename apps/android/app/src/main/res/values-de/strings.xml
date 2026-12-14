@@ -19,7 +19,6 @@
     <string name="err_insecure">Der Server muss HTTPS verwenden.</string>
     <string name="err_unreachable">Unter dieser Adresse ist kein Mailsail-Server erreichbar.</string>
     <string name="pair_title">Bei diesem Server anmelden?</string>
-    <string name="pair_replaces">%1$s – dadurch wird %2$s auf diesem Gerät abgemeldet.</string>
     <string name="reason_revoked">Dieses Gerät wurde abgemeldet, und die darauf gespeicherte Mail wurde gelöscht.</string>
     <string name="reason_signed_out">Du hast dich abgemeldet. Die auf diesem Gerät gespeicherte Mail wurde gelöscht.</string>
     <string name="reason_deleted">Dein Konto wurde gelöscht.</string>
@@ -87,4 +86,10 @@
     <string name="open_drawer">Navigationsleiste öffnen</string>
     <string name="custom_server">Benutzerdefinierter Server</string>
     <string name="use_mailsail_cloud">Mailsail Cloud verwenden</string>
+    <string name="pair_adds">%1$s – das Konto wird zusätzlich zu deinen bestehenden Konten hinzugefügt.</string>
+    <string name="add_account">Weiteres Konto hinzufügen</string>
+    <string name="sign_out_one_hint">Die auf diesem Gerät gespeicherte Mail von %1$s wird gelöscht. Deine anderen Konten bleiben angemeldet.</string>
+    <string name="sign_out_all_hint">Die auf diesem Gerät gespeicherte Mail aller Konten wird gelöscht. Deine Konten und deine Mail bleiben auf dem Server.</string>
+    <string name="sign_out_all">Von allen Konten abmelden</string>
+    <string name="sign_out_all_q">Von allen Konten abmelden?</string>
 </resources>

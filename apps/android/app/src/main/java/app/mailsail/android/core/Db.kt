@@ -133,6 +133,9 @@ interface MailDao {
     @Query("SELECT * FROM mailbox WHERE id = :id")
     suspend fun mailbox(id: String): Mailbox?
 
+    @Query("SELECT COUNT(*) FROM mailbox WHERE accountId = :account")
+    suspend fun mailboxCount(account: String): Int
+
     @Query("SELECT id FROM mailbox WHERE accountId = :account AND role = :role LIMIT 1")
     suspend fun roleId(account: String, role: String): String?
 

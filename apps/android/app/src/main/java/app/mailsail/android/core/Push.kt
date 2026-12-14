@@ -66,13 +66,13 @@ object PushCrypto {
 }
 
 /** What a new-mail notification shows, from an FCM data message; null means show the stand-in. */
-data class PushNotificationContent(val title: String, val subtitle: String, val body: String, val threadId: String, val emailId: String) {
+data class PushNotificationContent(val title: String, val subtitle: String, val body: String, val threadId: String, val emailId: String, val accountId: String = "") {
     companion object {
         fun from(data: Map<String, String>, secrets: SecretStore): PushNotificationContent? {
             val sealed = data["m"] ?: return null
             val key = secrets.get(Keys.PUSH_KEY) ?: return null
             val p = runCatching { PushCrypto.open(sealed, key) }.getOrNull() ?: return null
-            return PushNotificationContent(p.sender, p.subject, p.preview, p.threadId, p.emailId)
+            return PushNotificationContent(p.sender, p.subject, p.preview, p.threadId, p.emailId, p.accountId)
         }
     }
 }

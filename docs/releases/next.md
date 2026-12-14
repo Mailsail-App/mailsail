@@ -6,3 +6,5 @@ mac|ios|android X.Y.Z` moves an app's lines into its notes. See
 docs/releases/README.md.
 
 **Changes**
+- [ios, mac] Tapping a notification for another signed-in account switches to that account and opens the mail, even before it has synced.
+- [android] Several accounts: add one from the account menu, switch between them, sign out of one or all. Notifications open the mail in its own account.

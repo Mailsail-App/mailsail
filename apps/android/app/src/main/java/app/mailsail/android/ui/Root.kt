@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +41,7 @@ fun Root(activity: MainActivity) {
     val account by app.model.account.collectAsState()
     val locked by app.lock.locked.collectAsState()
     val pairing by activity.pendingPairing.collectAsState()
+    val adding by activity.addingAccount.collectAsState()
     var pairError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -48,18 +50,23 @@ fun Root(activity: MainActivity) {
         when {
             a != null && locked -> LockScreen { activity.unlock() }
             a == null -> OnboardingScreen(app.model, activity)
-            else -> MailScreen(a, app.model, activity)
+            adding -> OnboardingScreen(app.model, activity, onCancel = { activity.addingAccount.value = false })
+            // A fresh screen per account, so its mailbox, list and navigation start over.
+            else -> key(a.id) { MailScreen(a, app.model, activity) }
         }
     }
 
-    // A pairing link (QR code or mailsail://pair): confirm first, then sign out of any current account and in with the code.
+    // Signed in (a new account, or the same one again): the add-account screen is done.
+    LaunchedEffect(account) { activity.addingAccount.value = false }
+
+    // A pairing link (QR code or mailsail://pair): confirm first, then sign in with the code, beside any accounts already here.
     pairing?.let { link ->
         AlertDialog(
             onDismissRequest = { activity.pendingPairing.value = null },
             title = { Text(stringResource(R.string.pair_title)) },
             text = {
                 Text(
-                    if (account != null) stringResource(R.string.pair_replaces, link.server.host, account!!.user.email)
+                    if (account != null) stringResource(R.string.pair_adds, link.server.host)
                     else link.server.host,
                 )
             },
@@ -68,7 +75,6 @@ fun Root(activity: MainActivity) {
                     activity.pendingPairing.value = null
                     scope.launch {
                         try {
-                            if (app.model.account.value != null) app.model.signOut()
                             app.model.pair(link)
                         } catch (e: Exception) {
                             pairError = e.message

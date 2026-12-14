@@ -19,7 +19,6 @@
     <string name="err_insecure">서버는 HTTPS를 사용해야 합니다.</string>
     <string name="err_unreachable">해당 주소의 Mailsail 서버에 연결할 수 없습니다.</string>
     <string name="pair_title">이 서버에 로그인하시겠습니까?</string>
-    <string name="pair_replaces">%1$s — 이 기기에서 %2$s 계정이 로그아웃됩니다.</string>
     <string name="reason_revoked">이 기기가 로그아웃되었으며 기기에 저장된 메일이 삭제되었습니다.</string>
     <string name="reason_signed_out">로그아웃했습니다. 이 기기에 저장된 메일이 삭제되었습니다.</string>
     <string name="reason_deleted">계정이 삭제되었습니다.</string>
@@ -87,4 +86,10 @@
     <string name="open_drawer">탐색 창 열기</string>
     <string name="custom_server">사용자 지정 서버</string>
     <string name="use_mailsail_cloud">Mailsail Cloud 사용</string>
+    <string name="pair_adds">%1$s — 기존 계정과 함께 이 계정이 추가됩니다.</string>
+    <string name="add_account">다른 계정 추가</string>
+    <string name="sign_out_one_hint">이 기기에 저장된 %1$s의 메일이 삭제됩니다. 다른 계정은 계속 로그인된 상태로 유지됩니다.</string>
+    <string name="sign_out_all_hint">이 기기에 저장된 모든 계정의 메일이 삭제됩니다. 계정과 메일은 서버에 그대로 남아 있습니다.</string>
+    <string name="sign_out_all">모든 계정에서 로그아웃</string>
+    <string name="sign_out_all_q">모든 계정에서 로그아웃하시겠습니까?</string>
 </resources>

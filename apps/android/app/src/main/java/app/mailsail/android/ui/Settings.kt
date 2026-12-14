@@ -57,6 +57,8 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
     val lock = activity.mailsail.lock
     val lockOn by lock.enabled.collectAsState()
     var confirmSignOut by remember { mutableStateOf(false) }
+    var confirmSignOutAll by remember { mutableStateOf(false) }
+    val accounts by model.accounts.collectAsState()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -149,6 +151,15 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
                     ) {
                         Text(stringResource(R.string.sign_out_device), Modifier.fillMaxWidth())
                     }
+                    if (accounts.size > 1) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        TextButton(
+                            { confirmSignOutAll = true },
+                            Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("signOutAll"),
+                        ) {
+                            Text(stringResource(R.string.sign_out_all), Modifier.fillMaxWidth())
+                        }
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     TextButton(
                         { nav.navigate("delete") },
@@ -161,11 +172,24 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
             }
         }
     }
+    if (confirmSignOutAll) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOutAll = false },
+            title = { Text(stringResource(R.string.sign_out_all_q)) },
+            text = { Text(stringResource(R.string.sign_out_all_hint)) },
+            confirmButton = {
+                TextButton({ confirmSignOutAll = false; model.scope.launch { model.signOutAll() } }, Modifier.testTag("confirmSignOutAll")) {
+                    Text(stringResource(R.string.sign_out_all))
+                }
+            },
+            dismissButton = { TextButton({ confirmSignOutAll = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
             title = { Text(stringResource(R.string.sign_out_q)) },
-            text = { Text(stringResource(R.string.sign_out_hint)) },
+            text = { Text(if (accounts.size > 1) stringResource(R.string.sign_out_one_hint, account.user.email) else stringResource(R.string.sign_out_hint)) },
             confirmButton = {
                 TextButton({ confirmSignOut = false; model.scope.launch { model.signOut() } }, Modifier.testTag("confirmSignOut")) {
                     Text(stringResource(R.string.sign_out))

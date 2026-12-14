@@ -86,7 +86,7 @@ import java.util.concurrent.Executors
 private const val DEFAULT_SERVER_URL = "https://cloud.mailsail.app/"
 
 @Composable
-fun OnboardingScreen(model: AccountModel, activity: MainActivity) {
+fun OnboardingScreen(model: AccountModel, activity: MainActivity, onCancel: (() -> Unit)? = null) {
     var serverText by rememberSaveable { mutableStateOf("") }
     var serverUrl by rememberSaveable { mutableStateOf<String?>(DEFAULT_SERVER_URL) }
     val isDefaultServer = serverUrl?.equals(DEFAULT_SERVER_URL, ignoreCase = true) == true
@@ -154,6 +154,9 @@ fun OnboardingScreen(model: AccountModel, activity: MainActivity) {
         }
     }
 
+    // Adding one more account: back goes to the mail.
+    onCancel?.let { BackHandler(onBack = it) }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -163,7 +166,11 @@ fun OnboardingScreen(model: AccountModel, activity: MainActivity) {
             .padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(48.dp))
+        if (onCancel != null) {
+            TextButton(onCancel, Modifier.align(Alignment.Start).testTag("cancelAddAccount")) { Text(stringResource(R.string.cancel)) }
+        } else {
+            Spacer(Modifier.height(48.dp))
+        }
         Image(painterResource(R.drawable.ic_sail), null, Modifier.size(68.dp))
         Spacer(Modifier.height(14.dp))
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)

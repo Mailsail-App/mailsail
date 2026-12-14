@@ -19,7 +19,6 @@
     <string name="err_insecure">サーバーは HTTPS を使用する必要があります。</string>
     <string name="err_unreachable">このアドレスの Mailsail サーバーに接続できませんでした。</string>
     <string name="pair_title">このサーバーにサインインしますか？</string>
-    <string name="pair_replaces">%1$s — このデバイスから %2$s がサインアウトされます。</string>
     <string name="reason_revoked">このデバイスはサインアウトされ、保存されていたメールは消去されました。</string>
     <string name="reason_signed_out">サインアウトしました。このデバイスに保存されていたメールは消去されました。</string>
     <string name="reason_deleted">アカウントは削除されました。</string>
@@ -87,4 +86,10 @@
     <string name="open_drawer">ナビゲーションドロワーを開く</string>
     <string name="custom_server">カスタムサーバー</string>
     <string name="use_mailsail_cloud">Mailsail Cloud を使用</string>
+    <string name="pair_adds">%1$s — 既存のアカウントに加えて、このアカウントが追加されます。</string>
+    <string name="add_account">別のアカウントを追加</string>
+    <string name="sign_out_one_hint">このデバイスに保存された %1$s のメールは消去されます。ほかのアカウントはサインインしたままです。</string>
+    <string name="sign_out_all_hint">このデバイスに保存されたすべてのアカウントのメールは消去されます。アカウントとメールはサーバーに残ります。</string>
+    <string name="sign_out_all">すべてのアカウントからサインアウト</string>
+    <string name="sign_out_all_q">すべてのアカウントからサインアウトしますか？</string>
 </resources>

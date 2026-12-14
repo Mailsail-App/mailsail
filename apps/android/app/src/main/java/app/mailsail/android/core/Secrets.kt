@@ -15,6 +15,7 @@ import javax.crypto.spec.GCMParameterSpec
 interface SecretStore {
     fun get(key: String): ByteArray?
     fun set(key: String, value: ByteArray)
+    fun remove(key: String)
     fun wipe()
 
     fun string(key: String) = get(key)?.decodeToString()
@@ -42,12 +43,19 @@ object Keys {
     const val PUSH_KEY = "push-key"
     const val USER = "user"
     const val JMAP_URL = "jmap-url"
+
+    /** The signed-in accounts (JSON) and the one shown. */
+    const val ACCOUNTS = "accounts"
+    const val ACTIVE_ACCOUNT = "active-account"
+    fun deviceKey(account: String) = "device-key.$account"
+    fun storeKey(account: String) = "store-key.$account"
 }
 
 class MemorySecrets : SecretStore {
     private val values = mutableMapOf<String, ByteArray>()
     @Synchronized override fun get(key: String) = values[key]
     @Synchronized override fun set(key: String, value: ByteArray) { values[key] = value }
+    @Synchronized override fun remove(key: String) { values.remove(key) }
     @Synchronized override fun wipe() = values.clear()
 }
 
@@ -100,6 +108,12 @@ class KeystoreSecrets(context: Context) : SecretStore {
         val sealed = c.iv + c.doFinal(value)
         check(prefs.edit().putString(key, Base64.getEncoder().encodeToString(sealed)).commit())
         cache[key] = value
+    }
+
+    @Synchronized
+    override fun remove(key: String) {
+        cache.remove(key)
+        check(prefs.edit().remove(key).commit())
     }
 
     @Synchronized

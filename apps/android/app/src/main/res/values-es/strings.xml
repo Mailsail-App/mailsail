@@ -19,7 +19,6 @@
     <string name="err_insecure">El servidor debe usar HTTPS.</string>
     <string name="err_unreachable">No se pudo conectar con un servidor de Mailsail en esa dirección.</string>
     <string name="pair_title">¿Iniciar sesión en este servidor?</string>
-    <string name="pair_replaces">%1$s: se cerrará la sesión de %2$s en este dispositivo.</string>
     <string name="reason_revoked">Se cerró la sesión en este dispositivo y se borró el correo guardado en él.</string>
     <string name="reason_signed_out">Has cerrado sesión. Se borró el correo guardado en este dispositivo.</string>
     <string name="reason_deleted">Tu cuenta se ha eliminado.</string>
@@ -87,4 +86,10 @@
     <string name="open_drawer">Abrir el panel de navegación</string>
     <string name="custom_server">Servidor personalizado</string>
     <string name="use_mailsail_cloud">Usar Mailsail Cloud</string>
+    <string name="pair_adds">%1$s: la cuenta se añadirá junto a tus cuentas actuales.</string>
+    <string name="add_account">Añadir otra cuenta</string>
+    <string name="sign_out_one_hint">Se borrará el correo de %1$s guardado en este dispositivo. Tus otras cuentas seguirán con la sesión iniciada.</string>
+    <string name="sign_out_all_hint">Se borrará el correo de todas las cuentas guardado en este dispositivo. Tus cuentas y tu correo se mantienen en el servidor.</string>
+    <string name="sign_out_all">Cerrar sesión en todas las cuentas</string>
+    <string name="sign_out_all_q">¿Cerrar sesión en todas las cuentas?</string>
 </resources>

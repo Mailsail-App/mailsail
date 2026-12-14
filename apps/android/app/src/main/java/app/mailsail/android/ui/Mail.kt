@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Drafts
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
@@ -138,7 +139,8 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
     LaunchedEffect(openEmail) {
         val id = openEmail ?: return@LaunchedEffect
         activity.openEmail.value = null
-        nav.navigate("message/$id")
+        // Only mail of this account; when it is not on the device (yet), the list shows instead.
+        if (account.mail.emailNow(id) != null) nav.navigate("message/$id")
     }
 
     CompositionLocalProvider(LocalAvatars provides account.avatars) {
@@ -152,6 +154,7 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
                     activeMailboxId = activeMailboxId,
                     onSelectMailbox = { activeMailboxId = it },
                     nav = nav,
+                    activity = activity,
                 )
             }
             composable("message/{id}") {
@@ -241,8 +244,11 @@ fun GmailHomeScreen(
     activeMailboxId: String?,
     onSelectMailbox: (String) -> Unit,
     nav: NavHostController,
+    activity: MainActivity,
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val allAccounts by model.accounts.collectAsState()
+    val others = allAccounts.filter { it.id != account.id }
     val scope = rememberCoroutineScope()
     var searchText by rememberSaveable { mutableStateOf("") }
     var showAccountSheet by remember { mutableStateOf(false) }
@@ -556,6 +562,68 @@ fun GmailHomeScreen(
                             )
                         }
                         Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+
+                // The other signed-in accounts, then a way to add one.
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        others.forEach { other ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showAccountSheet = false
+                                        model.selectAccount(other.id)
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    .testTag("switchAccount"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                GmailAvatar(name = other.user.displayName ?: other.user.email, email = other.user.email, size = 36.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = other.user.displayName?.takeIf { it.isNotBlank() } ?: other.user.email,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = other.user.email,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showAccountSheet = false
+                                    activity.addingAccount.value = true
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .testTag("addAccount"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Icon(Icons.Default.PersonAdd, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = stringResource(R.string.add_account),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                 }
 

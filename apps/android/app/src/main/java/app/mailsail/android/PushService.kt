@@ -28,14 +28,21 @@ class PushService : FirebaseMessagingService() {
         if (content == null) android.util.Log.w("Mailsail", "push preview could not be decrypted; showing the stand-in")
         show(content)
         // Fetch the new mail now, so it is there when the user opens it.
-        mailsail.model.scope.launch { mailsail.model.refresh() }
+        val model = mailsail.model
+        model.scope.launch {
+            val owner = content?.let { model.owner(it.emailId, it.accountId) }
+            if (owner != null) model.refresh(owner) else model.refreshAll()
+        }
     }
 
     private fun show(c: PushNotificationContent?) {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val open = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            c?.let { putExtra(MainActivity.EXTRA_EMAIL, it.emailId) }
+            c?.let {
+                putExtra(MainActivity.EXTRA_EMAIL, it.emailId)
+                putExtra(MainActivity.EXTRA_ACCOUNT, it.accountId)
+            }
         }
         val pending = PendingIntent.getActivity(this, c?.emailId.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(this, MailsailApp.CHANNEL)

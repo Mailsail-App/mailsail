@@ -20,7 +20,6 @@
     <string name="err_insecure">The server must use HTTPS.</string>
     <string name="err_unreachable">Could not reach a Mailsail server at that address.</string>
     <string name="pair_title">Sign in to this server?</string>
-    <string name="pair_replaces">%1$s — this signs %2$s out of this device.</string>
     <string name="reason_revoked">This device was signed out, and the mail stored on it was erased.</string>
     <string name="reason_signed_out">You signed out. The mail stored on this device was erased.</string>
     <string name="reason_deleted">Your account was deleted.</string>
@@ -88,4 +87,10 @@
     <string name="open_drawer">Open navigation drawer</string>
     <string name="custom_server">Custom server</string>
     <string name="use_mailsail_cloud">Use Mailsail Cloud</string>
+    <string name="pair_adds">%1$s — this adds the account alongside your existing accounts.</string>
+    <string name="add_account">Add another account</string>
+    <string name="sign_out_one_hint">Mail for %1$s stored on this device will be erased. Your other accounts stay signed in.</string>
+    <string name="sign_out_all_hint">Mail stored on this device for every account will be erased. Your accounts and mail stay on the server.</string>
+    <string name="sign_out_all">Sign out of all accounts</string>
+    <string name="sign_out_all_q">Sign out of all accounts?</string>
 </resources>

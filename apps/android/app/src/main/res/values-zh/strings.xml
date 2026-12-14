@@ -19,7 +19,6 @@
     <string name="err_insecure">服务器必须使用 HTTPS。</string>
     <string name="err_unreachable">无法连接到该地址的 Mailsail 服务器。</string>
     <string name="pair_title">登录到此服务器？</string>
-    <string name="pair_replaces">%1$s — 这会让 %2$s 在此设备上退出登录。</string>
     <string name="reason_revoked">此设备已被退出登录，保存在上面的邮件已清除。</string>
     <string name="reason_signed_out">你已退出登录。本设备上保存的邮件已清除。</string>
     <string name="reason_deleted">你的账户已删除。</string>
@@ -87,4 +86,10 @@
     <string name="open_drawer">打开导航抽屉</string>
     <string name="custom_server">自定义服务器</string>
     <string name="use_mailsail_cloud">使用 Mailsail Cloud</string>
+    <string name="pair_adds">%1$s — 这会将该账户添加到现有账户列表中。</string>
+    <string name="add_account">添加其他账户</string>
+    <string name="sign_out_one_hint">本设备上保存的 %1$s 的邮件将被清除。你的其他账户仍保持登录。</string>
+    <string name="sign_out_all_hint">本设备上为所有账户保存的邮件都将被清除。你的账户和邮件仍保留在服务器上。</string>
+    <string name="sign_out_all">退出全部账户</string>
+    <string name="sign_out_all_q">确定退出全部账户吗？</string>
 </resources>

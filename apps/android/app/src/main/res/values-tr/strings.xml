@@ -19,7 +19,6 @@
     <string name="err_insecure">Sunucu HTTPS kullanmalıdır.</string>
     <string name="err_unreachable">Bu adreste bir Mailsail sunucusuna ulaşılamadı.</string>
     <string name="pair_title">Bu sunucuya giriş yapılsın mı?</string>
-    <string name="pair_replaces">%1$s — bu işlem, bu cihazda %2$s oturumunu kapatır.</string>
     <string name="reason_revoked">Bu cihazın oturumu kapatıldı ve üzerinde depolanan postalar silindi.</string>
     <string name="reason_signed_out">Çıkış yaptınız. Bu cihazda depolanan postalar silindi.</string>
     <string name="reason_deleted">Hesabınız silindi.</string>
@@ -87,4 +86,10 @@
     <string name="open_drawer">Gezinme çekmecesini aç</string>
     <string name="custom_server">Özel sunucu</string>
     <string name="use_mailsail_cloud">Mailsail Cloud kullan</string>
+    <string name="pair_adds">%1$s — hesap mevcut hesaplarınızın yanına eklenir.</string>
+    <string name="add_account">Başka bir hesap ekle</string>
+    <string name="sign_out_one_hint">Bu cihazda depolanan %1$s postaları silinecek. Diğer hesaplarınız oturum açık kalır.</string>
+    <string name="sign_out_all_hint">Bu cihazda depolanan tüm hesapların postaları silinecek. Hesaplarınız ve postalarınız sunucuda kalır.</string>
+    <string name="sign_out_all">Tüm hesaplardan çıkış yap</string>
+    <string name="sign_out_all_q">Tüm hesaplardan çıkış yapılsın mı?</string>
 </resources>

@@ -19,7 +19,6 @@
     <string name="err_insecure">O servidor precisa usar HTTPS.</string>
     <string name="err_unreachable">Não foi possível acessar um servidor Mailsail nesse endereço.</string>
     <string name="pair_title">Entrar neste servidor?</string>
-    <string name="pair_replaces">%1$s — isso desconecta %2$s deste dispositivo.</string>
     <string name="reason_revoked">Este dispositivo foi desconectado, e os e-mails armazenados nele foram apagados.</string>
     <string name="reason_signed_out">Você saiu. Os e-mails armazenados neste dispositivo foram apagados.</string>
     <string name="reason_deleted">Sua conta foi excluída.</string>
@@ -87,4 +86,10 @@
     <string name="open_drawer">Abrir menu de navegação</string>
     <string name="custom_server">Servidor personalizado</string>
     <string name="use_mailsail_cloud">Usar o Mailsail Cloud</string>
+    <string name="pair_adds">%1$s — a conta será adicionada junto às suas contas atuais.</string>
+    <string name="add_account">Adicionar outra conta</string>
+    <string name="sign_out_one_hint">Os e-mails de %1$s armazenados neste dispositivo serão apagados. Suas outras contas continuam conectadas.</string>
+    <string name="sign_out_all_hint">Os e-mails de todas as contas armazenados neste dispositivo serão apagados. Suas contas e seus e-mails continuam no servidor.</string>
+    <string name="sign_out_all">Sair de todas as contas</string>
+    <string name="sign_out_all_q">Sair de todas as contas?</string>
 </resources>
