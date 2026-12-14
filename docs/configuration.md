@@ -58,6 +58,7 @@ connections per minute per client IP (`451` beyond that).
 | Environment variable | YAML key | Default | Description |
 | --- | --- | --- | --- |
 | `MAILSAIL_SEND_DAILY_LIMIT` | `send.daily_limit` | `0` (no limit) | Recipients each workspace may send to per UTC day, unless an admin sets the workspace's own limit under **Admin → Sending**. On a multi-tenant install the plan sets it and admins cannot change it |
+| `MAILSAIL_SEND_SPF_INCLUDE` | `send.spf_include` | unset | A name the domains' SPF records include in place of the relay's own, such as `_spf.example.com` (whose TXT record then includes the relay, e.g. `v=spf1 include:amazonses.com ~all`). Domains publish `v=spf1 mx include:<name> ~all` and never name the relay |
 | `MAILSAIL_FORWARD_DAILY_LIMIT` | `send.forward_daily_limit` | `100` | Messages each mailbox's rules may forward per 24 hours. Forwarded copies also count against the workspace's sending limits. `0` turns rule forwarding off |
 | `MAILSAIL_SEND_NEW_DAILY_PER_USER` | `send.new_daily_per_user` | `50` multi-tenant, `0` otherwise | Recipients each user of a new workspace may send to per UTC day; `0` for no cap |
 | `MAILSAIL_SEND_NEW_DAYS` | `send.new_days` | `7` | How many days from its creation a workspace counts as new |
