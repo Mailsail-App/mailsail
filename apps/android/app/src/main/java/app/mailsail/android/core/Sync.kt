@@ -27,6 +27,7 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         const val BODY_BATCH = 40
         val SUMMARY_PROPS = listOf("id", "threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "cc",
             "subject", "preview", "hasAttachment", "avatar")
+        val SUMMARY_PROPS_WITHOUT_AVATAR = SUMMARY_PROPS - "avatar"
 
         fun parseDate(s: String): Long? =
             runCatching { Instant.parse(s).toEpochMilli() }.getOrNull()
@@ -38,6 +39,23 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
     private val dao = db.mail()
     private var session: JmapSession? = null
     private val running = Mutex()
+
+    /** Servers before sender pictures reject "avatar" as an unknown property. */
+    @Volatile private var serverHasAvatars = true
+    private val summaryProps get() = if (serverHasAvatars) SUMMARY_PROPS else SUMMARY_PROPS_WITHOUT_AVATAR
+
+    /**
+     * Runs [body], and once more without asking for "avatar" when the server
+     * does not know that property; messages then show initials.
+     */
+    private suspend fun <T> withAvatarFallback(body: suspend () -> T): T =
+        try {
+            body()
+        } catch (e: JmapError) {
+            if (!serverHasAvatars || e.type != "invalidArguments" || e.description?.contains("avatar") != true) throw e
+            serverHasAvatars = false
+            body()
+        }
 
     suspend fun currentSession(): JmapSession = session ?: client.session().also { session = it }
 
@@ -108,13 +126,16 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
 
     private class Page(val emails: List<Email>, val total: Int, val state: String?)
 
-    private suspend fun page(account: String, filter: Map<String, Any?>, position: Int, limit: Int): Page {
+    private suspend fun page(account: String, filter: Map<String, Any?>, position: Int, limit: Int): Page =
+        withAvatarFallback { pageOnce(account, filter, position, limit) }
+
+    private suspend fun pageOnce(account: String, filter: Map<String, Any?>, position: Int, limit: Int): Page {
         val s = currentSession()
         val answers = client.call(s, listOf(
             Invocation("Email/query", args("accountId" to account, "filter" to filter,
                 "sort" to listOf(mapOf("property" to "receivedAt", "isAscending" to false)),
                 "position" to position, "limit" to limit, "calculateTotal" to true), "q"),
-            Invocation("Email/get", args("accountId" to account, "properties" to SUMMARY_PROPS,
+            Invocation("Email/get", args("accountId" to account, "properties" to summaryProps,
                 "#ids" to ref("q", "Email/query", "/ids")), "g"),
         ))
         val q = client.result(answers, "q")
@@ -183,22 +204,28 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         }
         var since = dao.state("email:$account")
         while (since != null) {
-            val answers = client.call(s, listOf(
-                Invocation("Email/changes", args("accountId" to account, "sinceState" to since, "maxChanges" to 500), "c"),
-                Invocation("Email/get", args("accountId" to account, "properties" to SUMMARY_PROPS,
-                    "#ids" to ref("c", "Email/changes", "/created")), "n"),
-                Invocation("Email/get", args("accountId" to account, "properties" to SUMMARY_PROPS,
-                    "#ids" to ref("c", "Email/changes", "/updated")), "u"),
-            ))
-            val c = try {
-                client.result(answers, "c")
+            val state = since
+            val (c, created, updated) = try {
+                withAvatarFallback {
+                    val answers = client.call(s, listOf(
+                        Invocation("Email/changes", args("accountId" to account, "sinceState" to state, "maxChanges" to 500), "c"),
+                        Invocation("Email/get", args("accountId" to account, "properties" to summaryProps,
+                            "#ids" to ref("c", "Email/changes", "/created")), "n"),
+                        Invocation("Email/get", args("accountId" to account, "properties" to summaryProps,
+                            "#ids" to ref("c", "Email/changes", "/updated")), "u"),
+                    ))
+                    val c = client.result(answers, "c")
+                    Triple(
+                        c,
+                        client.result(answers, "n").objects("list").map { email(it, account) },
+                        client.result(answers, "u").objects("list").map { email(it, account) },
+                    )
+                }
             } catch (e: JmapError) {
                 if (e.type != "cannotCalculateChanges") throw e
                 resync(account)
                 return
             }
-            val created = client.result(answers, "n").objects("list").map { email(it, account) }
-            val updated = client.result(answers, "u").objects("list").map { email(it, account) }
             val destroyed = c.list("destroyed").mapNotNull { (it as? JsonPrimitive)?.content }
             db.withTransaction {
                 dao.save(created + updated)

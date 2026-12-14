@@ -1,0 +1,41 @@
+{
+  "version": "1.0.2",
+  "notes": {
+    "en": [
+      "Sender pictures: a contact's photo or the sender's verified brand logo now appears in place of the initials in the message list and reader (needs Mailsail server 0.0.17 or later)."
+    ],
+    "de": [
+      "Absenderbilder: Das Foto eines Kontakts oder das verifizierte Markenlogo des Absenders erscheint jetzt statt der Initialen in der Nachrichtenliste und beim Lesen (ab Mailsail-Server 0.0.17)."
+    ],
+    "es": [
+      "Imágenes del remitente: la foto de un contacto o el logotipo verificado de la marca del remitente aparece ahora en lugar de las iniciales en la lista de mensajes y al leer (requiere el servidor Mailsail 0.0.17 o posterior)."
+    ],
+    "fr": [
+      "Images des expéditeurs : la photo d'un contact ou le logo vérifié de la marque de l'expéditeur remplace désormais les initiales dans la liste des messages et la lecture (serveur Mailsail 0.0.17 ou ultérieur requis)."
+    ],
+    "it": [
+      "Immagini dei mittenti: la foto di un contatto o il logo verificato del marchio del mittente ora compare al posto delle iniziali nell'elenco dei messaggi e nella lettura (richiede il server Mailsail 0.0.17 o successivo)."
+    ],
+    "ja": [
+      "差出人の画像：連絡先の写真や、差出人の認証済みブランドロゴが、メッセージ一覧と閲覧画面でイニシャルの代わりに表示されるようになりました（Mailsail サーバー 0.0.17 以降が必要）。"
+    ],
+    "ko": [
+      "보낸 사람 사진: 연락처 사진이나 보낸 사람의 인증된 브랜드 로고가 메시지 목록과 읽기 화면에서 이니셜 대신 표시됩니다(Mailsail 서버 0.0.17 이상 필요)."
+    ],
+    "pt-BR": [
+      "Fotos dos remetentes: a foto de um contato ou o logotipo verificado da marca do remetente agora aparece no lugar das iniciais na lista de mensagens e na leitura (requer o servidor Mailsail 0.0.17 ou posterior)."
+    ],
+    "ru": [
+      "Изображения отправителей: фото контакта или подтверждённый логотип бренда отправителя теперь показываются вместо инициалов в списке писем и при чтении (нужен сервер Mailsail 0.0.17 или новее)."
+    ],
+    "tr": [
+      "Gönderen resimleri: Bir kişinin fotoğrafı ya da gönderenin doğrulanmış marka logosu artık ileti listesinde ve okuma ekranında baş harflerin yerine görünüyor (Mailsail sunucusu 0.0.17 veya üstü gerekir)."
+    ],
+    "zh-Hans": [
+      "发件人头像：邮件列表和阅读界面中，联系人的照片或发件人经过验证的品牌 Logo 会代替首字母显示（需要 Mailsail 服务器 0.0.17 或更高版本）。"
+    ],
+    "zh-Hant": [
+      "寄件者頭像：郵件列表和閱讀畫面中，聯絡人的照片或寄件者經過驗證的品牌標誌會取代姓名縮寫顯示（需要 Mailsail 伺服器 0.0.17 或更新版本）。"
+    ]
+  }
+}
