@@ -24,6 +24,7 @@ struct MailsailApp: App {
             switch now {
             case .background: delegate.lock.lock()
             case .active:
+                delegate.model.reshowUnreadBadge()
                 if delegate.model.account != nil { Task { await delegate.model.refreshAll() } }
             default: break
             }
@@ -91,6 +92,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
         // failed at sign-in (say, the server had no push relay yet) is retried,
         // and a changed device token reaches the server.
         Task { await renewPush() }
+        // The icon's count: unread mail in every account's inbox.
+        model.keepUnreadBadge { n in
+            Task { try? await UNUserNotificationCenter.current().setBadgeCount(n) }
+        }
         return true
     }
 
@@ -122,7 +127,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
     // New mail while the app is open: show it and sync.
     func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async -> UNNotificationPresentationOptions {
         // The push does not say which account it is for.
-        Task { await model.refreshAll() }
+        Task {
+            await model.refreshAll()
+            model.reshowUnreadBadge()
+        }
         return [.banner, .sound, .list]
     }
 

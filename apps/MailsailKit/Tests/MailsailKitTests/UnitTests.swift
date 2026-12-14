@@ -80,6 +80,20 @@ import Testing
     }
 }
 
+@Suite struct UnreadBadgeTests {
+    /// The notification extension adds one to the count the app last showed.
+    @Test func extensionCountsOnFromTheApp() {
+        let secrets = MemorySecrets()
+        #expect(UnreadBadge.last(in: secrets) == 0)
+        #expect(UnreadBadge.next(in: secrets) == 1)
+        UnreadBadge.remember(7, in: secrets)
+        #expect(UnreadBadge.next(in: secrets) == 8)
+        #expect(UnreadBadge.next(in: secrets) == 9)
+        UnreadBadge.remember(-3, in: secrets)
+        #expect(UnreadBadge.last(in: secrets) == 0)
+    }
+}
+
 @Suite struct StoreTests {
     func tempURL() -> URL {
         FileManager.default.temporaryDirectory.appending(path: "mailsail-\(UUID().uuidString)/mail.sqlite")

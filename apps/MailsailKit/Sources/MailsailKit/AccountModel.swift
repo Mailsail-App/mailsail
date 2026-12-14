@@ -65,6 +65,9 @@ public final class AccountModel {
     public private(set) var online = true
     public private(set) var lastError: String?
     public private(set) var outboxCount = 0
+    /// Unread mail in every account's inbox, while keepUnreadBadge runs.
+    public internal(set) var unreadTotal = 0
+    var showBadge: (@MainActor (Int) -> Void)?
 
     public let device: DeviceInput
     let keychain: any SecretStore

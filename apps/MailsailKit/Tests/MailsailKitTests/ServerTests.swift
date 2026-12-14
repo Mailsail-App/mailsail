@@ -245,6 +245,42 @@ struct ServerTests {
         #expect(try lee.store.email(emailId) != nil)
     }
 
+    /// The icon's count is the unread mail of every account's inboxes, and
+    /// follows mail read in the app.
+    @MainActor @Test func unreadBadgeCountsEveryAccount() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "mailsail-\(UUID().uuidString)")
+        let secrets = MemorySecrets()
+        let model = AccountModel(device: device, keychain: secrets, directory: dir)
+        var shown: [Int] = []
+        let none = Task { await model.watchUnreadTotal { shown.append($0) } }
+        await none.value
+        #expect(shown == [0])
+
+        try await model.signIn(server: testServer!, email: "lee@northquay.co", password: password, totpCode: nil)
+        await model.refresh()
+        try await model.signIn(server: testServer!, email: "ana@northquay.co", password: password, totpCode: nil)
+        await model.refresh()
+        let lee = try #require(model.accounts.first { $0.user.email == "lee@northquay.co" })
+        let leeUnread = try await lee.store.db.read { try Store.inboxUnreadCountRequest().fetchOne($0) ?? 0 }
+        let ana = try #require(model.account)
+        let anaUnread = try await ana.store.db.read { try Store.inboxUnreadCountRequest().fetchOne($0) ?? 0 }
+        #expect(leeUnread > 0)
+
+        shown = []
+        let watch = Task { await model.watchUnreadTotal { shown.append($0) } }
+        for _ in 0..<40 where shown.last != leeUnread + anaUnread { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(shown.last == leeUnread + anaUnread)
+        #expect(UnreadBadge.last(in: secrets) == leeUnread + anaUnread)
+
+        // Reading one of Lee's messages takes one off.
+        let inboxId = try #require(try await lee.store.db.read { try String.fetchOne($0, sql: "SELECT id FROM mailbox WHERE role = 'inbox'") })
+        let unread = try #require(try lee.store.emails(mailbox: inboxId, limit: 50).first { $0.isUnread })
+        try await lee.sync.setUnread(unread, false)
+        for _ in 0..<40 where shown.last != leeUnread + anaUnread - 1 { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(shown.last == leeUnread + anaUnread - 1)
+        watch.cancel()
+    }
+
     /// Signing the device out elsewhere makes the next request fail with
     /// 401, and the app wipes the account, its keys and its mail.
     @MainActor @Test func revokedDeviceWipesItself() async throws {

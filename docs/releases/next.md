@@ -7,3 +7,4 @@ docs/releases/README.md.
 
 **Changes**
 - [ios, mac] Tapping a notification for another signed-in account switches to that account and opens the mail, even before it has synced.
+- [ios, mac] An unread count on the app icon (the Dock on a Mac): unread mail in the inboxes of every signed-in account.

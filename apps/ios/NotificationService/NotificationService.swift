@@ -22,6 +22,8 @@ final class NotificationService: UNNotificationServiceExtension {
             content.body = shown.body
             content.threadIdentifier = shown.threadIdentifier
             content.userInfo = shown.userInfo
+            // New mail: one more on the icon until the app counts again.
+            content.badge = NSNumber(value: UnreadBadge.next(in: keychain))
             log.info("push preview decrypted")
         } else {
             // Never log the payload: only that it could not be opened.

@@ -113,6 +113,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
 
     func applicationDidFinishLaunching(_: Notification) {
         UNUserNotificationCenter.current().delegate = self
+        // The Dock icon's count: unread mail in every account's inbox.
+        model.keepUnreadBadge { n in
+            NSApp.dockTile.badgeLabel = n > 0 ? String(n) : nil
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.model.reshowUnreadBadge() }
+        }
         // Lock when the Mac sleeps, locks its screen or switches users, and
         // when the app is hidden.
         let ws = NSWorkspace.shared.notificationCenter
@@ -162,7 +169,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
 
     // New mail while the app is open: show it and sync.
     func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async -> UNNotificationPresentationOptions {
-        Task { await model.refresh() }
+        Task {
+            await model.refresh()
+            model.reshowUnreadBadge()
+        }
         return [.banner, .sound, .list]
     }
 

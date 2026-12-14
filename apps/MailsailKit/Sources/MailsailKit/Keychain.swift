@@ -18,11 +18,13 @@ public enum Keys {
     public static let jmapURL = "jmap-url"
     public static let accounts = "accounts-v1"
     public static let activeAccount = "active-account"
+    /// The app icon's unread count last shown (see UnreadBadge).
+    public static let badgeCount = "badge-count"
 
     public static func deviceKey(for id: String) -> String { "acct.\(id).device-key" }
     public static func storeKey(for id: String) -> String { "acct.\(id).store-key" }
 
-    static let all = [deviceKey, server, storeKey, pushKey, user, jmapURL, accounts, activeAccount]
+    static let all = [deviceKey, server, storeKey, pushKey, user, jmapURL, accounts, activeAccount, badgeCount]
 }
 
 private struct WipeAccountID: Decodable {
