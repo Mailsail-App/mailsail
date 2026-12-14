@@ -49,7 +49,10 @@
   Portuguese, Russian and Turkish. It notifies of new mail even with no tab
   open (Web Push, encrypted to the browser).
 - Native iPhone, Android and Mac apps with push notifications. They go
-  through a relay that holds none of your keys.
+  through a relay that holds none of your keys. Get them on the
+  [App Store](https://apps.apple.com/app/id6846182663),
+  [Google Play](https://play.google.com/store/apps/details?id=app.mailsail.android)
+  and [mailsail.app/download](https://mailsail.app/download) (Mac).
 - [JMAP](https://jmap.io) for other mail apps and for scripts.
 
 **For administrators**

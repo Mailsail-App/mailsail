@@ -5,6 +5,14 @@ Mailsail has native apps for iPhone and iPad (`apps/ios`), Android
 server, self-hosted or not: the app asks for the server's address, the
 same one you open in a browser.
 
+## Getting the apps
+
+| Platform | Where | Needs |
+| --- | --- | --- |
+| iPhone and iPad | [App Store](https://apps.apple.com/app/id6846182663) | iOS 18 or later |
+| Android | [Google Play](https://play.google.com/store/apps/details?id=app.mailsail.android) | Android 10 or later |
+| Mac | [mailsail.app/download](https://mailsail.app/download) (signed and notarized; updates itself) | macOS 15 or later |
+
 ## Signing in
 
 Two ways:

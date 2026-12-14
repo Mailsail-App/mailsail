@@ -46,7 +46,9 @@
 - 快速的网页版，支持 12 种语言；即使没有打开标签页也能收到新邮件通知（Web Push，
   内容加密到浏览器）。
 - 原生 iPhone、Android 和 Mac 应用，支持推送通知。推送经过一个不持有你任何
-  密钥的中继。
+  密钥的中继。下载：[App Store](https://apps.apple.com/app/id6846182663)、
+  [Google Play](https://play.google.com/store/apps/details?id=app.mailsail.android)、
+  [mailsail.app/download](https://mailsail.app/download)（Mac）。
 - 提供 [JMAP](https://jmap.io) 接口，供其他邮件客户端和脚本使用。
 
 **管理**
