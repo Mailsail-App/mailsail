@@ -229,15 +229,3 @@ jobs:
         if: always() && env.HAS_SECRETS == 'true'
         working-directory: .
         run: rm -f "$RUNNER_TEMP/play.json" "$RUNNER_TEMP/upload.jks"
-
-  # The Mac app, signed with Developer ID and notarized, attached to the
-  # release; see .github/workflows/mac-app.yml for the secrets it needs.
-  macos:
-    name: Mac app
-    needs: [plan, binaries]
-    if: needs.plan.outputs.kind == 'release'
-    uses: ./.github/workflows/mac-app.yml
-    with:
-      version: ${{ needs.plan.outputs.version }}
-      ref: ${{ needs.plan.outputs.sha }}
-    secrets: inherit

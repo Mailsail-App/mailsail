@@ -1,0 +1,65 @@
+{
+  "version": "1.0.0",
+  "notes": {
+    "en": [
+      "HTML email now shows as its sender designed it, with its colours, fonts and layout. Remote images stay blocked until you choose Show images.",
+      "Mailsail for Mac now speaks 12 languages: English, German, Spanish, French, Italian, Japanese, Korean, Brazilian Portuguese, Russian, Turkish, and Simplified and Traditional Chinese.",
+      "Senders show their picture: your contacts' photos, or the company logo (BIMI) when there is one."
+    ],
+    "de": [
+      "HTML-E-Mails erscheinen jetzt so, wie der Absender sie gestaltet hat – mit Farben, Schriften und Layout. Bilder aus dem Internet bleiben blockiert, bis du „Bilder anzeigen“ wählst.",
+      "Mailsail für Mac spricht jetzt 12 Sprachen: Englisch, Deutsch, Spanisch, Französisch, Italienisch, Japanisch, Koreanisch, brasilianisches Portugiesisch, Russisch, Türkisch sowie vereinfachtes und traditionelles Chinesisch.",
+      "Absender zeigen ihr Bild: die Fotos deiner Kontakte oder das Firmenlogo (BIMI), falls vorhanden."
+    ],
+    "es": [
+      "Los correos HTML se ven ahora como los diseñó el remitente, con sus colores, fuentes y diseño. Las imágenes remotas siguen bloqueadas hasta que elijas Mostrar imágenes.",
+      "Mailsail para Mac ya está en 12 idiomas: inglés, alemán, español, francés, italiano, japonés, coreano, portugués de Brasil, ruso, turco y chino simplificado y tradicional.",
+      "Los remitentes muestran su imagen: la foto de tus contactos o el logotipo de la empresa (BIMI) cuando lo hay."
+    ],
+    "fr": [
+      "Les e-mails HTML s’affichent désormais tels que l’expéditeur les a conçus, avec leurs couleurs, polices et mise en page. Les images distantes restent bloquées jusqu’à ce que vous choisissiez Afficher les images.",
+      "Mailsail pour Mac parle désormais 12 langues : anglais, allemand, espagnol, français, italien, japonais, coréen, portugais du Brésil, russe, turc, et chinois simplifié et traditionnel.",
+      "Les expéditeurs affichent leur image : la photo de vos contacts, ou le logo de l’entreprise (BIMI) s’il existe."
+    ],
+    "it": [
+      "Le email HTML ora appaiono come le ha pensate il mittente, con colori, caratteri e impaginazione. Le immagini remote restano bloccate finché non scegli Mostra immagini.",
+      "Mailsail per Mac ora parla 12 lingue: inglese, tedesco, spagnolo, francese, italiano, giapponese, coreano, portoghese brasiliano, russo, turco e cinese semplificato e tradizionale.",
+      "I mittenti mostrano la loro immagine: la foto dei tuoi contatti o il logo dell’azienda (BIMI), se presente."
+    ],
+    "ja": [
+      "HTML メールが、送信者がデザインしたとおりの色・フォント・レイアウトで表示されるようになりました。リモート画像は「画像を表示」を選ぶまでブロックされます。",
+      "Mailsail for Mac が 12 言語に対応しました：英語、ドイツ語、スペイン語、フランス語、イタリア語、日本語、韓国語、ブラジルポルトガル語、ロシア語、トルコ語、簡体字中国語、繁体字中国語。",
+      "差出人の画像を表示：連絡先の写真、または企業ロゴ（BIMI）がある場合はそのロゴを表示します。"
+    ],
+    "ko": [
+      "HTML 이메일이 이제 보낸 사람이 디자인한 색상, 글꼴, 레이아웃 그대로 표시됩니다. 원격 이미지는 이미지 보기를 선택할 때까지 차단됩니다.",
+      "Mac용 Mailsail이 이제 12개 언어를 지원합니다: 영어, 독일어, 스페인어, 프랑스어, 이탈리아어, 일본어, 한국어, 브라질 포르투갈어, 러시아어, 터키어, 중국어 간체 및 번체.",
+      "보낸 사람의 사진이 표시됩니다: 연락처 사진 또는 회사 로고(BIMI)가 있으면 해당 로고."
+    ],
+    "pt-BR": [
+      "E-mails em HTML agora aparecem como o remetente os criou, com cores, fontes e layout. Imagens remotas continuam bloqueadas até você escolher Mostrar imagens.",
+      "O Mailsail para Mac agora fala 12 idiomas: inglês, alemão, espanhol, francês, italiano, japonês, coreano, português do Brasil, russo, turco e chinês simplificado e tradicional.",
+      "Os remetentes mostram sua imagem: a foto dos seus contatos ou o logotipo da empresa (BIMI), quando houver."
+    ],
+    "ru": [
+      "HTML-письма теперь выглядят так, как их оформил отправитель: с цветами, шрифтами и вёрсткой. Внешние изображения блокируются, пока вы не выберете «Показать изображения».",
+      "Mailsail для Mac теперь на 12 языках: английский, немецкий, испанский, французский, итальянский, японский, корейский, бразильский португальский, русский, турецкий, упрощённый и традиционный китайский.",
+      "У отправителей появились изображения: фото ваших контактов или логотип компании (BIMI), если он есть."
+    ],
+    "tr": [
+      "HTML e-postalar artık gönderenin tasarladığı gibi; renkleri, yazı tipleri ve düzeniyle görünüyor. Uzak görseller, Görselleri Göster'i seçene kadar engelli kalır.",
+      "Mac için Mailsail artık 12 dili destekliyor: İngilizce, Almanca, İspanyolca, Fransızca, İtalyanca, Japonca, Korece, Brezilya Portekizcesi, Rusça, Türkçe ile Basitleştirilmiş ve Geleneksel Çince.",
+      "Gönderenler artık resimleriyle görünüyor: kişilerinizin fotoğrafı ya da varsa şirket logosu (BIMI)."
+    ],
+    "zh-Hans": [
+      "HTML 邮件现在按发件人设计的样子显示，保留颜色、字体和排版。远程图片默认屏蔽，选择“显示图片”后才加载。",
+      "Mac 版 Mailsail 现支持 12 种语言：英语、德语、西班牙语、法语、意大利语、日语、韩语、巴西葡萄牙语、俄语、土耳其语，以及简体中文和繁体中文。",
+      "发件人显示头像：联系人照片，或有 BIMI 时显示公司徽标。"
+    ],
+    "zh-Hant": [
+      "HTML 郵件現在會依寄件人設計的樣子顯示，保留顏色、字體與排版。遠端圖片預設封鎖，選擇「顯示圖片」後才載入。",
+      "Mac 版 Mailsail 現支援 12 種語言：英文、德文、西班牙文、法文、義大利文、日文、韓文、巴西葡萄牙文、俄文、土耳其文，以及簡體中文和繁體中文。",
+      "寄件人顯示頭像：聯絡人照片，或有 BIMI 時顯示公司標誌。"
+    ]
+  }
+}

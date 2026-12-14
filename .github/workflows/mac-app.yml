@@ -2,9 +2,9 @@
 # Sparkle and attached to a GitHub release as Mailsail-<version>.dmg with
 # its .sha256 and .dmg.json (which mailsail.app/appcast.xml reads).
 #
-# The Release workflow calls it for every release. Run it by hand to
-# (re)build the Mac app for a release that exists:
-#   gh workflow run mac-app.yml -f version=v0.0.15 [-f ref=dev]
+# The Mac release workflow (mac-release.yml) calls it for each Mac version.
+# Run it by hand to (re)build the Mac app for a release that exists:
+#   gh workflow run mac-app.yml -f version=mac-v1.0.0 [-f ref=dev]
 #
 # Skipped until these secrets are set: APPLE_TEAM_ID; MACOS_CERTIFICATE_P12
 # (base64) and MACOS_CERTIFICATE_PASSWORD, the Developer ID Application
@@ -20,7 +20,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: The release, e.g. v0.0.15
+        description: The Mac release, e.g. mac-v1.0.0
         type: string
         required: true
       ref:
@@ -30,7 +30,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: The release to attach the Mac app to, e.g. v0.0.15
+        description: The Mac release to attach the Mac app to, e.g. mac-v1.0.0
         type: string
         required: true
       ref:

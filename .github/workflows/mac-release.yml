@@ -1,0 +1,79 @@
+# The Mac app has its own version (MARKETING_VERSION in
+# apps/macos/project.yml) and its own releases, tagged mac-vX.Y.Z, apart
+# from the server's vX.Y.Z. After CI passes on a push to main, if that
+# version has no tag yet: tag it, open the GitHub release with the notes
+# from docs/releases/mac/X.Y.Z.json, then build, sign and notarize the app
+# into it (mac-app.yml). mailsail.app/appcast.xml offers the newest one to
+# installed copies, with the notes in their language.
+#
+# Start a version with: scripts/release.py new mac X.Y.Z
+# Pushing a tag mac-vX.Y.Z by hand publishes that version too.
+name: Mac release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  push:
+    tags: ["mac-v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-release-${{ github.event.workflow_run.head_sha || github.ref }}
+
+jobs:
+  plan:
+    name: What to publish
+    if: github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            tag=$GITHUB_REF_NAME
+          else
+            v=$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"/\1/p' apps/macos/project.yml | head -1)
+            tag="mac-v$v"
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              echo "$tag is already released; nothing to publish."; exit 0
+            fi
+          fi
+          v=${tag#mac-v}
+          python3 scripts/release.py check mac "$v"
+          if [ "$GITHUB_EVENT_NAME" != push ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$tag" -m "Mailsail for Mac $v" "$sha"
+            git push origin "$tag"
+          fi
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            python3 scripts/release.py notes mac "$v" --format markdown > "$RUNNER_TEMP/notes.md"
+            # Not "latest": that stays the server's newest release.
+            gh release create "$tag" --title "Mailsail for Mac $v" --notes-file "$RUNNER_TEMP/notes.md" \
+              --verify-tag --latest=false
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  mac:
+    name: Mac app
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    uses: ./.github/workflows/mac-app.yml
+    with:
+      version: ${{ needs.plan.outputs.tag }}
+      ref: ${{ needs.plan.outputs.sha }}
+    secrets: inherit

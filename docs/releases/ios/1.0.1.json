@@ -1,0 +1,41 @@
+{
+  "version": "1.0.1",
+  "notes": {
+    "en": [
+      "Mailbox and All Inboxes unread counts now update after you read a message or mark it as read or unread."
+    ],
+    "de": [
+      "Die Anzahl ungelesener Nachrichten in Postfächern und „Alle Eingänge“ wird jetzt aktualisiert, sobald du eine Nachricht liest oder als gelesen bzw. ungelesen markierst."
+    ],
+    "es": [
+      "El número de no leídos de cada buzón y de Todas las bandejas se actualiza al leer un mensaje o marcarlo como leído o no leído."
+    ],
+    "fr": [
+      "Le nombre de messages non lus des boîtes et de Toutes les boîtes se met à jour dès que vous lisez un message ou le marquez comme lu ou non lu."
+    ],
+    "it": [
+      "Il numero di messaggi non letti delle caselle e di Tutte le caselle si aggiorna quando leggi un messaggio o lo segni come letto o non letto."
+    ],
+    "ja": [
+      "メッセージを読んだり、既読・未読にしたりすると、各メールボックスと「すべての受信」の未読数がすぐに更新されるようになりました。"
+    ],
+    "ko": [
+      "메시지를 읽거나 읽음·읽지 않음으로 표시하면 각 메일함과 모든 받은 편지함의 읽지 않은 수가 바로 업데이트됩니다."
+    ],
+    "pt-BR": [
+      "O número de não lidas das caixas e de Todas as Caixas de Entrada agora é atualizado quando você lê uma mensagem ou a marca como lida ou não lida."
+    ],
+    "ru": [
+      "Счётчики непрочитанных в ящиках и во «Всех входящих» теперь обновляются, когда вы читаете письмо или отмечаете его прочитанным или непрочитанным."
+    ],
+    "tr": [
+      "Bir iletiyi okuduğunuzda ya da okundu veya okunmadı olarak işaretlediğinizde posta kutularının ve Tüm Gelen Kutularının okunmamış sayısı artık güncelleniyor."
+    ],
+    "zh-Hans": [
+      "修复阅读邮件或标记已读、未读后，邮箱及所有收件箱的未读数量未及时更新的问题。"
+    ],
+    "zh-Hant": [
+      "修正閱讀郵件或標記已讀、未讀後，信箱及所有收件匣的未讀數量未即時更新的問題。"
+    ]
+  }
+}

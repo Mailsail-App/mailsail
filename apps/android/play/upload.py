@@ -6,15 +6,17 @@
     PLAY_KEY=key.json python3 play/upload.py --next-version-code
 
 --track: internal (default), alpha (closed testing), beta (open testing) or production.
---status inProgress with --fraction is a staged rollout. --notes is the en-US
-"What's new" text (500 characters at most).
+--status inProgress with --fraction is a staged rollout. --notes is the
+"What's new" text: a .txt file is en-US; a .json file is a list of
+{"language", "text"}, as `scripts/release.py notes android X.Y.Z --format play`
+prints (500 characters at most in each language).
 
 The app must already exist in Play Console: the API cannot create it. An app
 whose first release has not been reviewed yet only takes draft releases; the
 script falls back to draft and says so, and the release is then rolled out
 from Play Console.
 """
-import argparse, pathlib, sys
+import argparse, json, pathlib, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from play import ApiError, Edit, call, token  # noqa: E402
@@ -36,10 +38,12 @@ def upload(tok, bundle, track, status, fraction, notes):
     if fraction:
         release["userFraction"] = fraction
     if notes:
-        text = pathlib.Path(notes).read_text().strip()
-        if len(text) > 500:
-            sys.exit(f"{notes}: {len(text)} characters; Play takes 500")
-        release["releaseNotes"] = [{"language": "en-US", "text": text}]
+        raw = pathlib.Path(notes).read_text().strip()
+        texts = json.loads(raw) if notes.endswith(".json") else [{"language": "en-US", "text": raw}]
+        for t in texts:
+            if len(t["text"]) > 500:
+                sys.exit(f"{notes}: {t['language']} is {len(t['text'])} characters; Play takes 500")
+        release["releaseNotes"] = texts
     with Edit(tok) as e:
         print(f"uploading {bundle} ({len(data) / 1024 / 1024:.1f} MB)...")
         vc = call(tok, "POST", f"{e.upload}/bundles?uploadType=media", data, "application/octet-stream")["versionCode"]

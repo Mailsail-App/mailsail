@@ -33,10 +33,23 @@ memory and you sign in again after each launch. It gets no pushes.
 
 ## Releasing
 
-The Mac app is downloaded from the GitHub release, not the App Store:
-signed with Developer ID, notarized and stapled, in a signed and notarized
-disk image, `Mailsail-<version>.dmg`. mailsail.app/download links to the
-newest one.
+The Mac app is downloaded from GitHub, not the App Store: signed with
+Developer ID, notarized and stapled, in a signed and notarized disk image,
+`Mailsail-<version>.dmg`. mailsail.app/download links to the newest one.
+
+It has its own version (`MARKETING_VERSION` in `project.yml`), released as
+the tag `mac-vX.Y.Z` with its own GitHub release, apart from the server's
+`vX.Y.Z`. Its notes are `docs/releases/mac/X.Y.Z.json`, in each of the
+app's languages; installed copies show them in the update window.
+
+```sh
+scripts/release.py status            # what the Mac app has unreleased
+scripts/release.py new mac 1.1.0     # set the version, start the notes from next.md
+scripts/release.py check mac 1.1.0   # every language there
+```
+
+Merge to `main` and the Mac release workflow (`mac-release.yml`) tags the
+version, opens its release with the notes and builds the app into it.
 
 On a Mac with the team's Developer ID Application certificate, and Xcode
 signed in to that team (it makes the Developer ID provisioning profiles):
@@ -44,16 +57,16 @@ signed in to that team (it makes the Developer ID provisioning profiles):
 ```sh
 xcrun notarytool store-credentials mailsail   # once: Apple ID + app-specific password, or an API key
 MAILSAIL_TEAM_ID=<team> MAILSAIL_NOTARY_PROFILE=mailsail apps/macos/scripts/release.sh
-MAILSAIL_UPLOAD=1 ...                          # the same, then attach it to the release vVERSION
+MAILSAIL_UPLOAD=1 ...                          # the same, then attach it to the release mac-vVERSION
 MAILSAIL_SKIP_NOTARIZE=1 ...                   # sign only, to check a build
 ```
 
-The version is the server's (`VERSION`); the build number is the commit
-count, so it only grows. The script fails if push is not signed for
+The version is `MARKETING_VERSION` in `project.yml`; the build number is
+the commit count, so it only grows (Sparkle compares it). The script fails if push is not signed for
 production or Apple does not accept the app, and prints Apple's log.
 
-The Release workflow does the same on every release once these repository
-secrets are set; until then it skips the Mac app:
+The Mac release workflow does the same for each new Mac version once these
+repository secrets are set; until then it skips the build:
 
 | Secret | What |
 | --- | --- |
@@ -68,8 +81,8 @@ secrets are set; until then it skips the Mac app:
 The app updates itself with [Sparkle](https://sparkle-project.org): it
 reads https://mailsail.app/appcast.xml, which mailsail.app builds from the
 newest GitHub release that has a `Mailsail-<version>.dmg` and its
-`.dmg.json` (version, build number, size and EdDSA signature, written by
-the release script). Mailsail → Check for Updates… checks now; Settings
+`.dmg.json` (version, build number, size, EdDSA signature and the release
+notes in each language, written by the release script). Mailsail → Check for Updates… checks now; Settings
 turns the daily check off. Debug builds never check.
 
 The disk image is signed with an EdDSA key whose public half is
@@ -114,4 +127,5 @@ data), and sign in with the web app's sign-in link.
   locks its screen or the app is hidden; sign out; delete account.
 - Signed out from the web, or the account deleted: the next request gets
   401 and the app erases everything it stored.
-- English and Simplified Chinese.
+- English, German, Spanish, French, Italian, Japanese, Korean, Brazilian
+  Portuguese, Russian, Turkish, and Simplified and Traditional Chinese.

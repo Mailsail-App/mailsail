@@ -1,5 +1,0 @@
-{
-  "en-US": "Mailbox and All Inboxes unread counts now update after you read a message or mark it as read or unread.",
-  "zh-CN": "修复阅读邮件或标记已读、未读后，邮箱及所有收件箱的未读数量未及时更新的问题。",
-  "zh-TW": "修正閱讀郵件或標記已讀、未讀後，信箱及所有收件匣的未讀數量未即時更新的問題。"
-}

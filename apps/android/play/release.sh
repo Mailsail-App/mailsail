@@ -6,6 +6,8 @@
 #
 # track: internal (default), alpha, beta or production. Further options go to
 # play/upload.py, e.g. --status inProgress --fraction 0.2, or --notes file.
+# Without --notes, the notes of this version (docs/releases/android/X.Y.Z.json,
+# see scripts/release.py) go to Play in every language.
 # Needs the upload key (keystore.properties or MAILSAIL_UPLOAD_KEYSTORE, see
 # play/README.md) and, for pushes, the mailsail.fcm.* Gradle properties
 # (~/.gradle/gradle.properties, or MAILSAIL_FCM_PROJECT_ID, _APP_ID, _API_KEY
@@ -27,6 +29,18 @@ FCM=""
 if [ -z "$FCM" ] && ! grep -qs '^mailsail.fcm.appId=.' "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"; then
   echo "warning: no mailsail.fcm.* properties; this build will get no pushes" >&2
 fi
+
+case " $* " in
+*" --notes "*) ;;
+*)
+  NAME=$(sed -n 's/^ *versionName *= *"\(.*\)"/\1/p' app/build.gradle.kts | head -1)
+  if [ -f "../../docs/releases/android/$NAME.json" ]; then
+    NOTES=$(mktemp -t notes).json
+    python3 ../../scripts/release.py notes android "$NAME" --format play > "$NOTES"
+    set -- "$@" --notes "$NOTES"
+  fi
+  ;;
+esac
 
 CODE=$(python3 play/upload.py --next-version-code)
 echo "versionCode $CODE"

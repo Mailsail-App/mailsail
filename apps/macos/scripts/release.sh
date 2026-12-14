@@ -2,11 +2,14 @@
 # Builds the Mac app for download outside the App Store: archived with
 # Developer ID, notarized and stapled, in a signed and notarized disk image.
 #
-#   apps/macos/scripts/release.sh [version]     # default: the VERSION file
+#   apps/macos/scripts/release.sh [version]     # default: MARKETING_VERSION in project.yml
 #
+# The Mac app has its own version, released as the tag mac-v<version> with
+# its notes in docs/releases/mac/<version>.json (scripts/release.py).
 # Writes apps/macos/build/release/Mailsail-<version>.dmg, its .sha256, and
 # Mailsail-<version>.dmg.json: what mailsail.app/appcast.xml tells Sparkle
-# about the update, with the image's EdDSA signature.
+# about the update, with the image's EdDSA signature and the release notes
+# in each language.
 #
 # Environment:
 #   MAILSAIL_TEAM_ID         the Apple team to sign with (required)
@@ -23,13 +26,17 @@
 #                            stored by Sparkle's generate_keys --account mailsail
 #   MAILSAIL_SKIP_NOTARIZE=1 stop after signing, to check a build locally
 #   MAILSAIL_BUILD, MAILSAIL_APPCAST_URL  another build number or update feed (tests)
-#   MAILSAIL_UPLOAD=1        attach the image to the GitHub release v<version>
+#   MAILSAIL_UPLOAD=1        attach the image to the GitHub release mac-v<version>
 set -eu
 
 cd "$(dirname "$0")/../../.."
 ROOT=$(pwd)
-VERSION=${1:-$(tr -d ' \n' < VERSION)}
+VERSION=${1:-$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"/\1/p' apps/macos/project.yml | head -1)}
+VERSION=${VERSION#mac-}
 VERSION=${VERSION#v}
+# Release notes in every language; the release waits for them.
+python3 scripts/release.py check mac "$VERSION"
+NOTES=$(python3 scripts/release.py notes mac "$VERSION" --format sparkle)
 # A build number that only grows: the commit count.
 BUILD=${MAILSAIL_BUILD:-$(git rev-list --count HEAD)}
 : "${MAILSAIL_TEAM_ID:?set MAILSAIL_TEAM_ID to the Apple team that signs the app}"
@@ -167,14 +174,17 @@ else
 fi
 LENGTH=$(stat -f %z "$DMG")
 MIN_OS=$(plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist")
-printf '{"version": "%s", "build": "%s", "minimum_system_version": "%s", "length": %s, "ed_signature": "%s"}\n' \
-  "$VERSION" "$BUILD" "$MIN_OS" "$LENGTH" "$SIG" > "$DMG.json"
-python3 -I -c 'import json, sys; json.load(open(sys.argv[1]))' "$DMG.json"
+python3 -I -c 'import json, sys
+v, build, min_os, length, sig, notes, out = sys.argv[1:]
+doc = {"version": v, "build": build, "minimum_system_version": min_os, "length": int(length),
+       "ed_signature": sig, "notes": json.loads(notes)}
+open(out, "w").write(json.dumps(doc, ensure_ascii=False) + "\n")' \
+  "$VERSION" "$BUILD" "$MIN_OS" "$LENGTH" "$SIG" "$NOTES" "$DMG.json"
 
 (cd "$OUT" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")
 step "Done: $DMG"
 
 if [ "${MAILSAIL_UPLOAD:-}" = 1 ]; then
-  step "Attach to the GitHub release v$VERSION"
-  gh release upload "v$VERSION" "$DMG" "$DMG.sha256" "$DMG.json" --clobber
+  step "Attach to the GitHub release mac-v$VERSION"
+  gh release upload "mac-v$VERSION" "$DMG" "$DMG.sha256" "$DMG.json" --clobber
 fi
