@@ -82,7 +82,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
         #if DEBUG
         if ProcessInfo.processInfo.environment["MAILSAIL_TEST_PUSH_KEY"] != nil { Task { await enablePush() } }
         #endif
+        // Registers again on every launch, without asking: a registration that
+        // failed at sign-in (say, the server had no push relay yet) is retried,
+        // and a changed device token reaches the server.
+        Task { await renewPush() }
         return true
+    }
+
+    /// Re-registers for pushes when someone is signed in and notifications are allowed.
+    func renewPush() async {
+        guard model.account != nil else { return }
+        let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        guard status == .authorized || status == .provisional || status == .ephemeral else { return }
+        UIApplication.shared.registerForRemoteNotifications()
     }
 
     /// Asks for notifications after sign-in, then registers with APNs.
