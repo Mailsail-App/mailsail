@@ -1,0 +1,65 @@
+{
+  "version": "1.0.1",
+  "notes": {
+    "en": [
+      "An unread count on the Dock icon: the unread mail in the inboxes of all your accounts.",
+      "Clicking a notification for another of your accounts switches to that account and opens the message, even before it has synced.",
+      "Works with Mailsail servers older than 0.0.17, showing initials where they have no sender pictures."
+    ],
+    "de": [
+      "Eine Zahl ungelesener Mails am Dock-Symbol: die ungelesenen Mails in den Posteingängen all deiner Konten.",
+      "Ein Klick auf eine Mitteilung für ein anderes deiner Konten wechselt zu diesem Konto und öffnet die Nachricht, auch wenn sie noch nicht synchronisiert ist.",
+      "Funktioniert mit Mailsail-Servern vor 0.0.17 und zeigt dort Initialen statt Absenderbildern."
+    ],
+    "es": [
+      "Un contador de no leídos en el icono del Dock: el correo sin leer de las bandejas de entrada de todas tus cuentas.",
+      "Al hacer clic en una notificación de otra de tus cuentas, se cambia a esa cuenta y se abre el mensaje, aunque todavía no se haya sincronizado.",
+      "Funciona con servidores Mailsail anteriores a la 0.0.17, mostrando iniciales donde no hay imágenes de remitente."
+    ],
+    "fr": [
+      "Un compteur de non-lus sur l’icône du Dock : les e-mails non lus des boîtes de réception de tous vos comptes.",
+      "Cliquer sur une notification d’un autre de vos comptes bascule sur ce compte et ouvre le message, même avant sa synchronisation.",
+      "Fonctionne avec les serveurs Mailsail antérieurs à 0.0.17, en affichant les initiales à la place des images d’expéditeur."
+    ],
+    "it": [
+      "Un contatore dei non letti sull’icona del Dock: la posta non letta nelle caselle di tutti i tuoi account.",
+      "Facendo clic su una notifica di un altro tuo account si passa a quell’account e si apre il messaggio, anche prima che sia sincronizzato.",
+      "Funziona con i server Mailsail precedenti alla 0.0.17, mostrando le iniziali al posto delle immagini dei mittenti."
+    ],
+    "ja": [
+      "Dock アイコンに未読数を表示：すべてのアカウントの受信トレイにある未読メールの数です。",
+      "別のアカウントの通知をクリックすると、そのアカウントに切り替えてメッセージを開きます（まだ同期されていなくても）。",
+      "0.0.17 より前の Mailsail サーバーでも動作し、差出人の画像がない場合はイニシャルを表示します。"
+    ],
+    "ko": [
+      "Dock 아이콘에 읽지 않은 메일 수 표시: 모든 계정의 받은편지함에 있는 읽지 않은 메일 수입니다.",
+      "다른 계정의 알림을 클릭하면 해당 계정으로 전환되고 메시지가 열립니다. 아직 동기화되지 않았어도 마찬가지입니다.",
+      "0.0.17 이전의 Mailsail 서버에서도 작동하며, 보낸 사람 사진이 없으면 이니셜을 표시합니다."
+    ],
+    "pt-BR": [
+      "Um contador de não lidos no ícone do Dock: os e-mails não lidos nas caixas de entrada de todas as suas contas.",
+      "Clicar em uma notificação de outra das suas contas muda para essa conta e abre a mensagem, mesmo antes de ela ser sincronizada.",
+      "Funciona com servidores Mailsail anteriores à 0.0.17, mostrando iniciais onde não há imagens do remetente."
+    ],
+    "ru": [
+      "Счётчик непрочитанных на значке в Dock: непрочитанные письма во входящих всех ваших аккаунтов.",
+      "Нажатие на уведомление другого вашего аккаунта переключает на этот аккаунт и открывает письмо, даже если оно ещё не синхронизировано.",
+      "Работает с серверами Mailsail до версии 0.0.17: там вместо изображений отправителей показываются инициалы."
+    ],
+    "tr": [
+      "Dock simgesinde okunmamış sayısı: tüm hesaplarınızın gelen kutularındaki okunmamış postalar.",
+      "Başka bir hesabınıza ait bildirime tıklamak o hesaba geçer ve iletiyi açar; ileti henüz eşitlenmemiş olsa bile.",
+      "0.0.17'den eski Mailsail sunucularıyla çalışır; gönderen resmi olmayan yerlerde baş harfleri gösterir."
+    ],
+    "zh-Hans": [
+      "Dock 图标上显示未读数：所有账户收件箱中的未读邮件数。",
+      "点按另一个账户的通知，会切换到该账户并打开邮件，即使邮件还没同步下来。",
+      "可配合 0.0.17 之前的 Mailsail 服务器使用，没有发件人头像时显示姓名缩写。"
+    ],
+    "zh-Hant": [
+      "Dock 圖示上顯示未讀數：所有帳號收件匣中的未讀郵件數。",
+      "點一下另一個帳號的通知，會切換到該帳號並開啟郵件，即使郵件還沒同步下來。",
+      "可搭配 0.0.17 之前的 Mailsail 伺服器使用，沒有寄件人頭像時顯示姓名縮寫。"
+    ]
+  }
+}
