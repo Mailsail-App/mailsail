@@ -255,6 +255,11 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	sched.SetMessages(mailReader)
 	receiver.SetScheduling(sched)
 	pusher := push.New(dbStore, cfg.PushRelays, logger, reg)
+	if vapidKey, err := push.DeriveVAPIDKey(cfg.MasterKey); err != nil {
+		return fmt.Errorf("web push: %w", err)
+	} else if err := pusher.SetWebPush(vapidKey, cfg.PublicURL.String()); err != nil {
+		return fmt.Errorf("web push: %w", err)
+	}
 	receiver.SetPusher(pusher)
 	ctl := control.New(dbStore, domains, mailboxes, relays, cfg.HostedDomain, logger)
 	ctl.SetStorage(store)

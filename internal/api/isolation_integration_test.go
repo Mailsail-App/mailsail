@@ -81,6 +81,7 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	_ = e.store.Pool().QueryRow(context.Background(), `SELECT email FROM users WHERE id = $1`, ownerID).Scan(&ownerEmail)
 	w.device = e.signInDevice(ownerEmail, "phone")
 	w.device.registerPush("handle-" + domainName)
+	owner.do("PUT", "/push/web", newBrowser(e.t).subscription("https://push.example/"+domainName)).want(204)
 	owner.post("/account/devices/pairing", nil).want(200)                                       // left unused
 	if _, err := e.auth.CreateSignInLink(context.Background(), tenantID, ownerID); err != nil { // left unused
 		e.t.Fatal(err)

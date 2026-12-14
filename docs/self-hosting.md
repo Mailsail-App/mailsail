@@ -275,6 +275,18 @@ needs none: it only needs outbound HTTPS to `push.mailsail.app`. Previews
 are encrypted to each phone before they leave your server. Set
 `push.relays: off` to turn notifications off. See [mobile.md](mobile.md).
 
+The web app can notify too, with no tab open: each person turns on
+**Settings → General → New-mail notifications in this browser** in each
+browser they use. These are standard Web Push notifications: your server
+sends them straight to the browser's push service (Google, Mozilla, Apple,
+Microsoft), with no relay, so it needs outbound HTTPS to those. The preview
+is encrypted to the browser's own keys, and the server signs with a VAPID
+key derived from its master key, so changing the master key means everyone
+turns browser notifications on again. Signing a browser out stops its
+notifications. On iPhone and iPad, Safari notifies only for a web app added
+to the Home Screen, and the app needs `http.public_url` to be the HTTPS
+address people open.
+
 ## Calendar and contacts apps (CalDAV / CardDAV)
 
 Calendars and contacts are served at `/dav/`, with discovery at

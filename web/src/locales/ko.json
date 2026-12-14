@@ -1060,7 +1060,11 @@
       "seconds_other": "{{count}}초",
       "conversationView": "답장을 대화로 묶기",
       "shortcuts": "키보드 단축키",
-      "shortcutsHint": "j/k 다음 및 이전, e 보관, # 삭제, s 별표, r 답장, a 전체 답장, f 전달, c 편지 쓰기, / 검색."
+      "shortcutsHint": "j/k 다음 및 이전, e 보관, # 삭제, s 별표, r 답장, a 전체 답장, f 전달, c 편지 쓰기, / 검색.",
+      "notifications": "이 브라우저에서 새 메일 알림 받기",
+      "notificationsHint": "Mailsail 탭이 열려 있지 않아도 새 메일을 알려 줍니다. 사용하는 브라우저마다 켜야 합니다.",
+      "notificationsBlocked": "브라우저 설정에서 이 사이트의 알림이 차단되어 있습니다.",
+      "notificationsUnsupported": "이 브라우저에서는 Mailsail 알림을 표시할 수 없습니다. iPhone과 iPad에서는 먼저 Mailsail을 홈 화면에 추가하세요."
     },
     "autoReply": {
       "title": "자동 응답",

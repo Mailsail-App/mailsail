@@ -46,7 +46,8 @@
 **Clients**
 - A fast web client in 12 languages: English, Simplified and Traditional
   Chinese, Japanese, Korean, German, Spanish, French, Italian, Brazilian
-  Portuguese, Russian and Turkish.
+  Portuguese, Russian and Turkish. It notifies of new mail even with no tab
+  open (Web Push, encrypted to the browser).
 - Native iPhone, Android and Mac apps with push notifications. They go
   through a relay that holds none of your keys.
 - [JMAP](https://jmap.io) for other mail apps and for scripts.

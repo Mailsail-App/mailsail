@@ -1094,7 +1094,11 @@
       "seconds_other": "{{count}} segundos",
       "conversationView": "Agrupar respostas em conversas",
       "shortcuts": "Atalhos de teclado",
-      "shortcutsHint": "j/k próxima e anterior, e arquivar, # excluir, s estrela, r responder, a responder a todos, f encaminhar, c escrever, / pesquisar."
+      "shortcutsHint": "j/k próxima e anterior, e arquivar, # excluir, s estrela, r responder, a responder a todos, f encaminhar, c escrever, / pesquisar.",
+      "notifications": "Notificações de novos e-mails neste navegador",
+      "notificationsHint": "Avisa sobre novos e-mails mesmo sem nenhuma aba do Mailsail aberta. Ative em cada navegador que você usa.",
+      "notificationsBlocked": "As notificações deste site estão bloqueadas nas configurações do navegador.",
+      "notificationsUnsupported": "Este navegador não consegue mostrar notificações do Mailsail. No iPhone e no iPad, adicione o Mailsail à Tela de Início primeiro."
     },
     "autoReply": {
       "title": "Resposta automática",

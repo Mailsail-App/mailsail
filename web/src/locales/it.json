@@ -1094,7 +1094,11 @@
       "seconds_other": "{{count}} secondi",
       "conversationView": "Raggruppa le risposte in conversazioni",
       "shortcuts": "Scorciatoie da tastiera",
-      "shortcutsHint": "j/k successivo e precedente, e archivia, # elimina, s speciale, r rispondi, a rispondi a tutti, f inoltra, c scrivi, / cerca."
+      "shortcutsHint": "j/k successivo e precedente, e archivia, # elimina, s speciale, r rispondi, a rispondi a tutti, f inoltra, c scrivi, / cerca.",
+      "notifications": "Notifiche di nuova posta in questo browser",
+      "notificationsHint": "Segnala la nuova posta anche senza schede di Mailsail aperte. Attivale in ogni browser che usi.",
+      "notificationsBlocked": "Le notifiche di questo sito sono bloccate nelle impostazioni del browser.",
+      "notificationsUnsupported": "Questo browser non può mostrare le notifiche di Mailsail. Su iPhone e iPad, aggiungi prima Mailsail alla schermata Home."
     },
     "autoReply": {
       "title": "Risposta automatica",

@@ -1060,7 +1060,11 @@
       "seconds_other": "{{count}} 秒",
       "conversationView": "返信をスレッドにまとめる",
       "shortcuts": "キーボードショートカット",
-      "shortcutsHint": "j/k 次と前、e アーカイブ、# 削除、s スター、r 返信、a 全員に返信、f 転送、c 作成、/ 検索。"
+      "shortcutsHint": "j/k 次と前、e アーカイブ、# 削除、s スター、r 返信、a 全員に返信、f 転送、c 作成、/ 検索。",
+      "notifications": "このブラウザで新着メールを通知",
+      "notificationsHint": "Mailsail のタブを開いていなくても新着メールをお知らせします。使うブラウザごとにオンにしてください。",
+      "notificationsBlocked": "ブラウザの設定でこのサイトの通知がブロックされています。",
+      "notificationsUnsupported": "このブラウザでは Mailsail の通知を表示できません。iPhone と iPad では、先に Mailsail をホーム画面に追加してください。"
     },
     "autoReply": {
       "title": "自動返信",

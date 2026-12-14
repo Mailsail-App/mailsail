@@ -275,6 +275,9 @@ func (a *app) routes() []Route {
 	if a.d.Backups != nil {
 		list = append(list, a.backupRoutes()...)
 	}
+	if a.d.Push != nil {
+		list = append(list, a.webPushRoutes()...)
+	}
 	return list
 }
 

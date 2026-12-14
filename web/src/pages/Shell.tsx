@@ -16,6 +16,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { ShellContext } from "../layout";
 import { usePreferences } from "../mail/hooks";
+import { useWebPushUpkeep } from "../mail/webpush";
 import { dropUserData, sessionKey } from "../session";
 import { cx, Logo } from "../ui";
 import { AccountMenu } from "./AccountMenu";
@@ -102,6 +103,7 @@ export function Shell({ session }: { session: Session }) {
   const prefs = usePreferences();
   useTheme(prefs.data?.theme);
   useReminders();
+  useWebPushUpkeep();
   const navigate = useNavigate();
   const path = useLocation().pathname;
   const [searchParams, setSearchParams] = useSearchParams();
