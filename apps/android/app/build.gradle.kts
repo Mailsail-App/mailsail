@@ -34,8 +34,8 @@ android {
         targetSdk = 36
         // play/release.sh passes the next version code Play will take; the
         // version name is bumped here by hand, like the iOS app's.
-        versionCode = prop("mailsail.versionCode").ifEmpty { "1" }.toInt()
-        versionName = "1.0"
+        versionCode = prop("mailsail.versionCode").ifEmpty { "2" }.toInt()
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["MAILSAIL_TEST_SERVER"] = prop("mailsailTestServer").ifEmpty { "http://localhost:8765" }
         buildConfigField("String", "FCM_PROJECT_ID", "\"${prop("mailsail.fcm.projectId")}\"")
