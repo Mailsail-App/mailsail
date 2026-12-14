@@ -60,8 +60,22 @@ export function avatar(name: string, email: string) {
   return { initials, bg, fg };
 }
 
-export function Avatar({ name, email, size = 36 }: { name: string; email: string; size?: number }) {
+export function Avatar({ name, email, src, size = 36 }: { name: string; email: string; src?: string | null; size?: number }) {
   const a = avatar(name, email);
+  // A picture that fails to load falls back to the initials.
+  const [failed, setFailed] = useState<string | null>(null);
+  if (src && failed !== src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        aria-hidden="true"
+        className="shrink-0 rounded-full bg-white object-cover"
+        style={{ width: size, height: size }}
+        onError={() => setFailed(src)}
+      />
+    );
+  }
   return (
     <span className="flex shrink-0 items-center justify-center rounded-full text-[13px] font-semibold" style={{ width: size, height: size, background: a.bg, color: a.fg }} aria-hidden="true">
       {a.initials}

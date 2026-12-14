@@ -63,6 +63,8 @@ data class Email(
     val bodyHtml: String? = null,
     /** The keywords of the mailbox's labels it carries (not \$seen and the like). */
     @ColumnInfo(defaultValue = "[]") val labels: List<String> = emptyList(),
+    /** Path on the server of the sender's picture (a contact photo or BIMI logo); null: draw initials. */
+    val avatar: String? = null,
 ) {
     val from get() = fromEmail?.let { Address(fromName, it) }
 }
@@ -237,7 +239,7 @@ interface MailDao {
     suspend fun failed(id: String, error: String?)
 }
 
-@Database(entities = [Mailbox::class, Email::class, EmailMailbox::class, OutboxItem::class, SyncState::class, Label::class], version = 2)
+@Database(entities = [Mailbox::class, Email::class, EmailMailbox::class, OutboxItem::class, SyncState::class, Label::class], version = 3)
 @TypeConverters(Converters::class)
 abstract class MailDb : RoomDatabase() {
     abstract fun mail(): MailDao
@@ -258,7 +260,7 @@ abstract class MailDb : RoomDatabase() {
             val raw = "x'" + key.joinToString("") { "%02x".format(it) } + "'"
             return Room.databaseBuilder(context, MailDb::class.java, file.path)
                 .openHelperFactory(SupportOpenHelperFactory(raw.toByteArray()))
-                .addMigrations(LABELS)
+                .addMigrations(LABELS, AVATAR)
                 .build()
         }
 
@@ -271,6 +273,13 @@ abstract class MailDb : RoomDatabase() {
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_label_accountId` ON `label` (`accountId`)")
                 db.execSQL("ALTER TABLE `email` ADD COLUMN `labels` TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
+        /** Version 3: the sender's picture of each email. */
+        val AVATAR = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `email` ADD COLUMN `avatar` TEXT")
             }
         }
 

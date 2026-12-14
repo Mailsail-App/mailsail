@@ -35,6 +35,9 @@ session are not shared with it.
   lock (Android) or Touch ID / password (Mac) check when the app opens:
   Settings in the app. The Mac app asks again after the Mac sleeps or
   locks its screen.
+- Sender pictures (a contact's photo, or a brand's BIMI logo; see
+  [JMAP](jmap.md#sender-pictures)) are fetched from your server and kept
+  in memory only, never on disk; without one the app shows initials.
 
 ## Signing a phone out
 

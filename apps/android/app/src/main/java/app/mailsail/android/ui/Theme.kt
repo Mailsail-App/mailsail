@@ -1,5 +1,7 @@
 package app.mailsail.android.ui
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -10,13 +12,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.mailsail.android.core.AvatarLoader
 
 val SailBlue = Color(0xFF2563EB)
 val StarGold = Color(0xFFF1B41E)
@@ -73,7 +86,25 @@ private val AvatarTints = listOf(
 )
 
 @Composable
-fun GmailAvatar(name: String, email: String, size: Dp = 40.dp, modifier: Modifier = Modifier) {
+fun GmailAvatar(name: String, email: String, size: Dp = 40.dp, modifier: Modifier = Modifier, picture: String? = null) {
+    val loader = LocalAvatars.current
+    var image by remember(picture, loader) { mutableStateOf(picture?.let { loader?.cached(it) }?.let(::decodeAvatar)) }
+    LaunchedEffect(picture, loader) {
+        if (picture != null && loader != null && image == null) {
+            image = loader.image(picture)?.let(::decodeAvatar)
+        }
+    }
+    val shown = image
+    if (shown != null) {
+        Image(
+            bitmap = shown,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.size(size).clip(CircleShape).background(Color.White),
+        )
+        return
+    }
+
     val label = (name.ifBlank { email }).trim()
     val initial = label.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     val seed = email.ifBlank { name }.lowercase()
@@ -93,6 +124,12 @@ fun GmailAvatar(name: String, email: String, size: Dp = 40.dp, modifier: Modifie
         )
     }
 }
+
+/** Loads the sender pictures of the account whose mail is shown. */
+val LocalAvatars = compositionLocalOf<AvatarLoader?> { null }
+
+private fun decodeAvatar(data: ByteArray): ImageBitmap? =
+    BitmapFactory.decodeByteArray(data, 0, data.size)?.asImageBitmap()
 
 @Composable
 fun MailsailTheme(content: @Composable () -> Unit) {

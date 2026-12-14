@@ -285,7 +285,7 @@ export async function loadBody(accountId: string, e: Email): Promise<Email> {
   const res = await call<{ list: Email[] }>("Email/get", {
     accountId,
     ids: [e.id],
-    properties: ["subject", "from", "to", "cc", "bcc", "replyTo", "messageId", "references", "inReplyTo", "textBody", "bodyValues", "attachments", "preview", "keywords", "mailboxIds", "receivedAt", "sentAt", "threadId"],
+    properties: ["subject", "from", "to", "cc", "bcc", "replyTo", "messageId", "references", "inReplyTo", "textBody", "bodyValues", "attachments", "preview", "keywords", "mailboxIds", "receivedAt", "sentAt", "threadId", "avatar"],
     fetchTextBodyValues: true,
   });
   return { ...e, ...res.list[0] };
@@ -326,7 +326,7 @@ function Message({ accountId, email, expanded: initial, date, timeZone, onEditDr
         className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left transition-colors hover:bg-surface-subtle"
         onClick={() => setExpanded(true)}
       >
-        <Avatar name={from?.name ?? ""} email={from?.email ?? "?"} size={32} />
+        <Avatar name={from?.name ?? ""} email={from?.email ?? "?"} src={email.avatar} size={32} />
         <span className="w-36 shrink-0 truncate text-sm font-semibold text-ink">{addressText(email.from)}</span>
         <span className="min-w-0 flex-1 truncate text-[13px] text-text2">{email.preview}</span>
         <span className="shrink-0 text-xs tabular-nums text-text2">{date}</span>
@@ -336,7 +336,7 @@ function Message({ accountId, email, expanded: initial, date, timeZone, onEditDr
   return (
     <section className="flex flex-col gap-4 py-4 first:pt-0" aria-label={t("mail.messageFrom", { name: addressText(email.from) })}>
       <div className="flex flex-wrap items-start gap-3">
-        <Avatar name={from?.name ?? ""} email={from?.email ?? "?"} size={38} />
+        <Avatar name={from?.name ?? ""} email={from?.email ?? "?"} src={email.avatar} size={38} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-1.5">
             <span className="text-sm font-semibold text-ink">{from?.name || from?.email}</span>

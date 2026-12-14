@@ -62,6 +62,8 @@ func (s *Server) Mount(r chi.Router, o HTTPOptions) {
 	r.Get("/jmap/ws", h.authed(h.webSocket))
 	r.Get("/jmap/render/{accountId}/{emailId}", h.cookieOnly(h.render))
 	r.Get("/jmap/image", h.cookieOnly(h.image))
+	r.Get("/jmap/avatar/contact/{contactId}", h.authed(h.avatarContact))
+	r.Get("/jmap/avatar/bimi/{domain}", h.authed(h.avatarBIMI))
 	r.Options("/jmap/*", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 }
 

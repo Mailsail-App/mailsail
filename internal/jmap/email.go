@@ -18,7 +18,7 @@ import (
 var emailProps = []string{"id", "blobId", "threadId", "mailboxIds", "keywords", "size", "receivedAt",
 	"messageId", "inReplyTo", "references", "sender", "from", "to", "cc", "bcc", "replyTo", "subject",
 	"sentAt", "hasAttachment", "preview", "headers", "bodyStructure", "bodyValues", "textBody", "htmlBody", "attachments",
-	"snoozedUntil"}
+	"snoozedUntil", "avatar"}
 
 var defaultEmailProps = []string{"id", "blobId", "threadId", "mailboxIds", "keywords", "size", "receivedAt",
 	"messageId", "inReplyTo", "references", "sender", "from", "to", "cc", "bcc", "replyTo", "subject",
@@ -51,6 +51,9 @@ type emailRow struct {
 	// SnoozedUntil is when a snoozed message returns to the Inbox (only
 	// loaded when asked for).
 	SnoozedUntil *time.Time
+	// Avatar is the URL of the sender's picture (only loaded when asked
+	// for; see avatar.go).
+	Avatar *string
 }
 
 const emailColumns = `m.id, m.raw_blob_id, m.thread_id, m.folder_id, m.keywords, m.size, m.received_at,
@@ -168,6 +171,11 @@ func (s *Server) renderEmail(v emailView, emailID uuid.UUID, stored map[string]u
 			out["snoozedUntil"] = utcDate(*r.SnoozedUntil)
 		} else {
 			out["snoozedUntil"] = nil
+		}
+		if r.Avatar != nil {
+			out["avatar"] = *r.Avatar
+		} else {
+			out["avatar"] = nil
 		}
 		if r.SentAt != nil {
 			t := *r.SentAt
@@ -354,6 +362,11 @@ func (s *Server) emailGet(c *call) (any, error) {
 		}
 		if want["snoozedUntil"] {
 			if err := loadSnoozes(c.ctx, tx, rows); err != nil {
+				return err
+			}
+		}
+		if want["avatar"] {
+			if err := s.loadAvatars(c.ctx, tx, c.id.UserID, rows); err != nil {
 				return err
 			}
 		}

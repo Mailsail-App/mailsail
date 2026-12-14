@@ -141,7 +141,7 @@ export function useEmailList(accountId: string | undefined, filter: unknown, col
   };
 }
 
-export const readProperties = [...listProperties, "cc", "bcc", "replyTo", "sentAt", "messageId", "references", "inReplyTo", "attachments", "textBody", "htmlBody", "size"];
+export const readProperties = [...listProperties, "cc", "bcc", "replyTo", "sentAt", "messageId", "references", "inReplyTo", "attachments", "textBody", "htmlBody", "size", "avatar"];
 
 /** The emails of a thread, oldest first. */
 export function useThread(accountId: string | undefined, threadId: string | undefined) {

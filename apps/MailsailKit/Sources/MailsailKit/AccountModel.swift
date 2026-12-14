@@ -13,10 +13,12 @@ public final class Account: Identifiable {
     public let api: MobileAPI
     public let store: Store
     public let sync: Sync
+    /// Loads the sender pictures of this account's mail.
+    public let avatars: AvatarLoader
     let jmapURL: URL
     let legacyStore: Bool
 
-    init(id: String, server: URL, jmapURL: URL, user: User, api: MobileAPI, store: Store, sync: Sync, legacyStore: Bool) {
+    init(id: String, server: URL, jmapURL: URL, user: User, api: MobileAPI, store: Store, sync: Sync, avatars: AvatarLoader, legacyStore: Bool) {
         self.id = id
         self.server = server
         self.jmapURL = jmapURL
@@ -24,6 +26,7 @@ public final class Account: Identifiable {
         self.api = api
         self.store = store
         self.sync = sync
+        self.avatars = avatars
         self.legacyStore = legacyStore
     }
 }
@@ -144,7 +147,8 @@ public final class AccountModel {
         let client = JMAPClient(sessionURL: jmapURL, token: token, http: http)
         return Account(id: id, server: server, jmapURL: jmapURL, user: user,
                        api: MobileAPI(server: server, token: token, http: http),
-                       store: store, sync: Sync(client: client, store: store), legacyStore: legacyStore)
+                       store: store, sync: Sync(client: client, store: store), avatars: AvatarLoader(client: client),
+                       legacyStore: legacyStore)
     }
 
     func persistAccountList() {
