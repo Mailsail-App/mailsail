@@ -93,6 +93,27 @@ jobs:
           build-args: VERSION=${{ needs.plan.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # The push relay (pushrelay/), for the hosted service and for anyone
+      # running their own relay for apps they sign themselves.
+      - id: relay
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/mailsail-app/pushrelay
+          tags: |
+            type=semver,pattern={{version}},value=${{ needs.plan.outputs.version }},enable=${{ needs.plan.outputs.kind == 'release' }}
+            type=raw,value=latest,enable=${{ needs.plan.outputs.kind == 'release' }}
+            type=raw,value=edge,enable=${{ needs.plan.outputs.kind == 'edge' }}
+            type=raw,value=${{ needs.plan.outputs.version }},enable=${{ needs.plan.outputs.kind == 'edge' }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: pushrelay/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.relay.outputs.tags }}
+          labels: ${{ steps.relay.outputs.labels }}
+          cache-from: type=gha,scope=pushrelay
+          cache-to: type=gha,scope=pushrelay,mode=max
 
   binaries:
     name: Binaries and Helm chart

@@ -40,6 +40,9 @@ messages with the ciphertext in `m`.
 
 ## Running it
 
+Each Mailsail release publishes the image `ghcr.io/mailsail-app/pushrelay`
+(same version tags as the server). To build it yourself:
+
 ```sh
 docker build -f pushrelay/Dockerfile -t mailsail-pushrelay .
 docker run -p 8090:8090 \
