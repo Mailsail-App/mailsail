@@ -54,9 +54,9 @@ docker run -p 8090:8090 \
 | --- | --- |
 | `PUSHRELAY_ADDR` | Listen address, default `:8090`. Put TLS in front of it. |
 | `PUSHRELAY_HANDLE_KEY` | 32 random bytes, base64. Keep it: a new key invalidates every handle, and apps register again on their next start. |
-| `PUSHRELAY_APNS_TEAM_ID`, `PUSHRELAY_APNS_KEY_ID`, `PUSHRELAY_APNS_KEY_FILE` | An APNs authentication key (`.p8`) from the Apple Developer account that signs the apps. |
+| `PUSHRELAY_APNS_TEAM_ID`, `PUSHRELAY_APNS_KEY_ID`, `PUSHRELAY_APNS_KEY_FILE` | An APNs authentication key (`.p8`) from the Apple Developer account that signs the apps. Instead of the file, `PUSHRELAY_APNS_KEY` may hold its contents, or base64 of them (`base64 -i AuthKey.p8`), for platforms that only set variables. |
 | `PUSHRELAY_APNS_TOPICS` | `app=bundle.id` pairs, default `ios=app.mailsail.ios,macos=app.mailsail.mac`. |
-| `PUSHRELAY_FCM_SERVICE_ACCOUNT_FILE` | A Firebase service account key (JSON) with the Firebase Cloud Messaging role. |
+| `PUSHRELAY_FCM_SERVICE_ACCOUNT_FILE` | A Firebase service account key (JSON) with the Firebase Cloud Messaging role. Or `PUSHRELAY_FCM_SERVICE_ACCOUNT`: the JSON itself, or base64 of it. |
 | `PUSHRELAY_BEHIND_PROXY` | `true` to take the client IP from the last `X-Forwarded-For` entry. |
 
 Configure APNs, FCM or both. The relay keeps no state, so it scales by
