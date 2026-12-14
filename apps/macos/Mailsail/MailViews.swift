@@ -1721,7 +1721,11 @@ struct MessageView: View {
                     }
 
                     GmailPalette.hairline.frame(height: 1)
-                    if let body = MessageText.plain(e) {
+                    if let html = MessageHTML.source(e) {
+                        HTMLMessageBody(account: account, email: e, html: html) { url in
+                            openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, mailto: url))
+                        }
+                    } else if let body = MessageText.plain(e) {
                         Text(body)
                             .font(.system(size: 14))
                             .lineSpacing(5)
@@ -1984,6 +1988,11 @@ struct ComposeWindow: View {
     func fill() {
         guard !filled else { return }
         filled = true
+        if let url = draft.mailto {
+            let m = MailtoDraft(url)
+            (to, cc, subject, text) = (m.to, m.cc, m.subject, m.body)
+            return
+        }
         guard let id = draft.replyTo, let r = try? owningAccount?.store.email(id) else { return }
         to = r.fromEmail ?? ""
         subject = MessageText.replySubject(r.subject)

@@ -1,9 +1,15 @@
 import MailsailKit
 import SwiftUI
-import UIKit
 import WebKit
+#if canImport(UIKit)
+import UIKit
+typealias PlatformViewRepresentable = UIViewRepresentable
+#else
+import AppKit
+typealias PlatformViewRepresentable = NSViewRepresentable
+#endif
 
-// HTML mail in the reader. The body is cleaned by EmailHTML (the same
+// HTML mail in the reader, on iOS and macOS. The body is cleaned by EmailHTML (the same
 // rules as the server's sanitizer for the web client), then shown in a web
 // view that runs no page scripts, never navigates after the first load,
 // and loads nothing from the network: a content blocker and the page's CSP
@@ -152,6 +158,11 @@ struct HTMLMessageBody: View {
 /// "Remote images are blocked" with a button to show them.
 struct RemoteImagesBar: View {
     var show: () -> Void
+    #if canImport(UIKit)
+    static let fill = GmailPalette.subtleCard
+    #else
+    static let fill = GmailPalette.surfaceSubtle
+    #endif
 
     var body: some View {
         HStack(spacing: 10) {
@@ -170,11 +181,11 @@ struct RemoteImagesBar: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(RemoteImagesBar.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
-struct MessageWebView: UIViewRepresentable {
+struct MessageWebView: PlatformViewRepresentable {
     let account: Account
     let email: Email
     let doc: EmailHTML.Result
@@ -185,46 +196,64 @@ struct MessageWebView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(account: account, email: email) }
 
-    func makeUIView(context: Context) -> FittingWebView {
-        let c = context.coordinator
+    #if canImport(UIKit)
+    func makeUIView(context: Context) -> FittingWebView { make(context.coordinator) }
+    func updateUIView(_ web: FittingWebView, context: Context) { update(web, context.coordinator) }
+    static func dismantleUIView(_ web: FittingWebView, coordinator: Coordinator) { dismantle(web, coordinator) }
+    #else
+    func makeNSView(context: Context) -> FittingWebView { make(context.coordinator) }
+    func updateNSView(_ web: FittingWebView, context: Context) { update(web, context.coordinator) }
+    static func dismantleNSView(_ web: FittingWebView, coordinator: Coordinator) { dismantle(web, coordinator) }
+    #endif
+
+    private func make(_ c: Coordinator) -> FittingWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.mediaTypesRequiringUserActionForPlayback = .all
+        #if canImport(UIKit)
         config.dataDetectorTypes = []
         config.allowsInlineMediaPlayback = false
-        config.mediaTypesRequiringUserActionForPlayback = .all
+        #endif
         config.setURLSchemeHandler(c.parts, forURLScheme: EmailHTML.cidScheme)
         let web = FittingWebView(frame: .zero, configuration: config)
         web.navigationDelegate = c
         web.uiDelegate = c
         web.allowsLinkPreview = false
         web.allowsBackForwardNavigationGestures = false
+        web.onWidthChange = { [weak c] in c?.measure() }
+        c.observe(web)
+        #if canImport(UIKit)
         web.scrollView.isScrollEnabled = false
         web.scrollView.bounces = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.scrollView.showsHorizontalScrollIndicator = false
         web.scrollView.showsVerticalScrollIndicator = false
-        web.onWidthChange = { [weak c] in c?.measure() }
-        c.observe(web)
+        #endif
         return web
     }
 
-    func updateUIView(_ web: FittingWebView, context: Context) {
-        let c = context.coordinator
+    private func update(_ web: FittingWebView, _ c: Coordinator) {
         c.setHeight = { h in if abs(h - height) > 0.5 { height = h } }
         c.onMailto = onMailto
-        web.isOpaque = doc.isRich
         // Mail with its own canvas keeps its light design on the white card,
         // also when it has dark-mode styles of its own.
+        #if canImport(UIKit)
+        web.isOpaque = doc.isRich
         web.overrideUserInterfaceStyle = doc.isRich ? .light : .unspecified
         web.backgroundColor = doc.isRich ? .white : .clear
         web.scrollView.backgroundColor = web.backgroundColor
+        #else
+        web.setValue(doc.isRich, forKey: "drawsBackground")
+        web.appearance = doc.isRich ? NSAppearance(named: .aqua) : nil
+        web.underPageBackgroundColor = doc.isRich ? .white : .clear
+        #endif
         c.show(Coordinator.Content(doc: doc, remote: remote, dark: dark), in: web)
     }
 
-    static func dismantleUIView(_ web: FittingWebView, coordinator: Coordinator) {
-        coordinator.sizeObservation = nil
+    private static func dismantle(_ web: FittingWebView, _ coordinator: Coordinator) {
+        coordinator.stopObserving(web)
         web.stopLoading()
     }
 
@@ -239,7 +268,9 @@ struct MessageWebView: UIViewRepresentable {
         let hasAttachment: Bool
         var setHeight: (CGFloat) -> Void = { _ in }
         var onMailto: (URL) -> Void = { _ in }
+        #if canImport(UIKit)
         var sizeObservation: NSKeyValueObservation?
+        #endif
         private var shown: Content?
         private var loadingAllowed = false
         private var generation = 0
@@ -251,6 +282,7 @@ struct MessageWebView: UIViewRepresentable {
             hasAttachment = email.hasAttachment
         }
 
+        #if canImport(UIKit)
         func observe(_ web: WKWebView) {
             self.web = web
             sizeObservation = web.scrollView.observe(\.contentSize, options: [.new]) { [weak self] sv, _ in
@@ -262,6 +294,29 @@ struct MessageWebView: UIViewRepresentable {
                 }
             }
         }
+
+        func stopObserving(_ web: WKWebView) { sizeObservation = nil }
+        #else
+        /// A macOS web view has no scroll view to watch: a script in the app's
+        /// own world (page scripts stay off) reports when the page resizes,
+        /// such as when an image arrives.
+        func observe(_ web: WKWebView) {
+            self.web = web
+            let ucc = web.configuration.userContentController
+            ucc.add(self, contentWorld: .defaultClient, name: "msResize")
+            ucc.addUserScript(WKUserScript(source: Self.resizeScript, injectionTime: .atDocumentEnd,
+                                           forMainFrameOnly: true, in: .defaultClient))
+        }
+
+        func stopObserving(_ web: WKWebView) {
+            web.configuration.userContentController.removeScriptMessageHandler(forName: "msResize", contentWorld: .defaultClient)
+        }
+
+        static let resizeScript = """
+            (function(){var t=null;new ResizeObserver(function(){clearTimeout(t);t=setTimeout(function(){
+            window.webkit.messageHandlers.msResize.postMessage(0)},60)}).observe(document.getElementById('ms-wrap')||document.body)})()
+            """
+        #endif
 
         func show(_ content: Content, in web: WKWebView) {
             guard content != shown else { return }
@@ -295,7 +350,11 @@ struct MessageWebView: UIViewRepresentable {
                 defer { measuring = false }
                 if adapt { _ = try? await web.evaluateJavaScript(MessageHTML.adaptDark, in: nil, contentWorld: .defaultClient) }
                 let h = (try? await web.evaluateJavaScript(MessageHTML.fit, in: nil, contentWorld: .defaultClient)) as? NSNumber
+                #if canImport(UIKit)
                 let height = h.map { CGFloat($0.doubleValue) } ?? web.scrollView.contentSize.height
+                #else
+                let height = h.map { CGFloat($0.doubleValue) } ?? 0
+                #endif
                 if height > 0 { setHeight(height) }
             }
         }
@@ -338,7 +397,11 @@ struct MessageWebView: UIViewRepresentable {
         /// Links open outside the reader: the browser, the app's compose, the phone.
         func open(_ url: URL) {
             switch url.scheme?.lowercased() {
+            #if canImport(UIKit)
             case "http", "https", "tel": UIApplication.shared.open(url)
+            #else
+            case "http", "https", "tel": NSWorkspace.shared.open(url)
+            #endif
             case "mailto": onMailto(url)
             default: break
             }
@@ -346,13 +409,38 @@ struct MessageWebView: UIViewRepresentable {
     }
 }
 
+#if canImport(AppKit) && !canImport(UIKit)
+extension MessageWebView.Coordinator: WKScriptMessageHandler {
+    func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
+        measure()
+    }
+}
+#endif
+
 /// Tells when its width changes, so the page is fitted again.
 final class FittingWebView: WKWebView {
     var onWidthChange: (() -> Void)?
     private var lastWidth: CGFloat = 0
 
+    #if canImport(UIKit)
     override func layoutSubviews() {
         super.layoutSubviews()
+        widthMayHaveChanged()
+    }
+    #else
+    override func layout() {
+        super.layout()
+        widthMayHaveChanged()
+    }
+
+    /// The page is as tall as its content, so the reader's scroll view
+    /// scrolls, not the page.
+    override func scrollWheel(with event: NSEvent) {
+        nextResponder?.scrollWheel(with: event)
+    }
+    #endif
+
+    private func widthMayHaveChanged() {
         if abs(bounds.width - lastWidth) > 0.5 {
             lastWidth = bounds.width
             onWidthChange?()
@@ -422,5 +510,46 @@ final class FittingWebView: WKWebView {
 
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {
         running.remove(ObjectIdentifier(task))
+    }
+}
+
+/// A compose draft from a mailto: link.
+struct MailtoDraft: Identifiable {
+    let id = UUID()
+    var to = "", cc = "", subject = "", body = ""
+
+    init(_ url: URL) {
+        let c = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        var to = [c?.path ?? ""]
+        for item in c?.queryItems ?? [] {
+            let v = item.value ?? ""
+            switch item.name.lowercased() {
+            case "to": to.append(v)
+            case "cc": cc = v
+            case "subject": subject = v
+            case "body": body = v
+            default: break
+            }
+        }
+        self.to = to.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+}
+
+/// Three grey lines while the message body downloads.
+struct BodyPlaceholder: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach([1.0, 0.92, 0.6], id: \.self) { fraction in
+                Text(verbatim: String(repeating: "Loading the message text ", count: 8))
+                    .font(.body)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in (width - 36) * fraction }
+            }
+        }
+        .redacted(reason: .placeholder)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Getting your mail…")
     }
 }

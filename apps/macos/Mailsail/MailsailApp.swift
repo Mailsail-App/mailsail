@@ -47,6 +47,8 @@ struct Draft: Codable, Hashable {
     var accountId: String
     var loginAccountId: String?
     var replyTo: String?
+    /// A mailto: link clicked in a message.
+    var mailto: URL?
 }
 
 @MainActor

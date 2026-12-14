@@ -1930,46 +1930,6 @@ struct MessageView: View {
 }
 
 /// A mailto: link from a message, opened in the app's compose.
-struct MailtoDraft: Identifiable {
-    let id = UUID()
-    var to = "", cc = "", subject = "", body = ""
-
-    init(_ url: URL) {
-        let c = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        var to = [c?.path ?? ""]
-        for item in c?.queryItems ?? [] {
-            let v = item.value ?? ""
-            switch item.name.lowercased() {
-            case "to": to.append(v)
-            case "cc": cc = v
-            case "subject": subject = v
-            case "body": body = v
-            default: break
-            }
-        }
-        self.to = to.filter { !$0.isEmpty }.joined(separator: " ")
-    }
-}
-
-/// Three grey lines while the message body downloads.
-struct BodyPlaceholder: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach([1.0, 0.92, 0.6], id: \.self) { fraction in
-                Text(verbatim: String(repeating: "Loading the message text ", count: 8))
-                    .font(.body)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in (width - 36) * fraction }
-            }
-        }
-        .redacted(reason: .placeholder)
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Getting your mail…")
-    }
-}
-
 // MARK: - Gmail Clean Compose View
 
 struct ComposeView: View {
