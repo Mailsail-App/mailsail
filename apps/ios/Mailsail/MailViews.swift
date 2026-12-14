@@ -89,21 +89,34 @@ struct RootView: View {
     @State var pairingError: String?
 
     var body: some View {
-        Group {
-            if let account = model.account {
-                if lock.locked {
-                    LockView()
+        ZStack {
+            Group {
+                if let account = model.account {
+                    if lock.locked {
+                        LockView()
+                    } else {
+                        // A fresh view per account (and per sign-in, which reopens its store),
+                        // so the mailbox, list, reader and their observations all start over.
+                        MailView(account: account)
+                            .id(ObjectIdentifier(account))
+                            .environment(\.splashCovering, delegate.splash.active)
+                            .environment(\.firstSyncStart, delegate.splash.syncStarted(for: account))
+                            .accessibilityHidden(delegate.splash.active)
+                    }
                 } else {
-                    // A fresh view per account (and per sign-in, which reopens its store),
-                    // so the mailbox, list, reader and their observations all start over.
-                    MailView(account: account)
-                        .id(ObjectIdentifier(account))
+                    OnboardingView()
                 }
-            } else {
-                OnboardingView()
+            }
+            // Signing in to the splash: no crossfade underneath it (the mail would show through).
+            .animation(delegate.splash.active ? nil : .default, value: model.account == nil)
+
+            // The first-open splash, over the whole window (the iPad split view too) and opaque
+            // from its first frame, like the launch screen it follows.
+            if delegate.splash.active, let account = model.account, !lock.locked {
+                FirstOpenSplashView(account: account)
+                    .id(ObjectIdentifier(account))
             }
         }
-        .animation(.default, value: model.account == nil)
         .tint(GmailPalette.accent)
         .sheet(isPresented: $delegate.addingAccount) {
             OnboardingView(isAddingAccount: true, onFinished: { delegate.addingAccount = false })
@@ -130,10 +143,12 @@ struct RootView: View {
     }
 
     func pair(_ link: PairingLink) async {
+        if model.account == nil { delegate.splash.armForSignIn() }
         do {
             try await model.pair(link)
             await delegate.enablePush()
         } catch {
+            delegate.splash.disarm()
             pairingError = error.localizedDescription
         }
     }
@@ -899,6 +914,7 @@ struct GmailMessageList: View {
 
     @Environment(AccountModel.self) var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.splashCovering) private var splashCovering
     @State var emails: [Email] = []
     /// The mailbox `emails` were read for; nil before the first read.
     @State private var loadedMailboxId: String?
@@ -983,6 +999,11 @@ struct GmailMessageList: View {
             phase = .skeleton(since: .now)
         case .skeleton(let since):
             guard ready else { return }
+            // Under the first-open splash: ready at once, and the splash announces it.
+            if splashCovering {
+                phase = .content
+                return
+            }
             let hold = 0.4 - Date.now.timeIntervalSince(since)
             if hold > 0 {
                 try? await Task.sleep(for: .seconds(hold))
@@ -1746,6 +1767,8 @@ struct MessageListSkeleton: View {
 
 /// "Getting your mail…" over the skeleton while nothing is stored yet; after 8 s it says why it takes a while.
 struct FirstSyncProgress: View {
+    /// Counted from the start of the sync when the splash saw it (it covered the first seconds).
+    @Environment(\.firstSyncStart) private var syncStart
     @State private var slow = false
 
     var body: some View {
@@ -1764,7 +1787,8 @@ struct FirstSyncProgress: View {
         .padding(.horizontal, 32)
         .accessibilityElement(children: .combine)
         .task {
-            try? await Task.sleep(for: .seconds(8))
+            let wait = 8 - (syncStart.map { Date.now.timeIntervalSince($0) } ?? 0)
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             if !Task.isCancelled { slow = true }
         }
     }

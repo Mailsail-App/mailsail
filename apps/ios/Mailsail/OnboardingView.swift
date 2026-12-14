@@ -328,6 +328,8 @@ struct OnboardingView: View {
         // Put the keyboard away now, so it does not stay up over the mailbox loading in.
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         error = nil
+        // The first sync of the new account shows the brand screen, not the inbox skeleton.
+        if !isAddingAccount { delegate.splash.armForSignIn() }
         do {
             try await model.signIn(server: server, email: email.trimmingCharacters(in: .whitespaces), password: password,
                                    totpCode: needsCode ? code : nil)
@@ -335,10 +337,12 @@ struct OnboardingView: View {
             onFinished?()
             await delegate.enablePush()
         } catch let e as APIError where e.code == "totp_required" {
+            delegate.splash.disarm()
             busy = false
             needsCode = true
             error = e.message
         } catch {
+            delegate.splash.disarm()
             busy = false
             self.error = error.localizedDescription
         }
@@ -350,11 +354,13 @@ extension OnboardingView {
         busy = true
         defer { busy = false }
         error = nil
+        if !isAddingAccount { delegate.splash.armForSignIn() }
         do {
             try await model.pair(link)
             onFinished?()
             await delegate.enablePush()
         } catch {
+            delegate.splash.disarm()
             self.error = error.localizedDescription
         }
     }

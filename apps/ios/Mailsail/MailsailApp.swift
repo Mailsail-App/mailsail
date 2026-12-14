@@ -12,6 +12,7 @@ struct MailsailApp: App {
             RootView()
                 .environment(delegate.model)
                 .environment(delegate.lock)
+                .environment(delegate.splash)
                 .environmentObject(delegate)
                 .onOpenURL { url in
                     guard let link = PairingLink(url) else { return }
@@ -34,6 +35,8 @@ struct MailsailApp: App {
 final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotificationCenterDelegate {
     let model: AccountModel
     let lock: AppLock
+    /// The brand screen over the first sync of a fresh install or sign-in.
+    let splash = FirstOpenSplash()
     /// A sign-in link opened from the web app's QR code, waiting for the
     /// user to confirm it.
     @Published var pendingPairing: PairingLink?
@@ -65,6 +68,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
                              keychain: Self.keychain, directory: dir)
         lock = AppLock()
         super.init()
+        // A signed-in account with nothing stored yet (first launch after installing).
+        splash.armIfEmpty(model.account)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         // Mail stays encrypted on disk until the phone is first unlocked.
         try? (dir as NSURL).setResourceValue(URLFileProtection.completeUntilFirstUserAuthentication, forKey: .fileProtectionKey)
