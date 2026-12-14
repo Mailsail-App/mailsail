@@ -1,0 +1,41 @@
+{
+  "version": "1.0.3",
+  "notes": {
+    "en": [
+      "Several accounts: add another account from the account menu, switch between them, and sign out of one or all. Tapping a notification opens the mail in its own account."
+    ],
+    "de": [
+      "Mehrere Konten: Füge über das Kontomenü ein weiteres Konto hinzu, wechsle zwischen ihnen und melde dich von einem oder allen ab. Ein Tipp auf eine Mitteilung öffnet die Mail im richtigen Konto."
+    ],
+    "es": [
+      "Varias cuentas: añade otra cuenta desde el menú de cuentas, cambia entre ellas y cierra sesión en una o en todas. Al tocar una notificación, el correo se abre en su propia cuenta."
+    ],
+    "fr": [
+      "Plusieurs comptes : ajoutez un autre compte depuis le menu des comptes, passez de l’un à l’autre et déconnectez-vous d’un seul ou de tous. Toucher une notification ouvre l’e-mail dans le bon compte."
+    ],
+    "it": [
+      "Più account: aggiungi un altro account dal menu degli account, passa dall’uno all’altro ed esci da uno o da tutti. Toccando una notifica, il messaggio si apre nel suo account."
+    ],
+    "ja": [
+      "複数アカウント：アカウントメニューから別のアカウントを追加し、切り替えたり、1つまたはすべてからサインアウトしたりできます。通知をタップすると、そのメールが属するアカウントで開きます。"
+    ],
+    "ko": [
+      "여러 계정: 계정 메뉴에서 다른 계정을 추가하고, 계정 간에 전환하며, 하나 또는 모든 계정에서 로그아웃할 수 있습니다. 알림을 탭하면 해당 메일이 속한 계정에서 열립니다."
+    ],
+    "pt-BR": [
+      "Várias contas: adicione outra conta pelo menu de contas, alterne entre elas e saia de uma ou de todas. Tocar em uma notificação abre o e-mail na conta certa."
+    ],
+    "ru": [
+      "Несколько аккаунтов: добавляйте аккаунт из меню аккаунтов, переключайтесь между ними и выходите из одного или из всех сразу. Нажатие на уведомление открывает письмо в нужном аккаунте."
+    ],
+    "tr": [
+      "Birden fazla hesap: hesap menüsünden başka bir hesap ekleyin, hesaplar arasında geçiş yapın ve birinden ya da tümünden çıkış yapın. Bir bildirime dokunmak, postayı ait olduğu hesapta açar."
+    ],
+    "zh-Hans": [
+      "多账户：可以在账户菜单中添加其他账户、在账户之间切换，并退出单个或全部账户。点按通知会在邮件所属的账户中打开它。"
+    ],
+    "zh-Hant": [
+      "多帳號：可以在帳號選單中新增其他帳號、在帳號之間切換，並登出單一或所有帳號。點一下通知，會在郵件所屬的帳號中開啟它。"
+    ]
+  }
+}
