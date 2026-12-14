@@ -25,6 +25,23 @@ public actor Sync {
 
     static let summaryProps: JSON = ["id", "threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "cc",
                                      "subject", "preview", "hasAttachment", "avatar"]
+    static let summaryPropsWithoutAvatar: JSON = ["id", "threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "cc",
+                                                  "subject", "preview", "hasAttachment"]
+
+    /// Servers before sender pictures reject "avatar" as an unknown property.
+    var serverHasAvatars = true
+    var summaryProps: JSON { serverHasAvatars ? Self.summaryProps : Self.summaryPropsWithoutAvatar }
+
+    /// Runs `body`, and once more without asking for "avatar" when the server
+    /// does not know that property; messages then show initials.
+    func withAvatarFallback<T>(_ body: () async throws -> T) async throws -> T {
+        do {
+            return try await body()
+        } catch let e as JMAPError where serverHasAvatars && e.type == "invalidArguments" && (e.description ?? "").contains("avatar") {
+            serverHasAvatars = false
+            return try await body()
+        }
+    }
 
     public func currentSession() async throws -> JMAPSession {
         if let session { return session }
@@ -113,13 +130,17 @@ public actor Sync {
     }
 
     func page(account: String, filter: JSON, position: Int, limit: Int) async throws -> Page {
+        try await withAvatarFallback { try await pageOnce(account: account, filter: filter, position: position, limit: limit) }
+    }
+
+    func pageOnce(account: String, filter: JSON, position: Int, limit: Int) async throws -> Page {
         let s = try await currentSession()
         let answers = try await client.call(s, [
             Invocation("Email/query", ["accountId": .string(account), "filter": filter,
                                        "sort": [["property": "receivedAt", "isAscending": false]],
                                        "position": .number(Double(position)), "limit": .number(Double(limit)),
                                        "calculateTotal": true], id: "q"),
-            Invocation("Email/get", ["accountId": .string(account), "properties": Self.summaryProps,
+            Invocation("Email/get", ["accountId": .string(account), "properties": summaryProps,
                                      "#ids": ["resultOf": "q", "name": "Email/query", "path": "/ids"]], id: "g"),
         ])
         let q = try client.result(answers, "q")
@@ -222,23 +243,25 @@ public actor Sync {
         }
         var since = try store.state("email:\(account)")
         while let state = since {
-            let answers: [String: Invocation]
+            let c: JSON, created: [Email], updated: [Email]
             do {
-                answers = try await client.call(s, [
-                    Invocation("Email/changes", ["accountId": .string(account), "sinceState": .string(state), "maxChanges": 500], id: "c"),
-                    Invocation("Email/get", ["accountId": .string(account), "properties": Self.summaryProps,
-                                             "#ids": ["resultOf": "c", "name": "Email/changes", "path": "/created"]], id: "n"),
-                    Invocation("Email/get", ["accountId": .string(account), "properties": Self.summaryProps,
-                                             "#ids": ["resultOf": "c", "name": "Email/changes", "path": "/updated"]], id: "u"),
-                ])
-                _ = try client.result(answers, "c")
+                (c, created, updated) = try await withAvatarFallback {
+                    let answers = try await client.call(s, [
+                        Invocation("Email/changes", ["accountId": .string(account), "sinceState": .string(state), "maxChanges": 500], id: "c"),
+                        Invocation("Email/get", ["accountId": .string(account), "properties": summaryProps,
+                                                 "#ids": ["resultOf": "c", "name": "Email/changes", "path": "/created"]], id: "n"),
+                        Invocation("Email/get", ["accountId": .string(account), "properties": summaryProps,
+                                                 "#ids": ["resultOf": "c", "name": "Email/changes", "path": "/updated"]], id: "u"),
+                    ])
+                    let c = try client.result(answers, "c")
+                    let created = try (try client.result(answers, "n")["list"]?.array ?? []).map { try Self.email($0, account: account) }
+                    let updated = try (try client.result(answers, "u")["list"]?.array ?? []).map { try Self.email($0, account: account) }
+                    return (c, created, updated)
+                }
             } catch let e as JMAPError where e.type == "cannotCalculateChanges" {
                 try await resync(account: account)
                 return
             }
-            let c = try client.result(answers, "c")
-            let created = try (try client.result(answers, "n")["list"]?.array ?? []).map { try Self.email($0, account: account) }
-            let updated = try (try client.result(answers, "u")["list"]?.array ?? []).map { try Self.email($0, account: account) }
             let destroyed = (c["destroyed"]?.array ?? []).compactMap(\.string)
             try await store.db.write { db in
                 try self.store.save(db, created + updated)
