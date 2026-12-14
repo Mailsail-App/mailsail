@@ -1093,7 +1093,7 @@ struct GmailMessageList: View {
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: 0) {
                         Spacer().frame(height: 68)
-                        StatusBar()
+                        StatusBar(hideBackfill: showSkeleton)
                     }
                 }
             }
@@ -1445,7 +1445,7 @@ struct GmailAllInboxesList: View {
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: 0) {
                         Spacer().frame(height: 68)
-                        StatusBar()
+                        StatusBar(hideBackfill: model.syncing && emailsByAccount.values.allSatisfy(\.isEmpty))
                     }
                 }
             }

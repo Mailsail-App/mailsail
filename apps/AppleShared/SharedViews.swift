@@ -82,13 +82,16 @@ struct MailboxGroup: Sendable, Equatable {
 /// Offline, sending and background-sync state under the list.
 struct StatusBar: View {
     @Environment(AccountModel.self) var model
+    /// While a loading skeleton shows its own progress text, the background
+    /// "saving recent mail" line would say the same thing twice.
+    var hideBackfill = false
 
     var body: some View {
         let text: LocalizedStringKey? =
             if !model.online && model.outboxCount > 0 { "Offline. \(model.outboxCount) waiting to send." }
             else if !model.online { "Offline. Showing mail stored on this device." }
             else if model.outboxCount > 0 { "Sending \(model.outboxCount)…" }
-            else if model.backfilling { "Saving recent mail for offline reading…" }
+            else if model.backfilling && !hideBackfill { "Saving recent mail for offline reading…" }
             else if let e = model.lastError { "\(e)" }
             else { nil }
         if let text {
