@@ -126,7 +126,7 @@ struct OnboardingView: View {
                             } label: {
                                 HStack(spacing: 8) {
                                     if busy { ProgressView().tint(GmailPalette.onAccent) }
-                                    Text("Sign in").font(.subheadline.weight(.semibold))
+                                    Text(busy ? "Signing in…" : "Sign in").font(.subheadline.weight(.semibold))
                                 }
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 48)
@@ -325,17 +325,21 @@ struct OnboardingView: View {
     func signIn(_ server: URL) async {
         guard !busy, !email.isEmpty, !password.isEmpty else { return }
         busy = true
-        defer { busy = false }
+        // Put the keyboard away now, so it does not stay up over the mailbox loading in.
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         error = nil
         do {
             try await model.signIn(server: server, email: email.trimmingCharacters(in: .whitespaces), password: password,
                                    totpCode: needsCode ? code : nil)
+            // Still "Signing in…" while this screen fades out to the mailbox.
             onFinished?()
             await delegate.enablePush()
         } catch let e as APIError where e.code == "totp_required" {
+            busy = false
             needsCode = true
             error = e.message
         } catch {
+            busy = false
             self.error = error.localizedDescription
         }
     }

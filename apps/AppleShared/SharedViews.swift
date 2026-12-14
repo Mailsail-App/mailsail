@@ -103,6 +103,49 @@ struct StatusBar: View {
     }
 }
 
+// MARK: - Loading skeletons
+
+/// One grey bar of a loading skeleton: the shape of a line of text still on its way.
+struct SkeletonBar: View {
+    var width: CGFloat? = nil
+    var height: CGFloat
+
+    #if canImport(UIKit)
+    static let fill = Color(uiColor: .systemFill)
+    #else
+    static let fill = Color(nsColor: .systemFill)
+    #endif
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 4, style: .continuous)
+            .fill(SkeletonBar.fill)
+            .frame(width: width, height: height)
+    }
+}
+
+/// Slow opacity breathing for a whole skeleton block (1.0 ↔ 0.55, 1.1 s each way); still at
+/// 0.8 with Reduce Motion. A phase animator rather than a repeating animation started in
+/// `onAppear`, which does not reliably start inside list rows.
+struct SkeletonBreathing: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if reduceMotion {
+            content.opacity(0.8)
+        } else {
+            content.phaseAnimator([1.0, 0.55]) { view, opacity in
+                view.opacity(opacity)
+            } animation: { _ in
+                .easeInOut(duration: 1.1)
+            }
+        }
+    }
+}
+
+extension View {
+    func skeletonBreathing() -> some View { modifier(SkeletonBreathing()) }
+}
+
 struct MessageRow: View {
     let email: Email
 

@@ -194,6 +194,28 @@ struct MailView: View {
     @State var settings = false
     @State var searchText = ""
 
+    init(account: Account) {
+        self.account = account
+        // Open straight to the cached Inbox: after a sign-in or an account switch this view is
+        // rebuilt (`.id(ObjectIdentifier(account))`), and waiting for `MailboxGroup.observe`
+        // would mean waiting for the server's session first.
+        _mailbox = State(initialValue: Self.cachedInbox(account))
+    }
+
+    /// Where the JMAP account that is the user's own (not a shared mailbox) is remembered.
+    private static func ownAccountKey(_ account: Account) -> String { "ownMailAccount.\(account.id)" }
+
+    /// The default Inbox from the local store, or nil when nothing is stored yet (or when
+    /// several inboxes are stored and the user's own one is not known yet).
+    static func cachedInbox(_ account: Account) -> Mailbox? {
+        guard let inboxes = try? account.store.db.read({ db in
+            try Mailbox.filter(Column("role") == "inbox").fetchAll(db)
+        }), !inboxes.isEmpty else { return nil }
+        if inboxes.count == 1 { return inboxes[0] }
+        let own = UserDefaults.standard.string(forKey: ownAccountKey(account))
+        return inboxes.first { $0.accountId == own }
+    }
+
     private var totalAllInboxesUnread: Int {
         allInboxUnreadByAccount.values.reduce(0, +)
     }
@@ -248,7 +270,11 @@ struct MailView: View {
                 for try await all in MailboxGroup.observe(account) {
                     groups = all
                     // Start in the signed-in user's own inbox, not a shared mailbox that sorts first.
-                    let own = all.first { $0.name.caseInsensitiveCompare(account.user.email) == .orderedSame } ?? all.first
+                    let named = all.first { $0.name.caseInsensitiveCompare(account.user.email) == .orderedSame }
+                    if let named {
+                        UserDefaults.standard.set(named.accountId, forKey: Self.ownAccountKey(account))
+                    }
+                    let own = named ?? all.first
                     if mailbox == nil,
                        let inbox = own?.mailboxes.first(where: { $0.role == "inbox" }) ?? own?.mailboxes.first {
                         mailbox = inbox
@@ -335,7 +361,9 @@ struct MailView: View {
                             onOpenAccount: { accountSheet = true },
                             onOpenMessage: { path.append($0) }
                         )
-                    } else if let mailbox {
+                    } else {
+                        // Also without a mailbox yet (first sync): the list then shows its
+                        // loading layout with the real search bar, so nothing moves later.
                         GmailMessageList(
                             account: account,
                             mailbox: mailbox,
@@ -344,22 +372,9 @@ struct MailView: View {
                             onOpenDrawer: { withAnimation(GmailPalette.drawerSpring) { drawerOpen = true } },
                             onOpenAccount: { accountSheet = true },
                             onOpenMessage: { e in
-                                path.append(SelectedMessage(loginAccountId: account.id, email: e, folderName: MailboxStyle.name(mailbox)))
+                                path.append(SelectedMessage(loginAccountId: account.id, email: e, folderName: mailbox.map(MailboxStyle.name)))
                             }
                         )
-                    } else {
-                        Group {
-                            if model.syncing {
-                                MessageListPlaceholder()
-                                    .padding(.top, 72)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                            } else {
-                                ContentUnavailableView("Choose a mailbox", systemImage: "tray")
-                            }
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(GmailPalette.canvas)
-                        .toolbar(.hidden, for: .navigationBar)
                     }
                 }
                 .navigationDestination(for: SelectedMessage.self) { msg in
@@ -454,7 +469,7 @@ struct MailView: View {
                     onOpenAccount: { accountSheet = true },
                     onOpenMessage: { selectedMessage = $0 }
                 )
-            } else if let mailbox {
+            } else {
                 GmailMessageList(
                     account: account,
                     mailbox: mailbox,
@@ -464,11 +479,9 @@ struct MailView: View {
                     onOpenDrawer: {},
                     onOpenAccount: { accountSheet = true },
                     onOpenMessage: { e in
-                        selectedMessage = SelectedMessage(loginAccountId: account.id, email: e, folderName: MailboxStyle.name(mailbox))
+                        selectedMessage = SelectedMessage(loginAccountId: account.id, email: e, folderName: mailbox.map(MailboxStyle.name))
                     }
                 )
-            } else {
-                ContentUnavailableView("Choose a mailbox", systemImage: "tray")
             }
         } detail: {
             if let selectedMessage {
@@ -872,7 +885,8 @@ struct AccountSwitcherSheet: View {
 
 struct GmailMessageList: View {
     let account: Account
-    let mailbox: Mailbox
+    /// nil until the first sync has stored a mailbox: the list then shows its loading layout.
+    let mailbox: Mailbox?
     let groups: [MailboxGroup]
     @Binding var searchText: String
     var showMenuButton: Bool = true
@@ -881,7 +895,14 @@ struct GmailMessageList: View {
     let onOpenMessage: (Email) -> Void
 
     @Environment(AccountModel.self) var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State var emails: [Email] = []
+    /// The mailbox `emails` were read for; nil before the first read.
+    @State private var loadedMailboxId: String?
+    @State private var phase = LoadPhase.waiting(since: .now)
+    /// Nothing at all stored yet when the skeleton appeared: shows the progress text too.
+    @State private var firstSync = false
+    @State private var listHeight: CGFloat = 0
     @State var limit = 200
     @State var composing = false
     @State private var fabCollapsed = false
@@ -899,7 +920,92 @@ struct GmailMessageList: View {
     }
 
     private var activeGroupName: String {
-        groups.first(where: { $0.accountId == mailbox.accountId })?.name ?? account.user.email
+        groups.first(where: { $0.accountId == mailbox?.accountId })?.name ?? account.user.email
+    }
+
+    // MARK: Loading
+
+    /// Waiting (blank, the first 300 ms), the skeleton (kept at least 400 ms), then the content.
+    enum LoadPhase: Equatable {
+        case waiting(since: Date)
+        case skeleton(since: Date)
+        case content
+    }
+
+    /// The list (or its empty or offline state) can be shown.
+    private var contentReady: Bool {
+        guard let mailbox else {
+            // No mailbox stored yet: still loading while the sync runs or is about to.
+            return !model.online || (!model.syncing && (!groups.isEmpty || model.lastError != nil))
+        }
+        guard loadedMailboxId == mailbox.id else { return false }
+        return !emails.isEmpty || !model.syncing || !model.online
+    }
+
+    private var showSkeleton: Bool {
+        if case .skeleton = phase { true } else { false }
+    }
+
+    private var showContent: Bool {
+        switch phase {
+        case .content: true
+        case .waiting: contentReady
+        case .skeleton: false
+        }
+    }
+
+    private struct GateKey: Hashable {
+        var mailboxId: String?
+        var ready: Bool
+    }
+
+    private func advance(ready: Bool) async {
+        switch phase {
+        case .content:
+            // Without a mailbox the "content" (offline, choose a mailbox) is only a resting state.
+            guard mailbox == nil, !ready else { return }
+            phase = .waiting(since: .now)
+            await advance(ready: false)
+        case .waiting(let since):
+            if ready {
+                phase = .content
+                return
+            }
+            let wait = 0.3 - Date.now.timeIntervalSince(since)
+            if wait > 0 {
+                try? await Task.sleep(for: .seconds(wait))
+                if Task.isCancelled { return }
+            }
+            firstSync = ((try? account.store.emailCount()) ?? 0) == 0
+            phase = .skeleton(since: .now)
+        case .skeleton(let since):
+            guard ready else { return }
+            let hold = 0.4 - Date.now.timeIntervalSince(since)
+            if hold > 0 {
+                try? await Task.sleep(for: .seconds(hold))
+                if Task.isCancelled { return }
+            }
+            withAnimation(.easeOut(duration: 0.2)) { phase = .content }
+            AccessibilityNotification.Announcement(String(localized: "Mail loaded")).post()
+        }
+    }
+
+    /// Reads the stored mail of the mailbox at once, so a cached folder shows without a blank frame.
+    private func loadCached() {
+        guard let mailbox, loadedMailboxId != mailbox.id else { return }
+        emails = (try? account.store.emails(mailbox: mailbox.id, limit: limit)) ?? []
+        loadedMailboxId = mailbox.id
+    }
+
+    /// The account has never finished a sync of this mailbox's JMAP account.
+    private var neverSynced: Bool {
+        guard let mailbox else { return true }
+        return (try? account.store.state("email:\(mailbox.accountId)")) == nil
+    }
+
+    private var skeletonRows: Int {
+        let row = MessageListSkeleton.rowHeight(typeSize: typeSize)
+        return max(12, Int((listHeight / row).rounded(.up)) + 1)
     }
 
     var body: some View {
@@ -913,6 +1019,7 @@ struct GmailMessageList: View {
                 List {
                     // The mailbox title scrolls away with the list (a pinned plain-list
                     // header let rows show through behind it).
+                    if let mailbox {
                         HStack(spacing: 8) {
                             // Explicit colour: list headers dim a hierarchical `.secondary` once more.
                             Text(MailboxStyle.name(mailbox))
@@ -935,14 +1042,29 @@ struct GmailMessageList: View {
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
                         .listRowBackground(GmailPalette.canvas)
+                    }
+                    if showSkeleton {
+                        // One row, so the whole block breathes together; the heading bar stands in
+                        // for the mailbox name until there is one.
+                        MessageListSkeleton(showsHeading: mailbox == nil, rows: skeletonRows)
+                            .accessibilityHidden(firstSync)
+                            .listRowInsets(EdgeInsets())
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(GmailPalette.canvas)
+                            .transition(.opacity)
+                    } else if showContent {
                         ForEach(filteredEmails) { e in
                             row(e)
                                 .listRowInsets(EdgeInsets())
                                 .listRowSeparator(.hidden)
                                 .listRowBackground(GmailPalette.canvas)
+                                .transition(.opacity)
                         }
+                    }
                 }
                 .listStyle(.plain)
+                .scrollDisabled(showSkeleton)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 .contentMargins(.top, 0, for: .scrollContent)
                 .scrollContentBackground(.hidden)
                 .background(GmailPalette.canvas)
@@ -953,16 +1075,19 @@ struct GmailMessageList: View {
                     trackScroll(offset)
                 }
                 .overlay {
-                    if filteredEmails.isEmpty {
-                        if model.syncing && emails.isEmpty {
-                            MessageListPlaceholder()
-                                .padding(.top, 40)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        } else {
-                            emptyState
-                                .offset(y: -40)
-                                .ignoresSafeArea(.keyboard)
+                    if showContent && filteredEmails.isEmpty {
+                        emptyState
+                            .offset(y: -40)
+                            .ignoresSafeArea(.keyboard)
+                    }
+                }
+                .overlay {
+                    if showSkeleton && firstSync {
+                        GeometryReader { g in
+                            FirstSyncProgress()
+                                .position(x: g.size.width / 2, y: g.size.height * 0.4)
                         }
+                        .transition(.opacity)
                     }
                 }
                 .safeAreaInset(edge: .bottom) {
@@ -1006,22 +1131,41 @@ struct GmailMessageList: View {
             .padding(.bottom, 22)
             .accessibilityLabel("Compose")
             .accessibilityIdentifier("compose")
+            // Where it always is while the mailbox loads, but dimmed and not tappable.
+            .opacity(composeEnabled ? 1 : 0.5)
+            .disabled(!composeEnabled)
         }
         .environment(\.avatarLoader, account.avatars)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $composing) {
-            ComposeView(account: account, accountId: mailbox.accountId)
+            ComposeView(account: account, accountId: mailbox?.accountId ?? "")
         }
-        .task(id: "\(mailbox.id)-\(limit)") {
-            let request = Store.emailRequest(mailbox: mailbox.id, limit: limit)
+        .task(id: "\(mailbox?.id ?? "")-\(limit)") {
+            guard let id = mailbox?.id else { return }
+            let request = Store.emailRequest(mailbox: id, limit: limit)
             do {
                 for try await list in ValueObservation.tracking({ try request.fetchAll($0) }).values(in: account.store.db) {
+                    guard id == mailbox?.id else { return }
                     emails = list
+                    loadedMailboxId = id
                 }
             } catch {}
         }
-        .onChange(of: mailbox.id) { fabCollapsed = false; scrollAnchor = 0 }
+        .onAppear { loadCached() }
+        .onChange(of: mailbox?.id) { old, _ in
+            fabCollapsed = false
+            scrollAnchor = 0
+            // Another folder: start over (a cached one is ready at once and skips the skeleton).
+            // The first mailbox arriving during the first sync keeps the skeleton where it is.
+            if old != nil, phase == .content { phase = .waiting(since: .now) }
+            loadCached()
+        }
+        .task(id: GateKey(mailboxId: mailbox?.id, ready: contentReady)) {
+            await advance(ready: contentReady)
+        }
     }
+
+    private var composeEnabled: Bool { mailbox != nil && showContent }
 
     /// Collapses the Compose button after scrolling down a little, expands it after scrolling back up.
     private func trackScroll(_ offset: CGFloat) {
@@ -1040,6 +1184,18 @@ struct GmailMessageList: View {
     @ViewBuilder
     private var emptyState: some View {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !model.online && emails.isEmpty && neverSynced {
+            EmptyMailState(title: Text("You’re offline"), icon: "wifi.slash",
+                           detail: Text("Your mail will show up here when you’re back online."))
+        } else if let mailbox {
+            mailboxEmptyState(mailbox, query: query)
+        } else {
+            ContentUnavailableView("Choose a mailbox", systemImage: "tray")
+        }
+    }
+
+    @ViewBuilder
+    private func mailboxEmptyState(_ mailbox: Mailbox, query: String) -> some View {
         let name = MailboxStyle.name(mailbox)
         if !query.isEmpty {
             EmptyMailState(title: Text("No matches"), icon: "magnifyingglass",
@@ -1086,6 +1242,8 @@ struct GmailMessageList: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
+                // There from the start, usable once the mailbox is.
+                .disabled(mailbox == nil || !showContent)
 
             if !searchText.isEmpty {
                 Button {
@@ -1253,11 +1411,18 @@ struct GmailAllInboxesList: View {
                     .listRowSeparator(.hidden)
                     .listRowBackground(GmailPalette.canvas)
 
-                    ForEach(items) { item in
-                        row(item, totalCount: items.count, lastId: items.last?.id)
+                    if items.isEmpty && model.syncing && emailsByAccount.values.allSatisfy(\.isEmpty) {
+                        MessageListSkeleton()
                             .listRowInsets(EdgeInsets())
                             .listRowSeparator(.hidden)
                             .listRowBackground(GmailPalette.canvas)
+                    } else {
+                        ForEach(items) { item in
+                            row(item, totalCount: items.count, lastId: items.last?.id)
+                                .listRowInsets(EdgeInsets())
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(GmailPalette.canvas)
+                        }
                     }
                 }
                 .listStyle(.plain)
@@ -1271,16 +1436,10 @@ struct GmailAllInboxesList: View {
                     trackScroll(offset)
                 }
                 .overlay {
-                    if items.isEmpty {
-                        if model.syncing && emailsByAccount.values.allSatisfy(\.isEmpty) {
-                            MessageListPlaceholder()
-                                .padding(.top, 40)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        } else {
-                            emptyState
-                                .offset(y: -40)
-                                .ignoresSafeArea(.keyboard)
-                        }
+                    if items.isEmpty && !(model.syncing && emailsByAccount.values.allSatisfy(\.isEmpty)) {
+                        emptyState
+                            .offset(y: -40)
+                            .ignoresSafeArea(.keyboard)
                     }
                 }
                 .safeAreaInset(edge: .bottom) {
@@ -1514,40 +1673,97 @@ struct EmptyMailState: View {
     }
 }
 
-/// Six grey rows shaped like real ones, breathing while the first sync runs.
-struct MessageListPlaceholder: View {
-    @State private var dim = false
+/// The inbox before its mail arrives: grey bars in the exact geometry of `GmailMessageRow`
+/// (40 pt avatar, 14 gap, three lines, 12/16 padding), breathing as one block.
+struct MessageListSkeleton: View {
+    /// A grey bar where the mailbox name goes, while there is no mailbox yet.
+    var showsHeading = false
+    var rows = 12
+    @ScaledMetric(relativeTo: .callout) private var senderLine: CGFloat = 21
+    @ScaledMetric(relativeTo: .subheadline) private var subheadlineLine: CGFloat = 20
+
+    /// Sender, subject and preview widths, as fractions of the text column, cycled row by row.
+    static let widths: [(sender: CGFloat, subject: CGFloat, preview: CGFloat)] = [
+        (0.46, 0.74, 0.86), (0.58, 0.66, 0.90), (0.38, 0.88, 0.82),
+        (0.52, 0.70, 0.92), (0.42, 0.80, 0.84), (0.55, 0.62, 0.88),
+    ]
+
+    /// The height of one skeleton row (and of a one-line-preview message row).
+    static func rowHeight(typeSize: DynamicTypeSize) -> CGFloat {
+        let scale = UIFontMetrics(forTextStyle: .body).scaledValue(for: 1,
+            compatibleWith: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize)))
+        return 21 * scale + 20 * scale * 2 + 4 + 24
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<6, id: \.self) { i in
-                HStack(alignment: .top, spacing: 14) {
-                    Circle()
-                        .fill(Color(uiColor: .systemFill))
-                        .frame(width: 40, height: 40)
-                        .padding(.top, 2)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: i.isMultiple(of: 2) ? "Sender name" : "Another sender")
-                            .font(.callout)
-                        Text(verbatim: i.isMultiple(of: 3) ? "A subject for the message" : "Subject line here")
-                            .font(.subheadline)
-                        Text(verbatim: "The first words of the message, shown as a preview")
-                            .font(.subheadline)
-                    }
-                    .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+        VStack(alignment: .leading, spacing: 0) {
+            if showsHeading {
+                // Where the mailbox name sits: same padding and line height as the real heading.
+                SkeletonBar(width: 56, height: 14)
+                    .frame(height: subheadlineLine)
+                    .padding(.top, 12)
+                    .padding(.bottom, 6)
+                    .padding(.horizontal, 16)
+            }
+            ForEach(0..<rows, id: \.self) { i in
+                row(Self.widths[i % Self.widths.count])
             }
         }
-        .redacted(reason: .placeholder)
-        .opacity(dim ? 0.4 : 1)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { dim = true }
-        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .skeletonBreathing()
+        .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Getting your mail…")
+        .accessibilityLabel(Text("Getting your mail…"))
+    }
+
+    private func row(_ w: (sender: CGFloat, subject: CGFloat, preview: CGFloat)) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Circle()
+                .fill(SkeletonBar.fill)
+                .frame(width: 40, height: 40)
+                .padding(.top, 2)
+            GeometryReader { g in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 0) {
+                        SkeletonBar(width: g.size.width * w.sender, height: senderLine)
+                        Spacer(minLength: 4)
+                        SkeletonBar(width: 32, height: 10)
+                    }
+                    .frame(height: senderLine)
+                    SkeletonBar(width: g.size.width * w.subject, height: subheadlineLine)
+                    SkeletonBar(width: g.size.width * w.preview, height: subheadlineLine)
+                }
+            }
+            .frame(height: senderLine + subheadlineLine * 2 + 4)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+}
+
+/// "Getting your mail…" over the skeleton while nothing is stored yet; after 8 s it says why it takes a while.
+struct FirstSyncProgress: View {
+    @State private var slow = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ProgressView()
+                .controlSize(.small)
+            Text(slow ? "Still getting your mail. This takes longer when there’s a lot of it." : "Getting your mail…")
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(GmailPalette.canvas, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 32)
+        .accessibilityElement(children: .combine)
+        .task {
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { slow = true }
+        }
     }
 }
 

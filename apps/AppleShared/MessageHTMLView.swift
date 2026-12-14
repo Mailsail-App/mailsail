@@ -123,6 +123,8 @@ struct HTMLMessageBody: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var doc: EmailHTML.Result?
     @State private var height: CGFloat = 0
+    /// The page has drawn at its measured height (not only been measured).
+    @State private var painted = false
     @State private var remote = false
 
     var body: some View {
@@ -135,18 +137,28 @@ struct HTMLMessageBody: View {
                     }
                 }
                 let card = doc.isRich && colorScheme == .dark
-                MessageWebView(account: account, email: email, doc: doc, remote: remote, dark: colorScheme == .dark,
-                               height: $height, onMailto: onMailto)
-                    .frame(height: max(height, 1))
-                    .clipShape(RoundedRectangle(cornerRadius: card ? 12 : 0, style: .continuous))
-                    .padding(.horizontal, doc.isRich ? -10 : 0)
-                    .opacity(height > 0 ? 1 : 0)
-                    .accessibilityIdentifier("htmlBody")
-                if height == 0 { BodyPlaceholder() }
+                // The placeholder and the page share one spot: when the page reports its height it
+                // fades in and the placeholder goes in the same transaction, so nothing below jumps.
+                let visible = height > 0 && painted
+                ZStack(alignment: .topLeading) {
+                    MessageWebView(account: account, email: email, doc: doc, remote: remote, dark: colorScheme == .dark,
+                                   height: $height, onMailto: onMailto, onPainted: { painted = true })
+                        .frame(height: max(height, 1))
+                        .clipShape(RoundedRectangle(cornerRadius: card ? 12 : 0, style: .continuous))
+                        .padding(.horizontal, doc.isRich ? -10 : 0)
+                        .opacity(visible ? 1 : 0)
+                        .accessibilityHidden(!visible)
+                        .accessibilityIdentifier("htmlBody")
+                    if !visible {
+                        BodyPlaceholder()
+                            .transition(.opacity)
+                    }
+                }
             } else {
                 BodyPlaceholder()
             }
         }
+        .animation(.easeOut(duration: 0.15), value: height > 0 && painted)
         .task(id: html) {
             remote = RemoteImages.allowed.contains(email.id)
             let source = html
@@ -193,6 +205,9 @@ struct MessageWebView: PlatformViewRepresentable {
     let dark: Bool
     @Binding var height: CGFloat
     var onMailto: (URL) -> Void
+    /// Called once the page has drawn at its measured height, so it can be shown without
+    /// an empty (white) frame first.
+    var onPainted: () -> Void = {}
 
     func makeCoordinator() -> Coordinator { Coordinator(account: account, email: email) }
 
@@ -237,13 +252,16 @@ struct MessageWebView: PlatformViewRepresentable {
     private func update(_ web: FittingWebView, _ c: Coordinator) {
         c.setHeight = { h in if abs(h - height) > 0.5 { height = h } }
         c.onMailto = onMailto
+        c.onPainted = onPainted
         // Mail with its own canvas keeps its light design on the white card,
         // also when it has dark-mode styles of its own.
+        // The view itself is always see-through, so nothing white shows before the page
+        // paints; rich mail brings its own white card (page CSS and a SwiftUI background).
         #if canImport(UIKit)
-        web.isOpaque = doc.isRich
+        web.isOpaque = false
         web.overrideUserInterfaceStyle = doc.isRich ? .light : .unspecified
-        web.backgroundColor = doc.isRich ? .white : .clear
-        web.scrollView.backgroundColor = web.backgroundColor
+        web.backgroundColor = .clear
+        web.scrollView.backgroundColor = .clear
         #else
         web.setValue(doc.isRich, forKey: "drawsBackground")
         web.appearance = doc.isRich ? NSAppearance(named: .aqua) : nil
@@ -268,6 +286,11 @@ struct MessageWebView: PlatformViewRepresentable {
         let hasAttachment: Bool
         var setHeight: (CGFloat) -> Void = { _ in }
         var onMailto: (URL) -> Void = { _ in }
+        var onPainted: () -> Void = {}
+        /// The current page finished loading: only then is its height worth reporting
+        /// (a half-loaded page measures a few points tall).
+        private var loaded = false
+        private var paintReported = false
         #if canImport(UIKit)
         var sizeObservation: NSKeyValueObservation?
         #endif
@@ -338,12 +361,13 @@ struct MessageWebView: PlatformViewRepresentable {
                 ucc.removeAllContentRuleLists()
                 if let rules { ucc.add(rules) }
                 loadingAllowed = true
+                loaded = false
                 web.loadHTMLString(MessageHTML.page(content.doc, extra: extra, remote: content.remote, dark: content.dark), baseURL: nil)
             }
         }
 
         func measure() {
-            guard let web, web.bounds.width > 0, !measuring else { return }
+            guard let web, loaded, web.bounds.width > 0, !measuring else { return }
             measuring = true
             let adapt = shown.map { $0.dark && !$0.doc.isRich } ?? false
             Task {
@@ -355,8 +379,37 @@ struct MessageWebView: PlatformViewRepresentable {
                 #else
                 let height = h.map { CGFloat($0.doubleValue) } ?? 0
                 #endif
-                if height > 0 { setHeight(height) }
+                if height > 0 {
+                    setHeight(height)
+                    reportPainted(web)
+                }
             }
+        }
+
+        /// After the first height: two animation frames in the page (the web view has been
+        /// resized and drawn), or 400 ms at most, then the reader shows the page.
+        private func reportPainted(_ web: WKWebView) {
+            guard !paintReported else { return }
+            paintReported = true
+            Task { [weak self, weak web] in
+                _ = try? await web?.callAsyncJavaScript(
+                    "await new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(r)})}); return 1",
+                    arguments: [:], in: nil, contentWorld: .defaultClient)
+                try? await Task.sleep(for: .milliseconds(32))
+                self?.deliverPainted()
+            }
+            Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(400))
+                self?.deliverPainted()
+            }
+        }
+
+        private var paintDelivered = false
+
+        private func deliverPainted() {
+            guard !paintDelivered else { return }
+            paintDelivered = true
+            onPainted()
         }
 
         // MARK: WKNavigationDelegate
@@ -372,6 +425,7 @@ struct MessageWebView: PlatformViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            loaded = true
             measure()
             // Late layout (fonts, data: images): once more.
             Task {
@@ -535,21 +589,23 @@ struct MailtoDraft: Identifiable {
     }
 }
 
-/// Three grey lines while the message body downloads.
+/// Three grey bars while the message body downloads, in the list skeleton's style.
 struct BodyPlaceholder: View {
+    static let fractions: [CGFloat] = [1.0, 0.92, 0.6]
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach([1.0, 0.92, 0.6], id: \.self) { fraction in
-                Text(verbatim: String(repeating: "Loading the message text ", count: 8))
-                    .font(.body)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in (width - 36) * fraction }
+        GeometryReader { g in
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Self.fractions, id: \.self) { fraction in
+                    SkeletonBar(width: g.size.width * fraction, height: 17)
+                }
             }
         }
-        .redacted(reason: .placeholder)
+        .frame(height: 17 * 3 + 10 * 2)
+        .skeletonBreathing()
         .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Getting your mail…")
+        .accessibilityLabel(Text("Loading message…"))
     }
 }
