@@ -167,11 +167,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
     }
 
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        if let id = response.notification.request.content.userInfo["emailId"] as? String {
+        NSApp.activate()
+        let info = response.notification.request.content.userInfo
+        guard let id = info["emailId"] as? String else {
+            await model.refresh()
+            return
+        }
+        // Switch to the account the mail is for (syncing it first when the
+        // mail is not here yet); that account's view then opens it.
+        Task {
+            await model.prepareToOpen(email: id, mailbox: info["accountId"] as? String)
             openEmail = id
         }
-        NSApp.activate()
-        await model.refresh()
     }
 }
 

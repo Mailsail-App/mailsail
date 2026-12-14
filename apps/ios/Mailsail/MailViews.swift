@@ -312,6 +312,9 @@ struct MailView: View {
                 // The mail belongs to another signed-in account: switch to it; its view opens the mail.
                 if let owner = model.accounts.first(where: { $0.id != account.id && (try? $0.store.email(id)) != nil }) {
                     model.selectAccount(owner.id)
+                } else {
+                    // Not on this device (yet): show the account's mail rather than open it later by surprise.
+                    delegate.openEmail = nil
                 }
                 return
             }

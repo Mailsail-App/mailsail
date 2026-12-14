@@ -206,6 +206,45 @@ struct ServerTests {
         #expect(try store.emails(mailbox: label.listId, limit: 50).isEmpty)
     }
 
+    /// Tapping a notification for mail of another signed-in account, before
+    /// that mail is on the device, syncs that account and switches to it.
+    @MainActor @Test func notificationOpensOtherAccount() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "mailsail-\(UUID().uuidString)")
+        let model = AccountModel(device: device, keychain: MemorySecrets(), directory: dir)
+        try await model.signIn(server: testServer!, email: "ana@northquay.co", password: password, totpCode: nil)
+        await model.refresh()
+        let ana = try #require(model.account)
+        try await model.signIn(server: testServer!, email: "lee@northquay.co", password: password, totpCode: nil)
+        await model.refresh()
+        let lee = try #require(model.account)
+        #expect(lee.id != ana.id)
+        model.selectAccount(ana.id)
+
+        // Mail for Lee arrives; the model has not synced it.
+        let (_, hsync, hstore) = try await signedIn("owner@northquay.co")
+        let (_, lsync, lstore) = try await signedIn("lee@northquay.co")
+        let from = try #require(try await hsync.accounts().first?.id)
+        let leeMailbox = try #require(try await lsync.accounts().first?.id)
+        try await hsync.sync()
+        let subject = "Tap \(UUID().uuidString.prefix(8))"
+        try hstore.enqueue(account: from, to: [Address(email: "lee@northquay.co")], subject: subject, body: "Open me.")
+        #expect(try await hsync.flushOutbox() == 1)
+        var id: String?
+        for _ in 0..<80 where id == nil {
+            try await lsync.sync()
+            id = try await lstore.db.read { try String.fetchOne($0, sql: "SELECT id FROM email WHERE subject = ?", arguments: [subject]) }
+            if id == nil { try await Task.sleep(for: .milliseconds(250)) }
+        }
+        let emailId = try #require(id, "Lee gets it")
+        #expect(try lee.store.email(emailId) == nil)
+
+        #expect(model.owner(ofEmail: emailId, mailbox: leeMailbox)?.id == lee.id)
+        #expect(model.owner(ofEmail: emailId, mailbox: nil) == nil)
+        await model.prepareToOpen(email: emailId, mailbox: leeMailbox)
+        #expect(model.account?.id == lee.id)
+        #expect(try lee.store.email(emailId) != nil)
+    }
+
     /// Signing the device out elsewhere makes the next request fail with
     /// 401, and the app wipes the account, its keys and its mail.
     @MainActor @Test func revokedDeviceWipesItself() async throws {

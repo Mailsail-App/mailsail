@@ -245,6 +245,9 @@ struct MailView: View {
                 delegate.openEmail = nil
             } else if let owner = model.accounts.first(where: { (try? $0.store.email(id)) != nil }) {
                 model.selectAccount(owner.id)
+            } else {
+                // Not on this Mac (yet): show the account's mail rather than open it later by surprise.
+                delegate.openEmail = nil
             }
         }
     }

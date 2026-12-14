@@ -379,6 +379,29 @@ public final class AccountModel {
         }
     }
 
+    /// The signed-in account a notification's mail belongs to: one that
+    /// already has the mail, else one that syncs its mailbox (the push's
+    /// `accountId`, a JMAP account), the active account first.
+    public func owner(ofEmail emailId: String, mailbox jmapAccountId: String?) -> Account? {
+        let ordered = accounts.filter { $0.id == account?.id } + accounts.filter { $0.id != account?.id }
+        if let a = ordered.first(where: { (try? $0.store.email(emailId)) != nil }) { return a }
+        guard let jmapAccountId, !jmapAccountId.isEmpty else { return nil }
+        return ordered.first { !((try? $0.store.mailboxes(account: jmapAccountId)) ?? []).isEmpty }
+    }
+
+    /// Gets ready to open a tapped notification's mail: syncs the account it
+    /// belongs to when the mail is not on the device yet, and switches to
+    /// that account. Without a known owner, syncs every account.
+    public func prepareToOpen(email emailId: String, mailbox jmapAccountId: String?) async {
+        guard let owner = owner(ofEmail: emailId, mailbox: jmapAccountId) else {
+            await refreshAll()
+            if let found = owner(ofEmail: emailId, mailbox: nil), found.id != account?.id { selectAccount(found.id) }
+            return
+        }
+        if (try? owner.store.email(emailId)) == nil { await refresh(owner) }
+        if owner.id != account?.id { selectAccount(owner.id) }
+    }
+
     func networkChanged(_ up: Bool) {
         let wasOffline = !online
         online = up
