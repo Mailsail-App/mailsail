@@ -2,40 +2,88 @@
   "version": "1.0.1",
   "notes": {
     "en": [
-      "Mailbox and All Inboxes unread counts now update after you read a message or mark it as read or unread."
+      "New mail notifications now work. Open Mailsail once after updating, with notifications allowed, to start getting them.",
+      "Tapping a notification now switches to the right account and opens the message.",
+      "Smoother loading: a loading screen the first time you open the app, no white flash in Dark Mode, and no jumping while mail loads.",
+      "Unread counts for each mailbox and All Inboxes now update as soon as you read a message or mark it as read or unread.",
+      "Finished translations for every language Mailsail supports."
     ],
     "de": [
-      "Die Anzahl ungelesener Nachrichten in Postfächern und „Alle Eingänge“ wird jetzt aktualisiert, sobald du eine Nachricht liest oder als gelesen bzw. ungelesen markierst."
+      "Benachrichtigungen bei neuer Mail funktionieren jetzt. Öffne Mailsail nach dem Update einmal und erlaube Mitteilungen.",
+      "Tippst du auf eine Mitteilung, wechselt Mailsail jetzt zum richtigen Konto und öffnet die Nachricht.",
+      "Flüssigeres Laden: ein Ladebildschirm beim ersten Öffnen, kein weißes Aufblitzen im dunklen Modus und kein Springen, während Mail lädt.",
+      "Die Anzahl ungelesener Nachrichten in Postfächern und „Alle Eingänge“ wird jetzt aktualisiert, sobald du eine Nachricht liest oder als gelesen bzw. ungelesen markierst.",
+      "Übersetzungen für alle unterstützten Sprachen vervollständigt."
     ],
     "es": [
-      "El número de no leídos de cada buzón y de Todas las bandejas se actualiza al leer un mensaje o marcarlo como leído o no leído."
+      "Ya funcionan las notificaciones de correo nuevo. Abre Mailsail una vez después de actualizar, con las notificaciones permitidas.",
+      "Al tocar una notificación, ahora se cambia a la cuenta correcta y se abre el mensaje.",
+      "Carga más fluida: una pantalla de carga la primera vez que abres la app, sin destellos blancos en modo oscuro y sin saltos mientras carga el correo.",
+      "El número de no leídos de cada buzón y de Todas las bandejas se actualiza al leer un mensaje o marcarlo como leído o no leído.",
+      "Traducciones completadas en todos los idiomas compatibles."
     ],
     "fr": [
-      "Le nombre de messages non lus des boîtes et de Toutes les boîtes se met à jour dès que vous lisez un message ou le marquez comme lu ou non lu."
+      "Les notifications de nouveaux messages fonctionnent désormais. Ouvrez Mailsail une fois après la mise à jour, en autorisant les notifications.",
+      "Toucher une notification bascule désormais sur le bon compte et ouvre le message.",
+      "Chargement plus fluide : un écran de chargement à la première ouverture, plus de flash blanc en mode sombre et plus de sauts pendant le chargement.",
+      "Le nombre de messages non lus des boîtes et de Toutes les boîtes se met à jour dès que vous lisez un message ou le marquez comme lu ou non lu.",
+      "Traductions complétées dans toutes les langues prises en charge."
     ],
     "it": [
-      "Il numero di messaggi non letti delle caselle e di Tutte le caselle si aggiorna quando leggi un messaggio o lo segni come letto o non letto."
+      "Le notifiche di nuova posta ora funzionano. Apri Mailsail una volta dopo l’aggiornamento, con le notifiche consentite.",
+      "Toccando una notifica ora si passa all’account giusto e si apre il messaggio.",
+      "Caricamento più fluido: una schermata di caricamento alla prima apertura, niente lampi bianchi in modalità scura e niente salti mentre la posta si carica.",
+      "Il numero di messaggi non letti delle caselle e di Tutte le caselle si aggiorna quando leggi un messaggio o lo segni come letto o non letto.",
+      "Traduzioni completate in tutte le lingue supportate."
     ],
     "ja": [
-      "メッセージを読んだり、既読・未読にしたりすると、各メールボックスと「すべての受信」の未読数がすぐに更新されるようになりました。"
+      "新着メールの通知が届くようになりました。アップデート後に一度 Mailsail を開き、通知を許可してください。",
+      "通知をタップすると、該当するアカウントに切り替えてメッセージを開くようになりました。",
+      "読み込みがスムーズに：初回起動時の読み込み画面を追加し、ダークモードでの白いちらつきや読み込み中の画面のずれをなくしました。",
+      "メッセージを読んだり、既読・未読にしたりすると、各メールボックスと「すべての受信」の未読数がすぐに更新されるようになりました。",
+      "対応するすべての言語の翻訳を完成させました。"
     ],
     "ko": [
-      "메시지를 읽거나 읽음·읽지 않음으로 표시하면 각 메일함과 모든 받은 편지함의 읽지 않은 수가 바로 업데이트됩니다."
+      "새 메일 알림이 이제 작동합니다. 업데이트 후 Mailsail을 한 번 열고 알림을 허용하세요.",
+      "알림을 탭하면 해당 계정으로 전환해 메시지를 엽니다.",
+      "더 매끄러운 로딩: 처음 열 때 로딩 화면이 표시되고, 다크 모드에서 흰 화면이 번쩍이지 않으며, 메일을 불러오는 동안 화면이 흔들리지 않습니다.",
+      "메시지를 읽거나 읽음·읽지 않음으로 표시하면 각 메일함과 모든 받은 편지함의 읽지 않은 수가 바로 업데이트됩니다.",
+      "지원하는 모든 언어의 번역을 완성했습니다."
     ],
     "pt-BR": [
-      "O número de não lidas das caixas e de Todas as Caixas de Entrada agora é atualizado quando você lê uma mensagem ou a marca como lida ou não lida."
+      "As notificações de novos e-mails agora funcionam. Abra o Mailsail uma vez depois de atualizar, com as notificações permitidas.",
+      "Tocar em uma notificação agora muda para a conta certa e abre a mensagem.",
+      "Carregamento mais suave: uma tela de carregamento na primeira abertura, sem clarão branco no modo escuro e sem saltos enquanto os e-mails carregam.",
+      "O número de não lidas das caixas e de Todas as Caixas de Entrada agora é atualizado quando você lê uma mensagem ou a marca como lida ou não lida.",
+      "Traduções concluídas em todos os idiomas compatíveis."
     ],
     "ru": [
-      "Счётчики непрочитанных в ящиках и во «Всех входящих» теперь обновляются, когда вы читаете письмо или отмечаете его прочитанным или непрочитанным."
+      "Уведомления о новых письмах теперь работают. Откройте Mailsail один раз после обновления и разрешите уведомления.",
+      "При нажатии на уведомление приложение теперь переключается на нужную учётную запись и открывает письмо.",
+      "Более плавная загрузка: экран загрузки при первом запуске, без белой вспышки в тёмном режиме и без скачков, пока загружается почта.",
+      "Счётчики непрочитанных в ящиках и во «Всех входящих» теперь обновляются, когда вы читаете письмо или отмечаете его прочитанным или непрочитанным.",
+      "Переводы на все поддерживаемые языки завершены."
     ],
     "tr": [
-      "Bir iletiyi okuduğunuzda ya da okundu veya okunmadı olarak işaretlediğinizde posta kutularının ve Tüm Gelen Kutularının okunmamış sayısı artık güncelleniyor."
+      "Yeni posta bildirimleri artık çalışıyor. Güncellemeden sonra Mailsail'i bir kez açın ve bildirimlere izin verin.",
+      "Bir bildirime dokunduğunuzda artık doğru hesaba geçilip ileti açılıyor.",
+      "Daha akıcı yükleme: ilk açılışta yükleme ekranı, karanlık modda beyaz parlama yok ve postalar yüklenirken ekran kaymıyor.",
+      "Bir iletiyi okuduğunuzda ya da okundu veya okunmadı olarak işaretlediğinizde posta kutularının ve Tüm Gelen Kutularının okunmamış sayısı artık güncelleniyor.",
+      "Desteklenen tüm dillerin çevirileri tamamlandı."
     ],
     "zh-Hans": [
-      "修复阅读邮件或标记已读、未读后，邮箱及所有收件箱的未读数量未及时更新的问题。"
+      "新邮件通知现已可用：更新后打开一次 Mailsail，并允许通知，即可收到。",
+      "点开通知时，会自动切到对应账号并打开那封邮件。",
+      "加载更顺畅：首次打开有加载动画，深色模式不再闪白，邮件载入时界面不再跳动。",
+      "阅读邮件或标记已读、未读后，各邮箱和所有收件箱的未读数量会立即更新。",
+      "补全了所有支持语言的翻译。"
     ],
     "zh-Hant": [
-      "修正閱讀郵件或標記已讀、未讀後，信箱及所有收件匣的未讀數量未即時更新的問題。"
+      "新郵件通知現已可用：更新後開啟一次 Mailsail，並允許通知，即可收到。",
+      "點開通知時，會自動切換到對應帳號並開啟那封郵件。",
+      "載入更順暢：首次開啟有載入動畫，深色模式不再閃白，郵件載入時畫面不再跳動。",
+      "閱讀郵件或標記已讀、未讀後，各信箱及所有收件匣的未讀數量會立即更新。",
+      "補齊所有支援語言的翻譯。"
     ]
   }
 }
