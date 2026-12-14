@@ -29,6 +29,13 @@ domain:
 | `*.mailsail.email` | TXT | the SPF record of your outbound relay, such as `v=spf1 include:amazonses.com -all` |
 | `_dmarc.mailsail.email` | TXT | `v=DMARC1; p=quarantine; adkim=r; aspf=r` (covers subdomains) |
 
+Set `MAILSAIL_SEND_SPF_INCLUDE` (such as `_spf.mailsail.email`, publishing
+`v=spf1 include:amazonses.com ~all`) so workspaces' own domains include
+your name rather than the relay's. With SES as the platform relay, verify
+the hosted domain itself in SES; workspaces' own domains are added to SES
+for them, with their DKIM keys, when those records are published. The
+relay's kind is not shown to workspaces.
+
 Each workspace's domain also has its own DKIM key. The provisioning
 response lists it in `domain.records` (type `dkim`). Publish it, for
 example through your DNS provider's API, before the workspace sends mail.

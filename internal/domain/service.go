@@ -55,6 +55,8 @@ type Service struct {
 	events events.Sink
 	// webHost serves the domains' MTA-STS policies ("" leaves MTA-STS out).
 	webHost string
+	// spfInclude replaces the relay's own name in SPF records.
+	spfInclude string
 }
 
 // SetEvents reports domains as they become verified (webhooks).
@@ -72,7 +74,13 @@ func (s *Service) isHosted(name string) bool {
 // RelayDomains asks a sending relay about a domain (the relay package).
 type RelayDomains interface {
 	RelayDomain(ctx context.Context, p dbgen.SenderProvider, name string) (*provider.DomainStatus, error)
+	RegisterDomain(ctx context.Context, p dbgen.SenderProvider, name, selector string, pkcs8Key []byte) (*provider.DomainStatus, bool, error)
+	RemoveDomain(ctx context.Context, p dbgen.SenderProvider, name string) error
 }
+
+// SetSPFInclude makes domains' SPF records include name in place of the
+// relay's own (see Sending.Include).
+func (s *Service) SetSPFInclude(name string) { s.spfInclude = strings.ToLower(name) }
 
 // SetRelays lets domain checks ask the sending relay about its own records.
 func (s *Service) SetRelays(r RelayDomains) { s.relays = r }
@@ -84,19 +92,33 @@ type RelayStatus struct {
 	Verified   bool                    `json:"verified"`
 	Records    []provider.DomainRecord `json:"records"`
 	CheckedAt  time.Time               `json:"checked_at"`
+	// Registered is true when this server added the domain to the relay
+	// (SES), so deleting the domain removes it there too.
+	Registered bool `json:"registered,omitempty"`
+}
+
+// storedRelayStatus is the stored relay status if it is about snd's relay.
+func storedRelayStatus(d dbgen.Domain, snd Sending) *RelayStatus {
+	var rs RelayStatus
+	if len(d.RelayStatus) == 0 || json.Unmarshal(d.RelayStatus, &rs) != nil || rs.ProviderID != snd.ProviderID {
+		return nil
+	}
+	return &rs
 }
 
 // sendingOf returns the workspace's default sending relay.
-func sendingOf(ctx context.Context, q *dbgen.Queries) (Sending, *dbgen.SenderProvider, error) {
+func (s *Service) sendingOf(ctx context.Context, q *dbgen.Queries) (Sending, *dbgen.SenderProvider, error) {
 	p, err := q.DefaultSender(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Sending{}, nil, nil
+		return s.noRelay(), nil, nil
 	}
 	if err != nil {
 		return Sending{}, nil, err
 	}
-	return Sending{ProviderID: p.ID, Kind: p.Kind}, &p, nil
+	return Sending{ProviderID: p.ID, Kind: p.Kind, Include: s.spfInclude}, &p, nil
 }
+
+func (s *Service) noRelay() Sending { return Sending{Include: s.spfInclude} }
 
 // New creates the service. mailHost is where the domains' MX records must
 // point: this server's public mail hostname.
@@ -162,12 +184,14 @@ func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sendin
 		LastCheckedAt: d.LastCheckedAt, CreatedAt: d.CreatedAt, SendingRelay: snd.Kind,
 		MTASTSMode: d.MtaStsMode, Reporting: []RecordView{}, AliasOf: d.AliasOf,
 	}
-	if len(d.RelayStatus) > 0 && !snd.OwnDKIM() {
-		var rs RelayStatus
-		// A status from an earlier relay says nothing about this one.
-		if json.Unmarshal(d.RelayStatus, &rs) == nil && rs.ProviderID == snd.ProviderID {
-			v.Relay = &rs
-		}
+	// A status from an earlier relay says nothing about this one.
+	rs := storedRelayStatus(d, snd)
+	if !snd.OwnDKIM() {
+		v.Relay = rs
+	}
+	if s.hosted != "" {
+		// The hosted service's relay is its own business.
+		v.SendingRelay = ""
 	}
 	pass := map[string]bool{}
 	for _, rec := range s.allRecords(d, snd) {
@@ -192,6 +216,10 @@ func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sendin
 		}
 	}
 	v.Sending = pass[TypeSPF] && (pass[TypeDKIM] || !snd.OwnDKIM()) && (v.Relay == nil || v.Relay.Verified)
+	if snd.Registers() && rs != nil && !rs.Verified && !v.Hosted {
+		// Registered with the relay, which has not verified it yet.
+		v.Sending = false
+	}
 	return v
 }
 
@@ -282,7 +310,7 @@ func (s *Service) Add(ctx context.Context, id *auth.Identity, name string, m aut
 	if v, err := s.Check(ctx, id.TenantID, d.ID); err == nil {
 		return v, nil
 	}
-	return s.view(d, nil, Sending{}), nil
+	return s.view(d, nil, s.noRelay()), nil
 }
 
 // List returns the workspace's domains with their record status.
@@ -293,7 +321,7 @@ func (s *Service) List(ctx context.Context, id *auth.Identity) ([]View, error) {
 		if err != nil {
 			return err
 		}
-		snd, _, err := sendingOf(ctx, q)
+		snd, _, err := s.sendingOf(ctx, q)
 		if err != nil {
 			return err
 		}
@@ -317,7 +345,7 @@ func (s *Service) Get(ctx context.Context, id *auth.Identity, domainID uuid.UUID
 		if err != nil {
 			return apperr.From(err)
 		}
-		snd, _, err := sendingOf(ctx, q)
+		snd, _, err := s.sendingOf(ctx, q)
 		if err != nil {
 			return err
 		}
@@ -333,10 +361,18 @@ func (s *Service) Get(ctx context.Context, id *auth.Identity, domainID uuid.UUID
 
 // Delete removes a domain that no mailbox uses any more.
 func (s *Service) Delete(ctx context.Context, id *auth.Identity, domainID uuid.UUID, m auth.Meta) error {
-	return s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
-		d, err := q.GetDomainForUpdate(ctx, domainID)
+	var (
+		d     dbgen.Domain
+		relay *dbgen.SenderProvider
+		snd   Sending
+	)
+	err := s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) (err error) {
+		d, err = q.GetDomainForUpdate(ctx, domainID)
 		if err != nil {
 			return apperr.From(err)
+		}
+		if snd, relay, err = s.sendingOf(ctx, q); err != nil {
+			return err
 		}
 		n, err := q.CountDomainMailboxes(ctx, d.ID)
 		if err != nil {
@@ -352,6 +388,16 @@ func (s *Service) Delete(ctx context.Context, id *auth.Identity, domainID uuid.U
 			TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.DomainDelete, Target: d.Name, IP: m.IP,
 		})
 	})
+	if err != nil {
+		return err
+	}
+	// Take it off the relay this server registered it with.
+	if rs := storedRelayStatus(d, snd); rs != nil && rs.Registered && relay != nil && s.relays != nil {
+		if err := s.relays.RemoveDomain(ctx, *relay, d.Name); err != nil {
+			s.logger.WarnContext(ctx, "domain delete: remove from the relay", "domain", d.Name, "relay", relay.Kind, "error", err)
+		}
+	}
+	return nil
 }
 
 // Check looks up the domain's records now, stores the results and updates
@@ -366,7 +412,7 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 		if d, err = q.GetDomain(ctx, domainID); err != nil {
 			return apperr.From(err)
 		}
-		snd, relay, err = sendingOf(ctx, q)
+		snd, relay, err = s.sendingOf(ctx, q)
 		return err
 	}); err != nil {
 		return View{}, err
@@ -413,6 +459,38 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 		case st != nil:
 			requiredPass = requiredPass && st.Verified
 			relayStatus, _ = json.Marshal(RelayStatus{ProviderID: relay.ID, Kind: relay.Kind, Verified: st.Verified, Records: st.Records, CheckedAt: time.Now().UTC()})
+		}
+	}
+
+	// A relay that sends only for registered domains (SES) gets the domain
+	// with its DKIM key once the key's record is published, and verifies
+	// it against that record.
+	if relay != nil && snd.Registers() && s.relays != nil && !s.isHosted(d.Name) {
+		relayStatus = d.RelayStatus
+		prev := storedRelayStatus(d, snd)
+		if dkimPublished(records, results) {
+			st, created, err := s.register(lookupCtx, d, *relay)
+			switch {
+			case errors.Is(err, provider.ErrNoDomainAccess):
+				// Its credentials cannot manage domains: they are set up at
+				// the relay by hand, and Mailsail cannot tell.
+				relayStatus = nil
+			case err != nil:
+				s.logger.WarnContext(ctx, "domain check: register with the relay", "domain_id", d.ID, "relay", snd.Kind, "error", err)
+				if d.VerifiedAt == nil {
+					requiredPass, lookupError = false, true
+				}
+			case st != nil:
+				relayStatus, _ = json.Marshal(RelayStatus{
+					ProviderID: relay.ID, Kind: relay.Kind, Verified: st.Verified, Records: st.Records,
+					CheckedAt: time.Now().UTC(), Registered: created || (prev != nil && prev.Registered),
+				})
+				// A new domain waits for the relay; one already in use keeps
+				// receiving while the relay catches up.
+				if d.VerifiedAt == nil {
+					requiredPass = requiredPass && st.Verified
+				}
+			}
 		}
 	}
 
@@ -493,6 +571,25 @@ func reportingMissing(v View) bool {
 	for _, r := range v.Reporting {
 		if r.Status != StatusPass {
 			return true
+		}
+	}
+	return false
+}
+
+// register hands the domain and its DKIM key to the relay.
+func (s *Service) register(ctx context.Context, d dbgen.Domain, relay dbgen.SenderProvider) (*provider.DomainStatus, bool, error) {
+	key, err := s.box.Open(d.DkimPrivateKeyEnc, "dkim:"+d.ID.String())
+	if err != nil {
+		return nil, false, err
+	}
+	return s.relays.RegisterDomain(ctx, relay, d.Name, d.DkimSelector, key)
+}
+
+// dkimPublished reports whether the domain's DKIM record checked out.
+func dkimPublished(records []Record, results []Result) bool {
+	for i, rec := range records {
+		if rec.Type == TypeDKIM {
+			return results[i].Status == StatusPass
 		}
 	}
 	return false
@@ -585,7 +682,7 @@ func (s *Service) AddHosted(ctx context.Context, tenantID uuid.UUID, name string
 	if err != nil {
 		return View{}, err
 	}
-	return s.view(d, nil, Sending{}), nil
+	return s.view(d, nil, s.noRelay()), nil
 }
 
 // elsewhere returns the MX hosts in observed (as the check stores them:

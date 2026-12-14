@@ -56,6 +56,8 @@
     <string name="mb_archive">Archivio</string>
     <string name="mb_junk">Spam</string>
     <string name="mb_trash">Cestino</string>
+    <string name="mb_scheduled">Programmati</string>
+    <string name="mb_snoozed">Posticipati</string>
     <string name="status_offline_waiting">Offline. %1$d in attesa di invio.</string>
     <string name="status_offline">Offline. Viene mostrata la posta salvata su questo dispositivo.</string>
     <string name="status_sending">Invio di %1$d…</string>

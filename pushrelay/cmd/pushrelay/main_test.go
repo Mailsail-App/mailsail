@@ -5,6 +5,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/pem"
 	"os"
 	"path/filepath"
@@ -41,5 +42,17 @@ func TestLoad(t *testing.T) {
 			t.Errorf("%s: %v", key, err)
 		}
 		env[key] = saved
+	}
+	// The key may come in a variable too: as is, or base64.
+	pemKey, _ := os.ReadFile(p8)
+	for _, v := range []string{string(pemKey), base64.StdEncoding.EncodeToString(pemKey)} {
+		env2 := map[string]string{"PUSHRELAY_HANDLE_KEY": env["PUSHRELAY_HANDLE_KEY"], "PUSHRELAY_APNS_KEY": v, "PUSHRELAY_APNS_TEAM_ID": "T", "PUSHRELAY_APNS_KEY_ID": "K"}
+		if cfg, _, err := load(func(k string) string { return env2[k] }); err != nil || cfg.APNs == nil {
+			t.Fatalf("key in a variable: %v", err)
+		}
+	}
+	env3 := map[string]string{"PUSHRELAY_HANDLE_KEY": env["PUSHRELAY_HANDLE_KEY"], "PUSHRELAY_FCM_SERVICE_ACCOUNT": "not base64!"}
+	if _, _, err := load(func(k string) string { return env3[k] }); err == nil || !strings.Contains(err.Error(), "base64") {
+		t.Fatalf("bad FCM variable: %v", err)
 	}
 }

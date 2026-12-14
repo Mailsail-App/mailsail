@@ -1060,7 +1060,11 @@
       "seconds_other": "{{count}} 秒",
       "conversationView": "將回覆歸為對話串",
       "shortcuts": "鍵盤快速鍵",
-      "shortcutsHint": "j/k 下一封和上一封，e 封存，# 刪除，s 加星號，r 回覆，a 全部回覆，f 轉寄，c 撰寫，/ 搜尋。"
+      "shortcutsHint": "j/k 下一封和上一封，e 封存，# 刪除，s 加星號，r 回覆，a 全部回覆，f 轉寄，c 撰寫，/ 搜尋。",
+      "notifications": "在此瀏覽器中接收新郵件通知",
+      "notificationsHint": "即使沒有開啟 Mailsail 分頁，也會提醒你收到新郵件。需要在每個使用的瀏覽器中分別開啟。",
+      "notificationsBlocked": "瀏覽器設定中已封鎖此網站的通知。",
+      "notificationsUnsupported": "此瀏覽器無法顯示 Mailsail 的通知。在 iPhone 和 iPad 上，請先將 Mailsail 加入主畫面。"
     },
     "autoReply": {
       "title": "自動回覆",

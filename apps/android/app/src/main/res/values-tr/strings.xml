@@ -56,6 +56,8 @@
     <string name="mb_archive">Arşiv</string>
     <string name="mb_junk">Spam</string>
     <string name="mb_trash">Çöp Kutusu</string>
+    <string name="mb_scheduled">Zamanlanmış</string>
+    <string name="mb_snoozed">Ertelenmiş</string>
     <string name="status_offline_waiting">Çevrimdışı. %1$d ileti gönderilmeyi bekliyor.</string>
     <string name="status_offline">Çevrimdışı. Bu cihazda depolanan postalar gösteriliyor.</string>
     <string name="status_sending">%1$d ileti gönderiliyor…</string>

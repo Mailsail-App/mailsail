@@ -2,13 +2,14 @@ import XCTest
 
 /// Drives the Mac app against a seeded server:
 ///   apps/macos/scripts/test.sh   (starts the server, then runs these)
+@MainActor
 final class MailsailUITests: XCTestCase {
     let server = ProcessInfo.processInfo.environment["MAILSAIL_TEST_SERVER"] ?? "http://localhost:8765"
     let password = "correct horse battery staple"
     var app: XCUIApplication!
     var deviceName = ""
 
-    override func setUp() {
+    override func setUp() async throws {
         continueAfterFailure = false
         deviceName = "UI test \(UUID().uuidString.prefix(6))"
         app = XCUIApplication()
@@ -19,7 +20,7 @@ final class MailsailUITests: XCTestCase {
         app.launch()
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         app?.terminate()
     }
 
@@ -60,6 +61,43 @@ final class MailsailUITests: XCTestCase {
         if let dir = ProcessInfo.processInfo.environment["MAILSAIL_SCREENSHOTS"] {
             try? app.screenshot().pngRepresentation.write(to: URL(filePath: dir).appending(path: "\(name).png"))
         }
+    }
+
+    func testSignInOptionsAndServerChange() {
+        XCTAssertTrue(el("server").waitForExistence(timeout: 10))
+        el("defaultServer").click()
+        type("email", "lee@example.org")
+        XCTAssertFalse(el("signIn").isEnabled)
+        type("password", "sample")
+        XCTAssertTrue(el("signIn").isEnabled)
+
+        el("toggleLink").click()
+        XCTAssertTrue(el("pairLink").waitForExistence(timeout: 5))
+        el("customServer").click()
+        XCTAssertTrue(el("server").waitForExistence(timeout: 5))
+        el("defaultServer").click()
+        XCTAssertTrue(el("password").waitForExistence(timeout: 5))
+        XCTAssertFalse(el("signIn").isEnabled)
+        XCTAssertFalse(el("pairLink").exists)
+    }
+
+    func testSearchAndSidebar() {
+        signIn("lee@northquay.co")
+        XCTAssertTrue(el("message").waitForExistence(timeout: 10))
+        let window = app.windows.firstMatch.frame
+        XCTAssertLessThan(el("search").frame.midY - window.minY, 36, "Search should share the title bar")
+        XCTAssertGreaterThan(el("toggleSidebar").frame.minX - window.minX, 75, "Keep the window buttons clear")
+        app.typeKey("f", modifierFlags: .command)
+        app.typeText("nomatch-\(UUID().uuidString)")
+        XCTAssertTrue(el("clearSearch").waitForExistence(timeout: 5))
+        XCTAssertTrue(el("message").waitForNonExistence(timeout: 5))
+        el("clearSearch").click()
+        XCTAssertTrue(el("message").waitForExistence(timeout: 5))
+
+        el("toggleSidebar").click()
+        XCTAssertTrue(el("compose").waitForNonExistence(timeout: 5))
+        el("toggleSidebar").click()
+        XCTAssertTrue(el("compose").waitForExistence(timeout: 5))
     }
 
     /// M6: the first 50 messages of a huge mailbox (100,000 here) show

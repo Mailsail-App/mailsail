@@ -56,6 +56,8 @@
     <string name="mb_archive">归档</string>
     <string name="mb_junk">垃圾邮件</string>
     <string name="mb_trash">废纸篓</string>
+    <string name="mb_scheduled">定时发送</string>
+    <string name="mb_snoozed">已延后</string>
     <string name="status_offline_waiting">离线。%1$d 封等待发送。</string>
     <string name="status_offline">离线。正在显示本设备上保存的邮件。</string>
     <string name="status_sending">正在发送 %1$d 封…</string>

@@ -97,7 +97,12 @@ type NotifyArgs struct {
 	TraceID   string    `json:"trace_id,omitempty"`
 	// Registrations limits a retry to the devices that failed.
 	Registrations []uuid.UUID `json:"registrations,omitempty"`
+	// WebSubscriptions limits a retry to the browsers that failed.
+	WebSubscriptions []uuid.UUID `json:"web_subscriptions,omitempty"`
 }
+
+// retry reports whether the job retries some targets only.
+func (a NotifyArgs) retry() bool { return len(a.Registrations) > 0 || len(a.WebSubscriptions) > 0 }
 
 // Kind implements river.JobArgs.
 func (NotifyArgs) Kind() string { return "push.notify" }
@@ -112,6 +117,9 @@ type Service struct {
 	sent    *prometheus.CounterVec
 	latency prometheus.Histogram
 	now     func() time.Time
+	// vapid and webHTTP are set when Web Push is on.
+	vapid   *vapid
+	webHTTP *http.Client
 }
 
 // New creates the service. relays are the push relays devices may use;
@@ -206,7 +214,7 @@ func (s *Service) Unregister(ctx context.Context, id *auth.Identity) error {
 // it. The transaction must not be in the application role (the queue's
 // tables are not its).
 func (s *Service) EnqueueTx(ctx context.Context, tx pgx.Tx, tenantID, mailboxID, messageID uuid.UUID, traceID string) error {
-	if s.queue == nil || len(s.relays) == 0 {
+	if s.queue == nil || (len(s.relays) == 0 && s.vapid == nil) {
 		return nil
 	}
 	_, err := s.queue.InsertTx(ctx, tx, NotifyArgs{TenantID: tenantID, MailboxID: mailboxID, MessageID: messageID, TraceID: traceID},
@@ -239,29 +247,57 @@ type target struct {
 func (w *worker) Work(ctx context.Context, job *river.Job[NotifyArgs]) error {
 	s, a := w.s, job.Args
 	var p Preview
+	var folder string
 	var targets []target
+	var webTargets []webTarget
+	retry := a.retry()
 	err := s.store.TenantTx(ctx, a.TenantID, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `SELECT id, mailbox_id, thread_id, from_name, from_addr, subject, preview, received_at
-			FROM messages WHERE id = $1 AND mailbox_id = $2 AND NOT ('$seen' = ANY(keywords))`, a.MessageID, a.MailboxID).
-			Scan(&p.EmailID, &p.AccountID, &p.ThreadID, &p.FromName, &p.FromEmail, &p.Subject, &p.Preview, &p.ReceivedAt)
+		err := tx.QueryRow(ctx, `SELECT m.id, m.mailbox_id, m.thread_id, m.from_name, m.from_addr, m.subject, m.preview, m.received_at,
+				coalesce(f.role, f.id::text)
+			FROM messages m JOIN folders f ON f.id = m.folder_id
+			WHERE m.id = $1 AND m.mailbox_id = $2 AND NOT ('$seen' = ANY(m.keywords))`, a.MessageID, a.MailboxID).
+			Scan(&p.EmailID, &p.AccountID, &p.ThreadID, &p.FromName, &p.FromEmail, &p.Subject, &p.Preview, &p.ReceivedAt, &folder)
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT p.id, p.token, p.relay_url, p.public_key FROM push_registrations p
-			WHERE p.user_id IN (SELECT user_id FROM mailbox_members WHERE mailbox_id = $1)
-			  AND (coalesce(cardinality($2::uuid[]), 0) = 0 OR p.id = ANY($2))`, a.MailboxID, a.Registrations)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var t target
-			if err := rows.Scan(&t.id, &t.token, &t.relay, &t.publicKey); err != nil {
+		if len(s.relays) > 0 && (!retry || len(a.Registrations) > 0) {
+			rows, err := tx.Query(ctx, `SELECT p.id, p.token, p.relay_url, p.public_key FROM push_registrations p
+				WHERE p.user_id IN (SELECT user_id FROM mailbox_members WHERE mailbox_id = $1)
+				  AND (NOT $2 OR p.id = ANY($3))`, a.MailboxID, retry, a.Registrations)
+			if err != nil {
 				return err
 			}
-			targets = append(targets, t)
+			defer rows.Close()
+			for rows.Next() {
+				var t target
+				if err := rows.Scan(&t.id, &t.token, &t.relay, &t.publicKey); err != nil {
+					return err
+				}
+				targets = append(targets, t)
+			}
+			if err := rows.Err(); err != nil {
+				return err
+			}
+			rows.Close()
 		}
-		return rows.Err()
+		if s.vapid != nil && (!retry || len(a.WebSubscriptions) > 0) {
+			rows, err := tx.Query(ctx, `SELECT w.id, w.endpoint, w.p256dh, w.auth FROM web_push_subscriptions w
+				WHERE w.user_id IN (SELECT user_id FROM mailbox_members WHERE mailbox_id = $1)
+				  AND (NOT $2 OR w.id = ANY($3))`, a.MailboxID, retry, a.WebSubscriptions)
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var t webTarget
+				if err := rows.Scan(&t.id, &t.endpoint, &t.p256dh, &t.auth); err != nil {
+					return err
+				}
+				webTargets = append(webTargets, t)
+			}
+			return rows.Err()
+		}
+		return nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil // gone, or already read: nothing to say
@@ -273,9 +309,10 @@ func (w *worker) Work(ctx context.Context, job *river.Job[NotifyArgs]) error {
 	p.Preview = truncate(p.Preview, PreviewRunes)
 	p.Subject = truncate(p.Subject, 200)
 	plain, _ := json.Marshal(p)
+	webPlain, _ := json.Marshal(WebPreview{Preview: p, Folder: folder})
 
 	var mu sync.Mutex
-	var failed, gone []uuid.UUID
+	var failed, gone, webFailed, webGone []uuid.UUID
 	var wg sync.WaitGroup
 	for _, t := range targets {
 		if !slices.Contains(s.relays, t.relay) {
@@ -299,22 +336,46 @@ func (w *worker) Work(ctx context.Context, job *river.Job[NotifyArgs]) error {
 			}
 		})
 	}
+	for _, t := range webTargets {
+		wg.Go(func() {
+			err := s.sendWeb(ctx, t, webPlain, a.MessageID)
+			mu.Lock()
+			defer mu.Unlock()
+			switch {
+			case errors.Is(err, errGone):
+				webGone = append(webGone, t.id)
+				s.sent.WithLabelValues("gone").Inc()
+			case err != nil:
+				webFailed = append(webFailed, t.id)
+				s.sent.WithLabelValues("failed").Inc()
+				s.logger.WarnContext(ctx, "web push failed", "subscription_id", t.id, "message_id", a.MessageID, "trace_id", a.TraceID, "error", err)
+			default:
+				s.sent.WithLabelValues("sent").Inc()
+				s.latency.Observe(s.now().Sub(p.ReceivedAt).Seconds())
+			}
+		})
+	}
 	wg.Wait()
-	if len(gone) > 0 {
+	if len(gone) > 0 || len(webGone) > 0 {
 		if err := s.store.TenantTx(ctx, a.TenantID, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `DELETE FROM push_registrations WHERE id = ANY($1)`, gone)
+			if _, err := tx.Exec(ctx, `DELETE FROM push_registrations WHERE id = ANY($1)`, gone); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `DELETE FROM web_push_subscriptions WHERE id = ANY($1)`, webGone)
 			return err
 		}); err != nil {
 			return err
 		}
 	}
 	s.logger.InfoContext(ctx, "push notified", "message_id", a.MessageID, "trace_id", a.TraceID,
-		"devices", len(targets), "failed", len(failed), "gone", len(gone))
-	if len(failed) > 0 && job.Attempt < job.MaxAttempts && s.queue != nil {
+		"devices", len(targets), "failed", len(failed), "gone", len(gone),
+		"browsers", len(webTargets), "browsers_failed", len(webFailed), "browsers_gone", len(webGone))
+	if (len(failed) > 0 || len(webFailed) > 0) && job.Attempt < job.MaxAttempts && s.queue != nil {
 		// Retry only the devices that failed, so the others are not told
 		// twice.
 		retry := a
 		retry.Registrations = failed
+		retry.WebSubscriptions = webFailed
 		_, err := s.queue.Insert(ctx, retry, &river.InsertOpts{MaxAttempts: job.MaxAttempts - job.Attempt,
 			ScheduledAt: w.NextRetry(job)})
 		return err

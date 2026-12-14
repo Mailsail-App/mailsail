@@ -2,39 +2,36 @@ import AppKit
 import MailsailKit
 import SwiftUI
 
-// MARK: - Gmail Desktop Theme Tokens
+// MARK: - Window and content colors
 
 enum GmailPalette {
-    static let chrome = adaptive(light: 0xF6F8FC, dark: 0x1F1F1F)
-    static let surface = adaptive(light: 0xFFFFFF, dark: 0x292A2D)
-    static let surfaceSubtle = adaptive(light: 0xF1F4F9, dark: 0x303134)
-    static let surfaceHover = adaptive(light: 0xEAEFF7, dark: 0x35363A)
-    static let searchBar = adaptive(light: 0xEAF1FB, dark: 0x2D2E30)
-    static let searchBarFocused = adaptive(light: 0xFFFFFF, dark: 0x35363A)
-    static let activePill = adaptive(light: 0xD3E3FD, dark: 0x31476B)
-    static let activePillText = adaptive(light: 0x041E49, dark: 0xD3E3FD)
-    static let selectedRow = adaptive(light: 0xEAF1FB, dark: 0x26354D)
-    static let composeFill = adaptive(light: 0xC2E7FF, dark: 0x2B4C7E)
-    static let composeText = adaptive(light: 0x001D35, dark: 0xD3E3FD)
-    static let accent = adaptive(light: 0x1A73E8, dark: 0x8AB4F8)
-    static let accentButtonText = adaptive(light: 0xFFFFFF, dark: 0x062E6F)
-    static let border = adaptive(light: 0xE1E5EC, dark: 0x3C4043)
-    static let hairline = adaptive(light: 0xEEF1F6, dark: 0x323438)
-    static let chipFill = adaptive(light: 0xEFF3F8, dark: 0x35363A)
-    static let star = adaptive(light: 0xF4B400, dark: 0xFDD663)
-    static let danger = adaptive(light: 0xD93025, dark: 0xF28B82)
-    static let ink = adaptive(light: 0x1F1F1F, dark: 0xE8EAED)
-    static let secondaryText = adaptive(light: 0x5F6368, dark: 0x9AA0A6)
+    static let chrome = adaptive(light: 0xF3F6FB, dark: 0x181A1F)
+    static let surface = adaptive(light: 0xFFFFFF, dark: 0x22252B)
+    static let surfaceSubtle = adaptive(light: 0xF5F7FB, dark: 0x2A2E36)
+    static let surfaceHover = adaptive(light: 0xE9EFF8, dark: 0x303640)
+    static let searchBar = adaptive(light: 0xE7EDF6, dark: 0x292D35)
+    static let activePill = adaptive(light: 0xDCE9FE, dark: 0x243F67)
+    static let activePillText = adaptive(light: 0x184FBF, dark: 0xB8D5FF)
+    static let selectedRow = adaptive(light: 0xEBF3FF, dark: 0x243B59)
+    static let accent = adaptive(light: 0x245FDE, dark: 0x8EB9FF)
+    static let accentButtonText = adaptive(light: 0xFFFFFF, dark: 0x092550)
+    static let border = adaptive(light: 0xDBE2ED, dark: 0x393F49)
+    static let hairline = adaptive(light: 0xE9EDF4, dark: 0x333841)
+    static let chipFill = adaptive(light: 0xEDF1F7, dark: 0x353B45)
+    static let star = adaptive(light: 0xEEA412, dark: 0xFDD663)
+    static let danger = adaptive(light: 0xC73036, dark: 0xFF918B)
+    static let ink = adaptive(light: 0x192336, dark: 0xEFF2F8)
+    static let secondaryText = adaptive(light: 0x59677B, dark: 0xADB8C9)
 
-    static let avatarColors: [Color] = [
-        Color(red: 0.10, green: 0.45, blue: 0.91),
-        Color(red: 0.85, green: 0.19, blue: 0.15),
-        Color(red: 0.09, green: 0.50, blue: 0.22),
-        Color(red: 0.58, green: 0.20, blue: 0.72),
-        Color(red: 0.91, green: 0.44, blue: 0.04),
-        Color(red: 0.00, green: 0.54, blue: 0.48),
-        Color(red: 0.25, green: 0.32, blue: 0.71),
-        Color(red: 0.76, green: 0.09, blue: 0.36),
+    static let avatarColors = [
+        adaptive(light: 0x235CC1, dark: 0x90B9FF),
+        adaptive(light: 0xB34453, dark: 0xFFA7B0),
+        adaptive(light: 0x127454, dark: 0x75DBB5),
+        adaptive(light: 0x7645B7, dark: 0xCBACFF),
+        adaptive(light: 0xAA5313, dark: 0xFFBF86),
+        adaptive(light: 0x08717B, dark: 0x7DD8E3),
+        adaptive(light: 0x4C57B6, dark: 0xABB6FF),
+        adaptive(light: 0xAD356C, dark: 0xF6A3CE),
     ]
 
     private static func adaptive(light: UInt32, dark: UInt32) -> Color {
@@ -90,22 +87,32 @@ struct SenderAvatar: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(fillColor)
+            Circle().fill(fillColor.opacity(0.14))
             Text(initials)
-                .font(.system(size: size * 0.40, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
+                .font(.system(size: size * 0.38, weight: .semibold, design: .rounded))
+                .foregroundStyle(fillColor)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }
 
-// MARK: - Main Gmail Desktop Shell
+// MARK: - Mail window
 
-/// The main window: top Gmail search bar, collapsible left pill sidebar,
-/// and a unified rounded card split between the message list and reader.
+struct MailsailMark: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(nsImage: NSApplication.shared.applicationIconImage)
+            .resizable()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
 struct MailView: View {
     static let allInboxesID = "__all_inboxes__"
+    private static let sidebarWidth: CGFloat = 224
 
     let account: Account
     @Environment(AccountModel.self) var model
@@ -119,7 +126,7 @@ struct MailView: View {
     @State var selectedMailboxLabel: String?
     @State var email: Email?
     @State var allInboxUnreadByAccount: [String: Int] = [:]
-    @State var sidebarVisible = true
+    @AppStorage("mail.sidebarVisible") private var sidebarVisible = true
     @State var searchText = ""
     @State var unreadOnly = false
     @State var showAccountPopover = false
@@ -155,7 +162,7 @@ struct MailView: View {
             HStack(spacing: 0) {
                 if sidebarVisible {
                     sidebar
-                        .frame(width: 224)
+                        .frame(width: Self.sidebarWidth)
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 }
                 mainCard
@@ -165,6 +172,7 @@ struct MailView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .ignoresSafeArea(.container, edges: .top)
         .background(GmailPalette.chrome)
         .focusedSceneValue(\.mail, MailFocus(account: readerAccount, accountId: email?.accountId ?? activeAccountId, email: email))
         .task {
@@ -235,45 +243,46 @@ struct MailView: View {
         }
     }
 
-    // MARK: Top Gmail Bar
+    // MARK: Toolbar
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            // Left sidebar toggle + brand (flush left, aligned with Compose & sidebar width)
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Button {
                     withAnimation(.snappy(duration: 0.2)) { sidebarVisible.toggle() }
                 } label: {
-                    Image(systemName: "line.3.horizontal")
-                        .font(.system(size: 14, weight: .medium))
+                    Image(systemName: "sidebar.left")
+                        .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(GmailPalette.secondaryText)
                         .frame(width: 30, height: 30)
-                        .contentShape(Circle())
                 }
                 .buttonStyle(GmailIconHoverButtonStyle())
+                .keyboardShortcut("s", modifiers: [.command, .control])
                 .help("Toggle Sidebar")
+                .accessibilityLabel("Toggle Sidebar")
+                .accessibilityIdentifier("toggleSidebar")
 
-                HStack(spacing: 7) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(GmailPalette.accent)
-                            .frame(width: 24, height: 24)
-                        Image(systemName: "sailboat.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    Text("Mailsail")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(GmailPalette.ink)
-                }
+                Text("Mailsail")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(GmailPalette.ink)
             }
-            .frame(width: 202, alignment: .leading)
+            // Leave room for the native window buttons in the hidden title bar.
+            .padding(.leading, 86)
+            .frame(width: Self.sidebarWidth - 10, alignment: .leading)
 
-            // Center Gmail pill search bar
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(GmailPalette.secondaryText)
+                Button {
+                    searchFocused = true
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(searchFocused ? GmailPalette.accent : GmailPalette.secondaryText)
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut("f")
+                .accessibilityLabel("Search in mail")
+                .help("Search in mail")
+
                 TextField("Search in mail", text: $searchText)
                     .textFieldStyle(.plain)
                     .focusEffectDisabled()
@@ -281,33 +290,42 @@ struct MailView: View {
                     .foregroundStyle(GmailPalette.ink)
                     .focused($searchFocused)
                     .accessibilityIdentifier("search")
+                    .onExitCommand {
+                        if searchText.isEmpty { searchFocused = false }
+                        else { searchText = "" }
+                    }
                 if !searchText.isEmpty {
                     Button {
                         searchText = ""
+                        searchFocused = true
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 12.5))
                             .foregroundStyle(GmailPalette.secondaryText)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Show all messages")
+                    .accessibilityIdentifier("clearSearch")
+                } else if !searchFocused {
+                    Text(verbatim: "⌘F")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(GmailPalette.secondaryText)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(GmailPalette.surface.opacity(0.75), in: RoundedRectangle(cornerRadius: 5))
+                        .accessibilityHidden(true)
                 }
             }
-            .padding(.horizontal, 13)
-            .frame(height: 32)
-            .frame(maxWidth: 520)
-            .background(
-                Capsule()
-                    .fill(searchFocused ? GmailPalette.searchBarFocused : GmailPalette.searchBar)
-                    .overlay(
-                        Capsule()
-                            .stroke(searchFocused ? GmailPalette.accent.opacity(0.55) : GmailPalette.border.opacity(0.55), lineWidth: 1)
-                    )
-            )
-            .shadow(color: searchFocused ? .black.opacity(0.10) : .clear, radius: 6, y: 2)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: 540, minHeight: 32)
+            .background(searchFocused ? GmailPalette.surface : GmailPalette.searchBar, in: RoundedRectangle(cornerRadius: 10))
+            .overlay {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(searchFocused ? GmailPalette.accent : .clear, lineWidth: 1.5)
+            }
 
             Spacer(minLength: 12)
 
-            // Right utility icons + account avatar
             HStack(spacing: 4) {
                 Button {
                     Task { await model.refreshAll() }
@@ -321,6 +339,7 @@ struct MailView: View {
                 }
                 .buttonStyle(GmailIconHoverButtonStyle())
                 .help("Get New Mail")
+                .accessibilityLabel("Get New Mail")
 
                 Button {
                     openSettings()
@@ -332,17 +351,18 @@ struct MailView: View {
                 }
                 .buttonStyle(GmailIconHoverButtonStyle())
                 .help("Settings")
+                .accessibilityLabel("Settings")
                 .accessibilityIdentifier("settings")
 
                 Button {
                     showAccountPopover.toggle()
                 } label: {
-                    SenderAvatar(name: account.user.displayName ?? "", email: account.user.email, size: 28)
-                        .overlay(Circle().stroke(GmailPalette.border, lineWidth: 1))
+                    SenderAvatar(name: account.user.displayName ?? "", email: account.user.email, size: 31)
                         .padding(2)
                 }
                 .buttonStyle(.plain)
                 .help(account.user.email)
+                .accessibilityLabel(account.user.email)
                 .accessibilityIdentifier("accountAvatar")
                 .popover(isPresented: $showAccountPopover, arrowEdge: .bottom) {
                     AccountPopover(
@@ -376,9 +396,8 @@ struct MailView: View {
                 }
             }
         }
-        .padding(.leading, 12)
         .padding(.trailing, 14)
-        .frame(height: 44)
+        .frame(height: 46)
         .background(
             ZStack {
                 GmailPalette.chrome
@@ -387,42 +406,38 @@ struct MailView: View {
         )
     }
 
-    // MARK: Left Gmail Sidebar
+    // MARK: Mailboxes
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Signature Gmail Compose pill button
             Button {
                 if let id = activeAccountId {
                     openWindow(id: "compose", value: Draft(accountId: id, loginAccountId: account.id))
                 }
             } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "pencil")
+                HStack(spacing: 9) {
+                    Image(systemName: "square.and.pencil")
                         .font(.system(size: 15, weight: .semibold))
                     Text("Compose")
                         .font(.system(size: 13.5, weight: .semibold))
+                    Spacer()
+                    Text(verbatim: "⌘N")
+                        .font(.system(size: 11, weight: .medium))
+                        .opacity(0.85)
+                        .accessibilityHidden(true)
                 }
-                .foregroundStyle(GmailPalette.composeText)
-                .padding(.horizontal, 20)
-                .frame(height: 44)
-                .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(GmailPalette.composeFill)
-                )
-                .shadow(color: .black.opacity(0.08), radius: 4, y: 1)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PrimaryMailButtonStyle())
             .disabled(activeAccountId == nil)
-            .padding(.leading, 12)
-            .padding(.top, 4)
-            .padding(.bottom, 14)
+            .padding(.horizontal, 14)
+            .padding(.top, 3)
+            .padding(.bottom, 16)
             .help("New Message")
             .accessibilityIdentifier("compose")
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    GmailCustomSidebarRow(
+                    MailboxButton(
                         title: String(localized: "All Inboxes"),
                         icon: isAllInboxes ? "tray.2.fill" : "tray.2",
                         unreadCount: totalAllInboxesUnread,
@@ -431,7 +446,6 @@ struct MailView: View {
                     ) {
                         mailboxID = Self.allInboxesID
                     }
-                    .padding(.bottom, 6)
 
                     if groups.isEmpty && model.syncing {
                         HStack(spacing: 8) {
@@ -445,26 +459,30 @@ struct MailView: View {
                     }
 
                     ForEach(groups, id: \.accountId) { group in
-                        if groups.count > 1 {
-                            Text(group.name.uppercased())
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .tracking(0.5)
-                                .foregroundStyle(GmailPalette.secondaryText)
-                                .padding(.horizontal, 20)
-                                .padding(.top, 12)
-                                .padding(.bottom, 4)
-                        }
+                        let fallback = groups.count == 1 ? account.user.email : group.accountId
+                        let name = group.name.isEmpty ? fallback : group.name
+                        Text(name)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(GmailPalette.secondaryText)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .help(name)
+                            .padding(.horizontal, 11)
+                            .padding(.top, 14)
+                            .padding(.bottom, 5)
                         ForEach(group.mailboxes) { m in
-                            GmailSidebarRow(
-                                mailbox: m,
-                                isSelected: mailboxID == m.id
-                            ) {
-                                mailboxID = m.id
-                            }
+                            let active = mailboxID == m.id
+                            MailboxButton(
+                                title: MailboxStyle.name(m),
+                                icon: MailboxButton.iconName(m.role, filled: active),
+                                unreadCount: m.unreadEmails,
+                                isSelected: active,
+                                identifier: m.role.map { "mailbox-\($0)" } ?? "mailbox"
+                            ) { mailboxID = m.id }
                         }
                     }
                 }
-                .padding(.trailing, 10)
+                .padding(.horizontal, 12)
                 .padding(.bottom, 12)
             }
 
@@ -476,56 +494,46 @@ struct MailView: View {
         .background(GmailPalette.chrome)
     }
 
-    // MARK: Rounded Content Card (List + Reader)
+    // MARK: Message list and reader
 
     private var mainCard: some View {
-        HStack(spacing: 0) {
-            Group {
-                if isAllInboxes {
-                    AllInboxesMessageList(
-                        accounts: model.accounts,
-                        searchText: searchText,
-                        unreadOnly: $unreadOnly,
-                        selectedAccountID: $selectedLoginAccountID,
-                        selectedEmailID: $emailID,
-                        selectedLabel: $selectedMailboxLabel,
-                        onSearchSender: { sender in searchText = sender }
-                    )
-                } else if let mailbox {
-                    let accountMailboxes = groups.first(where: { $0.accountId == mailbox.accountId })?.mailboxes ?? []
-                    MessageList(
-                        account: account,
-                        mailbox: mailbox,
-                        accountMailboxes: accountMailboxes,
-                        searchText: searchText,
-                        unreadOnly: $unreadOnly,
-                        selection: $emailID,
-                        onSearchSender: { sender in searchText = sender }
-                    )
-                } else {
-                    ContentUnavailableView("Choose a mailbox", systemImage: "tray")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+        MailPanes {
+            if isAllInboxes {
+                AllInboxesMessageList(
+                    accounts: model.accounts,
+                    searchText: searchText,
+                    unreadOnly: $unreadOnly,
+                    selectedAccountID: $selectedLoginAccountID,
+                    selectedEmailID: $emailID,
+                    selectedLabel: $selectedMailboxLabel,
+                    onSearchSender: { sender in searchText = sender }
+                )
+            } else if let mailbox {
+                let accountMailboxes = groups.first(where: { $0.accountId == mailbox.accountId })?.mailboxes ?? []
+                MessageList(
+                    account: account,
+                    mailbox: mailbox,
+                    accountMailboxes: accountMailboxes,
+                    searchText: searchText,
+                    unreadOnly: $unreadOnly,
+                    selection: $emailID,
+                    onSearchSender: { sender in searchText = sender }
+                )
+            } else {
+                ContentUnavailableView("Choose a mailbox", systemImage: "tray")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(width: 340)
-
-            Rectangle()
-                .fill(GmailPalette.border)
-                .frame(width: 1)
-
-            Group {
-                if let email {
-                    MessageView(
-                        account: readerAccount,
-                        email: email,
-                        mailboxName: isAllInboxes ? (selectedMailboxLabel ?? readerAccount.user.email) : mailbox.map(MailboxStyle.name)
-                    )
-                    .id("\(readerAccount.id)-\(email.id)")
-                } else {
-                    emptyReader
-                }
+        } reader: {
+            if let email {
+                MessageView(
+                    account: readerAccount,
+                    email: email,
+                    mailboxName: isAllInboxes ? (selectedMailboxLabel ?? readerAccount.user.email) : mailbox.map(MailboxStyle.name)
+                )
+                .id("\(readerAccount.id)-\(email.id)")
+            } else {
+                emptyReader
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(GmailPalette.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -536,26 +544,123 @@ struct MailView: View {
     }
 
     private var emptyReader: some View {
-        VStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(GmailPalette.surfaceSubtle)
-                    .frame(width: 56, height: 56)
-                Image(systemName: "envelope.open")
-                    .font(.system(size: 22, weight: .regular))
-                    .foregroundStyle(GmailPalette.secondaryText)
-            }
+        VStack(spacing: 16) {
+            Image(systemName: "envelope.open.fill")
+                .symbolRenderingMode(.hierarchical)
+                .font(.system(size: 44))
+                .foregroundStyle(GmailPalette.accent)
+                .frame(width: 92, height: 92)
+                .background(GmailPalette.selectedRow, in: Circle())
+                .accessibilityHidden(true)
             Text("No message selected")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(GmailPalette.secondaryText)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(GmailPalette.ink)
+
+            VStack(spacing: 4) {
+                shortcut("New Message", symbol: "square.and.pencil", keys: "⌘N") {
+                    if let id = activeAccountId {
+                        openWindow(id: "compose", value: Draft(accountId: id, loginAccountId: account.id))
+                    }
+                }
+                .disabled(activeAccountId == nil)
+                shortcut("Search in mail", symbol: "magnifyingglass", keys: "⌘F") {
+                    searchFocused = true
+                }
+            }
+            .frame(width: 208)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+
+    private func shortcut(_ title: LocalizedStringKey, symbol: String, keys: String,
+                          action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: symbol).frame(width: 16)
+                Text(title)
+                Spacer()
+                Text(verbatim: keys)
+                    .font(.system(size: 11, weight: .medium))
+                    .frame(width: 32, height: 21)
+                    .background(GmailPalette.chipFill, in: RoundedRectangle(cornerRadius: 5))
+            }
+            .font(.system(size: 13))
+            .foregroundStyle(GmailPalette.secondaryText)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 }
 
-// MARK: - Sidebar Row
+/// Limit the list on small windows without overwriting the preferred width.
+private struct MailPanes<ListContent: View, Reader: View>: View {
+    @ViewBuilder let list: ListContent
+    @ViewBuilder let reader: Reader
+    private static var defaultWidth: Double { 356 }
+    @AppStorage("mail.listWidth") private var preferredWidth = Self.defaultWidth
+    @GestureState private var offset: CGFloat = 0
+    @State private var hovering = false
 
-private struct GmailCustomSidebarRow: View {
+    var body: some View {
+        GeometryReader { bounds in
+            let range = 280.0...max(280, min(520, bounds.size.width - 410))
+            let start = range.clamp(preferredWidth)
+            let width = range.clamp(start + offset)
+            HStack(spacing: 0) {
+                list.frame(width: width)
+                reader.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .overlay(alignment: .leading) {
+                let active = hovering || offset != 0
+                Rectangle()
+                    .fill(active ? GmailPalette.accent : GmailPalette.border)
+                    .frame(width: active ? 2 : 1)
+                    .frame(width: 8)
+                    .contentShape(Rectangle())
+                    .pointerStyle(.columnResize)
+                    .onHover { hovering = $0 }
+                    .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                        .updating($offset) { drag, state, _ in state = drag.translation.width }
+                        .onEnded { drag in
+                            preferredWidth = range.clamp(start + drag.translation.width)
+                        })
+                    .onTapGesture(count: 2) { preferredWidth = Self.defaultWidth }
+                    .accessibilityElement()
+                    .accessibilityLabel("Message list width")
+                    .help("Drag to resize the message list. Double-click to reset.")
+                    .accessibilityIdentifier("listDivider")
+                    .accessibilityValue(Text(width, format: .number.precision(.fractionLength(0))))
+                    .accessibilityAdjustableAction { direction in
+                        preferredWidth = range.clamp(width + (direction == .increment ? 20 : -20))
+                    }
+                    .offset(x: width - 4)
+            }
+        }
+    }
+}
+
+private extension ClosedRange where Bound == CGFloat {
+    func clamp(_ value: CGFloat) -> CGFloat { Swift.min(Swift.max(value, lowerBound), upperBound) }
+}
+
+// MARK: - Mailbox controls
+
+struct PrimaryMailButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        configuration.label
+            .foregroundStyle(isEnabled ? GmailPalette.accentButtonText : GmailPalette.activePillText)
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .background(isEnabled ? GmailPalette.accent : GmailPalette.activePill, in: RoundedRectangle(cornerRadius: 10))
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .contentShape(Rectangle())
+    }
+}
+
+private struct MailboxButton: View {
     let title: String
     let icon: String
     let unreadCount: Int
@@ -566,49 +671,41 @@ private struct GmailCustomSidebarRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Image(systemName: icon)
                     .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? GmailPalette.accent : GmailPalette.secondaryText)
                     .frame(width: 18)
                 Text(title)
-                    .font(.system(size: 13.5, weight: isSelected || unreadCount > 0 ? .semibold : .regular))
+                    .font(.system(size: 13, weight: isSelected || unreadCount > 0 ? .semibold : .regular))
                     .lineLimit(1)
-                Spacer(minLength: 6)
+                Spacer(minLength: 2)
                 if unreadCount > 0 {
-                    Text("\(unreadCount)")
-                        .font(.system(size: 11.5, weight: .semibold))
+                    Text(unreadCount, format: .number)
+                        .font(.system(size: 11, weight: .semibold))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize()
+                        .foregroundStyle(isSelected ? GmailPalette.accentButtonText : GmailPalette.secondaryText)
+                        .padding(.horizontal, 6)
+                        .frame(minWidth: 20, minHeight: 18)
+                        .background(isSelected ? GmailPalette.accent : GmailPalette.border.opacity(0.7), in: Capsule())
                 }
             }
             .foregroundStyle(isSelected ? GmailPalette.activePillText : GmailPalette.ink)
-            .padding(.leading, 18)
-            .padding(.trailing, 14)
-            .frame(height: 34)
-            .background(
-                UnevenRoundedRectangle(
-                    topLeadingRadius: 0,
-                    bottomLeadingRadius: 0,
-                    bottomTrailingRadius: 17,
-                    topTrailingRadius: 17,
-                    style: .continuous
-                )
-                .fill(isSelected ? GmailPalette.activePill : (hovering ? GmailPalette.surfaceHover : .clear))
-            )
+            .padding(.horizontal, 10)
+            .frame(height: 33)
+            .background(isSelected ? GmailPalette.activePill : (hovering ? GmailPalette.surfaceHover : .clear),
+                        in: RoundedRectangle(cornerRadius: 9))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(identifier)
     }
-}
 
-private struct GmailSidebarRow: View {
-    let mailbox: Mailbox
-    let isSelected: Bool
-    let action: () -> Void
-    @State private var hovering = false
-
-    private static func iconName(_ role: String?, filled: Bool) -> String {
+    static func iconName(_ role: String?, filled: Bool) -> String {
         switch role {
         case "inbox": filled ? "tray.fill" : "tray"
         case "drafts": filled ? "doc.fill" : "doc"
@@ -621,46 +718,9 @@ private struct GmailSidebarRow: View {
         default: filled ? "folder.fill" : "folder"
         }
     }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: Self.iconName(mailbox.role, filled: isSelected))
-                    .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
-                    .frame(width: 18)
-                Text(MailboxStyle.name(mailbox))
-                    .font(.system(size: 13.5, weight: isSelected || mailbox.unreadEmails > 0 ? .semibold : .regular))
-                    .lineLimit(1)
-                Spacer(minLength: 6)
-                if mailbox.unreadEmails > 0 {
-                    Text("\(mailbox.unreadEmails)")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .monospacedDigit()
-                }
-            }
-            .foregroundStyle(isSelected ? GmailPalette.activePillText : GmailPalette.ink)
-            .padding(.leading, 18)
-            .padding(.trailing, 14)
-            .frame(height: 34)
-            .background(
-                UnevenRoundedRectangle(
-                    topLeadingRadius: 0,
-                    bottomLeadingRadius: 0,
-                    bottomTrailingRadius: 17,
-                    topTrailingRadius: 17,
-                    style: .continuous
-                )
-                .fill(isSelected ? GmailPalette.activePill : (hovering ? GmailPalette.surfaceHover : .clear))
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .accessibilityIdentifier(mailbox.role.map { "mailbox-\($0)" } ?? "mailbox")
-    }
 }
 
-// MARK: - Account Popover (Mailflare / Gmail Style)
+// MARK: - Account popover
 
 private struct AccountPopover: View {
     let account: Account
@@ -865,6 +925,56 @@ private struct AccountPopover: View {
 
 // MARK: - Message List
 
+private struct MessageListHeader: View {
+    let title: String
+    let count: Int
+    @Binding var unreadOnly: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(GmailPalette.ink)
+                .lineLimit(1)
+            if count > 0 {
+                Text(count, format: .number)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(GmailPalette.secondaryText)
+                    .padding(.horizontal, 7)
+                    .frame(height: 20)
+                    .background(GmailPalette.chipFill, in: Capsule())
+                    .fixedSize()
+            }
+            Spacer(minLength: 0)
+            Button {
+                unreadOnly.toggle()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: unreadOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                        .font(.system(size: 14, weight: .medium))
+                    Text("Unread")
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(unreadOnly ? GmailPalette.activePillText : GmailPalette.secondaryText)
+                .padding(.horizontal, 8)
+                .frame(height: 27)
+                .background(unreadOnly ? GmailPalette.activePill : GmailPalette.surfaceSubtle, in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
+            }
+            .fixedSize()
+            .buttonStyle(.plain)
+            .help(unreadOnly ? "Show all messages" : "Unread only")
+            .accessibilityAddTraits(unreadOnly ? .isSelected : [])
+            .accessibilityIdentifier("unreadOnly")
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 12)
+        .frame(height: 48)
+        .overlay(alignment: .bottom) { GmailPalette.border.frame(height: 1) }
+    }
+}
+
 struct MessageList: View {
     let account: Account
     let mailbox: Mailbox
@@ -880,6 +990,7 @@ struct MessageList: View {
 
     private var filteredEmails: [Email] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if q.isEmpty && !unreadOnly { return emails }
         return emails.filter { e in
             if unreadOnly && !e.isUnread { return false }
             if q.isEmpty { return true }
@@ -891,43 +1002,16 @@ struct MessageList: View {
     }
 
     var body: some View {
+        let items = filteredEmails
         VStack(spacing: 0) {
-            // Pane header
-            HStack(spacing: 8) {
-                Text(MailboxStyle.name(mailbox))
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(GmailPalette.ink)
-                    .lineLimit(1)
-                Spacer()
-                if !filteredEmails.isEmpty {
-                    Text("\(filteredEmails.count)")
-                        .font(.system(size: 11.5))
-                        .monospacedDigit()
-                        .foregroundStyle(GmailPalette.secondaryText)
-                }
-                Button {
-                    unreadOnly.toggle()
-                } label: {
-                    Image(systemName: unreadOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                        .font(.system(size: 13.5))
-                        .foregroundStyle(unreadOnly ? GmailPalette.accent : GmailPalette.secondaryText)
-                        .frame(width: 26, height: 26)
-                }
-                .buttonStyle(GmailIconHoverButtonStyle())
-                .help(unreadOnly ? "Show all messages" : "Unread only")
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 44)
-
-            Rectangle()
-                .fill(GmailPalette.hairline)
-                .frame(height: 1)
+            let count = searchText.isEmpty && !unreadOnly ? mailbox.totalEmails : items.count
+            MessageListHeader(title: MailboxStyle.name(mailbox), count: count, unreadOnly: $unreadOnly)
 
             // Message rows
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(filteredEmails) { e in
-                        GmailDesktopMessageRow(
+                    ForEach(items) { e in
+                        DesktopMessageRow(
                             email: e,
                             isSelected: selection == e.id,
                             onSelect: { selection = e.id },
@@ -943,7 +1027,7 @@ struct MessageList: View {
                 }
             }
             .overlay {
-                if filteredEmails.isEmpty {
+                if items.isEmpty {
                     if model.syncing && emails.isEmpty {
                         ProgressView()
                     } else {
@@ -1149,41 +1233,13 @@ private struct AllInboxesMessageList: View {
     var body: some View {
         let items = mergedItems
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Text("All Inboxes")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(GmailPalette.ink)
-                    .lineLimit(1)
-                Spacer()
-                if !items.isEmpty {
-                    Text("\(items.count)")
-                        .font(.system(size: 11.5))
-                        .monospacedDigit()
-                        .foregroundStyle(GmailPalette.secondaryText)
-                }
-                Button {
-                    unreadOnly.toggle()
-                } label: {
-                    Image(systemName: unreadOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                        .font(.system(size: 13.5))
-                        .foregroundStyle(unreadOnly ? GmailPalette.accent : GmailPalette.secondaryText)
-                        .frame(width: 26, height: 26)
-                }
-                .buttonStyle(GmailIconHoverButtonStyle())
-                .help(unreadOnly ? "Show all messages" : "Unread only")
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 44)
-
-            Rectangle()
-                .fill(GmailPalette.hairline)
-                .frame(height: 1)
+            MessageListHeader(title: String(localized: "All Inboxes"), count: items.count, unreadOnly: $unreadOnly)
 
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(items) { item in
                         let isSelected = selectedAccountID == item.account.id && selectedEmailID == item.email.id
-                        GmailDesktopMessageRow(
+                        DesktopMessageRow(
                             email: item.email,
                             accountBadge: item.accountLabel,
                             isSelected: isSelected,
@@ -1374,7 +1430,9 @@ private struct AllInboxesMessageList: View {
     }
 }
 
-private struct GmailDesktopMessageRow: View {
+private struct DesktopMessageRow: View {
+    private static let lineHeight: CGFloat = 18
+
     let email: Email
     var accountBadge: String? = nil
     let isSelected: Bool
@@ -1385,135 +1443,128 @@ private struct GmailDesktopMessageRow: View {
     @State private var hovering = false
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            Rectangle()
-                .fill(isSelected ? GmailPalette.selectedRow : (hovering ? GmailPalette.surfaceHover : .clear))
-
-            if isSelected {
-                Rectangle()
-                    .fill(GmailPalette.accent)
-                    .frame(width: 3)
-            }
-
-            HStack(alignment: .top, spacing: 10) {
-                SenderAvatar(
-                    name: email.fromName ?? "",
-                    email: email.fromEmail ?? email.from?.display ?? "",
-                    size: 32
-                )
+        HStack(alignment: .top, spacing: 11) {
+            SenderAvatar(name: email.fromName ?? "", email: email.fromEmail ?? "", size: 34)
+                .overlay(alignment: .topLeading) {
+                    if email.isUnread {
+                        Circle()
+                            .fill(GmailPalette.accent)
+                            .frame(width: 8, height: 8)
+                            .overlay(Circle().stroke(GmailPalette.surface, lineWidth: 1.5))
+                            .accessibilityLabel("Unread")
+                    }
+                }
                 .padding(.top, 2)
 
-                VStack(alignment: .leading, spacing: 2.5) {
-                    HStack(alignment: .center, spacing: 6) {
-                        if email.isUnread {
-                            Circle()
-                                .fill(GmailPalette.accent)
-                                .frame(width: 6, height: 6)
-                        }
-                        Text(email.from?.display ?? String(localized: "(no sender)"))
-                            .font(.system(size: 13, weight: email.isUnread ? .bold : .medium))
-                            .foregroundStyle(GmailPalette.ink)
-                            .lineLimit(1)
-
-                        Spacer(minLength: 4)
-
-                        if hovering {
-                            HStack(spacing: 2) {
-                                rowActionIcon(
-                                    email.isUnread ? "envelope.open" : "envelope.badge",
-                                    help: email.isUnread ? "Mark as Read" : "Mark as Unread",
-                                    action: onToggleRead
-                                )
-                                rowActionIcon(
-                                    email.isFlagged ? "star.fill" : "star",
-                                    tint: email.isFlagged ? GmailPalette.star : nil,
-                                    help: email.isFlagged ? "Unflag" : "Flag",
-                                    action: onToggleFlag
-                                )
-                                rowActionIcon("trash", tint: GmailPalette.danger, help: "Move to Trash", action: onTrash)
-                            }
-                        } else {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(email.from?.display ?? String(localized: "(no sender)"))
+                        .font(.system(size: 13.5, weight: email.isUnread ? .bold : .medium))
+                        .foregroundStyle(GmailPalette.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    ZStack(alignment: .trailing) {
+                        HStack(spacing: 6) {
                             if email.hasAttachment {
                                 Image(systemName: "paperclip")
-                                    .font(.system(size: 10.5))
+                                    .font(.system(size: 11))
                                     .foregroundStyle(GmailPalette.secondaryText)
                             }
                             Text(email.receivedAt, format: MessageRow.dateStyle(email.receivedAt))
-                                .font(.system(size: 11, weight: email.isUnread ? .semibold : .regular))
+                                .font(.system(size: 11.5, weight: email.isUnread ? .medium : .regular))
                                 .monospacedDigit()
                                 .foregroundStyle(email.isUnread ? GmailPalette.accent : GmailPalette.secondaryText)
+                                .fixedSize()
                         }
+                        .opacity(hovering ? 0 : 1)
+                        .accessibilityHidden(hovering)
+
+                        HStack(spacing: 1) {
+                            rowActionIcon(email.isUnread ? "envelope.open" : "envelope.badge",
+                                          help: email.isUnread ? "Mark as Read" : "Mark as Unread", action: onToggleRead)
+                            rowActionIcon(email.isFlagged ? "star.fill" : "star",
+                                          tint: email.isFlagged ? GmailPalette.star : nil,
+                                          help: email.isFlagged ? "Unflag" : "Flag", action: onToggleFlag)
+                            rowActionIcon("trash", tint: GmailPalette.danger, help: "Move to Trash", action: onTrash)
+                        }
+                        .opacity(hovering ? 1 : 0)
+                        .allowsHitTesting(hovering)
+                        .accessibilityHidden(!hovering)
                     }
+                    .fixedSize()
+                }
+                .frame(height: Self.lineHeight)
 
-                    HStack(alignment: .top, spacing: 6) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(email.subject.isEmpty ? String(localized: "(no subject)") : email.subject)
-                                .font(.system(size: 12.5, weight: email.isUnread ? .semibold : .regular))
-                                .foregroundStyle(email.isUnread ? GmailPalette.ink : GmailPalette.ink.opacity(0.9))
-                                .lineLimit(1)
-
-                            if !email.preview.isEmpty {
-                                Text(email.preview)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(GmailPalette.secondaryText)
-                                    .lineLimit(1)
-                            }
-
-                            if let accountBadge, !accountBadge.isEmpty {
-                                Text(accountBadge)
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundStyle(GmailPalette.secondaryText)
-                                    .lineLimit(1)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 1.5)
-                                    .background(
-                                        Capsule()
-                                            .fill(GmailPalette.chipFill)
-                                    )
-                                    .padding(.top, 2)
-                            }
-                        }
-
-                        Spacer(minLength: 4)
-
-                        if !hovering && email.isFlagged {
-                            Button(action: onToggleFlag) {
-                                Image(systemName: "star.fill")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(GmailPalette.star)
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.top, 2)
-                        }
+                HStack(spacing: 6) {
+                    Text(email.subject.isEmpty ? String(localized: "(no subject)") : email.subject)
+                        .font(.system(size: 13, weight: email.isUnread ? .semibold : .regular))
+                        .foregroundStyle(GmailPalette.ink)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if email.isFlagged {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(GmailPalette.star)
+                            .opacity(hovering ? 0 : 1)
+                            .accessibilityHidden(hovering)
+                            .accessibilityLabel("Flag")
                     }
                 }
+                .frame(height: Self.lineHeight)
+
+                // Keep the snippet's space even while it is empty or syncing.
+                Text(email.preview)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(GmailPalette.secondaryText)
+                    .lineLimit(1)
+                    .frame(height: Self.lineHeight)
+
+                if let accountBadge, !accountBadge.isEmpty {
+                    Text(accountBadge)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(GmailPalette.secondaryText)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(GmailPalette.chipFill, in: Capsule())
+                        .padding(.top, 2)
+                        .frame(height: 19)
+                }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        // Stable bounds also keep LazyVStack's scroll position when a message
+        // is selected, marked read, or reveals its hover actions.
+        .frame(height: accountBadge?.isEmpty == false ? 106 : 84, alignment: .top)
+        .background(isSelected ? GmailPalette.selectedRow : (hovering ? GmailPalette.surfaceSubtle : .clear))
+        .overlay(alignment: .leading) {
+            if isSelected {
+                Capsule().fill(GmailPalette.accent).frame(width: 3).padding(.vertical, 9)
+            }
         }
         .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(GmailPalette.hairline)
-                .frame(height: 1)
-                .padding(.leading, 56)
+            GmailPalette.hairline.frame(height: 1).padding(.leading, 59).padding(.trailing, 14)
         }
         .contentShape(Rectangle())
         .onTapGesture(perform: onSelect)
         .onHover { hovering = $0 }
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("message")
     }
 
-    private func rowActionIcon(_ systemName: String, tint: Color? = nil, help: String, action: @escaping () -> Void) -> some View {
+    private func rowActionIcon(_ systemName: String, tint: Color? = nil, help: LocalizedStringKey,
+                               action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 11.5))
+                .font(.system(size: 12))
                 .foregroundStyle(tint ?? GmailPalette.secondaryText)
-                .frame(width: 22, height: 22)
-                .background(Circle().fill(GmailPalette.surface.opacity(0.85)))
+                .frame(width: 23, height: 23)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GmailIconHoverButtonStyle())
+        .accessibilityLabel(Text(help))
         .help(help)
     }
 }
@@ -1531,7 +1582,6 @@ struct MessageView: View {
     var body: some View {
         let e = email
         VStack(spacing: 0) {
-            // Reader top toolbar (Gmail desktop style)
             HStack(spacing: 4) {
                 readerToolbarButton(
                     systemName: "arrowshape.turn.up.left",
@@ -1570,71 +1620,41 @@ struct MessageView: View {
                     act { try await account.sync.trash(e) }
                 }
 
-                Spacer()
+                Spacer(minLength: 8)
+
+                if let mailboxName {
+                    Label(mailboxName, systemImage: "folder")
+                        .labelStyle(.titleAndIcon)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .foregroundStyle(GmailPalette.secondaryText)
+                        .help(mailboxName)
+                }
             }
-            .padding(.horizontal, 14)
-            .frame(height: 44)
+            .padding(.horizontal, 16)
+            .frame(height: 48)
+            .overlay(alignment: .bottom) { GmailPalette.border.frame(height: 1) }
 
-            Rectangle()
-                .fill(GmailPalette.hairline)
-                .frame(height: 1)
-
-            // Scrollable email reading pane
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    // Subject + folder chip + star
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(e.subject.isEmpty ? String(localized: "(no subject)") : e.subject)
-                            .font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(GmailPalette.ink)
-                            .textSelection(.enabled)
-                            .accessibilityIdentifier("subject")
+                    Text(e.subject.isEmpty ? String(localized: "(no subject)") : e.subject)
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(GmailPalette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("subject")
 
-                        if let mailboxName {
-                            Text(mailboxName)
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(GmailPalette.secondaryText)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(GmailPalette.chipFill)
-                                )
-                        }
-
-                        Spacer(minLength: 8)
-
-                        Button {
-                            act { try await account.sync.setFlagged(e, !e.isFlagged) }
-                        } label: {
-                            Image(systemName: e.isFlagged ? "star.fill" : "star")
-                                .font(.system(size: 15))
-                                .foregroundStyle(e.isFlagged ? GmailPalette.star : GmailPalette.secondaryText)
-                        }
-                        .buttonStyle(.plain)
-                        .help(e.isFlagged ? "Unflag" : "Flag")
-                    }
-
-                    // Sender row with avatar & expandable details
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .center, spacing: 12) {
-                            SenderAvatar(
-                                name: e.fromName ?? "",
-                                email: e.fromEmail ?? e.from?.display ?? "",
-                                size: 38
-                            )
-
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                    Text(e.from?.display ?? String(localized: "(no sender)"))
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(GmailPalette.ink)
-                                    if let addr = e.fromEmail, e.fromName?.isEmpty == false {
-                                        Text("<\(addr)>")
-                                            .font(.system(size: 12))
-                                            .foregroundStyle(GmailPalette.secondaryText)
-                                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .top, spacing: 11) {
+                            SenderAvatar(name: e.fromName ?? "", email: e.fromEmail ?? "", size: 38)
+                            VStack(alignment: .leading, spacing: 4) {
+                                ViewThatFits(in: .horizontal) {
+                                    HStack(alignment: .firstTextBaseline, spacing: 6) { sender }
+                                    VStack(alignment: .leading, spacing: 3) { sender }
                                 }
+                                .lineLimit(1)
+                                .truncationMode(.middle)
                                 .textSelection(.enabled)
 
                                 Button {
@@ -1655,23 +1675,13 @@ struct MessageView: View {
                                 .buttonStyle(.plain)
                             }
 
-                            Spacer(minLength: 8)
-
-                            Text(e.receivedAt, format: .dateTime.year().month(.abbreviated).day().hour().minute())
+                            Spacer(minLength: 0)
+                            Text(e.receivedAt, format: MessageRow.dateStyle(e.receivedAt))
                                 .font(.system(size: 12))
                                 .monospacedDigit()
                                 .foregroundStyle(GmailPalette.secondaryText)
-
-                            Button {
-                                openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, replyTo: e.id))
-                            } label: {
-                                Image(systemName: "arrowshape.turn.up.left")
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(GmailPalette.secondaryText)
-                                    .frame(width: 28, height: 28)
-                            }
-                            .buttonStyle(GmailIconHoverButtonStyle())
-                            .help("Reply")
+                                .fixedSize()
+                                .help(e.receivedAt.formatted(date: .long, time: .shortened))
                         }
 
                         if showDetails {
@@ -1702,7 +1712,7 @@ struct MessageView: View {
                         }
                     }
 
-                    // Body text (seamlessly styled on the reading surface)
+                    GmailPalette.hairline.frame(height: 1)
                     if let body = MessageText.plain(e) {
                         Text(body)
                             .font(.system(size: 14))
@@ -1726,31 +1736,21 @@ struct MessageView: View {
                         }
                     }
 
-                    // Bottom Gmail capsule Reply bar
-                    HStack(spacing: 10) {
-                        Button {
-                            openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, replyTo: e.id))
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "arrowshape.turn.up.left")
-                                    .font(.system(size: 12.5))
-                                Text("Reply")
-                                    .font(.system(size: 13, weight: .medium))
-                            }
-                            .foregroundStyle(GmailPalette.ink)
-                            .padding(.horizontal, 18)
-                            .frame(height: 36)
-                            .background(
-                                Capsule()
-                                    .fill(GmailPalette.surfaceSubtle)
-                                    .overlay(Capsule().stroke(GmailPalette.border, lineWidth: 1))
-                            )
-                        }
-                        .buttonStyle(.plain)
+                    Button {
+                        openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, replyTo: e.id))
+                    } label: {
+                        Label("Reply", systemImage: "arrowshape.turn.up.left")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(GmailPalette.accent)
+                            .padding(.horizontal, 16)
+                            .frame(height: 34)
+                            .background(GmailPalette.selectedRow, in: RoundedRectangle(cornerRadius: 9))
+                            .contentShape(Rectangle())
                     }
-                    .padding(.top, 8)
+                    .buttonStyle(.plain)
+                    .padding(.top, 6)
                 }
-                .padding(.horizontal, 32)
+                .padding(.horizontal, 26)
                 .padding(.vertical, 24)
                 .frame(maxWidth: 860, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .center)
@@ -1763,7 +1763,19 @@ struct MessageView: View {
         }
     }
 
-    private func readerToolbarButton(systemName: String, tint: Color? = nil, help: String, id: String? = nil, action: @escaping () -> Void) -> some View {
+    @ViewBuilder private var sender: some View {
+        Text(email.from?.display ?? String(localized: "(no sender)"))
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(GmailPalette.ink)
+        if let address = email.fromEmail, email.fromName?.isEmpty == false {
+            Text(verbatim: address)
+                .font(.system(size: 12))
+                .foregroundStyle(GmailPalette.secondaryText)
+                .help(address)
+        }
+    }
+
+    private func readerToolbarButton(systemName: String, tint: Color? = nil, help: LocalizedStringKey, id: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 13.5, weight: .medium))
@@ -1772,7 +1784,8 @@ struct MessageView: View {
         }
         .buttonStyle(GmailIconHoverButtonStyle())
         .help(help)
-        .accessibilityIdentifier(id ?? help)
+        .accessibilityLabel(Text(help))
+        .accessibilityIdentifier(id ?? systemName)
     }
 
     private func detailRow(label: String, value: String) -> some View {

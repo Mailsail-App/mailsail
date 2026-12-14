@@ -1094,7 +1094,11 @@
       "seconds_other": "{{count}} secondes",
       "conversationView": "Regrouper les réponses en conversations",
       "shortcuts": "Raccourcis clavier",
-      "shortcutsHint": "j/k suivant et précédent, e archiver, # supprimer, s favori, r répondre, a répondre à tous, f transférer, c nouveau message, / rechercher."
+      "shortcutsHint": "j/k suivant et précédent, e archiver, # supprimer, s favori, r répondre, a répondre à tous, f transférer, c nouveau message, / rechercher.",
+      "notifications": "Notifications de nouveaux messages dans ce navigateur",
+      "notificationsHint": "Signale les nouveaux messages même sans onglet Mailsail ouvert. Activez-les dans chaque navigateur que vous utilisez.",
+      "notificationsBlocked": "Les notifications de ce site sont bloquées dans les réglages de votre navigateur.",
+      "notificationsUnsupported": "Ce navigateur ne peut pas afficher les notifications de Mailsail. Sur iPhone et iPad, ajoutez d'abord Mailsail à l'écran d'accueil."
     },
     "autoReply": {
       "title": "Réponse automatique",

@@ -149,7 +149,7 @@ delivery. Under **Admin → Relays** click **Add relay** and pick one:
 | Service | What to enter | Who signs (DKIM) | Bounces and complaints |
 | --- | --- | --- | --- |
 | **SMTP relay** (your provider's smarthost, Mailgun/SendGrid SMTP, …) | Server, port, encryption (STARTTLS, TLS or none), optional user name and password | Mailsail, with the domain's `ms1` key | Not reported (SMTP has no callback) |
-| **Amazon SES** | Region, an access key allowed `ses:SendRawEmail` and `ses:GetAccount`, optional configuration set and its events SNS topic | Mailsail, with the domain's `ms1` key | Through the configuration set's SNS topic |
+| **Amazon SES** | Region, an access key allowed `ses:SendRawEmail` and `ses:GetAccount` (and, to register domains for you, `ses:GetEmailIdentity`, `ses:CreateEmailIdentity`, `ses:PutEmailIdentityDkimSigningAttributes` and `ses:DeleteEmailIdentity`), optional configuration set and its events SNS topic | Mailsail, with the domain's `ms1` key | Through the configuration set's SNS topic |
 | **Resend** | A full-access API key, and the webhook signing secret | Resend, with its own key | Through the Resend webhook |
 | **Postmark** | The server API token; optionally the account token and message stream | Postmark, with its own key | Through the Postmark webhook |
 
@@ -166,15 +166,25 @@ The domain page lists what each domain needs for the sending relay in use:
 
 - **SPF**: `v=spf1 mx ~all`, plus `include:amazonses.com` for SES. With an
   SMTP relay, add your provider's own include as well (extra mechanisms are
-  fine).
+  fine). `MAILSAIL_SEND_SPF_INCLUDE` puts a name of your own in its place,
+  such as `_spf.example.com` publishing `v=spf1 include:amazonses.com ~all`:
+  domains then never name the relay, and a new relay needs no DNS change
+  from them.
 - **DKIM**: with an SMTP relay or SES, publish the `ms1._domainkey` record
   Mailsail generated; messages are signed with it before they leave.
   Resend and Postmark sign with their own keys instead: add the domain in
   their dashboard and publish the records they show. Mailsail asks them
   and lists those records, and whether they are verified, on the domain
   page (for Postmark this needs the account token).
-- **SES** also needs the domain (or address) verified as an identity in
-  the SES console, and the account out of the sandbox to send to anyone.
+- **SES** sends only for domains verified as identities. Once a domain's
+  `ms1._domainkey` record is published, Mailsail adds the domain to SES
+  with that same key ("bring your own DKIM"), so SES verifies it against
+  the record already there and the domain needs nothing more. A new domain
+  becomes active once SES has verified it, usually within minutes. A
+  domain already in SES is left as it is. If the access key may not manage
+  identities, verify the domains in the SES console yourself. Deleting a
+  domain removes the identity Mailsail added. The account must also be out
+  of the SES sandbox to send to anyone.
 
 A domain can send once its required records pass.
 
@@ -264,6 +274,18 @@ official push relay, which holds the Apple and Google keys, so your server
 needs none: it only needs outbound HTTPS to `push.mailsail.app`. Previews
 are encrypted to each phone before they leave your server. Set
 `push.relays: off` to turn notifications off. See [mobile.md](mobile.md).
+
+The web app can notify too, with no tab open: each person turns on
+**Settings → General → New-mail notifications in this browser** in each
+browser they use. These are standard Web Push notifications: your server
+sends them straight to the browser's push service (Google, Mozilla, Apple,
+Microsoft), with no relay, so it needs outbound HTTPS to those. The preview
+is encrypted to the browser's own keys, and the server signs with a VAPID
+key derived from its master key, so changing the master key means everyone
+turns browser notifications on again. Signing a browser out stops its
+notifications. On iPhone and iPad, Safari notifies only for a web app added
+to the Home Screen, and the app needs `http.public_url` to be the HTTPS
+address people open.
 
 ## Calendar and contacts apps (CalDAV / CardDAV)
 

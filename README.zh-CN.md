@@ -23,7 +23,7 @@
 ---
 
 > [!NOTE]
-> **0.0.15 是早期版本。** 下面列出的功能都已可用并经过测试，但在 1.0 之前
+> **0.0.16 是早期版本。** 下面列出的功能都已可用并经过测试，但在 1.0 之前
 > 难免有粗糙之处，也可能有不兼容的改动。
 
 ## 功能
@@ -43,7 +43,8 @@
 - 网盘：文件分享链接和回收站。
 
 **客户端**
-- 快速的网页版，支持中文和英文。
+- 快速的网页版，支持 12 种语言；即使没有打开标签页也能收到新邮件通知（Web Push，
+  内容加密到浏览器）。
 - 原生 iPhone、Android 和 Mac 应用，支持推送通知。推送经过一个不持有你任何
   密钥的中继。
 - 提供 [JMAP](https://jmap.io) 接口，供其他邮件客户端和脚本使用。
@@ -66,7 +67,7 @@ git clone https://github.com/Mailsail-App/mailsail.git && cd mailsail
 用发布的镜像启动 Mailsail 和 PostgreSQL：
 
 ```bash
-MAILSAIL_IMAGE=ghcr.io/mailsail-app/mailsail:0.0.15 docker compose up -d
+MAILSAIL_IMAGE=ghcr.io/mailsail-app/mailsail:0.0.16 docker compose up -d
 ```
 
 打开 http://localhost:8080 ，安装向导会创建你的工作区和第一个账号。然后在
@@ -80,8 +81,8 @@ TLS、备份和升级等其余内容见[自托管指南](docs/self-hosting.md)�
 | 部署到 | 方式 |
 | --- | --- |
 | 自己的服务器 | 如上用 Docker Compose：[自托管指南](docs/self-hosting.md) |
-| Kubernetes | `helm install mailsail oci://ghcr.io/mailsail-app/charts/mailsail --version 0.0.15`：[Chart 说明](deploy/helm/mailsail/README.md) |
-| Zenavo | [![Deploy on Zenavo](https://zenavo.app/deploy-button.svg)](https://zenavo.app/deploy?image=ghcr.io/mailsail-app/mailsail:0.0.15) [指南](docs/zenavo.md) |
+| Kubernetes | `helm install mailsail oci://ghcr.io/mailsail-app/charts/mailsail --version 0.0.16`：[Chart 说明](deploy/helm/mailsail/README.md) |
+| Zenavo | [![Deploy on Zenavo](https://zenavo.app/deploy-button.svg)](https://zenavo.app/deploy?image=ghcr.io/mailsail-app/mailsail:0.0.16) [指南](docs/zenavo.md) |
 | Cloudflare | [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Mailsail-App/mailsail/tree/main/deploy/cloudflare) [指南](docs/cloudflare.md) |
 | 其他环境 | [Releases 页面](https://github.com/Mailsail-App/mailsail/releases)提供 Linux 和 macOS 二进制，以及镜像 `ghcr.io/mailsail-app/mailsail`（amd64、arm64） |
 

@@ -56,6 +56,8 @@
     <string name="mb_archive">Archives</string>
     <string name="mb_junk">Indésirables</string>
     <string name="mb_trash">Corbeille</string>
+    <string name="mb_scheduled">Programmés</string>
+    <string name="mb_snoozed">Reportés</string>
     <string name="status_offline_waiting">Hors ligne. %1$d en attente d’envoi.</string>
     <string name="status_offline">Hors ligne. Affichage des e-mails enregistrés sur cet appareil.</string>
     <string name="status_sending">Envoi de %1$d…</string>

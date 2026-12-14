@@ -1077,7 +1077,11 @@
       "seconds_other": "{{count}} Sekunden",
       "conversationView": "Antworten zu Konversationen gruppieren",
       "shortcuts": "Tastenkürzel",
-      "shortcutsHint": "j/k nächste und vorherige, e archivieren, # löschen, s markieren, r antworten, a allen antworten, f weiterleiten, c verfassen, / suchen."
+      "shortcutsHint": "j/k nächste und vorherige, e archivieren, # löschen, s markieren, r antworten, a allen antworten, f weiterleiten, c verfassen, / suchen.",
+      "notifications": "Benachrichtigungen über neue Mails in diesem Browser",
+      "notificationsHint": "Zeigt neue Mails an, auch wenn kein Mailsail-Tab geöffnet ist. Schalte sie in jedem Browser ein, den du verwendest.",
+      "notificationsBlocked": "Benachrichtigungen für diese Website sind in den Browsereinstellungen blockiert.",
+      "notificationsUnsupported": "Dieser Browser kann keine Benachrichtigungen von Mailsail anzeigen. Auf iPhone und iPad füge Mailsail zuerst zum Home-Bildschirm hinzu."
     },
     "autoReply": {
       "title": "Automatische Antwort",

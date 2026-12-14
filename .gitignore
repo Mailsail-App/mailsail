@@ -39,3 +39,7 @@ local.properties
 /apps/ios/Mailsail.xcodeproj/
 /apps/macos/Mailsail.xcodeproj/
 apps/android/.kotlin/
+/apps/android/keystore.properties
+*.jks
+*.keystore
+/apps/android/play/raw/

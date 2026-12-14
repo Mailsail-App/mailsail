@@ -66,17 +66,15 @@ func load(env func(string) string) (pushrelay.Config, string, error) {
 		return cfg, "", errors.New("PUSHRELAY_HANDLE_KEY must be 32 random bytes, base64 (openssl rand -base64 32)")
 	}
 	cfg.HandleKey = key
-	if f := env("PUSHRELAY_APNS_KEY_FILE"); f != "" {
-		raw, err := os.ReadFile(f)
-		if err != nil {
-			return cfg, "", err
-		}
+	if raw, err := secret(env, "PUSHRELAY_APNS_KEY"); err != nil {
+		return cfg, "", err
+	} else if raw != nil {
 		k, err := pushrelay.ParseP8(raw)
 		if err != nil {
 			return cfg, "", err
 		}
 		if env("PUSHRELAY_APNS_TEAM_ID") == "" || env("PUSHRELAY_APNS_KEY_ID") == "" {
-			return cfg, "", errors.New("set PUSHRELAY_APNS_TEAM_ID and PUSHRELAY_APNS_KEY_ID with PUSHRELAY_APNS_KEY_FILE")
+			return cfg, "", errors.New("set PUSHRELAY_APNS_TEAM_ID and PUSHRELAY_APNS_KEY_ID with the APNs key")
 		}
 		cfg.APNs = &pushrelay.APNs{TeamID: env("PUSHRELAY_APNS_TEAM_ID"), KeyID: env("PUSHRELAY_APNS_KEY_ID"), Key: k}
 	}
@@ -90,17 +88,15 @@ func load(env func(string) string) (pushrelay.Config, string, error) {
 			cfg.Topics[app] = topic
 		}
 	}
-	if f := env("PUSHRELAY_FCM_SERVICE_ACCOUNT_FILE"); f != "" {
-		raw, err := os.ReadFile(f)
-		if err != nil {
-			return cfg, "", err
-		}
+	if raw, err := secret(env, "PUSHRELAY_FCM_SERVICE_ACCOUNT"); err != nil {
+		return cfg, "", err
+	} else if raw != nil {
 		if cfg.FCM, err = pushrelay.FCMFromServiceAccount(raw); err != nil {
 			return cfg, "", err
 		}
 	}
 	if cfg.APNs == nil && cfg.FCM == nil {
-		return cfg, "", errors.New("configure APNs (PUSHRELAY_APNS_*) or FCM (PUSHRELAY_FCM_SERVICE_ACCOUNT_FILE), or both")
+		return cfg, "", errors.New("configure APNs (PUSHRELAY_APNS_*) or FCM (PUSHRELAY_FCM_SERVICE_ACCOUNT or _FILE), or both")
 	}
 	if env("PUSHRELAY_BEHIND_PROXY") == "true" {
 		cfg.ClientIP = func(r *http.Request) string {
@@ -113,4 +109,24 @@ func load(env func(string) string) (pushrelay.Config, string, error) {
 		}
 	}
 	return cfg, addr, nil
+}
+
+// secret reads a credential from NAME (its contents, or base64 of them, for
+// platforms that only set variables) or from the file NAME_FILE; nil when
+// neither is set.
+func secret(env func(string) string, name string) ([]byte, error) {
+	if v := strings.TrimSpace(env(name)); v != "" {
+		if strings.HasPrefix(v, "-----") || strings.HasPrefix(v, "{") {
+			return []byte(v), nil
+		}
+		raw, err := base64.StdEncoding.DecodeString(v)
+		if err != nil {
+			return nil, fmt.Errorf("%s must be the file's contents or base64 of them", name)
+		}
+		return raw, nil
+	}
+	if f := env(name + "_FILE"); f != "" {
+		return os.ReadFile(f)
+	}
+	return nil, nil
 }

@@ -1060,7 +1060,11 @@
       "seconds_other": "{{count}} 秒",
       "conversationView": "按会话归组回复",
       "shortcuts": "键盘快捷键",
-      "shortcutsHint": "j/k 下一封和上一封，e 归档，# 删除，s 星标，r 回复，a 全部回复，f 转发，c 写邮件，/ 搜索。"
+      "shortcutsHint": "j/k 下一封和上一封，e 归档，# 删除，s 星标，r 回复，a 全部回复，f 转发，c 写邮件，/ 搜索。",
+      "notifications": "在此浏览器中接收新邮件通知",
+      "notificationsHint": "即使没有打开 Mailsail 标签页，也会提醒你收到新邮件。需要在每个使用的浏览器中分别开启。",
+      "notificationsBlocked": "浏览器设置中已阻止此网站的通知。",
+      "notificationsUnsupported": "此浏览器无法显示 Mailsail 的通知。在 iPhone 和 iPad 上，请先将 Mailsail 添加到主屏幕。"
     },
     "autoReply": {
       "title": "自动回复",

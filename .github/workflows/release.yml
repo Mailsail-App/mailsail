@@ -93,6 +93,27 @@ jobs:
           build-args: VERSION=${{ needs.plan.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # The push relay (pushrelay/), for the hosted service and for anyone
+      # running their own relay for apps they sign themselves.
+      - id: relay
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/mailsail-app/pushrelay
+          tags: |
+            type=semver,pattern={{version}},value=${{ needs.plan.outputs.version }},enable=${{ needs.plan.outputs.kind == 'release' }}
+            type=raw,value=latest,enable=${{ needs.plan.outputs.kind == 'release' }}
+            type=raw,value=edge,enable=${{ needs.plan.outputs.kind == 'edge' }}
+            type=raw,value=${{ needs.plan.outputs.version }},enable=${{ needs.plan.outputs.kind == 'edge' }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: pushrelay/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.relay.outputs.tags }}
+          labels: ${{ steps.relay.outputs.labels }}
+          cache-from: type=gha,scope=pushrelay
+          cache-to: type=gha,scope=pushrelay,mode=max
 
   binaries:
     name: Binaries and Helm chart
@@ -151,6 +172,63 @@ jobs:
           [ -f "$notes" ] || notes=/dev/null
           gh release create "$VERSION" dist/* --title "Mailsail $VERSION" --notes-file "$notes" \
             $(case "$VERSION" in v0.*) echo --prerelease;; esac)
+
+  # The Android app, built and uploaded to the Play internal testing track
+  # with the next version code; promote it in Play Console. Skipped until
+  # the secrets are set: PLAY_SERVICE_ACCOUNT_JSON, the Play service
+  # account's JSON key; ANDROID_UPLOAD_KEYSTORE (base64 of upload.jks) and
+  # ANDROID_UPLOAD_KEYSTORE_PASSWORD; MAILSAIL_FCM_PROJECT_ID, _APP_ID,
+  # _API_KEY and _SENDER_ID. See apps/android/play/README.md.
+  android:
+    name: Android app (Play internal testing)
+    needs: [plan, binaries]
+    if: needs.plan.outputs.kind == 'release'
+    runs-on: ubuntu-latest
+    env:
+      HAS_SECRETS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' && secrets.ANDROID_UPLOAD_KEYSTORE != '' && secrets.MAILSAIL_FCM_APP_ID != '' }}
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - name: Play secrets
+        if: env.HAS_SECRETS != 'true'
+        working-directory: .
+        run: echo "::notice::The Play secrets are not set; no Android upload for this release."
+      - uses: actions/checkout@v4
+        if: env.HAS_SECRETS == 'true'
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - uses: actions/setup-java@v4
+        if: env.HAS_SECRETS == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        if: env.HAS_SECRETS == 'true'
+      - name: Keys
+        if: env.HAS_SECRETS == 'true'
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+        run: |
+          umask 077
+          printf '%s' "$PLAY_JSON" > "$RUNNER_TEMP/play.json"
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+      - name: Build and upload
+        if: env.HAS_SECRETS == 'true'
+        env:
+          PLAY_KEY: ${{ runner.temp }}/play.json
+          MAILSAIL_UPLOAD_KEYSTORE: ${{ runner.temp }}/upload.jks
+          MAILSAIL_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          MAILSAIL_FCM_PROJECT_ID: ${{ secrets.MAILSAIL_FCM_PROJECT_ID }}
+          MAILSAIL_FCM_APP_ID: ${{ secrets.MAILSAIL_FCM_APP_ID }}
+          MAILSAIL_FCM_API_KEY: ${{ secrets.MAILSAIL_FCM_API_KEY }}
+          MAILSAIL_FCM_SENDER_ID: ${{ secrets.MAILSAIL_FCM_SENDER_ID }}
+        run: play/release.sh internal
+      - name: Clean up
+        if: always() && env.HAS_SECRETS == 'true'
+        working-directory: .
+        run: rm -f "$RUNNER_TEMP/play.json" "$RUNNER_TEMP/upload.jks"
 
   # The Mac app, signed with Developer ID and notarized, attached to the
   # release; see .github/workflows/mac-app.yml for the secrets it needs.

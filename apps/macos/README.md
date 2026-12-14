@@ -60,6 +60,24 @@ secrets are set; until then it skips the Mac app:
 | `APPLE_TEAM_ID` | The team id |
 | `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD` | The Developer ID Application certificate with its private key, exported as .p12, base64 |
 | `ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID` | An App Store Connect API key (base64 .p8), for notarizing and the provisioning profiles |
+| `SPARKLE_PRIVATE_KEY` | Sparkle's private key, from `generate_keys --account mailsail -x <file>` |
+| `MACOS_PROFILE_APP`, `MACOS_PROFILE_EXTENSION` | The Developer ID provisioning profiles of `app.mailsail.mac` and `app.mailsail.mac.NotificationService`, base64. Xcode makes them on the first local release (in `~/Library/Developer/Xcode/UserData/Provisioning Profiles`, named "Mac Team Direct Provisioning Profile"); with them CI needs no profile access for its API key |
+
+### Updates
+
+The app updates itself with [Sparkle](https://sparkle-project.org): it
+reads https://mailsail.app/appcast.xml, which mailsail.app builds from the
+newest GitHub release that has a `Mailsail-<version>.dmg` and its
+`.dmg.json` (version, build number, size and EdDSA signature, written by
+the release script). Mailsail → Check for Updates… checks now; Settings
+turns the daily check off. Debug builds never check.
+
+The disk image is signed with an EdDSA key whose public half is
+`MAILSAIL_SPARKLE_PUBLIC_KEY` in `project.yml`. The private half lives in
+the releasing Mac's keychain (Sparkle's `generate_keys --account mailsail`,
+in `apps/macos/build/dd/SourcePackages/artifacts/sparkle/Sparkle/bin`) and
+in the `SPARKLE_PRIVATE_KEY` secret. Without it, installed copies get no
+further updates, so keep a backup.
 
 ## Testing
 

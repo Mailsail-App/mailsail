@@ -339,6 +339,9 @@ func spa(web fs.FS) http.Handler {
 			if strings.HasPrefix(name, "assets/") {
 				// Vite fingerprints everything under assets/.
 				h.Set("Cache-Control", "public, max-age=31536000, immutable")
+			} else if name == "sw.js" || name == "manifest.json" {
+				// The service worker updates as soon as a new one ships.
+				h.Set("Cache-Control", "no-cache")
 			}
 			files.ServeHTTP(w, req)
 			return

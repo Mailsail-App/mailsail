@@ -76,6 +76,9 @@ func TestE2EServer(t *testing.T) {
 	_, lee := e.member(owner, "lee@northquay.co", "member")
 	mailbox("lee@northquay.co", "Lee Wong", lee.ID)
 	e.seedBulk("lee@northquay.co", 100_000)
+	if os.Getenv("MAILSAIL_E2E_DEMO") != "" {
+		e.seedDemo("harriet@northquay.co")
+	}
 
 	l, err := net.Listen("tcp", addr)
 	if err != nil {

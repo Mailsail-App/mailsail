@@ -56,6 +56,8 @@
     <string name="mb_archive">Archiv</string>
     <string name="mb_junk">Spam</string>
     <string name="mb_trash">Papierkorb</string>
+    <string name="mb_scheduled">Geplant</string>
+    <string name="mb_snoozed">Zurückgestellt</string>
     <string name="status_offline_waiting">Offline. %1$d warten auf Versand.</string>
     <string name="status_offline">Offline. Auf diesem Gerät gespeicherte Mail wird angezeigt.</string>
     <string name="status_sending">%1$d wird gesendet…</string>

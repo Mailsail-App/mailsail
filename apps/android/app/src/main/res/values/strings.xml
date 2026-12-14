@@ -57,6 +57,8 @@
     <string name="mb_archive">Archive</string>
     <string name="mb_junk">Junk</string>
     <string name="mb_trash">Trash</string>
+    <string name="mb_scheduled">Scheduled</string>
+    <string name="mb_snoozed">Snoozed</string>
     <string name="status_offline_waiting">Offline. %1$d waiting to send.</string>
     <string name="status_offline">Offline. Showing mail stored on this device.</string>
     <string name="status_sending">Sending %1$d…</string>

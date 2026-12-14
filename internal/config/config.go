@@ -69,6 +69,11 @@ type Config struct {
 	// SendDailyLimit is the default number of recipients a workspace may
 	// send to per UTC day; 0 means no limit.
 	SendDailyLimit int
+	// SPFInclude is the name domains' SPF records include instead of the
+	// relay's own (such as _spf.example.com, which includes the relay):
+	// what workspaces publish then names neither the relay nor changes
+	// with it.
+	SPFInclude string
 	// ForwardDailyLimit is how many copies a mailbox's rules may forward
 	// per 24 hours; 0 turns forwarding off.
 	ForwardDailyLimit int
@@ -170,6 +175,7 @@ type file struct {
 	Send struct {
 		DailyLimit         string `yaml:"daily_limit"`
 		ForwardDailyLimit  string `yaml:"forward_daily_limit"`
+		SPFInclude         string `yaml:"spf_include"`
 		NewDailyPerUser    string `yaml:"new_daily_per_user"`
 		NewDays            string `yaml:"new_days"`
 		AutoPause          string `yaml:"auto_pause"`
@@ -320,6 +326,10 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 			l.fail("MAILSAIL_SEND_DAILY_LIMIT", "send.daily_limit", "must be a whole number of recipients per day (0 for no limit)")
 		}
 		cfg.SendDailyLimit = n
+	}
+	cfg.SPFInclude = strings.ToLower(strings.TrimSpace(l.str("MAILSAIL_SEND_SPF_INCLUDE", "send.spf_include", f.Send.SPFInclude, "")))
+	if v := cfg.SPFInclude; v != "" && (!strings.Contains(v, ".") || strings.ContainsAny(v, " /:@;")) {
+		l.fail("MAILSAIL_SEND_SPF_INCLUDE", "send.spf_include", "must be a domain name, such as _spf.example.com")
 	}
 	cfg.ForwardDailyLimit = 100
 	if v := l.str("MAILSAIL_FORWARD_DAILY_LIMIT", "send.forward_daily_limit", f.Send.ForwardDailyLimit, ""); v != "" {

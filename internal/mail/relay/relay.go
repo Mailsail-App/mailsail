@@ -423,6 +423,33 @@ func (s *Service) RelayDomain(ctx context.Context, p dbgen.SenderProvider, name 
 	return dc.Domain(ctx, name)
 }
 
+// RegisterDomain registers a domain with a relay that sends only for
+// registered domains but carries Mailsail's DKIM signature (SES), with the
+// domain's own key. It returns nil for other relays.
+func (s *Service) RegisterDomain(ctx context.Context, p dbgen.SenderProvider, name, selector string, pkcs8Key []byte) (*provider.DomainStatus, bool, error) {
+	snd, err := s.Sender(p)
+	if err != nil {
+		return nil, false, err
+	}
+	dr, ok := snd.(provider.DomainRegistrar)
+	if !ok {
+		return nil, false, nil
+	}
+	return dr.RegisterDomain(ctx, name, selector, pkcs8Key)
+}
+
+// RemoveDomain removes a domain RegisterDomain added.
+func (s *Service) RemoveDomain(ctx context.Context, p dbgen.SenderProvider, name string) error {
+	snd, err := s.Sender(p)
+	if err != nil {
+		return err
+	}
+	if dr, ok := snd.(provider.DomainRegistrar); ok {
+		return dr.RemoveDomain(ctx, name)
+	}
+	return nil
+}
+
 // Create adds a relay. Settings that let Mailsail talk to the relay (for
 // sending, or Resend's API for receiving) are tried first; if the relay
 // refuses them nothing is saved and its answer is returned.

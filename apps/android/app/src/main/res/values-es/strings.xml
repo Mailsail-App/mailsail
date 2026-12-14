@@ -56,6 +56,8 @@
     <string name="mb_archive">Archivo</string>
     <string name="mb_junk">Spam</string>
     <string name="mb_trash">Papelera</string>
+    <string name="mb_scheduled">Programados</string>
+    <string name="mb_snoozed">Pospuestos</string>
     <string name="status_offline_waiting">Sin conexión. %1$d pendientes de enviar.</string>
     <string name="status_offline">Sin conexión. Se muestra el correo guardado en este dispositivo.</string>
     <string name="status_sending">Enviando %1$d…</string>

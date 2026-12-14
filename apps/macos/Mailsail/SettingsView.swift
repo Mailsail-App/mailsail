@@ -99,6 +99,8 @@ struct SettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(cardBackground)
 
+                UpdatesCard(background: cardBackground)
+
                 // Offline & Outbox status card
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {

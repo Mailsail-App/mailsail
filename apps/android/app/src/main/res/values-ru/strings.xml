@@ -56,6 +56,8 @@
     <string name="mb_archive">Архив</string>
     <string name="mb_junk">Спам</string>
     <string name="mb_trash">Корзина</string>
+    <string name="mb_scheduled">Отложенные отправки</string>
+    <string name="mb_snoozed">Отложенные</string>
     <string name="status_offline_waiting">Нет сети. Ожидают отправки: %1$d.</string>
     <string name="status_offline">Нет сети. Показана почта, сохранённая на устройстве.</string>
     <string name="status_sending">Отправка: %1$d…</string>

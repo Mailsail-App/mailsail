@@ -6,6 +6,7 @@ import { api, errorText } from "../../api";
 import { rolesOf, useAccounts, useMailboxes, usePreferences, type Preferences } from "../../mail/hooks";
 import { call, checkSet, type Vacation } from "../../mail/jmap";
 import { type Label, useLabels } from "../../mail/labels";
+import { useWebPush } from "../../mail/webpush";
 import { folderName } from "../../mail/Sidebar";
 import { Alert, Button, Card, Chip, cx, inputClass, LanguageSwitch, Modal, PageHeader, Select, SelectField, SettingRow, TextField, textareaClass } from "../../ui";
 import { Imports } from "./Import";
@@ -110,6 +111,7 @@ function GeneralForm({ initial }: { initial: Preferences }) {
         <SettingRow label={t("settings.general.shortcuts")} hint={t("settings.general.shortcutsHint")}>
           <Switch checked={p.keyboard_shortcuts} onCheckedChange={(v) => change({ keyboard_shortcuts: v })} aria-label={t("settings.general.shortcuts")} />
         </SettingRow>
+        <BrowserNotifications />
       </div>
       {save.isError && (
         <div className="mt-3">
@@ -117,6 +119,32 @@ function GeneralForm({ initial }: { initial: Preferences }) {
         </div>
       )}
     </Section>
+  );
+}
+
+/** New-mail notifications in this browser (Web Push), even with no Mailsail tab open. */
+function BrowserNotifications() {
+  const { t } = useTranslation();
+  const push = useWebPush();
+  if (push.state === "disabled") return null;
+  const hint =
+    push.state === "unsupported"
+      ? t("settings.general.notificationsUnsupported")
+      : push.state === "blocked"
+        ? t("settings.general.notificationsBlocked")
+        : t("settings.general.notificationsHint");
+  return (
+    <SettingRow label={t("settings.general.notifications")} hint={hint}>
+      <div className="flex flex-col items-end gap-2">
+        <Switch
+          checked={push.state === "on"}
+          disabled={push.busy || push.state === "loading" || push.state === "unsupported" || push.state === "blocked"}
+          onCheckedChange={(v) => void push.set(v)}
+          aria-label={t("settings.general.notifications")}
+        />
+        {push.error != null && <Alert>{errorText(t, push.error)}</Alert>}
+      </div>
+    </SettingRow>
   );
 }
 

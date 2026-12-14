@@ -49,5 +49,15 @@
 	</dict>
 	<key>NSHumanReadableCopyright</key>
 	<string>Mailsail contributors</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>$(MAILSAIL_APPCAST_URL)</string>
+	<key>SUPublicEDKey</key>
+	<string>$(MAILSAIL_SPARKLE_PUBLIC_KEY)</string>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

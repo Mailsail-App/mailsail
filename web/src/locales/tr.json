@@ -1077,7 +1077,11 @@
       "seconds_other": "{{count}} saniye",
       "conversationView": "Yanıtları yazışmalar halinde grupla",
       "shortcuts": "Klavye kısayolları",
-      "shortcutsHint": "j/k sonraki ve önceki, e arşivle, # sil, s yıldız, r yanıtla, a tümünü yanıtla, f ilet, c yeni ileti, / ara."
+      "shortcutsHint": "j/k sonraki ve önceki, e arşivle, # sil, s yıldız, r yanıtla, a tümünü yanıtla, f ilet, c yeni ileti, / ara.",
+      "notifications": "Bu tarayıcıda yeni posta bildirimleri",
+      "notificationsHint": "Açık bir Mailsail sekmesi olmasa da yeni postaları bildirir. Kullandığınız her tarayıcıda ayrıca açın.",
+      "notificationsBlocked": "Bu sitenin bildirimleri tarayıcı ayarlarında engellenmiş.",
+      "notificationsUnsupported": "Bu tarayıcı Mailsail bildirimlerini gösteremiyor. iPhone ve iPad'de önce Mailsail'i Ana Ekran'a ekleyin."
     },
     "autoReply": {
       "title": "Otomatik yanıt",

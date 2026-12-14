@@ -1077,7 +1077,11 @@
       "seconds_other": "{{count}} seconds",
       "conversationView": "Group replies into conversations",
       "shortcuts": "Keyboard shortcuts",
-      "shortcutsHint": "j/k next and previous, e archive, # delete, s star, r reply, a reply all, f forward, c compose, / search."
+      "shortcutsHint": "j/k next and previous, e archive, # delete, s star, r reply, a reply all, f forward, c compose, / search.",
+      "notifications": "New-mail notifications in this browser",
+      "notificationsHint": "Shows new mail even when no Mailsail tab is open. Turn it on in each browser you use.",
+      "notificationsBlocked": "Notifications are blocked for this site in your browser's settings.",
+      "notificationsUnsupported": "This browser cannot show notifications from Mailsail. On iPhone and iPad, add Mailsail to the Home Screen first."
     },
     "autoReply": {
       "title": "Auto-reply",

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -9,6 +11,19 @@ plugins {
 // -P flags (see README.md). Without them the app works but gets no pushes.
 fun prop(name: String) = (project.findProperty(name) as String?) ?: ""
 
+// The Play upload key, never in git (see play/README.md): keystore.properties
+// next to settings.gradle.kts, or MAILSAIL_UPLOAD_* in the environment (CI).
+// Without either, release builds are unsigned.
+val uploadKey: Map<String, String>? = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { f ->
+    val p = Properties().apply { f.inputStream().use { load(it) } }
+    mapOf("storeFile" to rootProject.file(p.getProperty("storeFile")).path, "storePassword" to p.getProperty("storePassword"),
+        "keyAlias" to p.getProperty("keyAlias"), "keyPassword" to p.getProperty("keyPassword"))
+} ?: System.getenv("MAILSAIL_UPLOAD_KEYSTORE")?.takeIf { it.isNotEmpty() }?.let {
+    mapOf("storeFile" to it, "storePassword" to System.getenv("MAILSAIL_UPLOAD_STORE_PASSWORD").orEmpty(),
+        "keyAlias" to (System.getenv("MAILSAIL_UPLOAD_KEY_ALIAS") ?: "upload"),
+        "keyPassword" to (System.getenv("MAILSAIL_UPLOAD_KEY_PASSWORD") ?: System.getenv("MAILSAIL_UPLOAD_STORE_PASSWORD").orEmpty()))
+}
+
 android {
     namespace = "app.mailsail.android"
     compileSdk = 37
@@ -17,7 +32,9 @@ android {
         applicationId = "app.mailsail.android"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
+        // play/release.sh passes the next version code Play will take; the
+        // version name is bumped here by hand, like the iOS app's.
+        versionCode = prop("mailsail.versionCode").ifEmpty { "1" }.toInt()
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["MAILSAIL_TEST_SERVER"] = prop("mailsailTestServer").ifEmpty { "http://localhost:8765" }
@@ -32,8 +49,20 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        if (uploadKey != null) {
+            create("upload") {
+                storeFile = file(uploadKey.getValue("storeFile"))
+                storePassword = uploadKey["storePassword"]
+                keyAlias = uploadKey["keyAlias"]
+                keyPassword = uploadKey["keyPassword"]
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("upload")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

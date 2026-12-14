@@ -6,7 +6,9 @@ import app.mailsail.android.core.Address
 import app.mailsail.android.core.ApiError
 import app.mailsail.android.core.DeviceInput
 import app.mailsail.android.core.JmapClient
+import app.mailsail.android.core.JmapError
 import app.mailsail.android.core.MailDb
+import app.mailsail.android.core.Mailbox
 import app.mailsail.android.core.MobileApi
 import app.mailsail.android.core.Sync
 import app.mailsail.android.core.str
@@ -55,6 +57,41 @@ class SyncTest {
         assertTrue("took $took s", took < 3)
         val inbox = db!!.mail().roleId(sync.accounts().first(), "inbox")!!
         assertEquals(50, db!!.mail().emails(inbox, 100).first().size)
+    }
+
+    @Test fun readActionsRefreshUnreadCountsWithoutFullSync() = runBlocking {
+        val (sync, _) = signIn("lee@northquay.co")
+        sync.sync()
+        val dao = db!!.mail()
+        val account = sync.accounts().first()
+        val inbox = dao.roleId(account, "inbox")!!
+        val email = dao.emails(inbox, 50).first().first { it.isUnread }
+        val before = dao.mailbox(inbox)!!
+        val emailState = dao.state("email:$account")
+        assertTrue(before.unreadEmails > dao.emailCount())
+        dao.upsertMailboxes(listOf(Mailbox("other-inbox", "other-account", "Other inbox", "inbox", null, 0, 9, 7)))
+        val totalBefore = dao.mailboxes().first().filter { it.role == "inbox" }.sumOf { it.unreadEmails }
+
+        for (unread in listOf(false, false, true, true)) {
+            // Reuse the stale row to catch double-decrementing on repeat reads.
+            sync.setUnread(email, unread)
+            val after = dao.mailbox(inbox)!!
+            val delta = if (unread) 0 else 1
+            assertEquals(unread, dao.emailNow(email.id)!!.isUnread)
+            assertEquals(before.unreadEmails - delta, after.unreadEmails)
+            assertEquals(before.totalEmails, after.totalEmails)
+            assertEquals(totalBefore - delta, dao.mailboxes().first().filter { it.role == "inbox" }.sumOf { it.unreadEmails })
+            assertEquals(7, dao.mailbox("other-inbox")!!.unreadEmails)
+            assertEquals(emailState, dao.state("email:$account"))
+            assertEquals(50, dao.emailCount())
+        }
+
+        try {
+            sync.setUnread(email.copy(id = UUID.randomUUID().toString()), false)
+            fail("marking a missing message read succeeded")
+        } catch (_: JmapError) {
+            assertEquals(before.unreadEmails, dao.mailbox(inbox)!!.unreadEmails)
+        }
     }
 
     @Test fun cacheIsEncrypted() = runBlocking {

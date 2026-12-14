@@ -23,7 +23,7 @@
 ---
 
 > [!NOTE]
-> **0.0.15 is an early release.** Everything below works and is tested, but
+> **0.0.16 is an early release.** Everything below works and is tested, but
 > expect rough edges and breaking changes before 1.0.
 
 ## Features
@@ -46,7 +46,8 @@
 **Clients**
 - A fast web client in 12 languages: English, Simplified and Traditional
   Chinese, Japanese, Korean, German, Spanish, French, Italian, Brazilian
-  Portuguese, Russian and Turkish.
+  Portuguese, Russian and Turkish. It notifies of new mail even with no tab
+  open (Web Push, encrypted to the browser).
 - Native iPhone, Android and Mac apps with push notifications. They go
   through a relay that holds none of your keys.
 - [JMAP](https://jmap.io) for other mail apps and for scripts.
@@ -71,7 +72,7 @@ git clone https://github.com/Mailsail-App/mailsail.git && cd mailsail
 Start Mailsail and PostgreSQL with the released image:
 
 ```bash
-MAILSAIL_IMAGE=ghcr.io/mailsail-app/mailsail:0.0.15 docker compose up -d
+MAILSAIL_IMAGE=ghcr.io/mailsail-app/mailsail:0.0.16 docker compose up -d
 ```
 
 Open http://localhost:8080. The setup wizard creates your workspace and the
@@ -86,8 +87,8 @@ Leave out `MAILSAIL_IMAGE=…` to build the image from source instead.
 | Where | How |
 | --- | --- |
 | Your own server | Docker Compose, as above: [self-hosting guide](docs/self-hosting.md) |
-| Kubernetes | `helm install mailsail oci://ghcr.io/mailsail-app/charts/mailsail --version 0.0.15`: [chart README](deploy/helm/mailsail/README.md) |
-| Zenavo | [![Deploy on Zenavo](https://zenavo.app/deploy-button.svg)](https://zenavo.app/deploy?image=ghcr.io/mailsail-app/mailsail:0.0.15) [guide](docs/zenavo.md) |
+| Kubernetes | `helm install mailsail oci://ghcr.io/mailsail-app/charts/mailsail --version 0.0.16`: [chart README](deploy/helm/mailsail/README.md) |
+| Zenavo | [![Deploy on Zenavo](https://zenavo.app/deploy-button.svg)](https://zenavo.app/deploy?image=ghcr.io/mailsail-app/mailsail:0.0.16) [guide](docs/zenavo.md) |
 | Cloudflare | [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Mailsail-App/mailsail/tree/main/deploy/cloudflare) [guide](docs/cloudflare.md) |
 | Anything else | Binaries for Linux and macOS, and the image `ghcr.io/mailsail-app/mailsail` (amd64, arm64), on the [releases page](https://github.com/Mailsail-App/mailsail/releases) |
 

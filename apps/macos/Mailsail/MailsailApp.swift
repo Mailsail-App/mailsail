@@ -36,6 +36,7 @@ struct MailsailApp: App {
                 .environment(delegate.model)
                 .environment(delegate.lock)
                 .environmentObject(delegate)
+                .environmentObject(delegate.updates)
         }
     }
 }
@@ -52,6 +53,7 @@ struct Draft: Codable, Hashable {
 final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @preconcurrency UNUserNotificationCenterDelegate {
     let model: AccountModel
     let lock: AppLock
+    let updates = Updates()
     /// A sign-in link opened from the web app, waiting for the user to
     /// confirm it.
     @Published var pendingPairing: PairingLink?
@@ -190,6 +192,9 @@ struct MailCommands: Commands {
     @Environment(\.openWindow) var openWindow
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            CheckForUpdatesButton(updates: delegate.updates)
+        }
         CommandGroup(replacing: .newItem) {
             Button("New Message") {
                 if let focus, let id = focus.accountId {

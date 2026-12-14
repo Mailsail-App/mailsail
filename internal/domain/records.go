@@ -54,6 +54,9 @@ type Record struct {
 type Sending struct {
 	ProviderID uuid.UUID
 	Kind       string
+	// Include is what the SPF record includes in place of the relay's
+	// own name (the server's MAILSAIL_SEND_SPF_INCLUDE); empty for none.
+	Include string
 }
 
 // spf is the SPF record for the relay. Amazon SES needs its include;
@@ -61,7 +64,10 @@ type Sending struct {
 // own SPF only covers mail from its MX. An SMTP relay's servers are added
 // by hand: extra mechanisms are allowed.
 func (s Sending) spf() string {
-	if s.Kind == provider.KindSES {
+	switch {
+	case s.Include != "":
+		return "v=spf1 mx include:" + s.Include + " ~all"
+	case s.Kind == provider.KindSES:
 		return "v=spf1 mx include:amazonses.com ~all"
 	}
 	return "v=spf1 mx ~all"
@@ -70,6 +76,10 @@ func (s Sending) spf() string {
 // OwnDKIM reports whether mail is signed with the domain's Mailsail key.
 // Resend and Postmark sign with their own key, which is set up at the
 // relay instead.
+// Registers reports whether the relay sends only for domains registered
+// with it (SES): Mailsail registers each one with its DKIM key.
+func (s Sending) Registers() bool { return s.Kind == provider.KindSES }
+
 func (s Sending) OwnDKIM() bool {
 	return s.Kind != provider.KindResend && s.Kind != provider.KindPostmark
 }

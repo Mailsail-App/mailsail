@@ -56,6 +56,8 @@
     <string name="mb_archive">Arquivo</string>
     <string name="mb_junk">Spam</string>
     <string name="mb_trash">Lixeira</string>
+    <string name="mb_scheduled">Agendados</string>
+    <string name="mb_snoozed">Adiados</string>
     <string name="status_offline_waiting">Off-line. %1$d aguardando envio.</string>
     <string name="status_offline">Off-line. Mostrando os e-mails armazenados neste dispositivo.</string>
     <string name="status_sending">Enviando %1$d…</string>
