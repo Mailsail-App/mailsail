@@ -1,0 +1,63 @@
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"fmt"
+	"log/slog"
+	"net"
+
+	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/config"
+	"github.com/mailsail-app/mailsail/internal/db"
+	"github.com/mailsail-app/mailsail/internal/imap"
+	"github.com/mailsail-app/mailsail/internal/jmap"
+)
+
+// startIMAP starts the IMAP server on the configured addresses; nil when
+// IMAP is off.
+func startIMAP(ctx context.Context, cfg config.IMAP, store *db.Store, mail *jmap.Server, authSvc *auth.Service, logger *slog.Logger) (*imap.Server, error) {
+	if cfg.Addr == "" && cfg.TLSAddr == "" {
+		return nil, nil
+	}
+	var tlsCfg *tls.Config
+	if cfg.TLSCertFile != "" {
+		var err error
+		if tlsCfg, err = imap.TLSConfig(cfg.TLSCertFile, cfg.TLSKeyFile); err != nil {
+			return nil, err
+		}
+	}
+	srv := imap.New(imap.Options{
+		Store: store, JMAP: mail, Auth: authSvc, Logger: logger, TLS: tlsCfg,
+		InsecureAuth: cfg.InsecureAuth, MaxConnsPerUser: cfg.MaxConnsPerUser,
+	})
+	serve := func(addr string, implicitTLS bool) error {
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			return fmt.Errorf("listen on %s: %w", addr, err)
+		}
+		ln = imap.IdleTimeout(ln)
+		if implicitTLS {
+			ln = tls.NewListener(ln, tlsCfg)
+		}
+		go func() {
+			if err := srv.Serve(ln); err != nil {
+				logger.Error("imap server", "addr", addr, "error", err)
+			}
+		}()
+		logger.InfoContext(ctx, "imap serving", "addr", ln.Addr().String(), "tls", implicitTLS, "starttls", !implicitTLS && tlsCfg != nil)
+		return nil
+	}
+	if cfg.Addr != "" {
+		if err := serve(cfg.Addr, false); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.TLSAddr != "" {
+		if err := serve(cfg.TLSAddr, true); err != nil {
+			_ = srv.Close()
+			return nil, err
+		}
+	}
+	return srv, nil
+}

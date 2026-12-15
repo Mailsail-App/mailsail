@@ -368,6 +368,11 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	go mail.Hub().Run(ctx)
 	go mail.Maintain(ctx)
 
+	imapSrv, err := startIMAP(ctx, cfg.IMAP, dbStore, mail, authSvc, logger)
+	if err != nil {
+		return err
+	}
+
 	deps := api.Deps{
 		Logger:   logger,
 		Registry: reg,
@@ -449,6 +454,9 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	defer cancel()
 	if serr := srv.Shutdown(shutdownCtx); serr != nil {
 		logger.Warn("http shutdown", "error", serr)
+	}
+	if imapSrv != nil {
+		_ = imapSrv.Close()
 	}
 	if smtpSrv != nil {
 		if serr := smtpSrv.Shutdown(shutdownCtx); serr != nil {

@@ -80,6 +80,7 @@ type Config struct {
 	LogFormat   string // "json" or "text"
 	Storage     Storage
 	SMTP        SMTP
+	IMAP        IMAP
 	// SendDailyLimit is the default number of recipients a workspace may
 	// send to per UTC day; 0 means no limit.
 	SendDailyLimit int
@@ -154,6 +155,24 @@ type SMTP struct {
 	HTTPSecret string
 }
 
+// IMAP configures the IMAP server, where mail clients sign in with an
+// app password.
+type IMAP struct {
+	// Addr is the plain listen address (STARTTLS when there is a
+	// certificate), TLSAddr the implicit-TLS one (port 993); empty: off.
+	Addr    string
+	TLSAddr string
+	// TLSCertFile and TLSKeyFile default to the SMTP ones; a renewed
+	// certificate is picked up without a restart.
+	TLSCertFile string
+	TLSKeyFile  string
+	// InsecureAuth allows signing in without TLS (behind a proxy that
+	// terminates it, on a private network).
+	InsecureAuth bool
+	// MaxConnsPerUser limits each user's open connections.
+	MaxConnsPerUser int
+}
+
 // Storage selects and configures the object storage backend.
 type Storage struct {
 	Kind      string // StorageLocal or StorageS3
@@ -190,6 +209,14 @@ type file struct {
 		TLSKeyFile  string `yaml:"tls_key_file"`
 		HTTPSecret  string `yaml:"http_secret"`
 	} `yaml:"smtp"`
+	IMAP struct {
+		Addr            string `yaml:"addr"`
+		TLSAddr         string `yaml:"tls_addr"`
+		TLSCertFile     string `yaml:"tls_cert_file"`
+		TLSKeyFile      string `yaml:"tls_key_file"`
+		InsecureAuth    string `yaml:"insecure_auth"`
+		MaxConnsPerUser string `yaml:"max_conns_per_user"`
+	} `yaml:"imap"`
 	Send struct {
 		DailyLimit         string `yaml:"daily_limit"`
 		ForwardDailyLimit  string `yaml:"forward_daily_limit"`
@@ -409,6 +436,7 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 	if (cfg.SMTP.TLSCertFile == "") != (cfg.SMTP.TLSKeyFile == "") {
 		l.fail("MAILSAIL_SMTP_TLS_CERT_FILE", "smtp.tls_cert_file", "set both the certificate and the key file, or neither")
 	}
+	l.imap(f, cfg)
 
 	cfg.Storage.Kind = l.oneOf("MAILSAIL_STORAGE_KIND", "storage.kind", f.Storage.Kind, StorageLocal, StorageLocal, StorageS3)
 	switch cfg.Storage.Kind {
@@ -450,6 +478,48 @@ func (e *ValidationError) Error() string {
 type loader struct {
 	getenv func(string) string
 	errs   []string
+}
+
+// imap reads the IMAP server's settings.
+func (l *loader) imap(f file, cfg *Config) {
+	addr := func(env, key, val string) string {
+		a := l.str(env, key, val, "")
+		if strings.EqualFold(a, "off") {
+			return ""
+		}
+		if a != "" {
+			if _, _, err := net.SplitHostPort(a); err != nil {
+				l.fail(env, key, "must be host:port, :port or off")
+			}
+		}
+		return a
+	}
+	c := &cfg.IMAP
+	c.Addr = addr("MAILSAIL_IMAP_ADDR", "imap.addr", f.IMAP.Addr)
+	c.TLSAddr = addr("MAILSAIL_IMAP_TLS_ADDR", "imap.tls_addr", f.IMAP.TLSAddr)
+	c.TLSCertFile = l.str("MAILSAIL_IMAP_TLS_CERT_FILE", "imap.tls_cert_file", f.IMAP.TLSCertFile, "")
+	c.TLSKeyFile = l.str("MAILSAIL_IMAP_TLS_KEY_FILE", "imap.tls_key_file", f.IMAP.TLSKeyFile, "")
+	if (c.TLSCertFile == "") != (c.TLSKeyFile == "") {
+		l.fail("MAILSAIL_IMAP_TLS_CERT_FILE", "imap.tls_cert_file", "set both the certificate and the key file, or neither")
+	}
+	if c.TLSCertFile == "" {
+		c.TLSCertFile, c.TLSKeyFile = cfg.SMTP.TLSCertFile, cfg.SMTP.TLSKeyFile
+	}
+	c.InsecureAuth = l.boolean("MAILSAIL_IMAP_INSECURE_AUTH", "imap.insecure_auth", f.IMAP.InsecureAuth, false)
+	c.MaxConnsPerUser = 20
+	if v := l.str("MAILSAIL_IMAP_MAX_CONNS_PER_USER", "imap.max_conns_per_user", f.IMAP.MaxConnsPerUser, ""); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			l.fail("MAILSAIL_IMAP_MAX_CONNS_PER_USER", "imap.max_conns_per_user", "must be a positive number")
+		}
+		c.MaxConnsPerUser = n
+	}
+	if c.TLSAddr != "" && c.TLSCertFile == "" {
+		l.fail("MAILSAIL_IMAP_TLS_ADDR", "imap.tls_addr", "needs a certificate (MAILSAIL_IMAP_TLS_CERT_FILE or MAILSAIL_SMTP_TLS_CERT_FILE)")
+	}
+	if c.Addr != "" && c.TLSCertFile == "" && !c.InsecureAuth {
+		l.fail("MAILSAIL_IMAP_ADDR", "imap.addr", "needs a certificate for STARTTLS, or MAILSAIL_IMAP_INSECURE_AUTH=true behind a TLS proxy")
+	}
 }
 
 func (l *loader) fail(env, key, msg string) {

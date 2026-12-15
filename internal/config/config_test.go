@@ -116,6 +116,11 @@ func TestLoadInvalidValues(t *testing.T) {
 		{"smtp addr", "MAILSAIL_SMTP_ADDR", "2525", "must be host:port"},
 		{"short inbound secret", "MAILSAIL_INBOUND_HTTP_SECRET", "too-short", "at least 32 characters"},
 		{"smtp tls half", "MAILSAIL_SMTP_TLS_CERT_FILE", "/tls/cert.pem", "set both the certificate and the key file"},
+		{"imap addr", "MAILSAIL_IMAP_ADDR", "143", "must be host:port"},
+		{"imap without tls", "MAILSAIL_IMAP_ADDR", ":143", "needs a certificate for STARTTLS"},
+		{"imaps without tls", "MAILSAIL_IMAP_TLS_ADDR", ":993", "needs a certificate"},
+		{"imap tls half", "MAILSAIL_IMAP_TLS_CERT_FILE", "/tls/cert.pem", "set both the certificate and the key file"},
+		{"imap conns", "MAILSAIL_IMAP_MAX_CONNS_PER_USER", "0", "must be a positive number"},
 		{"daily limit", "MAILSAIL_SEND_DAILY_LIMIT", "lots", "whole number of recipients"},
 		{"negative daily limit", "MAILSAIL_SEND_DAILY_LIMIT", "-5", "whole number of recipients"},
 		{"new user cap", "MAILSAIL_SEND_NEW_DAILY_PER_USER", "many", "whole number"},
@@ -310,6 +315,45 @@ func TestLoadSMTP(t *testing.T) {
 	}
 	if cfg.SMTP.Addr != "" || cfg.SMTP.Hostname != "mx1.example.com" || cfg.SMTP.TLSKeyFile != "/tls/key.pem" {
 		t.Errorf("overrides: %+v", cfg.SMTP)
+	}
+}
+
+func TestLoadIMAP(t *testing.T) {
+	env := minimalEnv()
+	cfg, err := Load(envOf(env), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.IMAP.Addr != "" || cfg.IMAP.TLSAddr != "" || cfg.IMAP.MaxConnsPerUser != 20 || cfg.IMAP.InsecureAuth {
+		t.Errorf("defaults: %+v", cfg.IMAP)
+	}
+	// The SMTP certificate serves IMAP too, unless IMAP has its own.
+	env["MAILSAIL_SMTP_TLS_CERT_FILE"] = "/tls/cert.pem"
+	env["MAILSAIL_SMTP_TLS_KEY_FILE"] = "/tls/key.pem"
+	env["MAILSAIL_IMAP_ADDR"] = ":143"
+	env["MAILSAIL_IMAP_TLS_ADDR"] = ":993"
+	env["MAILSAIL_IMAP_MAX_CONNS_PER_USER"] = "5"
+	if cfg, err = Load(envOf(env), ""); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.IMAP.Addr != ":143" || cfg.IMAP.TLSAddr != ":993" || cfg.IMAP.TLSCertFile != "/tls/cert.pem" || cfg.IMAP.MaxConnsPerUser != 5 {
+		t.Errorf("with SMTP certificate: %+v", cfg.IMAP)
+	}
+	env["MAILSAIL_IMAP_TLS_CERT_FILE"] = "/imap/cert.pem"
+	env["MAILSAIL_IMAP_TLS_KEY_FILE"] = "/imap/key.pem"
+	if cfg, err = Load(envOf(env), ""); err != nil || cfg.IMAP.TLSKeyFile != "/imap/key.pem" {
+		t.Errorf("own certificate: %+v %v", cfg.IMAP, err)
+	}
+	// Behind a TLS proxy: plain sign-in, no certificate.
+	env = minimalEnv()
+	env["MAILSAIL_IMAP_ADDR"] = "127.0.0.1:1143"
+	env["MAILSAIL_IMAP_INSECURE_AUTH"] = "true"
+	if cfg, err = Load(envOf(env), ""); err != nil || !cfg.IMAP.InsecureAuth || cfg.IMAP.Addr != "127.0.0.1:1143" {
+		t.Errorf("insecure: %+v %v", cfg.IMAP, err)
+	}
+	env["MAILSAIL_IMAP_ADDR"] = "off"
+	if cfg, err = Load(envOf(env), ""); err != nil || cfg.IMAP.Addr != "" {
+		t.Errorf("off: %+v %v", cfg.IMAP, err)
 	}
 }
 

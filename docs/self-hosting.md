@@ -266,6 +266,29 @@ through, with no response buffering for `/jmap/eventsource` and with
 WebSocket upgrades allowed for `/jmap/ws`, or push updates arrive late.
 See [jmap.md](jmap.md) for clients and API keys.
 
+## Mail apps (IMAP)
+
+To let people use any mail app, turn on IMAP with a certificate that names
+the host they will type in (usually `MAILSAIL_MAIL_HOST`):
+
+```yaml
+# docker-compose.override.yml
+services:
+  app:
+    environment:
+      MAILSAIL_IMAP_TLS_ADDR: ":9993"
+      MAILSAIL_IMAP_TLS_CERT_FILE: /tls/fullchain.pem
+      MAILSAIL_IMAP_TLS_KEY_FILE: /tls/privkey.pem
+    ports:
+      - "993:9993"
+    volumes:
+      - /etc/letsencrypt/live/mail.example.com:/tls:ro
+```
+
+Open port 993 in the firewall. Users sign in with an app password; see
+[imap.md](imap.md) for what they need to enter and how folders appear.
+Sending from mail apps (SMTP submission) is not available yet.
+
 ## Phone apps and notifications
 
 The iPhone and Android apps connect to your server by its address and need
@@ -386,7 +409,9 @@ damaged archive) it stops and leaves the database as it was. `--force`
 replaces the workspaces of a database that is not empty; `--other-key`
 restores without the old master key, leaving its stored secrets unusable
 (re-enter relay credentials, set up TOTP again). Then start the server and
-upgrade as usual if needed.
+upgrade as usual if needed. Every folder gets a new IMAP UIDVALIDITY, so
+mail apps download their folders again instead of trusting what they had
+cached.
 
 ### Backups from the admin pages
 

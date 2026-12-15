@@ -54,6 +54,21 @@ never overwrites an existing key file.
 Fixed limits: 25 MB per message, 100 recipients per message, 60
 connections per minute per client IP (`451` beyond that).
 
+## IMAP
+
+IMAP is off unless one of the addresses is set. See [imap.md](imap.md).
+
+| Environment variable | YAML key | Default | Description |
+| --- | --- | --- | --- |
+| `MAILSAIL_IMAP_TLS_ADDR` | `imap.tls_addr` | – (off) | `host:port` for IMAP over implicit TLS, usually `:993`. Needs a certificate |
+| `MAILSAIL_IMAP_ADDR` | `imap.addr` | – (off) | `host:port` for plain IMAP with STARTTLS, usually `:143`. Needs a certificate, or `MAILSAIL_IMAP_INSECURE_AUTH` |
+| `MAILSAIL_IMAP_TLS_CERT_FILE` | `imap.tls_cert_file` | the SMTP certificate | PEM certificate (with chain). Read again within a minute when the file changes. Set both or neither |
+| `MAILSAIL_IMAP_TLS_KEY_FILE` | `imap.tls_key_file` | the SMTP key | PEM private key |
+| `MAILSAIL_IMAP_INSECURE_AUTH` | `imap.insecure_auth` | `false` | Allow signing in without TLS, for a server behind a proxy that terminates TLS on a private network |
+| `MAILSAIL_IMAP_MAX_CONNS_PER_USER` | `imap.max_conns_per_user` | `20` | Open IMAP connections per user |
+
+Fixed limits: 50 MB per appended message.
+
 ## Sending
 
 | Environment variable | YAML key | Default | Description |
@@ -107,6 +122,8 @@ smtp:
   hostname: mx.example.com
   tls_cert_file: /etc/mailsail/tls/fullchain.pem
   tls_key_file: /etc/mailsail/tls/privkey.pem
+imap:
+  tls_addr: ":993"
 send:
   daily_limit: 2000
 push:

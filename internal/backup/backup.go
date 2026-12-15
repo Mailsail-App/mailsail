@@ -524,6 +524,9 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, blobs storage.Store, r io.
 	if err := resetSequences(ctx, tx); err != nil {
 		return h, sum, err
 	}
+	if err := renumberIMAP(ctx, tx); err != nil {
+		return h, sum, err
+	}
 	for _, n := range names {
 		if _, err := tx.Exec(ctx, "ALTER TABLE "+n+" ENABLE TRIGGER USER"); err != nil {
 			return h, sum, fmt.Errorf("resume triggers: %w", err)
@@ -614,6 +617,20 @@ func resetSequences(ctx context.Context, tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, q); err != nil {
 			return fmt.Errorf("reset sequence %s: %w", s.seq, err)
 		}
+	}
+	return nil
+}
+
+// renumberIMAP gives every folder a new UIDVALIDITY: the restored UID
+// counters are those of the backup, so UIDs handed out after it may be
+// handed out again, and IMAP clients must drop what they cached.
+func renumberIMAP(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `
+		SELECT setval('imap_uidvalidity_seq', greatest(extract(epoch FROM now())::bigint,
+			(SELECT coalesce(max(uidvalidity), 0) FROM imap_folder_uids), (SELECT last_value FROM imap_uidvalidity_seq)));
+		UPDATE imap_folder_uids SET uidvalidity = nextval('imap_uidvalidity_seq')`)
+	if err != nil {
+		return fmt.Errorf("renumber IMAP folders: %w", err)
 	}
 	return nil
 }
