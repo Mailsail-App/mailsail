@@ -47,6 +47,20 @@ type SystemMail struct {
 // Enabled reports whether system mail has its own sender.
 func (s SystemMail) Enabled() bool { return s.From != nil && s.ResendKey != "" }
 
+// PlatformSES is the Amazon SES account a hosted server sends its
+// workspaces' mail through.
+type PlatformSES struct {
+	Region          string
+	AccessKeyID     string
+	SecretAccessKey string
+	// ConfigurationSet's bounce and complaint events go to EventsTopicARN.
+	ConfigurationSet string
+	EventsTopicARN   string
+}
+
+// Enabled reports whether a platform relay is set.
+func (p PlatformSES) Enabled() bool { return p.Region != "" }
+
 type Config struct {
 	HTTPAddr string
 	// PublicURL is the address users open in their browser. Passkeys and
@@ -94,6 +108,8 @@ type Config struct {
 	// links) from one address through Resend, for every workspace. Empty:
 	// they go through each workspace's own relay instead.
 	SystemMail SystemMail
+	// PlatformSES sends the mail of every workspace on a hosted server.
+	PlatformSES PlatformSES
 	// Abuse holds the limits that protect the relays' reputation.
 	Abuse Abuse
 	// PushRelays are the push relays devices may register with; previews
@@ -198,6 +214,14 @@ type file struct {
 		ResendKey     string `yaml:"resend_key"`
 		ResendKeyFile string `yaml:"resend_key_file"`
 	} `yaml:"system_mail"`
+	PlatformSES struct {
+		Region              string `yaml:"region"`
+		AccessKeyID         string `yaml:"access_key_id"`
+		SecretAccessKey     string `yaml:"secret_access_key"`
+		SecretAccessKeyFile string `yaml:"secret_access_key_file"`
+		ConfigurationSet    string `yaml:"configuration_set"`
+		EventsTopicARN      string `yaml:"events_topic_arn"`
+	} `yaml:"platform_ses"`
 	Control struct {
 		Key          string `yaml:"key"`
 		KeyFile      string `yaml:"key_file"`
@@ -359,6 +383,7 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 		}
 	}
 	l.systemMail(f, cfg)
+	l.platformSES(f, cfg)
 	l.cloudflare(f, cfg)
 	switch v := strings.TrimSpace(l.str("MAILSAIL_PUSH_RELAYS", "push.relays", f.Push.Relays, DefaultPushRelay)); strings.ToLower(v) {
 	case "off", "none", "disabled", "false", "":
@@ -610,6 +635,41 @@ func (l *loader) cloudflare(f file, cfg *Config) {
 		}
 	}
 	cfg.Cloudflare = c
+}
+
+// platformSES reads the hosted service's own sending relay: region and
+// access key together, or nothing.
+func (l *loader) platformSES(f file, cfg *Config) {
+	p := PlatformSES{
+		Region:           l.lookup("MAILSAIL_PLATFORM_SES_REGION", f.PlatformSES.Region),
+		AccessKeyID:      l.lookup("MAILSAIL_PLATFORM_SES_ACCESS_KEY_ID", f.PlatformSES.AccessKeyID),
+		SecretAccessKey:  l.lookup("MAILSAIL_PLATFORM_SES_SECRET_ACCESS_KEY", f.PlatformSES.SecretAccessKey),
+		ConfigurationSet: l.lookup("MAILSAIL_PLATFORM_SES_CONFIGURATION_SET", f.PlatformSES.ConfigurationSet),
+		EventsTopicARN:   l.lookup("MAILSAIL_PLATFORM_SES_EVENTS_TOPIC_ARN", f.PlatformSES.EventsTopicARN),
+	}
+	if p.SecretAccessKey == "" {
+		if path := l.lookup("MAILSAIL_PLATFORM_SES_SECRET_ACCESS_KEY_FILE", f.PlatformSES.SecretAccessKeyFile); path != "" {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				l.fail("MAILSAIL_PLATFORM_SES_SECRET_ACCESS_KEY_FILE", "platform_ses.secret_access_key_file", "cannot be read: "+err.Error())
+				return
+			}
+			p.SecretAccessKey = strings.TrimSpace(string(data))
+		}
+	}
+	if p == (PlatformSES{}) {
+		return
+	}
+	switch {
+	case !cfg.MultiTenant:
+		l.fail("MAILSAIL_PLATFORM_SES_REGION", "platform_ses.region", "is for hosted servers (MAILSAIL_MULTI_TENANT=true); add your relay under Admin → Relays instead")
+	case p.Region == "" || p.AccessKeyID == "" || p.SecretAccessKey == "":
+		l.fail("MAILSAIL_PLATFORM_SES_REGION", "platform_ses.region", "needs MAILSAIL_PLATFORM_SES_REGION, MAILSAIL_PLATFORM_SES_ACCESS_KEY_ID and MAILSAIL_PLATFORM_SES_SECRET_ACCESS_KEY together")
+	case (p.ConfigurationSet == "") != (p.EventsTopicARN == ""):
+		l.fail("MAILSAIL_PLATFORM_SES_CONFIGURATION_SET", "platform_ses.configuration_set", "set both MAILSAIL_PLATFORM_SES_CONFIGURATION_SET and MAILSAIL_PLATFORM_SES_EVENTS_TOPIC_ARN, or neither")
+	default:
+		cfg.PlatformSES = p
+	}
 }
 
 // systemMail reads the sender for Mailsail's own messages: both settings

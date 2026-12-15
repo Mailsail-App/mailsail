@@ -140,6 +140,8 @@ type Service struct {
 	now       func() time.Time
 	events    EventSink
 	helo      string
+	// platform is the server's own sending relay (nil: none).
+	platform *Config
 
 	// resendAPI is the Resend API base URL (overridden in tests).
 	resendAPI string
@@ -180,7 +182,11 @@ func (s *Service) SetHELO(name string) { s.helo = name }
 
 // WebhookURL is where the provider must post.
 func (s *Service) WebhookURL(kind string, id uuid.UUID) string {
-	return strings.TrimSuffix(s.publicURL.String(), "/") + "/hooks/provider/" + kind + "/" + id.String()
+	return s.hookURL(kind, id.String())
+}
+
+func (s *Service) hookURL(kind, id string) string {
+	return strings.TrimSuffix(s.publicURL.String(), "/") + "/hooks/provider/" + kind + "/" + id
 }
 
 // postmarkHookUser is the basic-auth user name in Postmark webhook URLs.
@@ -189,6 +195,9 @@ const postmarkHookUser = "postmark"
 func (s *Service) view(p dbgen.SenderProvider) View {
 	v := View{ID: p.ID, Kind: p.Kind, Name: p.Name, Inbound: p.Inbound, Outbound: p.Outbound, IsDefault: p.IsDefault,
 		Status: p.Status, CreatedAt: p.CreatedAt}
+	if p.Platform {
+		return v // the settings are the server's, not the workspace's
+	}
 	cfg, err := s.open(p)
 	if err != nil {
 		return v
@@ -219,6 +228,12 @@ func (s *Service) view(p dbgen.SenderProvider) View {
 
 func (s *Service) open(p dbgen.SenderProvider) (Config, error) {
 	var cfg Config
+	if p.Platform {
+		if s.platform == nil {
+			return cfg, errNoPlatform
+		}
+		return *s.platform, nil
+	}
 	plain, err := s.box.Open(p.ConfigEnc, sealPurpose)
 	if err != nil {
 		return cfg, err

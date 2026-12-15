@@ -747,6 +747,7 @@ type SenderProvider struct {
 	Status    string
 	CreatedAt time.Time
 	Outbound  bool
+	Platform  bool
 }
 
 type Session struct {
@@ -864,6 +865,18 @@ type VacationResponse struct {
 	Subject   *string
 	TextBody  *string
 	HtmlBody  *string
+	UpdatedAt time.Time
+}
+
+type WebPushSubscription struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	UserID    uuid.UUID
+	SessionID uuid.UUID
+	Endpoint  string
+	P256dh    []byte
+	Auth      []byte
+	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 

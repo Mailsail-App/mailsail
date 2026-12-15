@@ -200,8 +200,9 @@ type ProvisionInput struct {
 	Domain string `json:"domain,omitempty"`
 	// TeamSize records how many people the team has, such as "2-10".
 	TeamSize string `json:"team_size,omitempty"`
-	// Relay is the hosted service's outbound relay, added to the
-	// workspace as its default; optional.
+	// Relay is an outbound relay of the workspace's own, added as its
+	// default; without it the workspace sends through the server's
+	// platform relay (MAILSAIL_PLATFORM_SES_*), if there is one.
 	Relay *relay.CreateInput `json:"relay,omitempty"`
 	// SignIn asks for a one-time link that signs the owner in, for a
 	// sign-up page to send them on to their workspace.
@@ -354,6 +355,12 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 	meta := auth.Meta{IP: op.IP}
 	err = func() error {
 		var err error
+		if in.Relay == nil {
+			// Before the domain, whose first check asks the relay.
+			if _, err = s.relays.AttachPlatform(ctx, t.ID); err != nil {
+				return err
+			}
+		}
 		if custom == "" {
 			if out.Domain, err = s.domains.AddHosted(ctx, t.ID, domainName); err != nil {
 				return err
@@ -765,6 +772,7 @@ func (s *Service) purge(ctx context.Context, id uuid.UUID) error {
 			return err
 		}
 	}
+	s.domains.Unregister(ctx, id)
 	if err := s.store.System(ctx, func(q *dbgen.Queries) error { return q.DeleteTenant(ctx, id) }); err != nil {
 		return err
 	}

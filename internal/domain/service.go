@@ -391,13 +391,40 @@ func (s *Service) Delete(ctx context.Context, id *auth.Identity, domainID uuid.U
 	if err != nil {
 		return err
 	}
-	// Take it off the relay this server registered it with.
+	s.unregister(ctx, d, snd, relay)
+	return nil
+}
+
+// unregister takes a domain off the relay this server registered it with.
+func (s *Service) unregister(ctx context.Context, d dbgen.Domain, snd Sending, relay *dbgen.SenderProvider) {
 	if rs := storedRelayStatus(d, snd); rs != nil && rs.Registered && relay != nil && s.relays != nil {
 		if err := s.relays.RemoveDomain(ctx, *relay, d.Name); err != nil {
 			s.logger.WarnContext(ctx, "domain delete: remove from the relay", "domain", d.Name, "relay", relay.Kind, "error", err)
 		}
 	}
-	return nil
+}
+
+// Unregister takes all of a workspace's domains off the relay they were
+// registered with, before the workspace is erased. Failures are logged.
+func (s *Service) Unregister(ctx context.Context, tenantID uuid.UUID) {
+	var (
+		domains []dbgen.Domain
+		relay   *dbgen.SenderProvider
+		snd     Sending
+	)
+	if err := s.store.Tenant(ctx, tenantID, func(q *dbgen.Queries) (err error) {
+		if domains, err = q.ListDomains(ctx); err != nil {
+			return err
+		}
+		snd, relay, err = s.sendingOf(ctx, q)
+		return err
+	}); err != nil {
+		s.logger.WarnContext(ctx, "remove a workspace's domains from the relay", "tenant_id", tenantID, "error", err)
+		return
+	}
+	for _, d := range domains {
+		s.unregister(ctx, d, snd, relay)
+	}
 }
 
 // Check looks up the domain's records now, stores the results and updates

@@ -14,6 +14,28 @@ calendars or contacts.
 | `MAILSAIL_HOSTED_DOMAIN` | `control.hosted_domain` | The mail domain whose subdomains new workspaces get, such as `mailsail.email`. Unset turns provisioning off |
 | `MAILSAIL_BILLING_URL` | `control.billing_url` | The billing system's page, such as `https://mailsail.app/billing`. Owners then see **Upgrade** or **Manage subscription** under Admin → Workspace, which opens a signed link to it (see [Billing links](#billing-links)). Needs the control key. Unset: no button |
 
+### Sending through Amazon SES
+
+One SES account can send the mail of every workspace. Its settings stay on
+the server: workspaces refer to it, and never see it or its credentials.
+
+| Environment variable | YAML key | Description |
+| --- | --- | --- |
+| `MAILSAIL_PLATFORM_SES_REGION` | `platform_ses.region` | The region, such as `us-east-1`. Unset turns the platform relay off |
+| `MAILSAIL_PLATFORM_SES_ACCESS_KEY_ID` | `platform_ses.access_key_id` | Access key of an IAM user with the permissions in [self-hosting.md](self-hosting.md), including those that register domains |
+| `MAILSAIL_PLATFORM_SES_SECRET_ACCESS_KEY` / `…_FILE` | `platform_ses.secret_access_key` / `…_file` | Its secret |
+| `MAILSAIL_PLATFORM_SES_CONFIGURATION_SET` | `platform_ses.configuration_set` | Configuration set whose events go to the topic below |
+| `MAILSAIL_PLATFORM_SES_EVENTS_TOPIC_ARN` | `platform_ses.events_topic_arn` | SNS topic for Bounce, Complaint, Delivery and DeliveryDelay events. Without it bounces and complaints are not recorded, and sending is not paused for them |
+
+At start, every workspace on a free subdomain gets the relay, as its
+default unless it already has one; new workspaces get it when they are
+created. Changing the key means changing the setting and restarting. With
+the settings removed again, those workspaces cannot send.
+
+Once the server runs with these settings, subscribe the topic to
+`<MAILSAIL_PUBLIC_URL>/hooks/provider/ses/platform` (HTTPS). Mailsail
+confirms the subscription itself; this one webhook serves every workspace.
+
 The limits for new workspaces and automatic pausing of sending are in
 [configuration.md](configuration.md#sending).
 
@@ -147,8 +169,8 @@ Provisioning body:
 
 Subdomains are 1–32 lowercase letters, digits and single hyphens. Names
 such as `www`, `mail` and `admin` are reserved. `relay` is optional and
-takes the same fields as **Admin → Relays**: it adds the service's
-outbound relay to the workspace. If any step fails, nothing is kept.
+takes the same fields as **Admin → Relays**: it gives the workspace a
+relay of its own instead of the [platform relay](#sending-through-amazon-ses). If any step fails, nothing is kept.
 
 The rest is optional too:
 
@@ -157,8 +179,8 @@ The rest is optional too:
   `custom_domain` lists them, so the sign-up page can show them.
 - `owner.recovery_email` is the owner's personal address, outside the
   workspace. Mailsail sends it a link to confirm it; `recovery_sent` in
-  the answer says whether the link went out. It needs a sending relay, so
-  pass `relay` for it to go out at once, or better, give the server a
+  the answer says whether the link went out. It needs a sending relay (the
+  platform's or `relay`), or better, give the server a
   system sender (`MAILSAIL_SYSTEM_MAIL_FROM` and
   `MAILSAIL_SYSTEM_MAIL_RESEND_KEY`): then every workspace's recovery mail
   goes out from that one address. Otherwise the address is kept and the

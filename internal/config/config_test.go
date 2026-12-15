@@ -127,6 +127,7 @@ func TestLoadInvalidValues(t *testing.T) {
 		{"billing URL without key", "MAILSAIL_BILLING_URL", "https://mailsail.app/billing", "needs MAILSAIL_CONTROL_KEY"},
 		{"system mail without key", "MAILSAIL_SYSTEM_MAIL_FROM", "no-reply@mailsail.app", "needs MAILSAIL_SYSTEM_MAIL_RESEND_KEY"},
 		{"system mail without from", "MAILSAIL_SYSTEM_MAIL_RESEND_KEY", "re_123", "needs MAILSAIL_SYSTEM_MAIL_FROM"},
+		{"platform relay on a single workspace", "MAILSAIL_PLATFORM_SES_REGION", "us-east-1", "is for hosted servers"},
 		{"bounce rate", "MAILSAIL_SEND_PAUSE_BOUNCE_RATE", "150%", "rate between 0 and 1"},
 		{"complaint rate", "MAILSAIL_SEND_PAUSE_COMPLAINT_RATE", "x", "rate between 0 and 1"},
 	}
@@ -398,6 +399,33 @@ func TestLoadControlPlane(t *testing.T) {
 	env["MAILSAIL_BILLING_URL"] = "https://mailsail.app/billing"
 	if cfg, err = Load(envOf(env), ""); err != nil || cfg.BillingURL != "https://mailsail.app/billing" {
 		t.Fatalf("billing: %q %v", cfg.BillingURL, err)
+	}
+}
+
+func TestPlatformSES(t *testing.T) {
+	env := minimalEnv()
+	env["MAILSAIL_MULTI_TENANT"] = "true"
+	cfg, err := Load(envOf(env), "")
+	if err != nil || cfg.PlatformSES.Enabled() {
+		t.Fatalf("default: %v", err)
+	}
+	env["MAILSAIL_PLATFORM_SES_REGION"] = "us-east-1"
+	env["MAILSAIL_PLATFORM_SES_ACCESS_KEY_ID"] = "AKIATEST"
+	if _, err := Load(envOf(env), ""); err == nil || !strings.Contains(err.Error(), "SECRET_ACCESS_KEY together") {
+		t.Fatalf("no secret: %v", err)
+	}
+	secret := filepath.Join(t.TempDir(), "key")
+	if err := os.WriteFile(secret, []byte("s3cret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env["MAILSAIL_PLATFORM_SES_SECRET_ACCESS_KEY_FILE"] = secret
+	cfg, err = Load(envOf(env), "")
+	if err != nil || cfg.PlatformSES != (PlatformSES{Region: "us-east-1", AccessKeyID: "AKIATEST", SecretAccessKey: "s3cret"}) {
+		t.Fatalf("set: %v", err)
+	}
+	env["MAILSAIL_PLATFORM_SES_CONFIGURATION_SET"] = "mailsail"
+	if _, err := Load(envOf(env), ""); err == nil || !strings.Contains(err.Error(), "or neither") {
+		t.Fatalf("set without topic: %v", err)
 	}
 }
 

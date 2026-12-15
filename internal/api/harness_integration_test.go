@@ -88,6 +88,7 @@ type env struct {
 	routes   []Route
 	inbound  *inbound.Service
 	sender   *outbound.Service
+	relays   *relay.Service
 	subs     *subscriptions.Service
 	jmap     *jmap.Server
 	imports  *importer.Service
@@ -185,6 +186,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	relays := relay.New(e.store, box, e.inbound, metrics, publicURL, logger)
 	e.sender = outbound.New(e.store, blobs, box, relays, outbound.NewMetrics(reg), logger, outbound.Options{})
 	relays.SetEventSink(e.sender)
+	e.relays = relays
 	e.inbound.SetAutoReplier(e.sender)
 	e.inbound.SetForwarder(e.sender)
 	e.relay = startTestRelay(t)

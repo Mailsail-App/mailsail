@@ -24,7 +24,7 @@ const maxWebhookBody = 1 << 20
 // HandleWebhook serves POST /hooks/provider/{kind}/{id}. Nothing is
 // stored unless the request's signature checks out (401 otherwise). A 5xx
 // answer makes the relay retry; 200 means the message is safe or will
-// never be deliverable.
+// never be deliverable. The id is PlatformHookID for the server's own relay.
 func (s *Service) HandleWebhook(w http.ResponseWriter, r *http.Request, kind, rawID, clientIP string) {
 	ctx, span := otel.Tracer("mailsail/relay").Start(r.Context(), "relay.webhook")
 	defer span.End()
@@ -38,7 +38,11 @@ func (s *Service) HandleWebhook(w http.ResponseWriter, r *http.Request, kind, ra
 	}
 	s.limiter.Add(clientIP)
 
+	platform := kind == KindSES && rawID == PlatformHookID && s.platform != nil
 	id, err := uuid.Parse(rawID)
+	if platform {
+		err = nil
+	}
 	if err != nil || (kind != KindSES && kind != KindResend && kind != KindPostmark) {
 		result = "invalid"
 		reply(w, http.StatusNotFound, "not_found")
@@ -52,6 +56,12 @@ func (s *Service) HandleWebhook(w http.ResponseWriter, r *http.Request, kind, ra
 	if len(body) > maxWebhookBody {
 		result = "invalid"
 		reply(w, http.StatusRequestEntityTooLarge, "too_large")
+		return
+	}
+	if platform {
+		status, res := s.handleSES(ctx, dbgen.SenderProvider{Kind: KindSES, Outbound: true, Platform: true}, *s.platform, body)
+		result = res
+		reply(w, status, result)
 		return
 	}
 	var p dbgen.SenderProvider
@@ -126,7 +136,11 @@ func (s *Service) handleSES(ctx context.Context, p dbgen.SenderProvider, cfg Con
 		if !events {
 			return http.StatusOK, "ignored"
 		}
-		return s.recordEvents(ctx, p, sesEvents(&n, m.MessageID))
+		evs := sesEvents(&n, m.MessageID)
+		if p.Platform {
+			return s.recordPlatformEvents(ctx, evs)
+		}
+		return s.recordEvents(ctx, p, evs)
 	}
 	if !receiving {
 		return http.StatusOK, "ignored"

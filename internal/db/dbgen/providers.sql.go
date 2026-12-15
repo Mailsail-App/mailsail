@@ -11,6 +11,32 @@ import (
 	"github.com/google/uuid"
 )
 
+const attachPlatformRelay = `-- name: AttachPlatformRelay :execrows
+INSERT INTO sender_providers (id, tenant_id, kind, name, config_enc, outbound, is_default, platform)
+SELECT gen_random_uuid(), t.id, $1, 'Platform', ''::bytea, true,
+       NOT EXISTS (SELECT 1 FROM sender_providers d WHERE d.tenant_id = t.id AND d.is_default), true
+FROM tenants t
+WHERE t.hosted_subdomain IS NOT NULL
+  AND ($2::uuid IS NULL OR t.id = $2::uuid)
+  AND NOT EXISTS (SELECT 1 FROM sender_providers p WHERE p.tenant_id = t.id AND p.platform)
+ON CONFLICT DO NOTHING
+`
+
+type AttachPlatformRelayParams struct {
+	Kind     string
+	TenantID *uuid.UUID
+}
+
+// System scope: gives hosted workspaces (one, or all when tenant_id is
+// null) the server's own relay, as their default unless they have one.
+func (q *Queries) AttachPlatformRelay(ctx context.Context, arg AttachPlatformRelayParams) (int64, error) {
+	result, err := q.db.Exec(ctx, attachPlatformRelay, arg.Kind, arg.TenantID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearDefaultSender = `-- name: ClearDefaultSender :exec
 UPDATE sender_providers SET is_default = false WHERE is_default
 `
@@ -23,7 +49,7 @@ func (q *Queries) ClearDefaultSender(ctx context.Context) error {
 const createProvider = `-- name: CreateProvider :one
 INSERT INTO sender_providers (id, tenant_id, kind, name, config_enc, inbound, outbound)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound
+RETURNING id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound, platform
 `
 
 type CreateProviderParams struct {
@@ -58,12 +84,13 @@ func (q *Queries) CreateProvider(ctx context.Context, arg CreateProviderParams) 
 		&i.Status,
 		&i.CreatedAt,
 		&i.Outbound,
+		&i.Platform,
 	)
 	return i, err
 }
 
 const defaultSender = `-- name: DefaultSender :one
-SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound FROM sender_providers WHERE is_default AND outbound AND status = 'active'
+SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound, platform FROM sender_providers WHERE is_default AND outbound AND status = 'active'
 `
 
 func (q *Queries) DefaultSender(ctx context.Context) (SenderProvider, error) {
@@ -80,6 +107,7 @@ func (q *Queries) DefaultSender(ctx context.Context) (SenderProvider, error) {
 		&i.Status,
 		&i.CreatedAt,
 		&i.Outbound,
+		&i.Platform,
 	)
 	return i, err
 }
@@ -97,7 +125,7 @@ func (q *Queries) DeleteProvider(ctx context.Context, id uuid.UUID) (int64, erro
 }
 
 const getProvider = `-- name: GetProvider :one
-SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound FROM sender_providers WHERE id = $1
+SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound, platform FROM sender_providers WHERE id = $1
 `
 
 func (q *Queries) GetProvider(ctx context.Context, id uuid.UUID) (SenderProvider, error) {
@@ -114,12 +142,13 @@ func (q *Queries) GetProvider(ctx context.Context, id uuid.UUID) (SenderProvider
 		&i.Status,
 		&i.CreatedAt,
 		&i.Outbound,
+		&i.Platform,
 	)
 	return i, err
 }
 
 const getProviderAnyTenant = `-- name: GetProviderAnyTenant :one
-SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound FROM sender_providers WHERE id = $1 AND kind = $2
+SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound, platform FROM sender_providers WHERE id = $1 AND kind = $2
 `
 
 type GetProviderAnyTenantParams struct {
@@ -142,12 +171,13 @@ func (q *Queries) GetProviderAnyTenant(ctx context.Context, arg GetProviderAnyTe
 		&i.Status,
 		&i.CreatedAt,
 		&i.Outbound,
+		&i.Platform,
 	)
 	return i, err
 }
 
 const listProviders = `-- name: ListProviders :many
-SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound FROM sender_providers ORDER BY created_at
+SELECT id, tenant_id, kind, name, config_enc, inbound, is_default, status, created_at, outbound, platform FROM sender_providers ORDER BY created_at
 `
 
 func (q *Queries) ListProviders(ctx context.Context) ([]SenderProvider, error) {
@@ -170,6 +200,7 @@ func (q *Queries) ListProviders(ctx context.Context) ([]SenderProvider, error) {
 			&i.Status,
 			&i.CreatedAt,
 			&i.Outbound,
+			&i.Platform,
 		); err != nil {
 			return nil, err
 		}
@@ -179,6 +210,32 @@ func (q *Queries) ListProviders(ctx context.Context) ([]SenderProvider, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const platformRelayOfMessage = `-- name: PlatformRelayOfMessage :one
+SELECT p.id, p.tenant_id, p.kind, p.name, p.config_enc, p.inbound, p.is_default, p.status, p.created_at, p.outbound, p.platform FROM outbound_jobs j
+JOIN sender_providers p ON p.id = j.provider_id
+WHERE j.provider_msg_id = $1 AND p.platform
+`
+
+// System scope: the workspace's platform relay a message went out through.
+func (q *Queries) PlatformRelayOfMessage(ctx context.Context, providerMsgID *string) (SenderProvider, error) {
+	row := q.db.QueryRow(ctx, platformRelayOfMessage, providerMsgID)
+	var i SenderProvider
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Kind,
+		&i.Name,
+		&i.ConfigEnc,
+		&i.Inbound,
+		&i.IsDefault,
+		&i.Status,
+		&i.CreatedAt,
+		&i.Outbound,
+		&i.Platform,
+	)
+	return i, err
 }
 
 const setDefaultSender = `-- name: SetDefaultSender :execrows

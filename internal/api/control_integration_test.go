@@ -12,7 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/mailsail-app/mailsail/internal/control"
+	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 )
 
@@ -147,6 +150,44 @@ func TestControlProvision(t *testing.T) {
 	if n != 0 {
 		t.Errorf("half-provisioned workspace kept")
 	}
+}
+
+// The server's own relay is attached to every hosted workspace, old and
+// new, without the workspace seeing it or its credentials.
+func TestControlPlatformRelay(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	old := e.provision("before", "ana")
+	rows := func(id uuid.UUID) (n, def, secret int) {
+		t.Helper()
+		if err := e.store.Pool().QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE is_default AND platform), coalesce(sum(length(config_enc)), 0)
+		  FROM sender_providers WHERE tenant_id = $1`, id).Scan(&n, &def, &secret); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	if n, _, _ := rows(old.Tenant.ID); n != 0 {
+		t.Fatalf("relay without a platform one: %d", n)
+	}
+	if err := e.relays.SetPlatform(relay.Platform{Region: "us-east-1", AccessKeyID: "AKIATEST", SecretAccessKey: "s"}); err != nil {
+		t.Fatal(err)
+	}
+	// At startup existing hosted workspaces get it, once; others do not.
+	for _, want := range []int64{1, 0} {
+		if n, err := e.relays.AttachPlatform(ctx, uuid.Nil); err != nil || n != want {
+			t.Fatalf("attached %d, want %d: %v", n, want, err)
+		}
+	}
+	fresh := e.provision("after", "ben")
+	for _, id := range []uuid.UUID{old.Tenant.ID, fresh.Tenant.ID} {
+		if n, def, secret := rows(id); n != 1 || def != 1 || secret != 0 {
+			t.Errorf("rows %d, default %d, stored settings %d", n, def, secret)
+		}
+	}
+	ben := e.client()
+	ben.login("ben@after.hosted.test", testPassword).want(200)
+	e.tenants.SetHosted() // as main does on a multi-tenant server
+	ben.get("/admin/relays").want(404)
 }
 
 // M7 acceptance: plan changes apply at once; 14 days unpaid makes a

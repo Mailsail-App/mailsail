@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/emersion/go-smtp"
+	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
 	"github.com/mailsail-app/mailsail/internal/ai"
@@ -228,6 +229,22 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	receiver := inbound.New(dbStore, store, msgauth.New(net.DefaultResolver), inboundMetrics, logger)
 	relays := relay.New(dbStore, box, receiver, inboundMetrics, cfg.PublicURL, logger)
 	relays.SetHELO(cfg.SMTP.Hostname)
+	if p := cfg.PlatformSES; p.Enabled() {
+		if err := relays.SetPlatform(relay.Platform{Region: p.Region, AccessKeyID: p.AccessKeyID, SecretAccessKey: p.SecretAccessKey,
+			ConfigurationSet: p.ConfigurationSet, EventsTopicARN: p.EventsTopicARN}); err != nil {
+			return fmt.Errorf("platform relay (MAILSAIL_PLATFORM_SES_*): %w", err)
+		}
+		n, err := relays.AttachPlatform(ctx, uuid.Nil)
+		if err != nil {
+			return fmt.Errorf("platform relay: %w", err)
+		}
+		logger.InfoContext(ctx, "workspaces send through the platform's Amazon SES", "region", p.Region, "workspaces_added", n)
+		if p.EventsTopicARN == "" {
+			logger.WarnContext(ctx, "platform relay: no events topic, so bounces and complaints are not recorded (MAILSAIL_PLATFORM_SES_EVENTS_TOPIC_ARN)")
+		} else {
+			logger.InfoContext(ctx, "platform relay: subscribe the SNS topic to the webhook", "url", relays.PlatformWebhookURL())
+		}
+	}
 	domains.SetRelays(relays)
 	domains.SetSPFInclude(cfg.SPFInclude)
 	sender := outbound.New(dbStore, store, box, relays, outbound.NewMetrics(reg), logger,
