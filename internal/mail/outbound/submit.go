@@ -97,8 +97,8 @@ func (s *Service) Submit(ctx context.Context, id *auth.Identity, in SubmitInput)
 		if err != nil {
 			return err
 		}
-		if dom.Status != "active" || dom.VerifiedAt == nil {
-			return apperr.Invalid("domain_not_ready", "%s is not ready for sending yet: its DNS records are not all in place. Check it under Admin → Domains.", dom.Name)
+		if err := s.senderReady(dom); err != nil {
+			return err
 		}
 		prov, err = q.DefaultSender(ctx)
 		if errors.Is(err, pgx.ErrNoRows) {

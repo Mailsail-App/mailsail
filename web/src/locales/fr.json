@@ -214,7 +214,7 @@
     },
     "cloudflare": {
       "title": "Ajouter les enregistrements sur Cloudflare",
-      "body": "{{name}} utilise Cloudflare pour son DNS. Laissez Mailsail ajouter les enregistrements manquants pour vous : vous donnez votre accord sur Cloudflare et revenez aussitôt. Les enregistrements existants ne sont jamais modifiés.",
+      "body": "{{name}} utilise Cloudflare pour son DNS. Laissez Mailsail ajouter les enregistrements manquants pour vous : vous donnez votre accord sur Cloudflare et revenez aussitôt. Les enregistrements d’autres services ne sont pas modifiés.",
       "button": "Configurer avec Cloudflare",
       "done": "Cloudflare : {{added}} ajouté(s), {{present}} déjà en place.",
       "kept": "{{count}} enregistrement(s) ont une valeur différente sur Cloudflare et n’ont pas été modifiés ; vérifiez-les ci-dessous.",
@@ -723,6 +723,7 @@
     "sender_not_allowed": "Vous ne pouvez pas envoyer depuis cette adresse.",
     "invalid_sender": "Saisissez l’adresse d’envoi.",
     "domain_not_ready": "Ce domaine ne peut pas encore envoyer d’e-mails. Vérifiez ses enregistrements DNS.",
+    "free_domain_receive_only": "L'adresse gratuite de l'espace de travail ne peut pas envoyer d'e-mails. Pour envoyer, utilisez une adresse de votre propre domaine.",
     "no_sending_relay": "Ajoutez d’abord un relais d’envoi.",
     "no_recipients": "Ajoutez au moins un destinataire.",
     "invalid_recipient": "L’un des destinataires n’est pas une adresse valide.",

@@ -442,8 +442,9 @@ func family(txt string) string {
 }
 
 // cfEnsure adds want unless it, or another record of its kind, is there.
-// Records of its kind with other values are removed first with replace,
-// and otherwise left alone; nothing else is changed.
+// Records of its kind with other values are removed with replace, and
+// otherwise left alone, except an SPF record whose every term is in
+// Mailsail's; nothing else is changed.
 func (s *Service) cfEnsure(ctx context.Context, token, zone string, want cfRecord, replace bool) SetupItem {
 	it := SetupItem{Type: want.Type, Host: want.Name, Content: want.Content}
 	if want.Priority != nil && want.Type == "MX" {
@@ -478,7 +479,10 @@ func (s *Service) cfEnsure(ctx context.Context, token, zone string, want cfRecor
 			old = append(old, unquote(e.Content))
 		}
 		it.Existing = strings.Join(old, ", ")
-		if !replace {
+		// An SPF record that Mailsail's contains, such as the one it asked
+		// for before the sending relay changed, loses nothing by it.
+		outdated := len(conflicts) == 1 && family(want.Content) == "v=spf1" && spfWithin(old[0], want.Content)
+		if !replace && !outdated {
 			it.Outcome = "kept"
 			return it
 		}

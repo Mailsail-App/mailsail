@@ -570,7 +570,7 @@ func (a *app) coreRoutes() []Route {
 				if err != nil {
 					return nil, err
 				}
-				return dm.Check(r.Context(), id.TenantID, domainID)
+				return dm.CheckNow(r.Context(), id, domainID)
 			}},
 		{Method: "POST", Path: "/admin/domains/{id}/cloudflare", Summary: "Start adding a domain's DNS records on Cloudflare: returns the address where the admin lets Mailsail edit DNS, after which the records are added and the admin comes back to the domain's page. With replace, records of the same kind with other values (another provider's MX or SPF) are removed for Mailsail's", Access: Admin, Request: cloudflareStartRequest{}, Response: cloudflareStart{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {

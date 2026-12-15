@@ -32,6 +32,11 @@ default unless it already has one; new workspaces get it when they are
 created. Changing the key means changing the setting and restarting. With
 the settings removed again, those workspaces cannot send.
 
+Free subdomains cannot send while these settings are on, since every
+workspace would share the hosted domain's reputation: to send, a workspace
+adds a domain of its own. Mailsail's own messages, such as password
+resets, still go out from them.
+
 Once the server runs with these settings, subscribe the topic to
 `<MAILSAIL_PUBLIC_URL>/hooks/provider/ses/platform` (HTTPS). Mailsail
 confirms the subscription itself; this one webhook serves every workspace.

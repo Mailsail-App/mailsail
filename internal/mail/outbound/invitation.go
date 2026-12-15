@@ -67,7 +67,7 @@ func (s *Service) SendInvitation(ctx context.Context, inv Invitation) error {
 		if dom, err = q.GetDomain(ctx, mb.DomainID); err != nil {
 			return err
 		}
-		if dom.Status != "active" || dom.VerifiedAt == nil {
+		if dom.Status != "active" || dom.VerifiedAt == nil || s.cannotSend(dom) {
 			return ErrNotSent
 		}
 		if prov, err = q.DefaultSender(ctx); err != nil {

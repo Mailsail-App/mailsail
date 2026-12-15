@@ -278,6 +278,10 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		return fmt.Errorf("web push: %w", err)
 	}
 	receiver.SetPusher(pusher)
+	if cfg.PlatformSES.Enabled() && cfg.HostedDomain != "" {
+		domains.SetHostedReceiveOnly()
+		sender.SetReceiveOnly(cfg.HostedDomain)
+	}
 	ctl := control.New(dbStore, domains, mailboxes, relays, cfg.HostedDomain, logger)
 	ctl.SetStorage(store)
 	recov := recovery.New(dbStore, sender, cfg.PublicURL.String(), logger)

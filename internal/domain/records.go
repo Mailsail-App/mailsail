@@ -319,6 +319,21 @@ func spfCovers(published, expected string) bool {
 	return last == "~all" || last == "-all"
 }
 
+// spfWithin reports whether every term of the SPF record old is in want,
+// so that want can take its place without dropping a sender.
+func spfWithin(old, want string) bool {
+	have := map[string]bool{}
+	for _, f := range strings.Fields(strings.ToLower(want)) {
+		have[f] = true
+	}
+	for _, f := range strings.Fields(strings.ToLower(old)) {
+		if !have[strings.TrimPrefix(f, "+")] {
+			return false
+		}
+	}
+	return true
+}
+
 // tags parses a "k=v; k=v" record (DKIM, DMARC). Whitespace inside values
 // is dropped, since DNS providers split long keys into chunks.
 func tags(record string) map[string]string {

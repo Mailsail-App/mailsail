@@ -210,7 +210,7 @@
     },
     "cloudflare": {
       "title": "Cloudflare에 레코드 추가",
-      "body": "{{name}}은(는) DNS에 Cloudflare를 사용합니다. Mailsail이 누락된 레코드를 대신 추가하도록 하세요. Cloudflare에서 승인하면 바로 돌아옵니다. 이미 있는 레코드는 절대 변경하지 않습니다.",
+      "body": "{{name}}은(는) DNS에 Cloudflare를 사용합니다. Mailsail이 누락된 레코드를 대신 추가하도록 하세요. Cloudflare에서 승인하면 바로 돌아옵니다. 다른 서비스의 레코드는 그대로 둡니다.",
       "button": "Cloudflare로 설정",
       "done": "Cloudflare: {{added}}개 추가됨, {{present}}개는 이미 있음.",
       "kept": "레코드 {{count}}개는 Cloudflare에 다른 값이 있어 그대로 두었습니다. 아래에서 확인하세요.",
@@ -701,6 +701,7 @@
     "sender_not_allowed": "이 주소로는 보낼 수 없습니다.",
     "invalid_sender": "보낼 주소를 입력하세요.",
     "domain_not_ready": "이 도메인은 아직 메일을 보낼 수 없습니다. DNS 레코드를 확인하세요.",
+    "free_domain_receive_only": "워크스페이스의 무료 주소로는 메일을 보낼 수 없습니다. 보내려면 직접 소유한 도메인의 주소를 사용하세요.",
     "no_sending_relay": "먼저 메일을 보내는 릴레이를 추가하세요.",
     "no_recipients": "받는 사람을 한 명 이상 추가하세요.",
     "invalid_recipient": "받는 사람 중 올바르지 않은 주소가 있습니다.",

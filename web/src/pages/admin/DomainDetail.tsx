@@ -135,6 +135,17 @@ function RelayRecords({ domain: d }: { domain: Domain }) {
   );
 }
 
+/** An SPF record whose every term is in the expected one, such as Mailsail's earlier one: the server updates it without asking. */
+function outdatedSPF(r: DnsRecord) {
+  if (r.type !== "spf" || !r.observed || r.observed.includes(" | ")) return false;
+  const want = r.expected.toLowerCase().split(/\s+/);
+  return r.observed
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .every((term) => want.includes(term.replace(/^\+/, "")));
+}
+
 /** Adds the missing records on Cloudflare after the admin approves it there. */
 function CloudflareSetup({ domain: d }: { domain: Domain }) {
   const { t } = useTranslation();
@@ -144,7 +155,7 @@ function CloudflareSetup({ domain: d }: { domain: Domain }) {
     onSuccess: (r) => window.location.assign(r.url),
   });
   // Records another provider holds, such as its MX or SPF.
-  const taken = d.records.filter((r) => r.status === "mismatch");
+  const taken = d.records.filter((r) => r.status === "mismatch" && !outdatedSPF(r));
   return (
     <Card className="mb-6 flex flex-col gap-4 rounded-3xl p-5 sm:flex-row sm:items-center sm:p-6">
       <div className="min-w-0 flex-1">

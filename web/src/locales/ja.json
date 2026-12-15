@@ -210,7 +210,7 @@
     },
     "cloudflare": {
       "title": "Cloudflare でレコードを追加",
-      "body": "{{name}} は DNS に Cloudflare を使用しています。不足しているレコードを Mailsail で追加できます。Cloudflare で許可すると、すぐにこの画面に戻ります。既存のレコードが変更されることはありません。",
+      "body": "{{name}} は DNS に Cloudflare を使用しています。不足しているレコードを Mailsail で追加できます。Cloudflare で許可すると、すぐにこの画面に戻ります。ほかのサービスのレコードは変更しません。",
       "button": "Cloudflare で設定",
       "done": "Cloudflare: {{added}} 件を追加、{{present}} 件は設定済みです。",
       "kept": "{{count}} 件のレコードは Cloudflare 上の値が異なるため変更していません。下で確認してください。",
@@ -701,6 +701,7 @@
     "sender_not_allowed": "このアドレスからは送信できません。",
     "invalid_sender": "送信元のアドレスを入力してください。",
     "domain_not_ready": "このドメインはまだ送信できません。DNS レコードを確認してください。",
+    "free_domain_receive_only": "ワークスペースの無料アドレスからは送信できません。送信するには、独自ドメインのアドレスを使ってください。",
     "no_sending_relay": "先にメールを送信するリレーを追加してください。",
     "no_recipients": "宛先を 1 件以上追加してください。",
     "invalid_recipient": "宛先の中に有効でないアドレスがあります。",

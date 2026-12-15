@@ -15,6 +15,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/mailsail-app/mailsail/internal/control"
+	"github.com/mailsail-app/mailsail/internal/domain"
+	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 )
@@ -188,6 +190,26 @@ func TestControlPlatformRelay(t *testing.T) {
 	ben.login("ben@after.hosted.test", testPassword).want(200)
 	e.tenants.SetHosted() // as main does on a multi-tenant server
 	ben.get("/admin/relays").want(404)
+
+	// Free subdomains cannot send, as main sets with a platform relay.
+	msg := map[string]any{"from": "ben@after.hosted.test", "to": []string{"x@elsewhere.test"}, "subject": "Hi", "text": "Hi"}
+	e.sender.SetReceiveOnly("hosted.test")
+	e.domains.SetHostedDomain("hosted.test")
+	e.domains.SetHostedReceiveOnly()
+	ben.post("/mail/send", msg).wantError(403, "free_domain_receive_only")
+	var list []domain.View
+	ben.get("/admin/domains").want(200).decode(&list)
+	if len(list) != 1 || !list[0].Hosted || list[0].Sending {
+		t.Errorf("%+v", list)
+	}
+	// Mailsail's own messages still go out.
+	var tenantID, userID uuid.UUID
+	if err := e.store.Pool().QueryRow(ctx, `SELECT tenant_id, id FROM users WHERE email = 'ben@after.hosted.test'`).Scan(&tenantID, &userID); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.sender.SendSystem(ctx, outbound.SystemMail{TenantID: tenantID, UserID: userID, To: "x@elsewhere.test", Subject: "Reset", Text: "Reset"}); err != nil {
+		t.Errorf("system mail: %v", err)
+	}
 }
 
 // M7 acceptance: plan changes apply at once; 14 days unpaid makes a

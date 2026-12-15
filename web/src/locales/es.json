@@ -214,7 +214,7 @@
     },
     "cloudflare": {
       "title": "Añadir los registros en Cloudflare",
-      "body": "{{name}} usa Cloudflare para el DNS. Deja que Mailsail añada los registros que faltan: lo apruebas en Cloudflare y vuelves aquí enseguida. Los registros que ya existen nunca se modifican.",
+      "body": "{{name}} usa Cloudflare para el DNS. Deja que Mailsail añada los registros que faltan: lo apruebas en Cloudflare y vuelves aquí enseguida. Los registros de otros servicios no se tocan.",
       "button": "Configurar con Cloudflare",
       "done": "Cloudflare: {{added}} añadidos, {{present}} ya existentes.",
       "kept": "{{count}} registro tiene otro valor en Cloudflare y no se ha tocado; revísalo abajo.",
@@ -723,6 +723,7 @@
     "sender_not_allowed": "No puedes enviar desde esa dirección.",
     "invalid_sender": "Introduce la dirección desde la que enviar.",
     "domain_not_ready": "Ese dominio todavía no puede enviar. Revisa sus registros DNS.",
+    "free_domain_receive_only": "La dirección gratuita del espacio de trabajo no puede enviar correo. Para enviar, usa una dirección de tu propio dominio.",
     "no_sending_relay": "Añade primero un relay que envíe correo.",
     "no_recipients": "Añade al menos un destinatario.",
     "invalid_recipient": "Uno de los destinatarios no es una dirección válida.",

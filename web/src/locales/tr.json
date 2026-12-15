@@ -212,7 +212,7 @@
     },
     "cloudflare": {
       "title": "Kayıtları Cloudflare'e ekleyin",
-      "body": "{{name}} alan adı DNS için Cloudflare kullanıyor. Eksik kayıtları Mailsail sizin için eklesin: Cloudflare'de onay verip hemen geri dönersiniz. Zaten var olan kayıtlar asla değiştirilmez.",
+      "body": "{{name}} alan adı DNS için Cloudflare kullanıyor. Eksik kayıtları Mailsail sizin için eklesin: Cloudflare'de onay verip hemen geri dönersiniz. Başka hizmetlerin kayıtlarına dokunulmaz.",
       "button": "Cloudflare ile kur",
       "done": "Cloudflare: {{added}} eklendi, {{present}} zaten mevcut.",
       "kept": "{{count}} kaydın Cloudflare'deki değeri farklı olduğu için dokunulmadı; aşağıdan kontrol edin.",
@@ -712,6 +712,7 @@
     "sender_not_allowed": "Bu adresten gönderim yapamazsınız.",
     "invalid_sender": "Gönderim yapılacak adresi girin.",
     "domain_not_ready": "Bu alan adı henüz gönderim yapamaz. DNS kayıtlarını kontrol edin.",
+    "free_domain_receive_only": "Çalışma alanının ücretsiz adresi posta gönderemez. Göndermek için kendi alan adınızdaki bir adresi kullanın.",
     "no_sending_relay": "Önce posta gönderen bir aktarıcı ekleyin.",
     "no_recipients": "En az bir alıcı ekleyin.",
     "invalid_recipient": "Alıcılardan biri geçerli bir adres değil.",

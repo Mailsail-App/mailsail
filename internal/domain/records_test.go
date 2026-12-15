@@ -237,6 +237,14 @@ func TestRecordsFollowTheRelay(t *testing.T) {
 	if !spfCovers("v=spf1 mx include:amazonses.com include:_spf.example.net -all", "v=spf1 mx include:amazonses.com ~all") {
 		t.Error("extra mechanisms refused")
 	}
+	for old, ok := range map[string]bool{
+		"v=spf1 mx ~all": true, "V=SPF1 +mx ~all": true, "v=spf1 mx -all": false,
+		"v=spf1 include:_spf.google.com ~all": false, "v=spf1 mx ip4:192.0.2.1 ~all": false,
+	} {
+		if spfWithin(old, "v=spf1 mx include:_spf.example.net ~all") != ok {
+			t.Errorf("spfWithin(%q) != %v", old, ok)
+		}
+	}
 	if spfCovers("v=spf1 mx ~all", "v=spf1 mx include:amazonses.com ~all") {
 		t.Error("missing include accepted")
 	}

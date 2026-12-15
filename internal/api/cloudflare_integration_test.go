@@ -27,6 +27,7 @@ type fakeCloudflare struct {
 	mu        sync.Mutex
 	challenge string
 	records   []cfRecord
+	nextID    int
 }
 
 func newFakeCloudflare(t *testing.T, e *env, zone string) *fakeCloudflare {
@@ -99,7 +100,8 @@ type cfRecord struct {
 // add stores a record and publishes it, as a zone would.
 func (f *fakeCloudflare) add(rec cfRecord) {
 	f.mu.Lock()
-	rec.ID = fmt.Sprintf("rec-%d", len(f.records)+1)
+	f.nextID++
+	rec.ID = fmt.Sprintf("rec-%d", f.nextID)
 	f.records = append(f.records, rec)
 	f.mu.Unlock()
 	f.publish()
@@ -272,6 +274,30 @@ func TestCloudflareDNSSetup(t *testing.T) {
 	owner.get("/admin/domains/" + v.ID.String()).want(200).decode(&got)
 	if st := recordStatuses(got); st["spf"] != domain.StatusPass || got.Status != domain.Active {
 		t.Fatalf("after replace: %v %s", st, got.Status)
+	}
+
+	// The sending relay changes what the SPF record should say. The domain
+	// stays active until its next check, but setup is offered at once, and
+	// still after a check; it updates the old record without replace.
+	e.domains.SetSPFInclude("_spf.hosted.test")
+	got = domain.View{}
+	owner.get("/admin/domains/" + v.ID.String()).want(200).decode(&got)
+	if got.Status != domain.Active || got.DNSHost != domain.DNSHostCloudflare {
+		t.Fatalf("after the relay changed: %s, dns host %q", got.Status, got.DNSHost)
+	}
+	got = domain.View{}
+	owner.post("/admin/domains/"+v.ID.String()+"/check", nil).want(200).decode(&got)
+	if got.Status != domain.Failing || got.DNSHost != domain.DNSHostCloudflare {
+		t.Fatalf("after the check: %s, dns host %q", got.Status, got.DNSHost)
+	}
+	q = start()
+	if r := back("code=good-code&state=" + url.QueryEscape(q.Get("state"))); r.Get("replaced") != "1" || r.Get("kept") != "0" || r.Get("failed") != "0" {
+		t.Fatalf("outdated SPF: %v", r)
+	}
+	got = domain.View{}
+	owner.get("/admin/domains/" + v.ID.String()).want(200).decode(&got)
+	if got.Status != domain.Active || cf.has("TXT", "northquay.co", "v=spf1 mx ~all") {
+		t.Fatalf("after the update: %s", got.Status)
 	}
 
 	// A member cannot start it.

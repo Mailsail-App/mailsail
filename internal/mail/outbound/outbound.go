@@ -64,6 +64,7 @@ type Service struct {
 	defaultDailyLimit int
 	// multiTenant forbids workspace admins from changing their own limit.
 	multiTenant bool
+	receiveOnly string // parent of domains that cannot send
 	abuse       Abuse
 	// system, when set, sends Mailsail's own messages from systemFrom
 	// instead of through each workspace's relay.
@@ -92,6 +93,26 @@ type Options struct {
 func New(store *db.Store, blobs storage.Store, box *secretbox.Box, relays *relay.Service, m *Metrics, logger *slog.Logger, opts Options) *Service {
 	return &Service{store: store, blobs: blobs, box: box, relays: relays, m: m, logger: logger, now: time.Now,
 		defaultDailyLimit: opts.DefaultDailyLimit, multiTenant: opts.MultiTenant, abuse: opts.Abuse}
+}
+
+// SetReceiveOnly refuses sending from subdomains of name: the free ones of
+// a hosted service, whose reputation all its workspaces would share.
+// Mailsail's own messages, such as password resets, still go out.
+func (s *Service) SetReceiveOnly(name string) { s.receiveOnly = strings.ToLower(name) }
+
+func (s *Service) cannotSend(dom dbgen.Domain) bool {
+	return s.receiveOnly != "" && strings.HasSuffix(strings.ToLower(dom.Name), "."+s.receiveOnly)
+}
+
+// senderReady checks that a user may send from dom.
+func (s *Service) senderReady(dom dbgen.Domain) error {
+	if s.cannotSend(dom) {
+		return apperr.New(http.StatusForbidden, "free_domain_receive_only", "%s is a free address that cannot send mail. To send, use an address on your own domain; an admin can add one under Admin → Domains.", dom.Name)
+	}
+	if dom.Status != "active" || dom.VerifiedAt == nil {
+		return apperr.Invalid("domain_not_ready", "%s is not ready for sending yet: its DNS records are not all in place. Check it under Admin → Domains.", dom.Name)
+	}
+	return nil
 }
 
 // SetQueue sets the queue that send jobs go to.
@@ -252,8 +273,8 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 			return err
 		}
 		mailboxID = mb
-		if dom.Status != "active" || dom.VerifiedAt == nil {
-			return apperr.Invalid("domain_not_ready", "%s is not ready for sending yet: its DNS records are not all in place. Check it under Admin → Domains.", dom.Name)
+		if err := s.senderReady(dom); err != nil {
+			return err
 		}
 		prov, err = q.DefaultSender(ctx)
 		if errors.Is(err, pgx.ErrNoRows) {

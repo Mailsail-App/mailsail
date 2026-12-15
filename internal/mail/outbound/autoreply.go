@@ -66,7 +66,7 @@ func (s *Service) sendingAs(ctx context.Context, tenantID, mailboxID uuid.UUID, 
 		if dom, err = q.GetDomain(ctx, mb.DomainID); err != nil {
 			return err
 		}
-		if dom.Status != "active" || dom.VerifiedAt == nil {
+		if dom.Status != "active" || dom.VerifiedAt == nil || s.cannotSend(dom) {
 			return ErrNotSent
 		}
 		if prov, err = q.DefaultSender(ctx); err != nil {

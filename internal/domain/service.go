@@ -48,6 +48,8 @@ type Service struct {
 	// hosted is the domain whose subdomains the hosted service hands out
 	// (acme.mailsail.app); those are verified by the service, not checked.
 	hosted string
+	// hostedReceiveOnly: free subdomains cannot send.
+	hostedReceiveOnly bool
 	// cf is the Cloudflare OAuth client for one-step DNS setup; nil when
 	// none is configured.
 	cf *Cloudflare
@@ -66,6 +68,9 @@ func (s *Service) SetEvents(sink events.Sink) { s.events = sink }
 // out to workspaces. Its own wildcard records cover them, so they are never
 // checked or marked failing, and the domain list marks them hosted.
 func (s *Service) SetHostedDomain(name string) { s.hosted = strings.ToLower(name) }
+
+// SetHostedReceiveOnly says that free subdomains only receive mail.
+func (s *Service) SetHostedReceiveOnly() { s.hostedReceiveOnly = true }
 
 func (s *Service) isHosted(name string) bool {
 	return s.hosted != "" && strings.HasSuffix(strings.ToLower(name), "."+s.hosted)
@@ -220,6 +225,9 @@ func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sendin
 		// Registered with the relay, which has not verified it yet.
 		v.Sending = false
 	}
+	if v.Hosted && s.hostedReceiveOnly {
+		v.Sending = false
+	}
 	return v
 }
 
@@ -353,10 +361,29 @@ func (s *Service) Get(ctx context.Context, id *auth.Identity, domainID uuid.UUID
 		v = s.view(d, checks, snd)
 		return err
 	})
-	if err == nil && s.cf != nil && (v.Status != Active || reportingMissing(v)) && !v.Hosted {
-		v.DNSHost = s.dnsHost(ctx, v.Name)
+	if err == nil {
+		s.setDNSHost(ctx, &v)
 	}
 	return v, err
+}
+
+// CheckNow is Check for an admin looking at the domain's page, with what
+// Get adds for it.
+func (s *Service) CheckNow(ctx context.Context, id *auth.Identity, domainID uuid.UUID) (View, error) {
+	v, err := s.Check(ctx, id.TenantID, domainID)
+	if err == nil {
+		s.setDNSHost(ctx, &v)
+	}
+	return v, err
+}
+
+// setDNSHost fills in DNSHost while any record is still to be set. The
+// status alone does not tell: a domain stays active when a new relay
+// changes the records it should have, until the next check.
+func (s *Service) setDNSHost(ctx context.Context, v *View) {
+	if s.cf != nil && !v.Hosted && (v.Status != Active || recordsMissing(*v) || reportingMissing(*v)) {
+		v.DNSHost = s.dnsHost(ctx, v.Name)
+	}
 }
 
 // Delete removes a domain that no mailbox uses any more.
@@ -590,6 +617,16 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 		}})
 	}
 	return v, err
+}
+
+// recordsMissing reports whether a required record is not in place.
+func recordsMissing(v View) bool {
+	for _, r := range v.Records {
+		if r.Required && r.Status != StatusPass {
+			return true
+		}
+	}
+	return false
 }
 
 // reportingMissing reports whether an optional reporting record is not in

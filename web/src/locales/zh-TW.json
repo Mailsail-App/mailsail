@@ -210,7 +210,7 @@
     },
     "cloudflare": {
       "title": "在 Cloudflare 上新增記錄",
-      "body": "{{name}} 的 DNS 由 Cloudflare 代管。讓 Mailsail 幫你補上缺少的記錄：在 Cloudflare 上授權後就會直接回到這裡。既有的記錄不會被變更。",
+      "body": "{{name}} 的 DNS 由 Cloudflare 代管。讓 Mailsail 幫你補上缺少的記錄：在 Cloudflare 上授權後就會直接回到這裡。其他服務的記錄不會被變更。",
       "button": "透過 Cloudflare 設定",
       "done": "Cloudflare：已新增 {{added}} 筆，{{present}} 筆已存在。",
       "kept": "有 {{count}} 筆記錄在 Cloudflare 上的值不同，因此未做變更，請在下方確認。",
@@ -701,6 +701,7 @@
     "sender_not_allowed": "你無法使用此地址寄信。",
     "invalid_sender": "請輸入寄件地址。",
     "domain_not_ready": "此網域目前還無法寄信，請檢查它的 DNS 記錄。",
+    "free_domain_receive_only": "工作區的免費地址無法寄信。若要寄信，請使用自有網域的地址。",
     "no_sending_relay": "請先新增可寄信的中繼服務。",
     "no_recipients": "請至少新增一位收件者。",
     "invalid_recipient": "有一位收件者的地址無效。",

@@ -212,7 +212,7 @@
     },
     "cloudflare": {
       "title": "Einträge bei Cloudflare anlegen",
-      "body": "{{name}} nutzt Cloudflare für DNS. Lass Mailsail die fehlenden Einträge für dich anlegen: Du bestätigst das bei Cloudflare und kommst direkt zurück. Bestehende Einträge werden nie geändert.",
+      "body": "{{name}} nutzt Cloudflare für DNS. Lass Mailsail die fehlenden Einträge für dich anlegen: Du bestätigst das bei Cloudflare und kommst direkt zurück. Einträge anderer Dienste bleiben unverändert.",
       "button": "Mit Cloudflare einrichten",
       "done": "Cloudflare: {{added}} hinzugefügt, {{present}} bereits vorhanden.",
       "kept": "{{count}} Eintrag hat bei Cloudflare einen anderen Wert und wurde nicht angetastet; prüfe ihn unten.",
@@ -712,6 +712,7 @@
     "sender_not_allowed": "Von dieser Adresse kannst du nicht senden.",
     "invalid_sender": "Gib die Absenderadresse ein.",
     "domain_not_ready": "Diese Domain kann noch nicht senden. Prüfe ihre DNS-Einträge.",
+    "free_domain_receive_only": "Die kostenlose Adresse des Workspace kann keine E-Mails senden. Nutze zum Senden eine Adresse auf einer eigenen Domain.",
     "no_sending_relay": "Füge zuerst ein Relay hinzu, das Mail sendet.",
     "no_recipients": "Füge mindestens einen Empfänger hinzu.",
     "invalid_recipient": "Einer der Empfänger ist keine gültige Adresse.",

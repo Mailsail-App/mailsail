@@ -212,7 +212,7 @@
     },
     "cloudflare": {
       "title": "Add the records on Cloudflare",
-      "body": "{{name}} uses Cloudflare for DNS. Let Mailsail add the missing records for you: you approve it on Cloudflare and come straight back. Records already there are never changed.",
+      "body": "{{name}} uses Cloudflare for DNS. Let Mailsail add the missing records for you: you approve it on Cloudflare and come straight back. Records from other services are left alone.",
       "button": "Set up with Cloudflare",
       "done": "Cloudflare: {{added}} added, {{present}} already in place.",
       "kept": "{{count}} record has a different value on Cloudflare and was left alone; check it below.",
@@ -712,6 +712,7 @@
     "sender_not_allowed": "You cannot send from that address.",
     "invalid_sender": "Enter the address to send from.",
     "domain_not_ready": "That domain cannot send yet. Check its DNS records.",
+    "free_domain_receive_only": "The workspace's free address can't send mail. To send, use an address on your own domain.",
     "no_sending_relay": "Add a relay that sends mail first.",
     "no_recipients": "Add at least one recipient.",
     "invalid_recipient": "One of the recipients is not a valid address.",
