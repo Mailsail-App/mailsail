@@ -6,5 +6,3 @@ mac|ios|android X.Y.Z` moves an app's lines into its notes. See
 docs/releases/README.md.
 
 **Changes**
-- [ios] Tapping a notification for another signed-in account switches to that account and opens the mail, even before it has synced.
-- [ios] An unread count on the app icon (the Dock on a Mac): unread mail in the inboxes of every signed-in account.

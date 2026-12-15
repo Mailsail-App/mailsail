@@ -1,0 +1,41 @@
+{
+  "version": "1.0.2",
+  "notes": {
+    "en": [
+      "The app icon now shows how many unread messages are in your inboxes, when notifications are allowed."
+    ],
+    "de": [
+      "Das App-Symbol zeigt jetzt die Zahl ungelesener Nachrichten in deinen Posteingängen, wenn Mitteilungen erlaubt sind."
+    ],
+    "es": [
+      "El icono de la app ahora muestra cuántos mensajes sin leer hay en tus bandejas de entrada, si permites las notificaciones."
+    ],
+    "fr": [
+      "L’icône de l’app affiche désormais le nombre de messages non lus dans vos boîtes de réception, si les notifications sont autorisées."
+    ],
+    "it": [
+      "L’icona dell’app ora mostra quanti messaggi non letti ci sono nelle tue caselle di posta, se le notifiche sono consentite."
+    ],
+    "ja": [
+      "通知を許可すると、アプリアイコンに受信トレイの未読メッセージ数が表示されるようになりました。"
+    ],
+    "ko": [
+      "알림을 허용하면 앱 아이콘에 받은 편지함의 읽지 않은 메시지 수가 표시됩니다."
+    ],
+    "pt-BR": [
+      "O ícone do app agora mostra quantas mensagens não lidas há nas suas caixas de entrada, quando as notificações estão permitidas."
+    ],
+    "ru": [
+      "Значок приложения теперь показывает число непрочитанных писем во входящих, если уведомления разрешены."
+    ],
+    "tr": [
+      "Bildirimlere izin verildiğinde uygulama simgesi artık gelen kutularınızdaki okunmamış ileti sayısını gösteriyor."
+    ],
+    "zh-Hans": [
+      "允许通知后，应用图标会显示收件箱里的未读邮件数。"
+    ],
+    "zh-Hant": [
+      "允許通知後，App 圖示會顯示收件匣中的未讀郵件數。"
+    ]
+  }
+}
