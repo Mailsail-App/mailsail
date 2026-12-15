@@ -52,6 +52,9 @@ class PushService : FirebaseMessagingService() {
             .setStyle(c?.let { NotificationCompat.BigTextStyle().bigText("${it.subtitle}\n${it.body}") })
             .setGroup(c?.threadId)
             .setAutoCancel(true)
+            // The count launchers that show one put on the app icon; see UnreadBadge.
+            .setNumber(mailsail.badge.next())
+            .setOnlyAlertOnce(true)
             .setContentIntent(pending)
             // On the lock screen: who and when, not what.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

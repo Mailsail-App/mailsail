@@ -10,7 +10,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -70,6 +79,22 @@ class AccountModel(
     val account: StateFlow<Account?> = _account.asStateFlow()
     private val _signedOutReason = MutableStateFlow<SignedOutReason?>(null)
     val signedOutReason = _signedOutReason.asStateFlow()
+
+    /**
+     * Unread mail in the inboxes of every signed-in account, the count on
+     * the app icon; null until each account's store has reported.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val unreadTotal: StateFlow<Int?> = _accounts
+        .flatMapLatest { list ->
+            if (list.isEmpty()) flowOf(0) else combine(list.map { it.inboxUnread() }) { it.sum() }
+        }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** One account's part; 0 once its store is closed, as it is when the account goes. */
+    private fun Account.inboxUnread(): Flow<Int> =
+        runCatching { mail.inboxUnread() }.getOrElse { flowOf(0) }.catch { emit(0) }
 
     /** The first sync of the shown account's inbox is under way. */
     val syncing = MutableStateFlow(false)

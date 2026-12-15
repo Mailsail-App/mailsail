@@ -130,6 +130,10 @@ interface MailDao {
     @Query("SELECT * FROM mailbox ORDER BY accountId, sortOrder, name")
     fun mailboxes(): Flow<List<Mailbox>>
 
+    /** Unread mail in the inboxes of this store: its part of the count on the app icon. */
+    @Query("SELECT COALESCE(SUM(unreadEmails), 0) FROM mailbox WHERE role = 'inbox'")
+    fun inboxUnread(): Flow<Int>
+
     @Query("SELECT * FROM mailbox WHERE id = :id")
     suspend fun mailbox(id: String): Mailbox?
 

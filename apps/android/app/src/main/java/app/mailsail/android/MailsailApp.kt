@@ -26,6 +26,8 @@ class MailsailApp : Application() {
         private set
     lateinit var secrets: KeystoreSecrets
         private set
+    lateinit var badge: UnreadBadge
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -34,6 +36,8 @@ class MailsailApp : Application() {
         model = AccountModel(this, deviceInput(this), secrets, File(noBackupFilesDir, "mail"))
         lock = AppLock(this)
         createChannel()
+        badge = UnreadBadge(this)
+        badge.keep(model)
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) { model.scope.launch { model.refreshAll() } }
             override fun onStop(owner: LifecycleOwner) = lock.lock()

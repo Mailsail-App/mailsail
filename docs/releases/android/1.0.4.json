@@ -1,0 +1,41 @@
+{
+  "version": "1.0.4",
+  "notes": {
+    "en": [
+      "An unread count on the app icon, on launchers that show one: the unread mail in the inboxes of all your accounts. Notifications go away once everything is read."
+    ],
+    "de": [
+      "Eine Zahl ungelesener Mails am App-Symbol, auf Startbildschirmen, die eine anzeigen: die ungelesenen Mails in den Posteingängen all deiner Konten. Mitteilungen verschwinden, sobald alles gelesen ist."
+    ],
+    "es": [
+      "Un contador de no leídos en el icono de la app, en los launchers que lo muestran: el correo sin leer de las bandejas de entrada de todas tus cuentas. Las notificaciones desaparecen cuando todo está leído."
+    ],
+    "fr": [
+      "Un compteur de non-lus sur l’icône de l’app, sur les lanceurs qui l’affichent : les e-mails non lus des boîtes de réception de tous vos comptes. Les notifications disparaissent une fois tout lu."
+    ],
+    "it": [
+      "Un contatore dei non letti sull’icona dell’app, nei launcher che lo mostrano: la posta non letta nelle caselle di tutti i tuoi account. Le notifiche spariscono quando hai letto tutto."
+    ],
+    "ja": [
+      "アプリアイコンに未読数を表示（対応するランチャーのみ）：すべてのアカウントの受信トレイにある未読メールの数です。すべて読むと通知は消えます。"
+    ],
+    "ko": [
+      "앱 아이콘에 읽지 않은 메일 수 표시(지원하는 런처에서): 모든 계정의 받은편지함에 있는 읽지 않은 메일 수입니다. 모두 읽으면 알림이 사라집니다."
+    ],
+    "pt-BR": [
+      "Um contador de não lidos no ícone do app, nos launchers que o exibem: os e-mails não lidos nas caixas de entrada de todas as suas contas. As notificações somem quando tudo estiver lido."
+    ],
+    "ru": [
+      "Счётчик непрочитанных на значке приложения в лаунчерах, которые его показывают: непрочитанные письма во входящих всех ваших аккаунтов. Уведомления исчезают, когда всё прочитано."
+    ],
+    "tr": [
+      "Uygulama simgesinde okunmamış sayısı (gösteren başlatıcılarda): tüm hesaplarınızın gelen kutularındaki okunmamış postalar. Her şey okununca bildirimler kaybolur."
+    ],
+    "zh-Hans": [
+      "应用图标上显示未读数（支持的桌面启动器上）：所有账户收件箱中的未读邮件数。全部读完后通知会自动消失。"
+    ],
+    "zh-Hant": [
+      "App 圖示上顯示未讀數（支援的桌面啟動器上）：所有帳號收件匣中的未讀郵件數。全部讀完後通知會自動消失。"
+    ]
+  }
+}
