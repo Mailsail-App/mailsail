@@ -38,6 +38,15 @@ func (a *app) workspaceRoutes() []Route {
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				return tn.BillingLink(r.Context(), id, time.Now())
 			}},
+		{Method: "PUT", Path: "/admin/workspace/name", Summary: "Rename the workspace; no other workspace on the server may have the name", Access: Admin,
+			Request: tenant.RenameInput{}, Response: tenant.Workspace{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in tenant.RenameInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return tn.RenameWorkspace(r.Context(), id, in, a.meta(r))
+			}},
 		{Method: "POST", Path: "/admin/workspace/delete", Summary: "Delete the workspace (owners; purged after 30 days)", Access: Admin,
 			Request: tenant.DeleteInput{}, Response: tenant.Deleted{}, WhileReadOnly: true,
 			Handle: func(w http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {

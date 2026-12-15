@@ -147,6 +147,49 @@ func keys(m map[string]string) []string {
 	return out
 }
 
+// Admins rename the workspace, to a name no other one has.
+func TestWorkspaceRename(t *testing.T) {
+	e := newEnv(t)
+	e.tenants.SetBlockedWords([]string{"Mailsail", "pay-pal"})
+	e.provision("acme", "ana")
+	e.provision("other", "olga")
+	ana := e.client()
+	ana.login("ana@acme.hosted.test", testPassword).want(200)
+	admin, _ := e.member(ana, "ben@acme.hosted.test", "admin")
+	member, _ := e.member(ana, "cy@acme.hosted.test", "member")
+	put := func(c *client, name string) *response {
+		return c.do("PUT", "/admin/workspace/name", map[string]any{"name": name})
+	}
+
+	put(member, "Acme Inc").want(403)
+	put(ana, "  ").wantError(400, "invalid_workspace_name")
+	put(ana, strings.Repeat("名", 101)).wantError(400, "invalid_workspace_name")
+	put(ana, "Acme other").wantError(409, "workspace_name_taken")
+	put(ana, " acme  OTHER ").wantError(409, "workspace_name_taken")
+	put(ana, "Mail-Sail Support").wantError(400, "workspace_name_blocked")
+	put(ana, "PayPa1 Help").wantError(400, "workspace_name_blocked")
+
+	var ws tenant.Workspace
+	put(admin, "  Acme   公司 ").want(200).decode(&ws)
+	if ws.Name != "Acme 公司" {
+		t.Fatalf("name %q", ws.Name)
+	}
+	put(ana, "ACME 公司").want(200) // its own name in another case
+	var s struct {
+		Workspace struct{ Name string }
+	}
+	ana.get("/session").want(200).decode(&s)
+	if s.Workspace.Name != "ACME 公司" {
+		t.Errorf("session says %q", s.Workspace.Name)
+	}
+
+	// A deleted workspace's name is free again.
+	olga := e.client()
+	olga.login("olga@other.hosted.test", testPassword).want(200)
+	olga.post("/admin/workspace/delete", map[string]any{"name": "Acme other", "password": testPassword}).want(200)
+	put(ana, "Acme other").want(200)
+}
+
 // M7 acceptance: a workspace deletes itself; it can be restored for 30
 // days, then everything in it is purged.
 func TestWorkspaceDeletion(t *testing.T) {

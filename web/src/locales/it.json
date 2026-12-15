@@ -540,6 +540,7 @@
       "webhook_delete": "Webhook eliminato",
       "webhook_rotate_secret": "Segreto del webhook rigenerato",
       "webhook_disabled": "Webhook disattivato dopo errori",
+      "workspace_rename": "Workspace rinominato",
       "ai_settings_change": "Chiave AI modificata",
       "ai_settings_remove": "Chiave AI rimossa"
     }
@@ -678,6 +679,8 @@
     "passkey_exists": "Questa passkey è già registrata.",
     "invalid_email": "Inserisci un indirizzo email valido.",
     "email_taken": "Questo indirizzo email è già in uso.",
+    "workspace_name_taken": "Un altro workspace ha già questo nome. Scegline un altro.",
+    "workspace_name_blocked": "Questo nome non è consentito. Scegline un altro.",
     "invalid_workspace_name": "Inserisci un nome del workspace di massimo 100 caratteri.",
     "invalid_name": "Il nome è troppo lungo.",
     "invalid_role": "Scegli un ruolo valido.",
@@ -1521,6 +1524,11 @@
     "signOutAll": "Esci da tutti gli account"
   },
   "workspace": {
+    "rename": {
+      "button": "Rinomina",
+      "title": "Rinomina workspace",
+      "hint": "Tutti i membri vedono questo nome. Gli indirizzi email e l’indirizzo web restano gli stessi."
+    },
     "title": "Workspace",
     "description": "Il tuo piano, i suoi limiti e le risorse usate dal workspace.",
     "name": "Nome",

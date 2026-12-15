@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { api, errorText, type ExportInfo, type WorkspaceInfo } from "../../api";
 import { formatSize } from "../../drive/api";
+import { sessionKey } from "../../session";
 import { Alert, Button, Card, Empty, Loading, Modal, PageHeader, TextField, useDateFormat } from "../../ui";
 
 const billingText = {
@@ -49,7 +50,12 @@ export function Workspace() {
             <Building2 className="size-3.5" aria-hidden="true" />
             {t("workspace.name")}
           </div>
-          <p className="mt-2 truncate text-base font-semibold text-ink">{w.name}</p>
+          <div className="mt-2 flex items-baseline gap-2">
+            <p className="min-w-0 truncate text-base font-semibold text-ink" title={w.name}>
+              {w.name}
+            </p>
+            {w.status === "active" && <RenameWorkspace name={w.name} />}
+          </div>
           {w.hosted && <p className="mt-0.5 text-xs text-text2">{w.plan}</p>}
         </Card>
         <Card className="p-4">
@@ -90,6 +96,54 @@ export function Workspace() {
       )}
       <Exports />
       {w.can_delete && <DeleteWorkspace name={w.name} />}
+    </>
+  );
+}
+
+function RenameWorkspace({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState(name);
+  const rename = useMutation({
+    mutationFn: () => api<WorkspaceInfo>("PUT", "/admin/workspace/name", { name: typed }),
+    onSuccess: (w) => {
+      client.setQueryData(["workspace"], w);
+      void client.invalidateQueries({ queryKey: sessionKey });
+      setOpen(false);
+    },
+  });
+  const start = () => {
+    rename.reset();
+    setTyped(name);
+    setOpen(true);
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    rename.mutate();
+  };
+
+  return (
+    <>
+      <button type="button" className="shrink-0 text-xs font-semibold text-sail-deep hover:underline" onClick={start}>
+        {t("workspace.rename.button")}
+      </button>
+      {open && (
+        <Modal title={t("workspace.rename.title")} onClose={() => setOpen(false)}>
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <TextField label={t("workspace.name")} hint={t("workspace.rename.hint")} value={typed} maxLength={100} onChange={(e) => setTyped(e.target.value)} autoFocus />
+            {rename.isError && <Alert>{errorText(t, rename.error)}</Alert>}
+            <div className="mt-2 flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" busy={rename.isPending} disabled={typed.trim() === "" || typed.trim() === name}>
+                {t("common.save")}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </>
   );
 }

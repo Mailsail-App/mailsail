@@ -100,6 +100,8 @@ type Config struct {
 	// BillingURL is the hosted service's billing page. When set, workspace
 	// owners get a link to it, signed with ControlKey; empty: no billing.
 	BillingURL string
+	// BlockedWords may not be in a name a workspace is renamed to.
+	BlockedWords []string
 	// Cloudflare is an OAuth client with which admins whose DNS is on
 	// Cloudflare add their domain's records in one step; empty ClientID:
 	// not offered.
@@ -227,6 +229,7 @@ type file struct {
 		KeyFile      string `yaml:"key_file"`
 		HostedDomain string `yaml:"hosted_domain"`
 		BillingURL   string `yaml:"billing_url"`
+		BlockedWords string `yaml:"blocked_words"`
 	} `yaml:"control"`
 	Cloudflare struct {
 		ClientID         string `yaml:"client_id"`
@@ -380,6 +383,11 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 			l.fail("MAILSAIL_BILLING_URL", "control.billing_url", "needs MAILSAIL_CONTROL_KEY, which signs the links")
 		default:
 			cfg.BillingURL = v
+		}
+	}
+	for _, w := range strings.Split(l.str("MAILSAIL_BLOCKED_WORKSPACE_WORDS", "control.blocked_words", f.Control.BlockedWords, ""), ",") {
+		if w = strings.TrimSpace(w); w != "" {
+			cfg.BlockedWords = append(cfg.BlockedWords, w)
 		}
 	}
 	l.systemMail(f, cfg)

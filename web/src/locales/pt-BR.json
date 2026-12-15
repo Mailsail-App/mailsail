@@ -540,6 +540,7 @@
       "webhook_delete": "Webhook excluído",
       "webhook_rotate_secret": "Segredo do webhook renovado",
       "webhook_disabled": "Webhook desativado após falhas",
+      "workspace_rename": "Espaço de trabalho renomeado",
       "ai_settings_change": "Chave de IA alterada",
       "ai_settings_remove": "Chave de IA removida"
     }
@@ -678,6 +679,8 @@
     "passkey_exists": "Esta chave de acesso já está registrada.",
     "invalid_email": "Digite um endereço de e-mail válido.",
     "email_taken": "Esse endereço de e-mail já está em uso.",
+    "workspace_name_taken": "Outro espaço de trabalho já tem este nome. Escolha outro.",
+    "workspace_name_blocked": "Este nome não é permitido. Escolha outro.",
     "invalid_workspace_name": "Digite um nome de espaço de trabalho com até 100 caracteres.",
     "invalid_name": "Esse nome é longo demais.",
     "invalid_role": "Escolha uma função válida.",
@@ -1521,6 +1524,11 @@
     "signOutAll": "Sair de todas as contas"
   },
   "workspace": {
+    "rename": {
+      "button": "Renomear",
+      "title": "Renomear espaço de trabalho",
+      "hint": "Todos os membros veem este nome. Os endereços de e-mail e o endereço web continuam os mesmos."
+    },
     "title": "Espaço de trabalho",
     "description": "Seu plano, os limites dele e o que o espaço de trabalho usa.",
     "name": "Nome",

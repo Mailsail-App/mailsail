@@ -207,6 +207,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		tenants.SetHosted()
 		tenants.SetHostedDomain(cfg.HostedDomain)
 	}
+	tenants.SetBlockedWords(cfg.BlockedWords)
 	if cfg.BillingURL != "" {
 		tenants.SetBilling(cfg.BillingURL, cfg.ControlKey)
 	}

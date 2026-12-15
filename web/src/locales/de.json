@@ -530,6 +530,7 @@
       "webhook_delete": "Webhook gelöscht",
       "webhook_rotate_secret": "Webhook-Geheimnis erneuert",
       "webhook_disabled": "Webhook nach Fehlern ausgeschaltet",
+      "workspace_rename": "Workspace umbenannt",
       "ai_settings_change": "KI-Schlüssel geändert",
       "ai_settings_remove": "KI-Schlüssel entfernt"
     }
@@ -667,6 +668,8 @@
     "passkey_exists": "Dieser Passkey ist bereits registriert.",
     "invalid_email": "Gib eine gültige E-Mail-Adresse ein.",
     "email_taken": "Diese E-Mail-Adresse wird bereits verwendet.",
+    "workspace_name_taken": "Ein anderer Workspace hat bereits diesen Namen. Wähle einen anderen.",
+    "workspace_name_blocked": "Dieser Name ist nicht erlaubt. Wähle einen anderen.",
     "invalid_workspace_name": "Gib einen Namen für den Arbeitsbereich mit bis zu 100 Zeichen ein.",
     "invalid_name": "Der Name ist zu lang.",
     "invalid_role": "Wähle eine gültige Rolle.",
@@ -1497,6 +1500,11 @@
     "signOutAll": "Von allen Konten abmelden"
   },
   "workspace": {
+    "rename": {
+      "button": "Umbenennen",
+      "title": "Workspace umbenennen",
+      "hint": "Alle im Workspace sehen diesen Namen. E-Mail-Adressen und Webadresse bleiben gleich."
+    },
     "title": "Arbeitsbereich",
     "description": "Dein Tarif, seine Grenzen und was der Arbeitsbereich nutzt.",
     "name": "Name",

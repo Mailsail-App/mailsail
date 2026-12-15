@@ -530,6 +530,7 @@
       "webhook_delete": "Webhook deleted",
       "webhook_rotate_secret": "Webhook secret rotated",
       "webhook_disabled": "Webhook turned off after failures",
+      "workspace_rename": "Workspace renamed",
       "ai_settings_change": "AI key changed",
       "ai_settings_remove": "AI key removed"
     }
@@ -667,6 +668,8 @@
     "passkey_exists": "This passkey is already registered.",
     "invalid_email": "Enter a valid email address.",
     "email_taken": "That email address is already in use.",
+    "workspace_name_taken": "Another workspace already has this name. Choose another.",
+    "workspace_name_blocked": "This name is not allowed. Choose another.",
     "invalid_workspace_name": "Enter a workspace name of up to 100 characters.",
     "invalid_name": "That name is too long.",
     "invalid_role": "Choose a valid role.",
@@ -1497,6 +1500,11 @@
     "signOutAll": "Sign out of all accounts"
   },
   "workspace": {
+    "rename": {
+      "button": "Rename",
+      "title": "Rename workspace",
+      "hint": "Everyone in the workspace sees this name. Email addresses and the web address stay the same."
+    },
     "title": "Workspace",
     "description": "Your plan, its limits, and what the workspace uses.",
     "name": "Name",

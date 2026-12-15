@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/audit"
@@ -77,6 +79,80 @@ func (s *Service) Workspace(ctx context.Context, id *auth.Identity) (Workspace, 
 		return nil
 	})
 	return out, err
+}
+
+// RenameInput is the workspace's new name.
+type RenameInput struct {
+	Name string `json:"name"`
+}
+
+// SetBlockedWords refuses renaming a workspace to a name containing one of
+// words, such as a hosted service's own name or a bank's.
+func (s *Service) SetBlockedWords(words []string) {
+	for _, w := range words {
+		if w = foldName(w); w != "" {
+			s.blockedWords = append(s.blockedWords, w)
+		}
+	}
+}
+
+var lookalikes = map[rune]rune{'0': 'o', '1': 'l', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's'}
+
+// foldName keeps a name's letters and digits in lower case, with digits and
+// signs that pass for letters as those letters.
+func foldName(name string) string {
+	return strings.Map(func(r rune) rune {
+		if l, ok := lookalikes[r]; ok {
+			return l
+		}
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			return -1
+		}
+		return unicode.ToLower(r)
+	}, name)
+}
+
+// RenameWorkspace gives the caller's workspace another name, which no other
+// workspace on the server may have (whatever the case). Its addresses stay.
+func (s *Service) RenameWorkspace(ctx context.Context, id *auth.Identity, in RenameInput, m auth.Meta) (Workspace, error) {
+	name := strings.Join(strings.Fields(in.Name), " ")
+	if name == "" || utf8.RuneCountInString(name) > 100 {
+		return Workspace{}, apperr.Invalid("invalid_workspace_name", "Enter a workspace name of up to 100 characters.")
+	}
+	folded := foldName(name)
+	for _, w := range s.blockedWords {
+		if strings.Contains(folded, w) {
+			return Workspace{}, apperr.Invalid("workspace_name_blocked", "This name is not allowed. Choose another.")
+		}
+	}
+	err := s.store.System(ctx, func(q *dbgen.Queries) error {
+		if err := q.LockWorkspaceNames(ctx); err != nil {
+			return err
+		}
+		t, err := q.GetTenant(ctx, id.TenantID)
+		if err != nil {
+			return err
+		}
+		if t.Name == name {
+			return nil
+		}
+		taken, err := q.WorkspaceNameTaken(ctx, dbgen.WorkspaceNameTakenParams{Name: name, ID: t.ID})
+		if err != nil {
+			return err
+		}
+		if taken {
+			return apperr.Conflict("workspace_name_taken", "Another workspace already has this name.")
+		}
+		if err := q.RenameTenant(ctx, dbgen.RenameTenantParams{ID: t.ID, Name: name}); err != nil {
+			return err
+		}
+		return audit.Record(ctx, q, audit.Entry{TenantID: t.ID, ActorID: &id.UserID, Action: audit.WorkspaceRename, Target: name, IP: m.IP,
+			Detail: map[string]any{"from": t.Name}})
+	})
+	if err != nil {
+		return Workspace{}, err
+	}
+	return s.Workspace(ctx, id)
 }
 
 // PurgeAfter is how long a deleted workspace can be restored before

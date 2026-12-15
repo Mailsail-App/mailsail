@@ -520,6 +520,7 @@
       "webhook_delete": "웹훅 삭제됨",
       "webhook_rotate_secret": "웹훅 비밀 키 교체됨",
       "webhook_disabled": "실패로 웹훅 꺼짐",
+      "workspace_rename": "워크스페이스 이름 변경됨",
       "ai_settings_change": "AI 키 변경됨",
       "ai_settings_remove": "AI 키 제거됨"
     }
@@ -656,6 +657,8 @@
     "passkey_exists": "이 패스키는 이미 등록되어 있습니다.",
     "invalid_email": "올바른 이메일 주소를 입력하세요.",
     "email_taken": "이미 사용 중인 이메일 주소입니다.",
+    "workspace_name_taken": "다른 워크스페이스에서 이미 사용 중인 이름입니다. 다른 이름을 선택하세요.",
+    "workspace_name_blocked": "사용할 수 없는 이름입니다. 다른 이름을 선택하세요.",
     "invalid_workspace_name": "100자 이내의 워크스페이스 이름을 입력하세요.",
     "invalid_name": "이름이 너무 깁니다.",
     "invalid_role": "올바른 역할을 선택하세요.",
@@ -1473,6 +1476,11 @@
     "signOutAll": "모든 계정에서 로그아웃"
   },
   "workspace": {
+    "rename": {
+      "button": "이름 변경",
+      "title": "워크스페이스 이름 변경",
+      "hint": "모든 구성원에게 이 이름이 표시됩니다. 이메일 주소와 웹 주소는 바뀌지 않습니다."
+    },
     "title": "워크스페이스",
     "description": "요금제와 한도, 워크스페이스 사용량입니다.",
     "name": "이름",

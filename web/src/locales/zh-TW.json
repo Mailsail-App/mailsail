@@ -520,6 +520,7 @@
       "webhook_delete": "刪除 Webhook",
       "webhook_rotate_secret": "更換 Webhook 密鑰",
       "webhook_disabled": "Webhook 因持續失敗而關閉",
+      "workspace_rename": "工作區已重新命名",
       "ai_settings_change": "修改 AI 金鑰",
       "ai_settings_remove": "移除 AI 金鑰"
     }
@@ -656,6 +657,8 @@
     "passkey_exists": "此通行密鑰已經註冊過了。",
     "invalid_email": "請輸入有效的電子郵件地址。",
     "email_taken": "此電子郵件地址已被使用。",
+    "workspace_name_taken": "已有其他工作區使用這個名稱，請換一個。",
+    "workspace_name_blocked": "不能使用這個名稱，請換一個。",
     "invalid_workspace_name": "請輸入不超過 100 個字元的工作區名稱。",
     "invalid_name": "名稱太長。",
     "invalid_role": "請選擇有效的角色。",
@@ -1473,6 +1476,11 @@
     "signOutAll": "登出所有帳號"
   },
   "workspace": {
+    "rename": {
+      "button": "重新命名",
+      "title": "重新命名工作區",
+      "hint": "工作區的所有成員都會看到這個名稱。電子郵件地址和網址不會改變。"
+    },
     "title": "工作區",
     "description": "你的方案、方案限制，以及工作區的使用量。",
     "name": "名稱",

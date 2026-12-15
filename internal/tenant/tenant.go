@@ -36,6 +36,8 @@ type Service struct {
 	// hostedDomain is the domain whose subdomains are workspaces' web
 	// addresses; empty off a hosted install.
 	hostedDomain string
+	// blockedWords may not be in a new workspace name, folded.
+	blockedWords []string
 	events       events.Sink
 }
 

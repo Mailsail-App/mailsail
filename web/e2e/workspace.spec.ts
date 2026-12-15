@@ -22,3 +22,25 @@ test("an admin exports the whole workspace and downloads the zip", async ({ brow
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
 });
+
+test("an admin renames the workspace", async ({ browser }) => {
+  const page = await signIn(browser, "owner@northquay.co");
+  await page.goto("/admin/workspace");
+  const rename = async (to: string) => {
+    await page.getByRole("button", { name: "Rename", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const name = dialog.getByLabel("Name");
+    const before = await name.inputValue();
+    await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+    await name.fill(to);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    return before;
+  };
+  const before = await rename("Harbour Trading");
+  await expect(page.getByText("Harbour Trading", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Harbour Trading", { exact: true })).toBeVisible();
+  await rename(before);
+  await expect(page.getByText(before, { exact: true }).first()).toBeVisible();
+});

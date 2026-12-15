@@ -98,6 +98,30 @@ func (q *Queries) LockSetup(ctx context.Context) error {
 	return err
 }
 
+const lockWorkspaceNames = `-- name: LockWorkspaceNames :exec
+SELECT pg_advisory_xact_lock(5527002)
+`
+
+// Serialises renames so two workspaces cannot take one name at once.
+func (q *Queries) LockWorkspaceNames(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockWorkspaceNames)
+	return err
+}
+
+const renameTenant = `-- name: RenameTenant :exec
+UPDATE tenants SET name = $1 WHERE id = $2
+`
+
+type RenameTenantParams struct {
+	Name string
+	ID   uuid.UUID
+}
+
+func (q *Queries) RenameTenant(ctx context.Context, arg RenameTenantParams) error {
+	_, err := q.db.Exec(ctx, renameTenant, arg.Name, arg.ID)
+	return err
+}
+
 const tenantByHostedSubdomain = `-- name: TenantByHostedSubdomain :one
 SELECT id, name FROM tenants WHERE hosted_subdomain = $1 AND deleted_at IS NULL
 `
@@ -113,4 +137,23 @@ func (q *Queries) TenantByHostedSubdomain(ctx context.Context, hostedSubdomain *
 	var i TenantByHostedSubdomainRow
 	err := row.Scan(&i.ID, &i.Name)
 	return i, err
+}
+
+const workspaceNameTaken = `-- name: WorkspaceNameTaken :one
+SELECT EXISTS (
+  SELECT 1 FROM tenants
+  WHERE lower(btrim(name)) = lower($1::text) AND id <> $2 AND deleted_at IS NULL
+)
+`
+
+type WorkspaceNameTakenParams struct {
+	Name string
+	ID   uuid.UUID
+}
+
+func (q *Queries) WorkspaceNameTaken(ctx context.Context, arg WorkspaceNameTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, workspaceNameTaken, arg.Name, arg.ID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }

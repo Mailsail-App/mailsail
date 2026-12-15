@@ -530,6 +530,7 @@
       "webhook_delete": "Webhook silindi",
       "webhook_rotate_secret": "Webhook sırrı yenilendi",
       "webhook_disabled": "Webhook hatalar nedeniyle kapatıldı",
+      "workspace_rename": "Çalışma alanı yeniden adlandırıldı",
       "ai_settings_change": "Yapay zekâ anahtarı değiştirildi",
       "ai_settings_remove": "Yapay zekâ anahtarı kaldırıldı"
     }
@@ -667,6 +668,8 @@
     "passkey_exists": "Bu geçiş anahtarı zaten kayıtlı.",
     "invalid_email": "Geçerli bir e-posta adresi girin.",
     "email_taken": "Bu e-posta adresi zaten kullanılıyor.",
+    "workspace_name_taken": "Başka bir çalışma alanı bu adı kullanıyor. Başka bir ad seçin.",
+    "workspace_name_blocked": "Bu ada izin verilmiyor. Başka bir ad seçin.",
     "invalid_workspace_name": "En fazla 100 karakterlik bir çalışma alanı adı girin.",
     "invalid_name": "Bu ad çok uzun.",
     "invalid_role": "Geçerli bir rol seçin.",
@@ -1497,6 +1500,11 @@
     "signOutAll": "Tüm hesaplardan çıkış yap"
   },
   "workspace": {
+    "rename": {
+      "button": "Yeniden adlandır",
+      "title": "Çalışma alanını yeniden adlandır",
+      "hint": "Bu adı tüm üyeler görür. E-posta adresleri ve web adresi aynı kalır."
+    },
     "title": "Çalışma alanı",
     "description": "Planınız, sınırları ve çalışma alanının kullanımı.",
     "name": "Ad",

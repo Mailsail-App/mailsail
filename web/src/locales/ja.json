@@ -520,6 +520,7 @@
       "webhook_delete": "Webhook を削除",
       "webhook_rotate_secret": "Webhook のシークレットを更新",
       "webhook_disabled": "失敗が続いたため Webhook をオフにしました",
+      "workspace_rename": "ワークスペース名を変更",
       "ai_settings_change": "AI キーを変更",
       "ai_settings_remove": "AI キーを削除"
     }
@@ -656,6 +657,8 @@
     "passkey_exists": "このパスキーはすでに登録されています。",
     "invalid_email": "有効なメールアドレスを入力してください。",
     "email_taken": "このメールアドレスはすでに使用されています。",
+    "workspace_name_taken": "この名前は別のワークスペースで使われています。ほかの名前にしてください。",
+    "workspace_name_blocked": "この名前は使用できません。ほかの名前にしてください。",
     "invalid_workspace_name": "ワークスペース名を 100 文字以内で入力してください。",
     "invalid_name": "名前が長すぎます。",
     "invalid_role": "有効な役割を選択してください。",
@@ -1473,6 +1476,11 @@
     "signOutAll": "すべてのアカウントからサインアウト"
   },
   "workspace": {
+    "rename": {
+      "button": "名前を変更",
+      "title": "ワークスペース名を変更",
+      "hint": "この名前はメンバー全員に表示されます。メールアドレスとウェブアドレスは変わりません。"
+    },
     "title": "ワークスペース",
     "description": "ご利用のプラン、その上限、ワークスペースの使用状況です。",
     "name": "名前",
