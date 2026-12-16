@@ -512,6 +512,8 @@
       "user_delete": "Membro excluído",
       "auth_login": "Entrou",
       "auth_login_failed": "Falha ao entrar",
+      "auth_oauth_approve": "App permitido",
+      "auth_oauth_revoke": "Acesso do app encerrado",
       "auth_password_change": "Senha alterada",
       "auth_totp_enable": "Duas etapas ativada",
       "auth_totp_disable": "Duas etapas desativada",
@@ -555,6 +557,16 @@
       "ai_settings_remove": "Chave de IA removida"
     }
   },
+  "authorize": {
+    "title": "Permitir que {{name}} use seu e-mail?",
+    "subtitle": "Depois você volta para {{host}}.",
+    "account": "Conta",
+    "other": "Usar outra conta",
+    "allow": "Permitir",
+    "sendWarning": "O app poderia enviar e-mails em seu nome sem perguntar antes.",
+    "trust": "Permita apenas ferramentas em que você confia. Você pode encerrar o acesso quando quiser em Configurações → Chaves de API.",
+    "failed": "Este app não pode se conectar"
+  },
   "security": {
     "title": "Segurança da conta",
     "description": "Como {{email}} entra.",
@@ -564,7 +576,7 @@
     "neverUsed": "nunca usado",
     "password": {
       "title": "Senha",
-      "description": "Alterá-la desconecta seus outros dispositivos e revoga todas as senhas de app.",
+      "description": "Alterá-la desconecta seus outros dispositivos e revoga todas as senhas de app. Os apps conectados precisarão ser conectados de novo.",
       "current": "Senha atual",
       "new": "Nova senha",
       "submit": "Alterar senha",
@@ -600,6 +612,11 @@
       "add": "Criar senha de app",
       "createdTitle": "Sua nova senha de app",
       "createdBody": "Copie agora e cole no app. Por segurança, ela não será exibida novamente."
+    },
+    "apps": {
+      "title": "Apps conectados",
+      "description": "Ferramentas de IA como Claude, ChatGPT e Grok podem usar seu e-mail e sua agenda. Informe este endereço a elas; você será trazido aqui para entrar e escolher o que elas podem fazer.",
+      "empty": "Nenhum app conectado."
     },
     "apiKeys": {
       "title": "Chaves de API",
@@ -698,6 +715,8 @@
     "invalid_role": "Escolha uma função válida.",
     "invalid_status": "Escolha um status válido.",
     "owner_required": "Somente um proprietário pode gerenciar proprietários.",
+    "oauth_client_unknown": "Este app não está mais registrado aqui. Remova a conexão no app e adicione-a de novo.",
+    "invalid_oauth_request": "O app enviou uma solicitação que o Mailsail não pode aceitar. Tente conectar de novo pelo app.",
     "last_owner": "Um espaço de trabalho precisa de pelo menos um proprietário ativo.",
     "cannot_delete_self": "Você não pode excluir sua própria conta.",
     "cannot_suspend_self": "Você não pode suspender sua própria conta.",

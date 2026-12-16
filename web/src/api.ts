@@ -391,6 +391,16 @@ export interface AuditEntry {
   created_at: string;
 }
 
+/** What an app asks for at the approval page (OAuth). */
+export interface OAuthRequestInfo {
+  /** What the app calls itself; nobody has checked it. */
+  name: string;
+  return_to: string;
+  scopes: string[];
+  /** The accounts signed in on this browser, the one in use first. */
+  accounts: { user_id: string; email: string; display_name: string; workspace: string; mailboxes: { id: string; address: string }[] }[];
+}
+
 export interface Credential {
   id: string;
   name: string;

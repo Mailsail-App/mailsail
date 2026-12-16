@@ -296,7 +296,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.ai = ai.New(e.store, box, toolbox, logger)
 	e.ai.SetClock(e.clock)
 	deps.AI = e.ai
-	deps.MCP = mcp.New(mcp.Options{Auth: e.auth, Tools: toolbox, Logger: logger, PublicURL: publicURL, ClientIP: deps.ClientIP})
+	deps.MCP = mcp.New(mcp.Options{Auth: e.auth, Tools: toolbox, Logger: logger, PublicURL: publicURL, ClientIP: deps.ClientIP, WorkspaceHost: e.tenants.IsWorkspaceHost})
 	e.booking = booking.New(e.store, e.cals, e.sender, e.tenants, origin, []byte("booking-form-test-key"), logger)
 	deps.Booking = e.booking
 	deps.Control = control.NewHandler(e.control, testControlKey, deps.ClientIP)

@@ -502,6 +502,8 @@
       "user_delete": "Mitglied gelöscht",
       "auth_login": "Angemeldet",
       "auth_login_failed": "Anmeldung fehlgeschlagen",
+      "auth_oauth_approve": "App erlaubt",
+      "auth_oauth_revoke": "App-Zugriff beendet",
       "auth_password_change": "Passwort geändert",
       "auth_totp_enable": "2FA aktiviert",
       "auth_totp_disable": "2FA deaktiviert",
@@ -545,6 +547,16 @@
       "ai_settings_remove": "KI-Schlüssel entfernt"
     }
   },
+  "authorize": {
+    "title": "{{name}} Zugriff auf deine E-Mails erlauben?",
+    "subtitle": "Danach geht es zurück zu {{host}}.",
+    "account": "Konto",
+    "other": "Anderes Konto verwenden",
+    "allow": "Erlauben",
+    "sendWarning": "Die App könnte E-Mails in deinem Namen senden, ohne dich vorher zu fragen.",
+    "trust": "Erlaube nur Tools, denen du vertraust. Du kannst den Zugriff jederzeit unter Einstellungen → API-Schlüssel beenden.",
+    "failed": "Diese App kann keine Verbindung herstellen"
+  },
   "security": {
     "title": "Kontosicherheit",
     "description": "So meldet sich {{email}} an.",
@@ -554,7 +566,7 @@
     "neverUsed": "nie verwendet",
     "password": {
       "title": "Passwort",
-      "description": "Eine Änderung meldet deine anderen Geräte ab und widerruft alle App-Passwörter.",
+      "description": "Eine Änderung meldet deine anderen Geräte ab und widerruft alle App-Passwörter. Verbundene Apps müssen neu verbunden werden.",
       "current": "Aktuelles Passwort",
       "new": "Neues Passwort",
       "submit": "Passwort ändern",
@@ -590,6 +602,11 @@
       "add": "App-Passwort erstellen",
       "createdTitle": "Dein neues App-Passwort",
       "createdBody": "Kopiere es jetzt und füge es in die App ein. Aus Sicherheitsgründen wird es nicht noch einmal angezeigt."
+    },
+    "apps": {
+      "title": "Verbundene Apps",
+      "description": "KI-Tools wie Claude, ChatGPT und Grok können deine E-Mails und deinen Kalender nutzen. Gib ihnen diese Adresse; sie leiten dich zur Anmeldung hierher, und du legst fest, was sie dürfen.",
+      "empty": "Keine Apps verbunden."
     },
     "apiKeys": {
       "title": "API-Schlüssel",
@@ -687,6 +704,8 @@
     "invalid_role": "Wähle eine gültige Rolle.",
     "invalid_status": "Wähle einen gültigen Status.",
     "owner_required": "Nur Inhaber können Inhaber verwalten.",
+    "oauth_client_unknown": "Diese App ist hier nicht mehr registriert. Entferne die Verbindung in der App und füge sie neu hinzu.",
+    "invalid_oauth_request": "Die Anfrage der App kann nicht angenommen werden. Stelle die Verbindung in der App erneut her.",
     "last_owner": "Ein Arbeitsbereich braucht mindestens einen aktiven Inhaber.",
     "cannot_delete_self": "Du kannst dein eigenes Konto nicht löschen.",
     "cannot_suspend_self": "Du kannst dein eigenes Konto nicht sperren.",

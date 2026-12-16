@@ -512,6 +512,8 @@
       "user_delete": "Membro eliminato",
       "auth_login": "Accesso effettuato",
       "auth_login_failed": "Accesso non riuscito",
+      "auth_oauth_approve": "App consentita",
+      "auth_oauth_revoke": "Accesso dell’app revocato",
       "auth_password_change": "Password modificata",
       "auth_totp_enable": "Verifica in due passaggi attivata",
       "auth_totp_disable": "Verifica in due passaggi disattivata",
@@ -555,6 +557,16 @@
       "ai_settings_remove": "Chiave AI rimossa"
     }
   },
+  "authorize": {
+    "title": "Consentire a {{name}} di usare la tua posta?",
+    "subtitle": "Poi tornerai a {{host}}.",
+    "account": "Account",
+    "other": "Usa un altro account",
+    "allow": "Consenti",
+    "sendWarning": "Potrebbe inviare messaggi a tuo nome senza chiedertelo prima.",
+    "trust": "Consenti solo strumenti di cui ti fidi. Puoi revocare l’accesso in qualsiasi momento in Impostazioni → Chiavi API.",
+    "failed": "Questa app non può connettersi"
+  },
   "security": {
     "title": "Sicurezza dell'account",
     "description": "Come accede {{email}}.",
@@ -564,7 +576,7 @@
     "neverUsed": "mai usata",
     "password": {
       "title": "Password",
-      "description": "Cambiarla disconnette gli altri tuoi dispositivi e revoca tutte le password per app.",
+      "description": "Cambiarla disconnette gli altri tuoi dispositivi e revoca tutte le password per app. Le app connesse andranno collegate di nuovo.",
       "current": "Password attuale",
       "new": "Nuova password",
       "submit": "Cambia password",
@@ -600,6 +612,11 @@
       "add": "Crea password per app",
       "createdTitle": "La tua nuova password per app",
       "createdBody": "Copiala ora e incollala nell'app. Per la tua sicurezza non verrà mostrata di nuovo."
+    },
+    "apps": {
+      "title": "App connesse",
+      "description": "Strumenti di IA come Claude, ChatGPT e Grok possono usare la tua posta e il tuo calendario. Fornisci loro questo indirizzo: ti porteranno qui per accedere e scegliere cosa possono fare.",
+      "empty": "Nessuna app connessa."
     },
     "apiKeys": {
       "title": "Chiavi API",
@@ -698,6 +715,8 @@
     "invalid_role": "Scegli un ruolo valido.",
     "invalid_status": "Scegli uno stato valido.",
     "owner_required": "Solo un proprietario può gestire i proprietari.",
+    "oauth_client_unknown": "Questa app non è più registrata qui. Rimuovi la connessione nell’app e aggiungila di nuovo.",
+    "invalid_oauth_request": "L’app ha inviato una richiesta che Mailsail non può accettare. Riprova a connetterti dall’app.",
     "last_owner": "Un workspace deve avere almeno un proprietario attivo.",
     "cannot_delete_self": "Non puoi eliminare il tuo account.",
     "cannot_suspend_self": "Non puoi sospendere il tuo account.",

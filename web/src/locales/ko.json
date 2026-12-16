@@ -492,6 +492,8 @@
       "user_delete": "구성원 삭제됨",
       "auth_login": "로그인함",
       "auth_login_failed": "로그인 실패",
+      "auth_oauth_approve": "앱 허용됨",
+      "auth_oauth_revoke": "앱 액세스 종료됨",
       "auth_password_change": "비밀번호 변경됨",
       "auth_totp_enable": "2단계 인증 켜짐",
       "auth_totp_disable": "2단계 인증 꺼짐",
@@ -535,6 +537,16 @@
       "ai_settings_remove": "AI 키 제거됨"
     }
   },
+  "authorize": {
+    "title": "{{name}}에서 내 메일을 사용하도록 허용할까요?",
+    "subtitle": "허용하면 {{host}}(으)로 돌아갑니다.",
+    "account": "계정",
+    "other": "다른 계정 사용",
+    "allow": "허용",
+    "sendWarning": "먼저 묻지 않고 내 이름으로 메일을 보낼 수 있습니다.",
+    "trust": "신뢰하는 도구만 허용하세요. 설정 → API 키에서 언제든지 액세스를 종료할 수 있습니다.",
+    "failed": "이 앱을 연결할 수 없습니다"
+  },
   "security": {
     "title": "계정 보안",
     "description": "{{email}} 계정의 로그인 방법입니다.",
@@ -544,7 +556,7 @@
     "neverUsed": "사용한 적 없음",
     "password": {
       "title": "비밀번호",
-      "description": "비밀번호를 변경하면 다른 기기에서 로그아웃되고 모든 앱 비밀번호가 취소됩니다.",
+      "description": "비밀번호를 변경하면 다른 기기에서 로그아웃되고 모든 앱 비밀번호가 취소됩니다. 연결된 앱은 다시 연결해야 합니다.",
       "current": "현재 비밀번호",
       "new": "새 비밀번호",
       "submit": "비밀번호 변경",
@@ -580,6 +592,11 @@
       "add": "앱 비밀번호 만들기",
       "createdTitle": "새 앱 비밀번호",
       "createdBody": "지금 복사해서 앱에 붙여 넣으세요. 보안을 위해 다시 표시되지 않습니다."
+    },
+    "apps": {
+      "title": "연결된 앱",
+      "description": "Claude, ChatGPT, Grok 같은 AI 도구에서 메일과 캘린더를 사용할 수 있습니다. 도구에 이 주소를 입력하면 여기에서 로그인하고 허용할 작업을 선택합니다.",
+      "empty": "연결된 앱이 없습니다."
     },
     "apiKeys": {
       "title": "API 키",
@@ -676,6 +693,8 @@
     "invalid_role": "올바른 역할을 선택하세요.",
     "invalid_status": "올바른 상태를 선택하세요.",
     "owner_required": "소유자만 소유자를 관리할 수 있습니다.",
+    "oauth_client_unknown": "이 앱의 등록이 더 이상 유효하지 않습니다. 앱에서 연결을 삭제한 후 다시 추가하세요.",
+    "invalid_oauth_request": "앱이 보낸 요청을 처리할 수 없습니다. 앱에서 다시 연결해 보세요.",
     "last_owner": "워크스페이스에는 활성 소유자가 한 명 이상 있어야 합니다.",
     "cannot_delete_self": "본인 계정은 삭제할 수 없습니다.",
     "cannot_suspend_self": "본인 계정은 정지할 수 없습니다.",

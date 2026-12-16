@@ -266,6 +266,13 @@ through, with no response buffering for `/jmap/eventsource` and with
 WebSocket upgrades allowed for `/jmap/ws`, or push updates arrive late.
 See [jmap.md](jmap.md) for clients and API keys.
 
+## AI tools (MCP)
+
+Claude, ChatGPT, Grok and others connect to `/mcp` and sign in with OAuth. A
+reverse proxy must pass `/mcp`, `/oauth/` and `/.well-known/oauth-*` through,
+and `http.public_url` must be the HTTPS address people open. See
+[mcp.md](mcp.md).
+
 ## Phone apps and notifications
 
 The iPhone and Android apps connect to your server by its address and need

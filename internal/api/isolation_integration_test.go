@@ -35,6 +35,7 @@ type world struct {
 	alias    directory.AliasView
 	appPW    appPasswordCreated
 	apiKey   appPasswordCreated
+	app      auth.CredentialInfo
 	rule     string
 	label    string
 	imp      string
@@ -107,6 +108,14 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	// M4: an API key, a rule, an identity signature, an upload and an
 	// auto-reply that has answered someone.
 	owner.post("/account/api-keys", map[string]string{"name": "sync", "scope": "mail"}).want(200).decode(&w.apiKey)
+	// An app connected by OAuth.
+	app := e.oauthApp("none")
+	var approver sessionView
+	owner.get("/session").want(200).decode(&approver)
+	app.accept(app.exchange(app.approve(owner, approver.User.ID)))
+	var apps []auth.CredentialInfo
+	owner.get("/account/apps").want(200).decode(&apps)
+	w.app = apps[0]
 	acct := w.mailbox.ID.String()
 	var rule map[string]any
 	owner.post("/mail/mailboxes/"+acct+"/rules", map[string]any{"name": "Invoices", "enabled": true,
@@ -271,6 +280,8 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"id": b.appPW.ID.String()}
 		case strings.HasPrefix(path, "/account/devices"):
 			return map[string]string{"id": b.device.ID}
+		case strings.HasPrefix(path, "/account/apps"):
+			return map[string]string{"id": b.app.ID.String()}
 		case strings.HasPrefix(path, "/account/api-keys"):
 			return map[string]string{"id": b.apiKey.ID.String()}
 		case strings.HasPrefix(path, "/account/passkeys"):

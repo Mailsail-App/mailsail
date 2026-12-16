@@ -416,7 +416,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	if cfg.MultiTenant {
 		deps.AI.SetMultiTenant()
 	}
-	deps.MCP = mcp.New(mcp.Options{Auth: authSvc, Tools: toolbox, Logger: logger, PublicURL: cfg.PublicURL, ClientIP: deps.ClientIP})
+	deps.MCP = mcp.New(mcp.Options{Auth: authSvc, Tools: toolbox, Logger: logger, PublicURL: cfg.PublicURL, ClientIP: deps.ClientIP, WorkspaceHost: tenants.IsWorkspaceHost})
 	if web, ok := webui.FS(); ok {
 		deps.Web = web
 	}

@@ -492,6 +492,8 @@
       "user_delete": "メンバーを削除",
       "auth_login": "サインイン",
       "auth_login_failed": "サインインに失敗",
+      "auth_oauth_approve": "アプリを許可",
+      "auth_oauth_revoke": "アプリのアクセスを終了",
       "auth_password_change": "パスワードを変更",
       "auth_totp_enable": "2 段階認証をオン",
       "auth_totp_disable": "2 段階認証をオフ",
@@ -535,6 +537,16 @@
       "ai_settings_remove": "AI キーを削除"
     }
   },
+  "authorize": {
+    "title": "{{name}} にメールの利用を許可しますか？",
+    "subtitle": "許可すると {{host}} に戻ります。",
+    "account": "アカウント",
+    "other": "別のアカウントを使う",
+    "allow": "許可",
+    "sendWarning": "事前の確認なしに、あなたの名前でメールを送信できるようになります。",
+    "trust": "信頼できるツールだけを許可してください。アクセスは「設定」→「API キー」でいつでも終了できます。",
+    "failed": "このアプリは接続できません"
+  },
   "security": {
     "title": "アカウントのセキュリティ",
     "description": "{{email}} のサインイン方法です。",
@@ -544,7 +556,7 @@
     "neverUsed": "未使用",
     "password": {
       "title": "パスワード",
-      "description": "変更すると、ほかのデバイスはサインアウトされ、すべてのアプリパスワードが取り消されます。",
+      "description": "変更すると、ほかのデバイスはサインアウトされ、すべてのアプリパスワードが取り消されます。接続済みのアプリは再接続が必要です。",
       "current": "現在のパスワード",
       "new": "新しいパスワード",
       "submit": "パスワードを変更",
@@ -580,6 +592,11 @@
       "add": "アプリパスワードを作成",
       "createdTitle": "新しいアプリパスワード",
       "createdBody": "今すぐコピーしてアプリに貼り付けてください。セキュリティのため、再表示はされません。"
+    },
+    "apps": {
+      "title": "接続済みのアプリ",
+      "description": "Claude、ChatGPT、Grok などの AI ツールからメールとカレンダーを利用できます。ツールにこのアドレスを入力すると、ここでサインインして許可する内容を選べます。",
+      "empty": "接続済みのアプリはありません。"
     },
     "apiKeys": {
       "title": "API キー",
@@ -676,6 +693,8 @@
     "invalid_role": "有効な役割を選択してください。",
     "invalid_status": "有効な状態を選択してください。",
     "owner_required": "オーナーを管理できるのはオーナーだけです。",
+    "oauth_client_unknown": "このアプリの登録はすでに無効です。アプリ側で接続を削除し、もう一度追加してください。",
+    "invalid_oauth_request": "アプリからのリクエストを受け付けられません。アプリからもう一度接続してください。",
     "last_owner": "ワークスペースには有効なオーナーが少なくとも 1 人必要です。",
     "cannot_delete_self": "自分のアカウントは削除できません。",
     "cannot_suspend_self": "自分のアカウントは停止できません。",

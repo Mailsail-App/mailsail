@@ -492,6 +492,8 @@
       "user_delete": "删除成员",
       "auth_login": "登录",
       "auth_login_failed": "登录失败",
+      "auth_oauth_approve": "已允许应用",
+      "auth_oauth_revoke": "已取消应用授权",
       "auth_password_change": "修改密码",
       "auth_totp_enable": "开启两步验证",
       "auth_totp_disable": "关闭两步验证",
@@ -535,6 +537,16 @@
       "ai_settings_remove": "移除 AI 密钥"
     }
   },
+  "authorize": {
+    "title": "允许 {{name}} 使用你的邮件吗？",
+    "subtitle": "允许后会回到 {{host}}。",
+    "account": "账号",
+    "other": "使用其他账号",
+    "allow": "允许",
+    "sendWarning": "它可以直接以你的名义发信，不会先问你。",
+    "trust": "只允许你信任的工具。你可以随时在“设置 → API 密钥”中取消授权。",
+    "failed": "这个应用无法连接"
+  },
   "security": {
     "title": "账号安全",
     "description": "{{email}} 的登录方式。",
@@ -544,7 +556,7 @@
     "neverUsed": "从未使用",
     "password": {
       "title": "密码",
-      "description": "修改密码会让你的其他设备退出登录，并撤销所有 App 密码。",
+      "description": "修改密码会让你的其他设备退出登录，并撤销所有 App 密码。已连接的应用需要重新连接。",
       "current": "当前密码",
       "new": "新密码",
       "submit": "修改密码",
@@ -580,6 +592,11 @@
       "add": "创建 App 密码",
       "createdTitle": "你的新 App 密码",
       "createdBody": "请立即复制并粘贴到对应的应用中。出于安全考虑，它不会再次显示。"
+    },
+    "apps": {
+      "title": "已连接的应用",
+      "description": "Claude、ChatGPT、Grok 等 AI 工具可以使用你的邮件和日历。把这个地址填到工具里，它会带你来这里登录，并选择允许它做什么。",
+      "empty": "还没有连接任何应用。"
     },
     "apiKeys": {
       "title": "API 密钥",
@@ -676,6 +693,8 @@
     "invalid_role": "请选择有效的角色。",
     "invalid_status": "请选择有效的状态。",
     "owner_required": "只有所有者可以管理所有者。",
+    "oauth_client_unknown": "这个应用的注册已失效。请在应用里删除连接，再重新添加。",
+    "invalid_oauth_request": "无法接受这个应用的请求，请从应用里重新连接。",
     "last_owner": "工作区至少需要一位正常状态的所有者。",
     "cannot_delete_self": "不能删除自己的账号。",
     "cannot_suspend_self": "不能停用自己的账号。",

@@ -492,6 +492,8 @@
       "user_delete": "已刪除成員",
       "auth_login": "已登入",
       "auth_login_failed": "登入失敗",
+      "auth_oauth_approve": "已允許應用程式",
+      "auth_oauth_revoke": "已取消應用程式授權",
       "auth_password_change": "已變更密碼",
       "auth_totp_enable": "已開啟兩步驟驗證",
       "auth_totp_disable": "已關閉兩步驟驗證",
@@ -535,6 +537,16 @@
       "ai_settings_remove": "移除 AI 金鑰"
     }
   },
+  "authorize": {
+    "title": "允許 {{name}} 使用你的郵件嗎？",
+    "subtitle": "允許後會回到 {{host}}。",
+    "account": "帳號",
+    "other": "使用其他帳號",
+    "allow": "允許",
+    "sendWarning": "它可以直接以你的名義寄信，不會先問你。",
+    "trust": "只允許你信任的工具。你可以隨時在「設定 → API 金鑰」中取消授權。",
+    "failed": "這個應用程式無法連線"
+  },
   "security": {
     "title": "帳號安全性",
     "description": "{{email}} 的登入方式。",
@@ -544,7 +556,7 @@
     "neverUsed": "從未使用",
     "password": {
       "title": "密碼",
-      "description": "變更密碼會將你的其他裝置登出，並撤銷所有應用程式密碼。",
+      "description": "變更密碼會將你的其他裝置登出，並撤銷所有應用程式密碼。已連線的應用程式需要重新連線。",
       "current": "目前的密碼",
       "new": "新密碼",
       "submit": "變更密碼",
@@ -580,6 +592,11 @@
       "add": "建立應用程式密碼",
       "createdTitle": "你的新應用程式密碼",
       "createdBody": "請立即複製並貼到應用程式中。為了你的安全，此密碼不會再次顯示。"
+    },
+    "apps": {
+      "title": "已連線的應用程式",
+      "description": "Claude、ChatGPT、Grok 等 AI 工具可以使用你的郵件和行事曆。把這個網址填到工具裡，它會帶你來這裡登入，並選擇允許它做什麼。",
+      "empty": "還沒有連線任何應用程式。"
     },
     "apiKeys": {
       "title": "API 金鑰",
@@ -676,6 +693,8 @@
     "invalid_role": "請選擇有效的角色。",
     "invalid_status": "請選擇有效的狀態。",
     "owner_required": "只有擁有者可以管理擁有者。",
+    "oauth_client_unknown": "這個應用程式的註冊已失效。請在應用程式中移除連線，再重新新增。",
+    "invalid_oauth_request": "無法接受這個應用程式的請求，請從應用程式重新連線。",
     "last_owner": "工作區至少需要一位使用中的擁有者。",
     "cannot_delete_self": "你無法刪除自己的帳號。",
     "cannot_suspend_self": "你無法將自己的帳號停權。",

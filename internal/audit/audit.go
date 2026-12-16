@@ -29,6 +29,8 @@ const (
 	AppPasswordDelete = "auth.app_password_delete"
 	APIKeyCreate      = "auth.api_key_create"
 	APIKeyDelete      = "auth.api_key_delete"
+	OAuthApprove      = "auth.oauth_approve"
+	OAuthRevoke       = "auth.oauth_revoke"
 	DeviceSignIn      = "auth.device_sign_in"
 	DeviceRevoke      = "auth.device_revoke"
 	DevicePairing     = "auth.device_pairing"

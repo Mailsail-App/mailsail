@@ -6,3 +6,10 @@ mac|ios|android X.Y.Z` moves an app's lines into its notes. See
 docs/releases/README.md.
 
 **Changes**
+
+- AI tools connect by signing in: give Claude, ChatGPT, Grok or any other MCP
+  client the address `https://<your server>/mcp`, and it opens Mailsail to ask
+  what it may do. Connected apps are listed, and removed, under Settings → API
+  keys. API keys still work. A reverse proxy that passes only some paths must
+  also pass `/oauth/` and `/.well-known/oauth-*`.
+- Migration 00034 adds the tables for this.

@@ -348,7 +348,7 @@ func (s *Service) Reset(ctx context.Context, in ResetInput, m auth.Meta) error {
 			return err
 		}
 		if _, err := q.DeleteUserCredentialsOfKinds(ctx, dbgen.DeleteUserCredentialsOfKindsParams{
-			UserID: u.ID, Kinds: []string{auth.KindAppPassword, auth.KindDeviceKey},
+			UserID: u.ID, Kinds: []string{auth.KindAppPassword, auth.KindDeviceKey, auth.KindOAuth},
 		}); err != nil {
 			return err
 		}

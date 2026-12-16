@@ -263,6 +263,9 @@ func (a *app) routes() []Route {
 	if a.d.AI != nil {
 		list = append(list, a.aiRoutes()...)
 	}
+	if a.d.MCP != nil {
+		list = append(list, a.oauthRoutes()...)
+	}
 	if a.d.Booking != nil {
 		list = append(list, a.bookingRoutes()...)
 	}

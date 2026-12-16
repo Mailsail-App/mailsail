@@ -175,7 +175,9 @@ type Service struct {
 	box      *secretbox.Box
 	wa       *webauthn.WebAuthn
 	failures *Limiter
-	now      func() time.Time
+	// registrations counts OAuth apps registered per address.
+	registrations *Limiter
+	now           func() time.Time
 	// dummyHash is verified when the email is unknown, so that response
 	// time does not reveal whether an account exists.
 	dummyHash string
@@ -201,12 +203,13 @@ func New(store *db.Store, box *secretbox.Box, publicURL *url.URL) (*Service, err
 		return nil, err
 	}
 	return &Service{
-		store:     store,
-		box:       box,
-		wa:        wa,
-		failures:  NewLimiter(MaxLoginFailures, time.Minute),
-		now:       time.Now,
-		dummyHash: dummy,
+		store:         store,
+		box:           box,
+		wa:            wa,
+		failures:      NewLimiter(MaxLoginFailures, time.Minute),
+		registrations: NewLimiter(maxRegistrations, time.Minute),
+		now:           time.Now,
+		dummyHash:     dummy,
 	}, nil
 }
 
@@ -390,8 +393,8 @@ func (s *Service) Logout(ctx context.Context, id *Identity) error {
 	})
 }
 
-// ChangePassword replaces the caller's password. Every app password and
-// device key stops working and every other session is signed out.
+// ChangePassword replaces the caller's password. Every app password, device
+// key and approved app stops working and every other session is signed out.
 func (s *Service) ChangePassword(ctx context.Context, id *Identity, current, next string, m Meta) error {
 	if err := CheckPasswordPolicy(next); err != nil {
 		return err
@@ -414,7 +417,7 @@ func (s *Service) ChangePassword(ctx context.Context, id *Identity, current, nex
 			return err
 		}
 		revoked, err := q.DeleteUserCredentialsOfKinds(ctx, dbgen.DeleteUserCredentialsOfKindsParams{
-			UserID: user.ID, Kinds: []string{KindAppPassword, KindDeviceKey},
+			UserID: user.ID, Kinds: []string{KindAppPassword, KindDeviceKey, KindOAuth},
 		})
 		if err != nil {
 			return err
@@ -554,6 +557,8 @@ func (s *Service) DeleteCredential(ctx context.Context, id *Identity, kind strin
 		action = audit.PasskeyDelete
 	case KindAPIKey:
 		action = audit.APIKeyDelete
+	case KindOAuth:
+		action = audit.OAuthRevoke
 	}
 	return s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
 		n, err := q.DeleteUserCredential(ctx, dbgen.DeleteUserCredentialParams{ID: credID, UserID: id.UserID, Kind: kind})
@@ -721,16 +726,8 @@ func (s *Service) CreateAPIKey(ctx context.Context, id *Identity, name string, s
 		return "", info, err
 	}
 	err = s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
-		if len(boxes) > 0 {
-			mine, err := q.MailboxesForUser(ctx, id.UserID)
-			if err != nil {
-				return err
-			}
-			for _, mb := range boxes {
-				if !slices.ContainsFunc(mine, func(r dbgen.MailboxesForUserRow) bool { return r.ID == mb }) {
-					return apperr.ErrNotFound
-				}
-			}
+		if err := ownMailboxes(ctx, q, id.UserID, boxes); err != nil {
+			return err
 		}
 		row, err := q.CreateCredential(ctx, dbgen.CreateCredentialParams{
 			ID: uuid.Must(uuid.NewV7()), TenantID: id.TenantID, UserID: id.UserID,
@@ -806,7 +803,7 @@ func (s *Service) VerifyAPIKey(ctx context.Context, secret string, m Meta) (*Ide
 }
 
 // PurgeExpiredSessions deletes sessions past their expiry, and unused
-// sign-in links with them.
+// sign-in links and OAuth leftovers with them.
 func (s *Service) PurgeExpiredSessions(ctx context.Context) (int64, error) {
 	var n int64
 	err := s.store.System(ctx, func(q *dbgen.Queries) (err error) {
@@ -816,6 +813,9 @@ func (s *Service) PurgeExpiredSessions(ctx context.Context) (int64, error) {
 	if err == nil {
 		_, err = s.store.Pool().Exec(ctx, `DELETE FROM sign_in_links WHERE expires_at <= now()`)
 	}
+	if err == nil {
+		err = s.purgeOAuth(ctx)
+	}
 	return n, err
 }
 
@@ -824,6 +824,7 @@ func (s *Service) PurgeExpiredSessions(ctx context.Context) (int64, error) {
 func (s *Service) SetClock(now func() time.Time) {
 	s.now = now
 	s.failures.now = now
+	s.registrations.now = now
 }
 
 // Workspace statuses.

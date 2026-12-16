@@ -512,6 +512,8 @@
       "user_delete": "Membre supprimé",
       "auth_login": "Connexion",
       "auth_login_failed": "Échec de connexion",
+      "auth_oauth_approve": "Application autorisée",
+      "auth_oauth_revoke": "Accès de l’application retiré",
       "auth_password_change": "Mot de passe modifié",
       "auth_totp_enable": "Validation en deux étapes activée",
       "auth_totp_disable": "Validation en deux étapes désactivée",
@@ -555,6 +557,16 @@
       "ai_settings_remove": "Clé IA supprimée"
     }
   },
+  "authorize": {
+    "title": "Autoriser {{name}} à utiliser votre messagerie ?",
+    "subtitle": "Vous reviendrez ensuite sur {{host}}.",
+    "account": "Compte",
+    "other": "Utiliser un autre compte",
+    "allow": "Autoriser",
+    "sendWarning": "L’application pourrait envoyer des messages en votre nom sans vous demander.",
+    "trust": "N’autorisez que des outils de confiance. Vous pouvez retirer l’accès à tout moment dans Paramètres → Clés API.",
+    "failed": "Cette application ne peut pas se connecter"
+  },
   "security": {
     "title": "Sécurité du compte",
     "description": "Comment {{email}} se connecte.",
@@ -564,7 +576,7 @@
     "neverUsed": "jamais utilisé",
     "password": {
       "title": "Mot de passe",
-      "description": "Le modifier déconnecte vos autres appareils et révoque tous les mots de passe d’application.",
+      "description": "Le modifier déconnecte vos autres appareils et révoque tous les mots de passe d’application. Les applications connectées devront être reconnectées.",
       "current": "Mot de passe actuel",
       "new": "Nouveau mot de passe",
       "submit": "Modifier le mot de passe",
@@ -600,6 +612,11 @@
       "add": "Créer un mot de passe d’application",
       "createdTitle": "Votre nouveau mot de passe d’application",
       "createdBody": "Copiez-le maintenant et collez-le dans l’application. Pour votre sécurité, il ne sera plus affiché."
+    },
+    "apps": {
+      "title": "Applications connectées",
+      "description": "Des outils d’IA comme Claude, ChatGPT et Grok peuvent utiliser votre messagerie et votre agenda. Donnez-leur cette adresse ; ils vous renverront ici pour vous connecter et choisir ce qu’ils peuvent faire.",
+      "empty": "Aucune application connectée."
     },
     "apiKeys": {
       "title": "Clés API",
@@ -698,6 +715,8 @@
     "invalid_role": "Choisissez un rôle valide.",
     "invalid_status": "Choisissez un statut valide.",
     "owner_required": "Seul un propriétaire peut gérer les propriétaires.",
+    "oauth_client_unknown": "Cette application n’est plus enregistrée ici. Supprimez la connexion dans l’application, puis ajoutez-la de nouveau.",
+    "invalid_oauth_request": "L’application a envoyé une demande que Mailsail ne peut pas accepter. Relancez la connexion depuis l’application.",
     "last_owner": "Un espace de travail doit avoir au moins un propriétaire actif.",
     "cannot_delete_self": "Vous ne pouvez pas supprimer votre propre compte.",
     "cannot_suspend_self": "Vous ne pouvez pas suspendre votre propre compte.",

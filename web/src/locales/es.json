@@ -512,6 +512,8 @@
       "user_delete": "Miembro eliminado",
       "auth_login": "Inicio de sesión",
       "auth_login_failed": "Inicio de sesión fallido",
+      "auth_oauth_approve": "Aplicación permitida",
+      "auth_oauth_revoke": "Acceso de la aplicación retirado",
       "auth_password_change": "Contraseña cambiada",
       "auth_totp_enable": "Verificación en dos pasos activada",
       "auth_totp_disable": "Verificación en dos pasos desactivada",
@@ -555,6 +557,16 @@
       "ai_settings_remove": "Clave de IA eliminada"
     }
   },
+  "authorize": {
+    "title": "¿Permitir que {{name}} use tu correo?",
+    "subtitle": "Después volverás a {{host}}.",
+    "account": "Cuenta",
+    "other": "Usar otra cuenta",
+    "allow": "Permitir",
+    "sendWarning": "Podría enviar correo en tu nombre sin preguntarte antes.",
+    "trust": "Permite solo herramientas de confianza. Puedes retirar el acceso cuando quieras en Ajustes → Claves de API.",
+    "failed": "Esta aplicación no se puede conectar"
+  },
   "security": {
     "title": "Seguridad de la cuenta",
     "description": "Cómo inicia sesión {{email}}.",
@@ -564,7 +576,7 @@
     "neverUsed": "nunca usada",
     "password": {
       "title": "Contraseña",
-      "description": "Al cambiarla se cierra la sesión en tus otros dispositivos y se revocan todas las contraseñas de aplicación.",
+      "description": "Al cambiarla se cierra la sesión en tus otros dispositivos y se revocan todas las contraseñas de aplicación. Habrá que volver a conectar las aplicaciones conectadas.",
       "current": "Contraseña actual",
       "new": "Nueva contraseña",
       "submit": "Cambiar contraseña",
@@ -600,6 +612,11 @@
       "add": "Crear contraseña de aplicación",
       "createdTitle": "Tu nueva contraseña de aplicación",
       "createdBody": "Cópiala ahora y pégala en la aplicación. Por seguridad, no se volverá a mostrar."
+    },
+    "apps": {
+      "title": "Aplicaciones conectadas",
+      "description": "Herramientas de IA como Claude, ChatGPT y Grok pueden usar tu correo y tu calendario. Dales esta dirección; te enviarán aquí para iniciar sesión y elegir qué pueden hacer.",
+      "empty": "No hay aplicaciones conectadas."
     },
     "apiKeys": {
       "title": "Claves de API",
@@ -698,6 +715,8 @@
     "invalid_role": "Elige un rol válido.",
     "invalid_status": "Elige un estado válido.",
     "owner_required": "Solo un propietario puede gestionar a los propietarios.",
+    "oauth_client_unknown": "Esta aplicación ya no está registrada aquí. Elimina la conexión en la aplicación y vuelve a añadirla.",
+    "invalid_oauth_request": "La aplicación envió una solicitud que Mailsail no puede aceptar. Vuelve a conectar desde la aplicación.",
     "last_owner": "Un espacio de trabajo necesita al menos un propietario activo.",
     "cannot_delete_self": "No puedes eliminar tu propia cuenta.",
     "cannot_suspend_self": "No puedes suspender tu propia cuenta.",

@@ -502,6 +502,8 @@
       "user_delete": "Member deleted",
       "auth_login": "Signed in",
       "auth_login_failed": "Sign-in failed",
+      "auth_oauth_approve": "App allowed",
+      "auth_oauth_revoke": "App access ended",
       "auth_password_change": "Password changed",
       "auth_totp_enable": "Two-step turned on",
       "auth_totp_disable": "Two-step turned off",
@@ -545,6 +547,16 @@
       "ai_settings_remove": "AI key removed"
     }
   },
+  "authorize": {
+    "title": "Allow {{name}} to use your mail?",
+    "subtitle": "Then you go back to {{host}}.",
+    "account": "Account",
+    "other": "Use another account",
+    "allow": "Allow",
+    "sendWarning": "It could send mail in your name without asking you first.",
+    "trust": "Allow only tools you trust. You can end access at any time in Settings → API keys.",
+    "failed": "This app cannot connect"
+  },
   "security": {
     "title": "Account security",
     "description": "How {{email}} signs in.",
@@ -554,7 +566,7 @@
     "neverUsed": "never used",
     "password": {
       "title": "Password",
-      "description": "Changing it signs out your other devices and revokes every app password.",
+      "description": "Changing it signs out your other devices and revokes every app password. Connected apps must be connected again.",
       "current": "Current password",
       "new": "New password",
       "submit": "Change password",
@@ -590,6 +602,11 @@
       "add": "Create app password",
       "createdTitle": "Your new app password",
       "createdBody": "Copy it now and paste it into the app. For your security it will not be shown again."
+    },
+    "apps": {
+      "title": "Connected apps",
+      "description": "AI tools such as Claude, ChatGPT and Grok can use your mail and calendar. Give them this address; they send you here to sign in and choose what they may do.",
+      "empty": "No apps connected."
     },
     "apiKeys": {
       "title": "API keys",
@@ -687,6 +704,8 @@
     "invalid_role": "Choose a valid role.",
     "invalid_status": "Choose a valid status.",
     "owner_required": "Only an owner can manage owners.",
+    "oauth_client_unknown": "This app is not registered here any more. Remove the connection in the app and add it again.",
+    "invalid_oauth_request": "The app sent a request Mailsail cannot accept. Try connecting again from the app.",
     "last_owner": "A workspace needs at least one active owner.",
     "cannot_delete_self": "You cannot delete your own account.",
     "cannot_suspend_self": "You cannot suspend your own account.",

@@ -502,6 +502,8 @@
       "user_delete": "Üye silindi",
       "auth_login": "Giriş yapıldı",
       "auth_login_failed": "Giriş başarısız",
+      "auth_oauth_approve": "Uygulamaya izin verildi",
+      "auth_oauth_revoke": "Uygulama erişimi sonlandırıldı",
       "auth_password_change": "Şifre değiştirildi",
       "auth_totp_enable": "İki adımlı doğrulama açıldı",
       "auth_totp_disable": "İki adımlı doğrulama kapatıldı",
@@ -545,6 +547,16 @@
       "ai_settings_remove": "Yapay zekâ anahtarı kaldırıldı"
     }
   },
+  "authorize": {
+    "title": "{{name}} postanızı kullanabilsin mi?",
+    "subtitle": "Ardından {{host}} adresine dönersiniz.",
+    "account": "Hesap",
+    "other": "Başka bir hesap kullan",
+    "allow": "İzin ver",
+    "sendWarning": "Önce size sormadan adınıza e-posta gönderebilir.",
+    "trust": "Yalnızca güvendiğiniz araçlara izin verin. Erişimi istediğiniz zaman Ayarlar → API anahtarları bölümünden sonlandırabilirsiniz.",
+    "failed": "Bu uygulama bağlanamıyor"
+  },
   "security": {
     "title": "Hesap güvenliği",
     "description": "{{email}} hesabının giriş yöntemleri.",
@@ -554,7 +566,7 @@
     "neverUsed": "hiç kullanılmadı",
     "password": {
       "title": "Şifre",
-      "description": "Şifreyi değiştirmek diğer cihazlarınızda oturumu kapatır ve tüm uygulama şifrelerini iptal eder.",
+      "description": "Şifreyi değiştirmek diğer cihazlarınızda oturumu kapatır ve tüm uygulama şifrelerini iptal eder. Bağlı uygulamaların yeniden bağlanması gerekir.",
       "current": "Mevcut şifre",
       "new": "Yeni şifre",
       "submit": "Şifreyi değiştir",
@@ -590,6 +602,11 @@
       "add": "Uygulama şifresi oluştur",
       "createdTitle": "Yeni uygulama şifreniz",
       "createdBody": "Şimdi kopyalayıp uygulamaya yapıştırın. Güvenliğiniz için bir daha gösterilmeyecek."
+    },
+    "apps": {
+      "title": "Bağlı uygulamalar",
+      "description": "Claude, ChatGPT ve Grok gibi yapay zekâ araçları postanızı ve takviminizi kullanabilir. Onlara bu adresi verin; oturum açıp neler yapabileceklerini seçmeniz için sizi buraya yönlendirirler.",
+      "empty": "Bağlı uygulama yok."
     },
     "apiKeys": {
       "title": "API anahtarları",
@@ -687,6 +704,8 @@
     "invalid_role": "Geçerli bir rol seçin.",
     "invalid_status": "Geçerli bir durum seçin.",
     "owner_required": "Sahipleri yalnızca bir sahip yönetebilir.",
+    "oauth_client_unknown": "Bu uygulama artık burada kayıtlı değil. Uygulamadaki bağlantıyı kaldırıp yeniden ekleyin.",
+    "invalid_oauth_request": "Uygulama, Mailsail’in kabul edemediği bir istek gönderdi. Uygulamadan yeniden bağlanmayı deneyin.",
     "last_owner": "Bir çalışma alanının en az bir etkin sahibi olmalıdır.",
     "cannot_delete_self": "Kendi hesabınızı silemezsiniz.",
     "cannot_suspend_self": "Kendi hesabınızı askıya alamazsınız.",
