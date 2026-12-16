@@ -153,6 +153,11 @@
       "active": "Etkin",
       "failing": "Hatalı"
     },
+    "verifying": {
+      "status": "Doğrulanıyor",
+      "title": "DNS hazır. Alan adı gönderim için doğrulanıyor.",
+      "body": "Başka bir şey yapmanız gerekmez: {{name}} genellikle birkaç dakika içinde kendiliğinden etkinleşir. Mailsail her dakika kontrol eder."
+    },
     "ready": "Hazır",
     "notReady": "Hazır değil",
     "stats": {

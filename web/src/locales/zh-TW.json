@@ -151,6 +151,11 @@
       "active": "已啟用",
       "failing": "異常"
     },
+    "verifying": {
+      "status": "正在驗證",
+      "title": "DNS 已設定好，正在驗證寄信功能。",
+      "body": "不需要再做任何操作，{{name}} 通常會在幾分鐘內自動啟用。Mailsail 每分鐘檢查一次。"
+    },
     "ready": "已就緒",
     "notReady": "尚未就緒",
     "stats": {

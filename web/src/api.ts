@@ -121,6 +121,8 @@ export interface Domain {
   created_at: string;
   receiving: boolean;
   sending: boolean;
+  /** The records are in place; only the sending service has yet to verify the domain. */
+  verifying?: boolean;
   records: DnsRecord[];
   sending_relay: "" | RelayKind;
   relay: RelayDomainStatus | null;

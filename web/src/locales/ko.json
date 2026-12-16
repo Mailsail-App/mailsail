@@ -151,6 +151,11 @@
       "active": "활성",
       "failing": "오류"
     },
+    "verifying": {
+      "status": "확인 중",
+      "title": "DNS 설정이 완료되었습니다. 발송을 위해 도메인을 확인하고 있습니다.",
+      "body": "더 할 일은 없습니다. {{name}}은(는) 보통 몇 분 안에 자동으로 활성화됩니다. Mailsail이 1분마다 확인합니다."
+    },
     "ready": "준비됨",
     "notReady": "준비 안 됨",
     "stats": {

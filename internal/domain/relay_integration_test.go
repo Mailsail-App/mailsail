@@ -206,8 +206,18 @@ func TestDomainRegisteredWithSES(t *testing.T) {
 		}
 		return v
 	}
+	// due says whether the sweep checks the domain, last checked this long ago.
+	due := func(created, checked string) bool {
+		t.Helper()
+		exec(`UPDATE domains SET created_at = now() - $1::interval, last_checked_at = now() - $2::interval`, created, checked)
+		n, err := svc.CheckDue(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n == 1
+	}
 	// Nothing published: nothing registered.
-	if v = check(); v.Status != Pending || len(relays.registered) != 0 {
+	if v = check(); v.Verifying || v.Status != Pending || len(relays.registered) != 0 {
 		t.Fatalf("before DNS: %+v %v", v, relays.registered)
 	}
 	for _, r := range v.Records {
@@ -222,14 +232,26 @@ func TestDomainRegisteredWithSES(t *testing.T) {
 	if v.Status != Pending || v.Sending || len(relays.registered) != 1 || v.SendingRelay != "" || v.Relay != nil {
 		t.Fatalf("registered, unverified: %+v %v", v, relays.registered)
 	}
+	if !v.Verifying {
+		t.Error("not shown as verifying")
+	}
+	if due("1 hour", "30 seconds") || !due("1 hour", "1 minute") || due("2 days", "4 minutes") || !due("2 days", "6 minutes") {
+		t.Error("wrong check schedule while the relay verifies")
+	}
+	// A record that goes missing is the thing to fix first.
+	dns.SetTXT("northquay.test")
+	if v = check(); v.Verifying {
+		t.Error("verifying without SPF")
+	}
+	dns.SetTXT("northquay.test", v.Records[1].Expected)
 	relays.regVerified = true
-	if v = check(); v.Status != Active || !v.Sending {
+	if v = check(); v.Status != Active || !v.Sending || v.Verifying {
 		t.Fatalf("verified: %+v", v)
 	}
 	// Once in use, a relay that loses the domain does not stop receiving,
 	// but the domain does not count as sending.
 	relays.regVerified = false
-	if v = check(); v.Status != Active || v.Sending {
+	if v = check(); v.Status != Active || v.Sending || v.Verifying {
 		t.Fatalf("relay lost it: %+v", v)
 	}
 	relays.regErr = errors.New("timeout")

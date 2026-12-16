@@ -155,6 +155,11 @@
       "active": "Activo",
       "failing": "Con errores"
     },
+    "verifying": {
+      "status": "Verificando",
+      "title": "El DNS está listo. Verificando el dominio para el envío.",
+      "body": "No tienes que hacer nada más: {{name}} se activará automáticamente, normalmente en unos minutos. Mailsail lo comprueba cada minuto."
+    },
     "ready": "Listo",
     "notReady": "No está listo",
     "stats": {

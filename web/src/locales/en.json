@@ -153,6 +153,11 @@
       "active": "Active",
       "failing": "Failing"
     },
+    "verifying": {
+      "status": "Verifying",
+      "title": "DNS is set up. Verifying the domain for sending.",
+      "body": "There is nothing more to do: {{name}} starts working by itself, usually within a few minutes. Mailsail checks every minute."
+    },
     "ready": "Ready",
     "notReady": "Not ready",
     "stats": {

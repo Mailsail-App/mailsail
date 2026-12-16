@@ -230,6 +230,9 @@ const listDomainsDueForCheck = `-- name: ListDomainsDueForCheck :many
 SELECT id, tenant_id FROM domains
 WHERE last_checked_at IS NULL
    OR (created_at > now() - interval '24 hours' AND last_checked_at <= now() - interval '5 minutes')
+   OR (status = 'pending' AND relay_status ->> 'kind' = 'ses' AND relay_status ->> 'verified' = 'false'
+       AND last_checked_at <= now() - CASE WHEN created_at > now() - interval '24 hours'
+                                           THEN interval '50 seconds' ELSE interval '5 minutes' END)
    OR last_checked_at <= now() - interval '1 hour'
 ORDER BY last_checked_at NULLS FIRST
 LIMIT $1
@@ -240,7 +243,9 @@ type ListDomainsDueForCheckRow struct {
 	TenantID uuid.UUID
 }
 
-// Every 5 minutes for the first 24 hours, hourly afterwards.
+// Every 5 minutes for the first 24 hours, hourly afterwards. While only the
+// relay's verification is missing, which takes it minutes: every minute (the
+// sweep's own pace) for the first 24 hours, every 5 minutes afterwards.
 func (q *Queries) ListDomainsDueForCheck(ctx context.Context, limit int32) ([]ListDomainsDueForCheckRow, error) {
 	rows, err := q.db.Query(ctx, listDomainsDueForCheck, limit)
 	if err != nil {

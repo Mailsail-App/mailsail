@@ -153,6 +153,11 @@
       "active": "Aktiv",
       "failing": "Fehlerhaft"
     },
+    "verifying": {
+      "status": "Wird verifiziert",
+      "title": "DNS ist eingerichtet. Die Domain wird für den Versand verifiziert.",
+      "body": "Du musst nichts weiter tun: {{name}} wird automatisch aktiviert, meist innerhalb weniger Minuten. Mailsail prüft jede Minute."
+    },
     "ready": "Bereit",
     "notReady": "Nicht bereit",
     "stats": {
