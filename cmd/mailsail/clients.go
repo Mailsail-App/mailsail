@@ -15,6 +15,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/db"
 	"github.com/mailsail-app/mailsail/internal/imap"
 	"github.com/mailsail-app/mailsail/internal/jmap"
+	"github.com/mailsail-app/mailsail/internal/mailapps"
 	"github.com/mailsail-app/mailsail/internal/submission"
 	"github.com/mailsail-app/mailsail/internal/tlsreload"
 )
@@ -106,4 +107,14 @@ func startSubmission(ctx context.Context, cfg config.Submission, hostname string
 		logger.InfoContext(ctx, "smtp submission serving", "addr", ln.Addr().String(), "tls", l.implicitTLS, "starttls", !l.implicitTLS && tlsCfg != nil)
 	}
 	return srv, nil
+}
+
+// mailAppSettings is what mail apps are told about this server: the
+// standard ports of the listeners that are on, at the client host.
+func mailAppSettings(cfg *config.Config) mailapps.Settings {
+	return mailapps.Settings{
+		Host:    cfg.ClientHost,
+		IMAPTLS: cfg.IMAP.TLSAddr != "", IMAPStartTLS: cfg.IMAP.Addr != "",
+		SubmissionTLS: cfg.Submission.TLSAddr != "", SubmissionStartTLS: cfg.Submission.Addr != "",
+	}
 }

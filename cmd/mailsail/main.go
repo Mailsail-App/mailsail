@@ -247,6 +247,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		}
 	}
 	domains.SetRelays(relays)
+	domains.SetMailApps(mailAppSettings(cfg))
 	domains.SetSPFInclude(cfg.SPFInclude)
 	sender := outbound.New(dbStore, store, box, relays, outbound.NewMetrics(reg), logger,
 		outbound.Options{DefaultDailyLimit: cfg.SendDailyLimit, MultiTenant: cfg.MultiTenant, Abuse: outbound.Abuse{
@@ -378,6 +379,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	}
 
 	deps := api.Deps{
+		MailApps: mailAppSettings(cfg),
 		Logger:   logger,
 		Registry: reg,
 		Ready: []api.Check{

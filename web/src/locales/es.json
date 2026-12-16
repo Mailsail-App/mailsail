@@ -181,7 +181,12 @@
       "dmarc": "DMARC",
       "mta_sts": "MTA-STS",
       "mta_sts_host": "Host de la política MTA-STS",
-      "tls_rpt": "Informes TLS"
+      "tls_rpt": "Informes TLS",
+      "imap_srv": "IMAP (SSL/TLS)",
+      "submissions_srv": "Envío SMTP (SSL/TLS)",
+      "submission_srv": "Envío SMTP (STARTTLS)",
+      "autoconfig": "Host de configuración de Thunderbird",
+      "autodiscover": "Host de configuración de Outlook"
     },
     "recordStatuses": {
       "pass": "Correcto",
@@ -238,6 +243,8 @@
     },
     "reportingRecords": "Informes de entregabilidad",
     "reportingRecordsHint": "Opcional. Con estos registros, otros sistemas de correo te informan de cómo van tu correo y el TLS entrante, y exigen TLS cuando te envían mensajes.",
+    "mailAppRecords": "Apps de correo",
+    "mailAppRecordsHint": "Opcional. Con estos registros, Apple Mail, Outlook, Thunderbird y otras apps de correo encuentran el servidor solas cuando alguien escribe su dirección de correo.",
     "reports": {
       "title": "Informes de entregabilidad",
       "hint": "Lo que otros sistemas de correo informan sobre el correo desde y hacia este dominio.",
@@ -590,6 +597,23 @@
       "add": "Crear contraseña de aplicación",
       "createdTitle": "Tu nueva contraseña de aplicación",
       "createdBody": "Cópiala ahora y pégala en la aplicación. Por seguridad, no se volverá a mostrar."
+    },
+    "mailApps": {
+      "title": "Apps de correo (IMAP y SMTP)",
+      "description": "Usa tu correo en Apple Mail, Outlook, Thunderbird o cualquier otra app de correo. La mayoría se configuran solas al escribir tu dirección de correo y una contraseña de aplicación.",
+      "incoming": "Correo entrante (IMAP)",
+      "outgoing": "Correo saliente (SMTP)",
+      "username": "Nombre de usuario",
+      "password": "Contraseña",
+      "passwordValue": "Una contraseña de aplicación (créala arriba), no tu contraseña de Mailsail",
+      "noSending": "El envío desde apps de correo no está activado en este servidor; envía desde Mailsail.",
+      "apple": "En iPhone, iPad o Mac, un perfil configura Mail por ti. Instálalo y escribe una contraseña de aplicación cuando Mail la pida.",
+      "appleProfile": "Descargar perfil para Apple Mail",
+      "appleProfileFor": "Perfil para {{address}}",
+      "sockets": {
+        "tls": "SSL/TLS",
+        "starttls": "STARTTLS"
+      }
     },
     "apiKeys": {
       "title": "Claves de API",

@@ -526,3 +526,19 @@ func TestSystemMail(t *testing.T) {
 		t.Fatalf("bad from: %v", err)
 	}
 }
+
+func TestLoadClientHost(t *testing.T) {
+	env := minimalEnv()
+	cfg, err := Load(envOf(env), "")
+	if err != nil || cfg.ClientHost == "" || cfg.ClientHost != cfg.SMTP.Hostname {
+		t.Fatalf("default %q (SMTP %q) %v", cfg.ClientHost, cfg.SMTP.Hostname, err)
+	}
+	env["MAILSAIL_SMTP_HOSTNAME"] = "mx.example.com"
+	if cfg, _ = Load(envOf(env), ""); cfg.ClientHost != "mx.example.com" {
+		t.Errorf("from SMTP: %q", cfg.ClientHost)
+	}
+	env["MAILSAIL_CLIENT_HOST"] = "IMAP.Example.com"
+	if cfg, _ = Load(envOf(env), ""); cfg.ClientHost != "imap.example.com" {
+		t.Errorf("own: %q", cfg.ClientHost)
+	}
+}

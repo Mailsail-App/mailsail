@@ -179,7 +179,12 @@
       "dmarc": "DMARC",
       "mta_sts": "MTA-STS",
       "mta_sts_host": "MTA-STS-Richtlinien-Host",
-      "tls_rpt": "TLS-Berichte"
+      "tls_rpt": "TLS-Berichte",
+      "imap_srv": "IMAP (SSL/TLS)",
+      "submissions_srv": "SMTP-Versand (SSL/TLS)",
+      "submission_srv": "SMTP-Versand (STARTTLS)",
+      "autoconfig": "Thunderbird-Einrichtungshost",
+      "autodiscover": "Outlook-Einrichtungshost"
     },
     "recordStatuses": {
       "pass": "OK",
@@ -235,6 +240,8 @@
     },
     "reportingRecords": "Zustellbarkeitsberichte",
     "reportingRecordsHint": "Optional. Mit diesen Einträgen melden dir andere Mailsysteme, wie es um deine Mail und dein eingehendes TLS steht, und verlangen TLS, wenn sie hierher senden.",
+    "mailAppRecords": "Mail-Apps",
+    "mailAppRecordsHint": "Optional. Mit diesen Einträgen finden Apple Mail, Outlook, Thunderbird und andere Mail-Apps den Server selbst, sobald jemand seine E-Mail-Adresse eingibt.",
     "reports": {
       "title": "Zustellbarkeitsberichte",
       "hint": "Was andere Mailsysteme über Mail von und an diese Domain melden.",
@@ -580,6 +587,23 @@
       "add": "App-Passwort erstellen",
       "createdTitle": "Dein neues App-Passwort",
       "createdBody": "Kopiere es jetzt und füge es in die App ein. Aus Sicherheitsgründen wird es nicht noch einmal angezeigt."
+    },
+    "mailApps": {
+      "title": "Mail-Apps (IMAP und SMTP)",
+      "description": "Nutze deine E-Mails in Apple Mail, Outlook, Thunderbird oder jeder anderen Mail-App. Die meisten Apps richten sich selbst ein, sobald du deine E-Mail-Adresse und ein App-Passwort eingibst.",
+      "incoming": "Eingehende Mails (IMAP)",
+      "outgoing": "Ausgehende Mails (SMTP)",
+      "username": "Benutzername",
+      "password": "Passwort",
+      "passwordValue": "Ein App-Passwort (oben erstellen), nicht dein Mailsail-Passwort",
+      "noSending": "Senden aus Mail-Apps ist auf diesem Server nicht eingeschaltet; sende stattdessen aus Mailsail.",
+      "apple": "Auf iPhone, iPad oder Mac richtet ein Profil Mail für dich ein. Installiere es und gib ein App-Passwort ein, wenn Mail danach fragt.",
+      "appleProfile": "Profil für Apple Mail laden",
+      "appleProfileFor": "Profil für {{address}}",
+      "sockets": {
+        "tls": "SSL/TLS",
+        "starttls": "STARTTLS"
+      }
     },
     "apiKeys": {
       "title": "API-Schlüssel",

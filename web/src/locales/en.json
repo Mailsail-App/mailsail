@@ -179,7 +179,12 @@
       "dmarc": "DMARC",
       "mta_sts": "MTA-STS",
       "mta_sts_host": "MTA-STS policy host",
-      "tls_rpt": "TLS reporting"
+      "tls_rpt": "TLS reporting",
+      "imap_srv": "IMAP (SSL/TLS)",
+      "submissions_srv": "SMTP submission (SSL/TLS)",
+      "submission_srv": "SMTP submission (STARTTLS)",
+      "autoconfig": "Thunderbird setup host",
+      "autodiscover": "Outlook setup host"
     },
     "recordStatuses": {
       "pass": "Pass",
@@ -235,6 +240,8 @@
     },
     "reportingRecords": "Deliverability reporting",
     "reportingRecordsHint": "Optional. With these records, other mail systems tell you how your mail and your inbound TLS fare, and require TLS when they send here.",
+    "mailAppRecords": "Mail apps",
+    "mailAppRecordsHint": "Optional. With these records, Apple Mail, Outlook, Thunderbird and other mail apps find the server by themselves when someone enters their email address.",
     "reports": {
       "title": "Deliverability reports",
       "hint": "What other mail systems report about mail from and to this domain.",
@@ -580,6 +587,23 @@
       "add": "Create app password",
       "createdTitle": "Your new app password",
       "createdBody": "Copy it now and paste it into the app. For your security it will not be shown again."
+    },
+    "mailApps": {
+      "title": "Mail apps (IMAP and SMTP)",
+      "description": "Use your mail in Apple Mail, Outlook, Thunderbird or any other mail app. Most apps set themselves up once you enter your email address and an app password.",
+      "incoming": "Incoming mail (IMAP)",
+      "outgoing": "Outgoing mail (SMTP)",
+      "username": "User name",
+      "password": "Password",
+      "passwordValue": "An app password (create one above), not your Mailsail password",
+      "noSending": "Sending from mail apps is not turned on for this server; send from Mailsail instead.",
+      "apple": "On iPhone, iPad or Mac, a profile sets up Mail for you. Install it, then enter an app password when Mail asks.",
+      "appleProfile": "Download profile for Apple Mail",
+      "appleProfileFor": "Profile for {{address}}",
+      "sockets": {
+        "tls": "SSL/TLS",
+        "starttls": "STARTTLS"
+      }
     },
     "apiKeys": {
       "title": "API keys",

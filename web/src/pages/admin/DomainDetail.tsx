@@ -296,7 +296,7 @@ export function DomainDetail() {
       )}
 
       <CloudflareResult />
-      {d.dns_host === "cloudflare" && (pending > 0 || d.reporting.some((r) => r.status !== "pass")) && <CloudflareSetup domain={d} />}
+      {d.dns_host === "cloudflare" && (pending > 0 || [...d.reporting, ...(d.mail_apps ?? [])].some((r) => r.status !== "pass")) && <CloudflareSetup domain={d} />}
 
       {d.mail_elsewhere.length > 0 && (
         <div className="mb-6">
@@ -338,6 +338,19 @@ export function DomainDetail() {
           </div>
           <div className="flex flex-col gap-2.5">
             {d.reporting.map((r) => (
+              <RecordRow key={r.type} record={r} />
+            ))}
+          </div>
+        </Card>
+      )}
+      {(d.mail_apps ?? []).length > 0 && (
+        <Card className="mt-4 rounded-3xl p-5 sm:p-6">
+          <div className="mb-4">
+            <h2 className="text-base font-semibold text-ink">{t("domains.mailAppRecords")}</h2>
+            <p className="mt-0.5 text-xs text-text2">{t("domains.mailAppRecordsHint")}</p>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            {d.mail_apps.map((r) => (
               <RecordRow key={r.type} record={r} />
             ))}
           </div>

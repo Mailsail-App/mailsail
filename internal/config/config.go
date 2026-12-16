@@ -68,6 +68,10 @@ type Config struct {
 	PublicURL *url.URL
 	// MailHost is the hostname domains point their MX records at.
 	MailHost string
+	// ClientHost is the host mail apps connect to for IMAP and SMTP
+	// submission, as announced by autoconfiguration and DNS SRV records;
+	// it defaults to the SMTP hostname.
+	ClientHost string
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For header
 	// is believed when working out a client's IP address.
 	TrustedProxies []netip.Prefix
@@ -215,7 +219,8 @@ type file struct {
 		TrustedProxies string `yaml:"trusted_proxies"`
 	} `yaml:"http"`
 	Mail struct {
-		Host string `yaml:"host"`
+		Host       string `yaml:"host"`
+		ClientHost string `yaml:"client_host"`
 	} `yaml:"mail"`
 	SMTP struct {
 		Addr        string `yaml:"addr"`
@@ -460,6 +465,7 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 	}
 	l.imap(f, cfg)
 	l.submission(f, cfg)
+	cfg.ClientHost = strings.ToLower(l.str("MAILSAIL_CLIENT_HOST", "mail.client_host", f.Mail.ClientHost, cfg.SMTP.Hostname))
 
 	cfg.Storage.Kind = l.oneOf("MAILSAIL_STORAGE_KIND", "storage.kind", f.Storage.Kind, StorageLocal, StorageLocal, StorageS3)
 	switch cfg.Storage.Kind {

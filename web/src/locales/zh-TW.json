@@ -177,7 +177,12 @@
       "dmarc": "DMARC",
       "mta_sts": "MTA-STS",
       "mta_sts_host": "MTA-STS 政策主機",
-      "tls_rpt": "TLS 報告"
+      "tls_rpt": "TLS 報告",
+      "imap_srv": "IMAP（SSL/TLS）",
+      "submissions_srv": "SMTP 寄信（SSL/TLS）",
+      "submission_srv": "SMTP 寄信（STARTTLS）",
+      "autoconfig": "Thunderbird 自動設定主機",
+      "autodiscover": "Outlook 自動設定主機"
     },
     "recordStatuses": {
       "pass": "通過",
@@ -232,6 +237,8 @@
     },
     "reportingRecords": "郵件送達報告",
     "reportingRecordsHint": "選填。新增這些記錄後，其他郵件系統會回報你的郵件驗證情況與收信 TLS 狀況，並在寄信到這裡時要求使用 TLS。",
+    "mailAppRecords": "郵件用戶端",
+    "mailAppRecordsHint": "選用。加上這些記錄後，使用者在 Apple Mail、Outlook、Thunderbird 等郵件用戶端輸入電子郵件地址，用戶端就能自動找到伺服器。",
     "reports": {
       "title": "郵件送達報告",
       "hint": "其他郵件系統對此網域收發郵件的回報。",
@@ -570,6 +577,23 @@
       "add": "建立應用程式密碼",
       "createdTitle": "你的新應用程式密碼",
       "createdBody": "請立即複製並貼到應用程式中。為了你的安全，此密碼不會再次顯示。"
+    },
+    "mailApps": {
+      "title": "郵件用戶端（IMAP 與 SMTP）",
+      "description": "在 Apple Mail、Outlook、Thunderbird 或任何郵件用戶端收發郵件。大多數用戶端只要輸入電子郵件地址和應用程式密碼就會自動設定。",
+      "incoming": "收信（IMAP）",
+      "outgoing": "寄信（SMTP）",
+      "username": "使用者名稱",
+      "password": "密碼",
+      "passwordValue": "應用程式密碼（在上方建立），不是你的 Mailsail 密碼",
+      "noSending": "此伺服器未開啟郵件用戶端寄信，請改在 Mailsail 中寄送。",
+      "apple": "在 iPhone、iPad 或 Mac 上，可用描述檔自動設定「郵件」。安裝後，在「郵件」要求輸入密碼時填入應用程式密碼。",
+      "appleProfile": "下載 Apple 郵件描述檔",
+      "appleProfileFor": "{{address}} 的描述檔",
+      "sockets": {
+        "tls": "SSL/TLS",
+        "starttls": "STARTTLS"
+      }
     },
     "apiKeys": {
       "title": "API 金鑰",

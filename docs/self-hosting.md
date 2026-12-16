@@ -290,10 +290,19 @@ services:
       - /etc/letsencrypt/live/mail.example.com:/tls:ro
 ```
 
-Open ports 993, 465 and 587 in the firewall. Submission uses the IMAP
+Open ports 993, 465 and 587 in the firewall. If people should type a
+different host than the SMTP host name, set `MAILSAIL_CLIENT_HOST` to it
+(and use a certificate that names it). Submission uses the IMAP
 certificate unless you set its own. Users sign in with an app password;
 see [imap.md](imap.md) for what they need to enter, how folders appear
 and what they may send as.
+
+Each domain's page then also lists optional **Mail apps** records (SRV
+records and the `autoconfig.` and `autodiscover.` hosts) so that mail
+apps set themselves up from an email address. The two hosts point at
+your public web address, which needs certificates for them: with
+on-demand TLS asking `/tls/allowed` ([hosting.md](hosting.md)) the proxy
+gets them as mail apps ask; otherwise add the names to your certificate.
 
 ## Phone apps and notifications
 

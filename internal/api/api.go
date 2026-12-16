@@ -43,6 +43,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
 	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
 	"github.com/mailsail-app/mailsail/internal/mail/templates"
+	"github.com/mailsail-app/mailsail/internal/mailapps"
 	"github.com/mailsail-app/mailsail/internal/mcp"
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
@@ -117,6 +118,9 @@ type Deps struct {
 	Webhooks *webhook.Service
 	// Templates keeps saved message templates.
 	Templates *templates.Service
+	// MailApps is how mail apps reach this server (IMAP, SMTP
+	// submission); autoconfiguration is served while it is Enabled.
+	MailApps mailapps.Settings
 }
 
 const readyTimeout = 3 * time.Second
@@ -155,6 +159,15 @@ func NewRouter(d Deps) http.Handler {
 					return
 				}
 			}
+			if !ok && d.Domains != nil {
+				// autoconfig.<domain> and autodiscover.<domain> serve
+				// mail apps their settings.
+				var err error
+				if ok, err = d.Domains.IsMailAppHost(req.Context(), host); err != nil {
+					http.Error(w, "unavailable", http.StatusServiceUnavailable)
+					return
+				}
+			}
 			if !ok {
 				http.NotFound(w, req)
 				return
@@ -162,6 +175,7 @@ func NewRouter(d Deps) http.Handler {
 			w.WriteHeader(http.StatusOK)
 		})
 	}
+	mountMailApps(r, d)
 	r.Method(http.MethodGet, "/metrics", promhttp.HandlerFor(d.Registry, promhttp.HandlerOpts{}))
 
 	a := &app{d: d}

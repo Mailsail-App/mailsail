@@ -177,7 +177,12 @@
       "dmarc": "DMARC",
       "mta_sts": "MTA-STS",
       "mta_sts_host": "MTA-STS 정책 호스트",
-      "tls_rpt": "TLS 보고"
+      "tls_rpt": "TLS 보고",
+      "imap_srv": "IMAP (SSL/TLS)",
+      "submissions_srv": "SMTP 발신 (SSL/TLS)",
+      "submission_srv": "SMTP 발신 (STARTTLS)",
+      "autoconfig": "Thunderbird 자동 설정 호스트",
+      "autodiscover": "Outlook 자동 설정 호스트"
     },
     "recordStatuses": {
       "pass": "통과",
@@ -232,6 +237,8 @@
     },
     "reportingRecords": "전달률 보고",
     "reportingRecordsHint": "선택 사항입니다. 이 레코드를 추가하면 다른 메일 시스템이 내 메일과 수신 TLS 상태를 알려 주며, 이곳으로 보낼 때 TLS를 요구합니다.",
+    "mailAppRecords": "메일 앱",
+    "mailAppRecordsHint": "선택 사항. 이 레코드가 있으면 Apple Mail, Outlook, Thunderbird 등의 메일 앱에서 이메일 주소만 입력해도 서버를 자동으로 찾습니다.",
     "reports": {
       "title": "전달률 보고서",
       "hint": "다른 메일 시스템이 이 도메인에서 보내거나 이 도메인으로 온 메일에 대해 보고한 내용입니다.",
@@ -570,6 +577,23 @@
       "add": "앱 비밀번호 만들기",
       "createdTitle": "새 앱 비밀번호",
       "createdBody": "지금 복사해서 앱에 붙여 넣으세요. 보안을 위해 다시 표시되지 않습니다."
+    },
+    "mailApps": {
+      "title": "메일 앱 (IMAP 및 SMTP)",
+      "description": "Apple Mail, Outlook, Thunderbird 등 어떤 메일 앱에서도 메일을 사용하세요. 대부분의 앱은 이메일 주소와 앱 비밀번호만 입력하면 자동으로 설정됩니다.",
+      "incoming": "받는 메일 (IMAP)",
+      "outgoing": "보내는 메일 (SMTP)",
+      "username": "사용자 이름",
+      "password": "비밀번호",
+      "passwordValue": "앱 비밀번호(위에서 생성). Mailsail 비밀번호가 아닙니다",
+      "noSending": "이 서버에서는 메일 앱 발신이 켜져 있지 않습니다. Mailsail에서 보내세요.",
+      "apple": "iPhone, iPad, Mac에서는 프로필로 메일을 자동 설정할 수 있습니다. 설치한 뒤 메일이 비밀번호를 요청하면 앱 비밀번호를 입력하세요.",
+      "appleProfile": "Apple 메일용 프로필 다운로드",
+      "appleProfileFor": "{{address}} 프로필",
+      "sockets": {
+        "tls": "SSL/TLS",
+        "starttls": "STARTTLS"
+      }
     },
     "apiKeys": {
       "title": "API 키",

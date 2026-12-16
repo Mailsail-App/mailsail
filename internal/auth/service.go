@@ -619,8 +619,14 @@ func (s *Service) VerifyAppPassword(ctx context.Context, email, secret string, m
 		if err != nil {
 			return err
 		}
-		if cred.Kind != KindAppPassword || user.Email != NormalizeEmail(email) || user.Status != "active" {
+		if cred.Kind != KindAppPassword || user.Status != "active" {
 			return pgx.ErrNoRows
+		}
+		if ok, err := signsInAs(ctx, q, user, NormalizeEmail(email)); err != nil || !ok {
+			if err == nil {
+				err = pgx.ErrNoRows
+			}
+			return err
 		}
 		tenant, err := q.GetTenant(ctx, user.TenantID)
 		if err != nil {
@@ -644,6 +650,25 @@ func (s *Service) VerifyAppPassword(ctx context.Context, email, secret string, m
 		return nil, err
 	}
 	return id, nil
+}
+
+// signsInAs reports whether a user may sign in to a mail app as email:
+// their sign-in address, or the address of a personal mailbox they own.
+// Mail apps set up automatically fill in the mailbox address.
+func signsInAs(ctx context.Context, q *dbgen.Queries, user dbgen.User, email string) (bool, error) {
+	if user.Email == email {
+		return true, nil
+	}
+	boxes, err := q.MailboxesForUser(ctx, user.ID)
+	if err != nil {
+		return false, err
+	}
+	for _, b := range boxes {
+		if b.Address == email && b.Type == "personal" && b.Permission == "owner" {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // errInvalidScope is answered for a key with no usable scope.

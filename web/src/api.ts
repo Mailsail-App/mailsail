@@ -100,14 +100,44 @@ export interface Member {
 export type RecordStatus = "pass" | "missing" | "mismatch" | "error";
 
 export interface DnsRecord {
-  type: "mx" | "spf" | "dkim" | "dmarc" | "mta_sts" | "mta_sts_host" | "tls_rpt";
-  dns_type: "MX" | "TXT" | "CNAME";
+  type:
+    | "mx"
+    | "spf"
+    | "dkim"
+    | "dmarc"
+    | "mta_sts"
+    | "mta_sts_host"
+    | "tls_rpt"
+    | "imap_srv"
+    | "submissions_srv"
+    | "submission_srv"
+    | "autoconfig"
+    | "autodiscover";
+  dns_type: "MX" | "TXT" | "CNAME" | "SRV";
   host: string;
   expected: string;
   required: boolean;
   status: RecordStatus;
   observed: string;
   checked_at: string | null;
+}
+
+/** One way a mail app connects: IMAP or SMTP submission. */
+export interface MailAppServer {
+  protocol: "imap" | "smtp";
+  host: string;
+  port: number;
+  socket: "tls" | "starttls";
+}
+
+/** How to set up a mail app for the signed-in user. */
+export interface MailAppsInfo {
+  enabled: boolean;
+  incoming: MailAppServer[];
+  outgoing: MailAppServer[];
+  /** The user's own mailboxes; each works as the user name. */
+  addresses: string[];
+  username: string;
 }
 
 export interface Domain {
@@ -130,6 +160,8 @@ export interface Domain {
   mail_elsewhere: string[];
   /** Optional records for deliverability reports: MTA-STS and TLS-RPT. */
   reporting: DnsRecord[];
+  /** Optional records that let mail apps set themselves up; empty while IMAP is off. */
+  mail_apps: DnsRecord[];
   mta_sts_mode: MtaStsMode;
   /** The domain this one is an alias of: its addresses also work here. */
   alias_of: string | null;
