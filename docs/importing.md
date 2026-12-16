@@ -54,6 +54,13 @@ The same choice takes files exported from other apps, one or many at once:
 - `.ics` calendars and `.vcf` contacts, as in the table above,
 - a `.zip` of any of these.
 
+Releases up to 0.0.22 cut a message in two at any line of text starting with
+"From " that the exporting app had not quoted, leaving extra messages without
+a sender or subject. Import the same `.mbox` or `.zip` again to repair that:
+each cut message is replaced by the whole one, in the folder and with the
+flags it has now, and the pieces are deleted for good. Only messages whose
+content is exactly such a piece are touched.
+
 ## From any provider over IMAP
 
 Choose **Another server (IMAP)** and enter the server, user name and

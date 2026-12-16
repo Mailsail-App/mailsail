@@ -226,6 +226,44 @@ func File(ctx context.Context, q *dbgen.Queries, m Message) (uuid.UUID, error) {
 	return msgID, nil
 }
 
+// Delete destroys messages of a mailbox, releases their blobs and
+// removes threads left empty. It returns the ids actually deleted.
+func Delete(ctx context.Context, tx pgx.Tx, mailbox uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := tx.Query(ctx, `WITH att AS (
+			SELECT a.blob_id FROM attachments a JOIN messages m ON m.id = a.message_id
+			WHERE m.id = ANY ($2) AND m.mailbox_id = $1
+		), del AS (
+			DELETE FROM messages WHERE id = ANY ($2) AND mailbox_id = $1 RETURNING id, raw_blob_id, thread_id
+		), released AS (
+			UPDATE blobs b SET ref_count = greatest(b.ref_count - x.n, 0)
+			FROM (SELECT blob_id, count(*) AS n FROM (SELECT blob_id FROM att UNION ALL SELECT raw_blob_id FROM del) r GROUP BY blob_id) x
+			WHERE b.id = x.blob_id
+		)
+		SELECT id, thread_id FROM del`, mailbox, ids)
+	if err != nil {
+		return nil, err
+	}
+	var gone, threads []uuid.UUID
+	for rows.Next() {
+		var id, th uuid.UUID
+		if err := rows.Scan(&id, &th); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		gone = append(gone, id)
+		threads = append(threads, th)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	_, err = tx.Exec(ctx, `DELETE FROM threads t WHERE t.id = ANY ($1) AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = t.id)`, threads)
+	return gone, err
+}
+
 func orNone(v string) string {
 	if v == "" {
 		return "none"

@@ -158,6 +158,9 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
           </TooltipTrigger>
           <TooltipContent>{t("mail.actions.back")}</TooltipContent>
         </Tooltip>
+        {accounts.some((a) => a.id === accountId && a.isReadOnly) && (
+          <span className="truncate text-xs text-text2">{t("mail.errors.accountReadOnly")}</span>
+        )}
         {!readOnly && (
           <>
             {roles.inbox && mailboxId && (mailboxId === roles.archive || mailboxId === roles.trash) && (

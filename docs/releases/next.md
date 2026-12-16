@@ -7,3 +7,5 @@ docs/releases/README.md.
 
 **Changes**
 
+- Importing an .mbox file whose text has unquoted lines starting with "From " no longer cuts those messages into pieces without a sender or subject. Importing the same file again repairs the messages an earlier import cut up and deletes the pieces.
+- A mailbox you may only read says so above the message and in the right-click menu, instead of just leaving out Delete and the other actions.

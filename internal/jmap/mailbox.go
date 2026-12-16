@@ -14,6 +14,7 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
+	"github.com/mailsail-app/mailsail/internal/mail/store"
 )
 
 // getArgs are the arguments of a standard /get call.
@@ -927,48 +928,10 @@ func (s *Server) destroyMailbox(c *call, tx pgx.Tx, a *Account, rawID string, re
 		if err != nil {
 			return err
 		}
-		if _, err := deleteMessages(ctx, tx, a.ID, ids); err != nil {
+		if _, err := store.Delete(ctx, tx, a.ID, ids); err != nil {
 			return err
 		}
 	}
 	_, err = tx.Exec(ctx, `DELETE FROM folders WHERE id = $1`, id)
 	return err
-}
-
-// deleteMessages destroys messages of an account, releases their blobs and
-// removes threads left empty. It returns the ids actually deleted.
-func deleteMessages(ctx context.Context, tx pgx.Tx, mailbox uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	rows, err := tx.Query(ctx, `WITH att AS (
-			SELECT a.blob_id FROM attachments a JOIN messages m ON m.id = a.message_id
-			WHERE m.id = ANY ($2) AND m.mailbox_id = $1
-		), del AS (
-			DELETE FROM messages WHERE id = ANY ($2) AND mailbox_id = $1 RETURNING id, raw_blob_id, thread_id
-		), released AS (
-			UPDATE blobs b SET ref_count = greatest(b.ref_count - x.n, 0)
-			FROM (SELECT blob_id, count(*) AS n FROM (SELECT blob_id FROM att UNION ALL SELECT raw_blob_id FROM del) r GROUP BY blob_id) x
-			WHERE b.id = x.blob_id
-		)
-		SELECT id, thread_id FROM del`, mailbox, ids)
-	if err != nil {
-		return nil, err
-	}
-	var gone, threads []uuid.UUID
-	for rows.Next() {
-		var id, th uuid.UUID
-		if err := rows.Scan(&id, &th); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		gone = append(gone, id)
-		threads = append(threads, th)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	_, err = tx.Exec(ctx, `DELETE FROM threads t WHERE t.id = ANY ($1) AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = t.id)`, threads)
-	return gone, err
 }

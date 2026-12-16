@@ -93,6 +93,25 @@ type mboxMessage struct {
 	// End is the stream offset just after the message: where the next
 	// separator line starts.
 	End int64
+	// Pieces is what releases up to 0.0.22 made of the message, which took
+	// every line starting with "From " for a separator: its cut-off start,
+	// then the rest as messages of their own. Empty when it has no such line.
+	Pieces [][]byte
+}
+
+// maxCuts is the most such lines looked at in one message.
+const maxCuts = 10_000
+
+// trimEnd drops the blank line before the next separator, which belongs
+// to the mbox.
+func trimEnd(raw []byte) []byte {
+	switch {
+	case bytes.HasSuffix(raw, []byte("\r\n\r\n")):
+		return raw[:len(raw)-2]
+	case bytes.HasSuffix(raw, []byte("\n\n")):
+		return raw[:len(raw)-1]
+	}
+	return raw
 }
 
 // mboxScanner splits an mbox stream (mboxo or mboxrd, as Google Takeout
@@ -102,6 +121,9 @@ type mboxScanner struct {
 	pos int64 // stream offset of the next unread byte
 	// pending is the separator line read ahead, starting the next message.
 	pending []byte
+	// undated: the file's first separator line has no date, so the others
+	// may have none either.
+	undated bool
 	max     int64
 }
 
@@ -134,6 +156,26 @@ func (m *mboxScanner) line() ([]byte, error) {
 
 func isSeparator(l []byte) bool { return bytes.HasPrefix(l, []byte("From ")) }
 
+// startsMessage reports whether l, read after the line before it, starts
+// the next message. Many apps leave a "From " that starts a line of text
+// as it is, so only a line ending in a date counts. In a file whose
+// separators have no date, it must follow a blank line and come before a
+// header field.
+func (m *mboxScanner) startsMessage(l []byte, afterBlank bool) bool {
+	if !isSeparator(l) {
+		return false
+	}
+	if !separatorDate(l).IsZero() {
+		return true
+	}
+	if !m.undated || !afterBlank {
+		return false
+	}
+	next, _ := m.r.Peek(80) // fewer at the end of the file
+	i := bytes.IndexByte(next, ':')
+	return looksLikeHeader(next) && !bytes.HasPrefix(next[i:], []byte("://"))
+}
+
 // Next returns the next message, or io.EOF after the last.
 func (m *mboxScanner) Next() (*mboxMessage, error) {
 	sep := m.pending
@@ -158,16 +200,25 @@ func (m *mboxScanner) Next() (*mboxMessage, error) {
 		}
 	}
 	msg := &mboxMessage{From: separatorDate(sep)}
+	if msg.From.IsZero() {
+		m.undated = true
+	}
 	var body bytes.Buffer
+	blank := false    // whether the line before was blank
+	var cuts [][2]int // where in body its lines starting with "From " are
 	for {
 		start := m.pos
 		l, err := m.line()
-		if len(l) > 0 && isSeparator(l) {
+		if m.startsMessage(l, blank) {
 			m.pending = l
 			msg.End = start
 			break
 		}
+		blank = len(bytes.TrimRight(l, "\r\n")) == 0
 		if len(l) > 0 && !msg.TooLarge {
+			if isSeparator(l) && len(cuts) <= maxCuts {
+				cuts = append(cuts, [2]int{body.Len(), body.Len() + len(l)})
+			}
 			// mboxrd: ">From " (with any number of >) lost one >.
 			if t := bytes.TrimLeft(l, ">"); len(t) < len(l) && bytes.HasPrefix(t, []byte("From ")) {
 				l = l[1:]
@@ -189,29 +240,45 @@ func (m *mboxScanner) Next() (*mboxMessage, error) {
 	}
 	if !msg.TooLarge {
 		raw := body.Bytes()
-		// The blank line before the next separator belongs to the mbox.
-		switch {
-		case bytes.HasSuffix(raw, []byte("\r\n\r\n")):
-			raw = raw[:len(raw)-2]
-		case bytes.HasSuffix(raw, []byte("\n\n")):
-			raw = raw[:len(raw)-1]
+		msg.Raw = trimEnd(raw)
+		if len(cuts) > 0 && len(cuts) <= maxCuts {
+			start := 0
+			for _, c := range cuts {
+				msg.Pieces = append(msg.Pieces, trimEnd(raw[start:c[0]]))
+				start = c[1]
+			}
+			msg.Pieces = append(msg.Pieces, trimEnd(raw[start:]))
 		}
-		msg.Raw = raw
 	}
 	return msg, nil
 }
 
-// separatorDate reads the date of a "From sender date" line, in asctime
-// form with or without a zone.
+// separatorLayouts are the dates separator lines end in: asctime, with or
+// without a zone, its fields separated by single spaces.
+var separatorLayouts = []string{
+	"Mon Jan 2 15:04:05 2006",
+	"Mon Jan 2 15:04 2006",
+	"Mon Jan 2 15:04:05 -0700 2006",
+	"Mon Jan 2 15:04:05 MST 2006",
+	"Mon Jan 2 15:04:05 2006 -0700",
+}
+
+// separatorDate reads the date at the end of a "From sender date" line.
+// The sender may be missing or have spaces in it.
 func separatorDate(l []byte) time.Time {
-	f := strings.Fields(string(l))
-	if len(f) < 3 {
-		return time.Time{}
+	if len(l) > 1000 {
+		return time.Time{} // a long line of text
 	}
-	s := strings.Join(f[2:], " ")
-	for _, layout := range []string{"Mon Jan _2 15:04:05 -0700 2006", "Mon Jan _2 15:04:05 2006", "Mon Jan 2 15:04:05 -0700 2006", "Mon Jan 2 15:04:05 2006"} {
-		if t, err := time.Parse(layout, s); err == nil {
-			return t
+	f := strings.Fields(string(l))
+	for _, n := range []int{5, 6} {
+		if len(f) <= n {
+			break
+		}
+		s := strings.Join(f[len(f)-n:], " ")
+		for _, layout := range separatorLayouts {
+			if t, err := time.Parse(layout, s); err == nil {
+				return t
+			}
 		}
 	}
 	return time.Time{}

@@ -345,3 +345,57 @@ func TestImportTakeoutResumes(t *testing.T) {
 		t.Errorf("big.bin: %d bytes back", len(got))
 	}
 }
+
+// Up to 0.0.22 a line of text starting with "From " cut a message in two.
+// Importing the file again puts such messages back together.
+func TestImportRepairsCutMessages(t *testing.T) {
+	w := newJMAPWorld(t)
+	ctx := context.Background()
+	const sep = "From x@example.org Tue Mar 04 10:00:00 2025\r\n"
+	start := plainMessage("Bob <bob@example.org>", "cut@x", "Cut up")
+	piece1, piece2 := "le Cloud <http://example.org>\r\n", "the end\r\n"
+	other := "someone else's text\r\n"
+	total := func() (n int) {
+		t.Helper()
+		if err := w.e.store.Pool().QueryRow(ctx, `SELECT count(*) FROM messages WHERE mailbox_id = $1`, w.account).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	before := total()
+
+	// The pieces as the old import left them, and one of another message.
+	imp := w.uploadImport(uploadFile{"old.mbox", []byte(sep + start + "\r\n" + sep + piece1 + "\r\n" + sep + piece2 + "\r\n" + sep + other)})
+	if imp.Imported != 4 || total() != before+4 {
+		t.Fatalf("old: %+v, %d messages", imp, total()-before)
+	}
+	if _, err := w.e.store.Pool().Exec(ctx, `
+		UPDATE messages SET keywords = '{$flagged}', folder_id = (SELECT id FROM folders WHERE mailbox_id = $1 AND role = 'archive')
+		WHERE mailbox_id = $1 AND subject = 'Cut up'`, w.account); err != nil {
+		t.Fatal(err)
+	}
+
+	full := start + "\r\nFrom Goog=\r\n" + piece1 + "\r\nFrom here to\r\n" + piece2
+	mbox := []byte(sep + full)
+	imp = w.uploadImport(uploadFile{"again.mbox", mbox})
+	if imp.Status != importer.StatusDone || imp.Imported != 1 || imp.Failed != 0 {
+		t.Fatalf("again: %+v", imp)
+	}
+	if n := total() - before; n != 2 { // the whole message and the other text
+		t.Errorf("%d messages left", n)
+	}
+	if p := w.placed("Cut up"); p.Role != "archive" || !slices.Equal(p.Keywords, []string{"$flagged"}) {
+		t.Errorf("placed: %+v", p)
+	}
+	var size int
+	if err := w.e.store.Pool().QueryRow(ctx, `SELECT size FROM messages WHERE mailbox_id = $1 AND subject = 'Cut up'`, w.account).Scan(&size); err != nil || size != len(full) {
+		t.Errorf("size %d, want %d: %v", size, len(full), err)
+	}
+
+	// A piece left next to the whole message goes too; the message stays.
+	w.uploadImport(uploadFile{"piece.mbox", []byte(sep + piece1)})
+	imp = w.uploadImport(uploadFile{"again.mbox", mbox})
+	if imp.Imported != 0 || imp.Skipped != 1 || total() != before+2 || w.count("Cut up") != 1 {
+		t.Errorf("third: %+v, %d messages", imp, total()-before)
+	}
+}
