@@ -54,7 +54,7 @@ func TestRedirectURIs(t *testing.T) {
 			t.Errorf("redirectMatches(%q, %q) = %v", c.registered, c.given, got)
 		}
 	}
-	if got := cleanClientName("  Grok\n‮ bot\x00 "); got != "Grok bot" {
+	if got := cleanClientName("  Grok\n\u202e bot\x00 "); got != "Grok bot" {
 		t.Errorf("name %q", got)
 	}
 }
