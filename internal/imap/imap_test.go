@@ -2,18 +2,10 @@ package imap
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
 	"crypto/tls"
-	"crypto/x509"
-	"crypto/x509/pkix"
-	"encoding/pem"
 	"errors"
 	"fmt"
-	"math/big"
 	"net"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -25,6 +17,8 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/jmap"
+	"github.com/mailsail-app/mailsail/internal/testutil"
+	"github.com/mailsail-app/mailsail/internal/tlsreload"
 )
 
 func TestKeywordMapping(t *testing.T) {
@@ -160,68 +154,6 @@ func TestResolve(t *testing.T) {
 	}
 }
 
-func writeCert(t *testing.T, dir, name string) {
-	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tmpl := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: name},
-		DNSNames: []string{name}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	kb, err := x509.MarshalECPrivateKey(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "cert.pem"), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "key.pem"), pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kb}), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// A renewed certificate is served without a restart.
-func TestTLSConfigReloads(t *testing.T) {
-	dir := t.TempDir()
-	writeCert(t, dir, "old.example")
-	cfg, err := TLSConfig(filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	name := func() string {
-		c, err := cfg.GetCertificate(nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		leaf, err := x509.ParseCertificate(c.Certificate[0])
-		if err != nil {
-			t.Fatal(err)
-		}
-		return leaf.Subject.CommonName
-	}
-	if n := name(); n != "old.example" {
-		t.Fatal(n)
-	}
-	writeCert(t, dir, "new.example")
-	later := time.Now().Add(time.Minute)
-	_ = os.Chtimes(filepath.Join(dir, "cert.pem"), later, later)
-	if n := name(); n != "old.example" {
-		t.Errorf("checked again within the minute: %s", n)
-	}
-	certCheck = 0
-	defer func() { certCheck = time.Minute }()
-	if n := name(); n != "new.example" {
-		t.Errorf("after renewal: %s", n)
-	}
-	if _, err := TLSConfig(filepath.Join(dir, "missing.pem"), filepath.Join(dir, "key.pem")); err == nil {
-		t.Error("a missing certificate loaded")
-	}
-}
-
 type fakeAuth struct{}
 
 func (fakeAuth) VerifyAppPassword(_ context.Context, email, secret string, _ auth.Meta) (*auth.Identity, error) {
@@ -235,8 +167,8 @@ func (fakeAuth) VerifyAppPassword(_ context.Context, email, secret string, _ aut
 // wrong password says so.
 func TestSignInNeedsTLS(t *testing.T) {
 	dir := t.TempDir()
-	writeCert(t, dir, "imap.example")
-	cfg, err := TLSConfig(filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem"))
+	testutil.WriteCert(t, dir, "imap.example")
+	cfg, err := tlsreload.Config(filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem"))
 	if err != nil {
 		t.Fatal(err)
 	}

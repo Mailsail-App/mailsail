@@ -69,6 +69,22 @@ IMAP is off unless one of the addresses is set. See [imap.md](imap.md).
 
 Fixed limits: 50 MB per appended message.
 
+## SMTP submission
+
+Sending from mail apps, off unless one of the addresses is set. See
+[imap.md](imap.md#sending).
+
+| Environment variable | YAML key | Default | Description |
+| --- | --- | --- | --- |
+| `MAILSAIL_SUBMISSION_TLS_ADDR` | `submission.tls_addr` | – (off) | `host:port` for submission over implicit TLS, usually `:465`. Needs a certificate |
+| `MAILSAIL_SUBMISSION_ADDR` | `submission.addr` | – (off) | `host:port` for submission with STARTTLS, usually `:587`. Needs a certificate, or `MAILSAIL_SUBMISSION_INSECURE_AUTH` |
+| `MAILSAIL_SUBMISSION_TLS_CERT_FILE` | `submission.tls_cert_file` | the IMAP certificate | PEM certificate (with chain). Read again within a minute when the file changes. Set both or neither |
+| `MAILSAIL_SUBMISSION_TLS_KEY_FILE` | `submission.tls_key_file` | the IMAP key | PEM private key |
+| `MAILSAIL_SUBMISSION_INSECURE_AUTH` | `submission.insecure_auth` | `false` | Allow signing in without TLS, for a server behind a proxy that terminates TLS on a private network |
+
+Fixed limits: the sending limits of the web app (50 recipients, 25 MB per
+message, the daily limit) and 60 new connections per minute per client IP.
+
 ## Sending
 
 | Environment variable | YAML key | Default | Description |
@@ -124,6 +140,9 @@ smtp:
   tls_key_file: /etc/mailsail/tls/privkey.pem
 imap:
   tls_addr: ":993"
+submission:
+  tls_addr: ":465"
+  addr: ":587"
 send:
   daily_limit: 2000
 push:

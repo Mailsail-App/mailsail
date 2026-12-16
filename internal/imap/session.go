@@ -17,6 +17,8 @@ import (
 
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/jmap"
+	"github.com/mailsail-app/mailsail/internal/mail/folders"
+	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 )
 
 // maxAppend is the largest message APPEND accepts, as JMAP uploads.
@@ -118,30 +120,12 @@ func (s *session) Login(username, password string) error {
 // call runs one JMAP method as the signed-in user and returns its
 // arguments; a method error becomes a NO.
 func (s *session) call(method string, args any) (json.RawMessage, error) {
-	raw, err := json.Marshal(args)
-	if err != nil {
-		return nil, err
+	raw, err := s.srv.o.JMAP.Call(s.ctx, s.id, method, args)
+	var ce *jmap.CallError
+	if errors.As(err, &ce) {
+		return nil, jmapErr(ce.Type, ce.Description)
 	}
-	resp, prob := s.srv.o.JMAP.Execute(s.ctx, s.id, &jmap.Request{
-		Using:       []string{jmap.CapCore, jmap.CapMail},
-		MethodCalls: []jmap.Invocation{{Name: method, Args: raw, CallID: "0"}},
-	})
-	if prob != nil {
-		return nil, fmt.Errorf("%s: %s", method, prob.Detail)
-	}
-	if len(resp.MethodResponses) != 1 {
-		return nil, fmt.Errorf("%s: %d responses", method, len(resp.MethodResponses))
-	}
-	out := resp.MethodResponses[0]
-	if out.Name == "error" {
-		var e struct {
-			Type        string `json:"type"`
-			Description string `json:"description"`
-		}
-		_ = json.Unmarshal(out.Args, &e)
-		return nil, jmapErr(e.Type, e.Description)
-	}
-	return out.Args, nil
+	return raw, err
 }
 
 // jmapErr turns a JMAP error into the IMAP answer for it.
@@ -448,6 +432,15 @@ func (s *session) Append(name string, r imap.LiteralReader, options *imap.Append
 	if m.acct.ReadOnly() {
 		return nil, errReadOnly
 	}
+	if m.role == folders.Sent {
+		// A mail app that sent the message through Mailsail saves its own
+		// copy in Sent afterwards; the server filed one already.
+		if uid, err := s.sentCopy(m, data); err != nil {
+			return nil, s.fail("append", err)
+		} else if uid != 0 {
+			return &imap.AppendData{UID: uid, UIDValidity: uint32(m.uidValidity)}, nil
+		}
+	}
 	received := options.Time
 	if received.IsZero() {
 		received = time.Now()
@@ -464,6 +457,23 @@ func (s *session) Append(name string, r imap.LiteralReader, options *imap.Append
 		s.sel.dirty = true
 	}
 	return &imap.AppendData{UID: uids[0], UIDValidity: uint32(m.uidValidity)}, nil
+}
+
+// sentCopy returns the UID of the message in a Sent folder with the same
+// Message-ID as raw, 0 when there is none.
+func (s *session) sentCopy(m *mbox, raw []byte) (imap.UID, error) {
+	id := mailmime.ParseBytes(raw).MessageID
+	if id == "" {
+		return 0, nil
+	}
+	var uid int64
+	err := s.srv.o.Store.TenantTx(s.ctx, m.acct.TenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(s.ctx, `SELECT uid FROM messages WHERE mailbox_id = $3 AND folder_id = $1 AND message_id_hdr = $2 ORDER BY uid LIMIT 1`, m.folder, id, m.acct.ID).Scan(&uid)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	return imap.UID(uid), err
 }
 
 // importRaw files messages into a mailbox and returns their ids.

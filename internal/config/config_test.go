@@ -120,6 +120,10 @@ func TestLoadInvalidValues(t *testing.T) {
 		{"imap without tls", "MAILSAIL_IMAP_ADDR", ":143", "needs a certificate for STARTTLS"},
 		{"imaps without tls", "MAILSAIL_IMAP_TLS_ADDR", ":993", "needs a certificate"},
 		{"imap tls half", "MAILSAIL_IMAP_TLS_CERT_FILE", "/tls/cert.pem", "set both the certificate and the key file"},
+		{"submission addr", "MAILSAIL_SUBMISSION_ADDR", "587", "must be host:port"},
+		{"submission without tls", "MAILSAIL_SUBMISSION_ADDR", ":587", "needs a certificate for STARTTLS"},
+		{"submissions without tls", "MAILSAIL_SUBMISSION_TLS_ADDR", ":465", "needs a certificate"},
+		{"submission tls half", "MAILSAIL_SUBMISSION_TLS_CERT_FILE", "/tls/cert.pem", "set both the certificate and the key file"},
 		{"imap conns", "MAILSAIL_IMAP_MAX_CONNS_PER_USER", "0", "must be a positive number"},
 		{"daily limit", "MAILSAIL_SEND_DAILY_LIMIT", "lots", "whole number of recipients"},
 		{"negative daily limit", "MAILSAIL_SEND_DAILY_LIMIT", "-5", "whole number of recipients"},
@@ -354,6 +358,38 @@ func TestLoadIMAP(t *testing.T) {
 	env["MAILSAIL_IMAP_ADDR"] = "off"
 	if cfg, err = Load(envOf(env), ""); err != nil || cfg.IMAP.Addr != "" {
 		t.Errorf("off: %+v %v", cfg.IMAP, err)
+	}
+}
+
+func TestLoadSubmission(t *testing.T) {
+	env := minimalEnv()
+	cfg, err := Load(envOf(env), "")
+	if err != nil || cfg.Submission.Addr != "" || cfg.Submission.TLSAddr != "" {
+		t.Fatalf("defaults: %+v %v", cfg.Submission, err)
+	}
+	// The certificate comes from IMAP, which takes it from SMTP.
+	env["MAILSAIL_SMTP_TLS_CERT_FILE"] = "/tls/cert.pem"
+	env["MAILSAIL_SMTP_TLS_KEY_FILE"] = "/tls/key.pem"
+	env["MAILSAIL_SUBMISSION_ADDR"] = ":587"
+	env["MAILSAIL_SUBMISSION_TLS_ADDR"] = ":465"
+	if cfg, err = Load(envOf(env), ""); err != nil || cfg.Submission.TLSCertFile != "/tls/cert.pem" || cfg.Submission.Addr != ":587" {
+		t.Errorf("from SMTP: %+v %v", cfg.Submission, err)
+	}
+	env["MAILSAIL_IMAP_TLS_CERT_FILE"] = "/imap/cert.pem"
+	env["MAILSAIL_IMAP_TLS_KEY_FILE"] = "/imap/key.pem"
+	if cfg, err = Load(envOf(env), ""); err != nil || cfg.Submission.TLSKeyFile != "/imap/key.pem" {
+		t.Errorf("from IMAP: %+v %v", cfg.Submission, err)
+	}
+	env["MAILSAIL_SUBMISSION_TLS_CERT_FILE"] = "/sub/cert.pem"
+	env["MAILSAIL_SUBMISSION_TLS_KEY_FILE"] = "/sub/key.pem"
+	if cfg, err = Load(envOf(env), ""); err != nil || cfg.Submission.TLSCertFile != "/sub/cert.pem" {
+		t.Errorf("own: %+v %v", cfg.Submission, err)
+	}
+	env = minimalEnv()
+	env["MAILSAIL_SUBMISSION_ADDR"] = "127.0.0.1:1587"
+	env["MAILSAIL_SUBMISSION_INSECURE_AUTH"] = "true"
+	if cfg, err = Load(envOf(env), ""); err != nil || !cfg.Submission.InsecureAuth {
+		t.Errorf("insecure: %+v %v", cfg.Submission, err)
 	}
 }
 

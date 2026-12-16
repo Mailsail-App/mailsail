@@ -1,14 +1,13 @@
-# IMAP
+# IMAP and SMTP for mail apps
 
-Mailsail serves IMAP, so people can read their mail in any mail app:
+Mailsail serves IMAP and SMTP submission, so people can use any mail app:
 Apple Mail, Outlook, Thunderbird, K-9 / Thunderbird for Android, the Gmail
 app and so on. The [phone apps](mobile.md) and the web app use
 [JMAP](jmap.md) instead.
 
 IMAP covers **reading and organising** mail: folders, read and starred
-state, moving, deleting, drafts. Sending from a mail app (SMTP submission
-on ports 587 and 465) is not available yet. Until it is, send from the
-web app, a phone app or a JMAP client.
+state, moving, deleting, drafts. **Sending** goes through SMTP submission
+on port 465 (implicit TLS) or 587 (STARTTLS).
 
 ## Setting up a mail app
 
@@ -16,14 +15,15 @@ web app, a phone app or a JMAP client.
    one for the app (for example "Thunderbird on my laptop").
 2. In the mail app, add an account and choose manual or IMAP setup:
 
-   | Setting | Value |
-   | --- | --- |
-   | Server | your Mailsail mail host (ask your administrator) |
-   | Port | 993 with SSL/TLS, or 143 with STARTTLS |
-   | User name | the email address you sign in to Mailsail with |
-   | Password | the app password, not your Mailsail password |
+   | Setting | Incoming (IMAP) | Outgoing (SMTP) |
+   | --- | --- | --- |
+   | Server | your Mailsail mail host (ask your administrator) | the same host |
+   | Port | 993 with SSL/TLS, or 143 with STARTTLS | 465 with SSL/TLS, or 587 with STARTTLS |
+   | User name | the email address you sign in to Mailsail with | the same |
+   | Password | the app password, not your Mailsail password | the same app password |
+   | Authentication | normal password | normal password (PLAIN or LOGIN) |
 
-Your account password does not work over IMAP, and two-step verification
+Your account password does not work over IMAP or SMTP, and two-step verification
 does not get in the way: each app has its own password, which you can
 revoke at any time under **App passwords**.
 
@@ -52,10 +52,27 @@ the app is idling (IMAP IDLE), within a second or two.
 
 A `/` in a folder name shows as `_`, because `/` separates the levels.
 
+## Sending
+
+A message sent from a mail app goes through the same queue, relay, DKIM
+signing and sending limits as one sent from the web app, and is filed in
+the Sent folder of the mailbox it comes from:
+
+- The **From** address must be one you can send as in Mailsail: your
+  own mailbox, its aliases, or a shared mailbox you may send from. Any
+  other From is refused (`550 You cannot send as …`).
+- **Bcc** recipients get the message but never see the Bcc header, and
+  nor does anyone else.
+- A message without a `Date` or `Message-ID` gets one.
+- Many mail apps also save their own copy to Sent over IMAP. Mailsail
+  recognises the copy by its Message-ID and keeps just one.
+- Recipients and size are limited as in the web app: 50 recipients and
+  25 MB per message.
+
 ## For administrators
 
-IMAP is off until you set a listen address. Plain IMAP with STARTTLS and
-implicit TLS each have their own:
+IMAP and SMTP submission are off until you set a listen address. Plain
+IMAP with STARTTLS and implicit TLS each have their own:
 
 | Environment variable | What it does |
 | --- | --- |
@@ -65,9 +82,19 @@ implicit TLS each have their own:
 | `MAILSAIL_IMAP_INSECURE_AUTH` | Allows signing in without TLS: only behind a proxy that terminates TLS on a private network |
 | `MAILSAIL_IMAP_MAX_CONNS_PER_USER` | Open connections per user, 20 by default |
 
-The certificate must name the host people put in their mail app. See the
-[configuration reference](configuration.md#imap) and
-[self-hosting guide](self-hosting.md#mail-apps-imap).
+SMTP submission is configured the same way:
+
+| Environment variable | What it does |
+| --- | --- |
+| `MAILSAIL_SUBMISSION_TLS_ADDR` | Implicit TLS, usually `:465` |
+| `MAILSAIL_SUBMISSION_ADDR` | STARTTLS, usually `:587` |
+| `MAILSAIL_SUBMISSION_TLS_CERT_FILE`, `MAILSAIL_SUBMISSION_TLS_KEY_FILE` | The certificate; defaults to the IMAP one |
+| `MAILSAIL_SUBMISSION_INSECURE_AUTH` | Allows signing in without TLS (as for IMAP) |
+
+Submission is separate from the inbound SMTP server on port 25, which
+never accepts a sign-in. The certificate must name the host people put in
+their mail app. See the [configuration reference](configuration.md#imap)
+and [self-hosting guide](self-hosting.md#mail-apps-imap-and-smtp).
 
 Signing in goes through the same checks as the rest of Mailsail: app
 passwords only, the per-address limit on failed attempts, suspended users

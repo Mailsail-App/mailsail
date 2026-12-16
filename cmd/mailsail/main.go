@@ -372,6 +372,10 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	submitSrv, err := startSubmission(ctx, cfg.Submission, cfg.SMTP.Hostname, mail, authSvc, logger)
+	if err != nil {
+		return err
+	}
 
 	deps := api.Deps{
 		Logger:   logger,
@@ -457,6 +461,11 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	}
 	if imapSrv != nil {
 		_ = imapSrv.Close()
+	}
+	if submitSrv != nil {
+		if serr := submitSrv.Shutdown(shutdownCtx); serr != nil {
+			logger.Warn("submission shutdown", "error", serr)
+		}
 	}
 	if smtpSrv != nil {
 		if serr := smtpSrv.Shutdown(shutdownCtx); serr != nil {

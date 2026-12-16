@@ -1,4 +1,6 @@
-package imap
+// Package tlsreload serves a certificate from files that are renewed in
+// place (Let's Encrypt and the like).
+package tlsreload
 
 import (
 	"crypto/tls"
@@ -11,10 +13,10 @@ import (
 // certCheck is how often the certificate files are looked at.
 var certCheck = time.Minute
 
-// TLSConfig serves the certificate in certFile and keyFile, reading the
+// Config serves the certificate in certFile and keyFile, reading the
 // files again when they change (checked at most once a minute), so a
 // renewed certificate is used without a restart.
-func TLSConfig(certFile, keyFile string) (*tls.Config, error) {
+func Config(certFile, keyFile string) (*tls.Config, error) {
 	r := &certReloader{certFile: certFile, keyFile: keyFile}
 	if err := r.load(); err != nil {
 		return nil, err
@@ -48,11 +50,11 @@ func (r *certReloader) stamp() (time.Time, error) {
 func (r *certReloader) load() error {
 	mod, err := r.stamp()
 	if err != nil {
-		return fmt.Errorf("imap certificate: %w", err)
+		return fmt.Errorf("certificate: %w", err)
 	}
 	cert, err := tls.LoadX509KeyPair(r.certFile, r.keyFile)
 	if err != nil {
-		return fmt.Errorf("imap certificate: %w", err)
+		return fmt.Errorf("certificate: %w", err)
 	}
 	r.cert, r.modTime, r.checked = &cert, mod, time.Now()
 	return nil

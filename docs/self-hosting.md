@@ -266,9 +266,10 @@ through, with no response buffering for `/jmap/eventsource` and with
 WebSocket upgrades allowed for `/jmap/ws`, or push updates arrive late.
 See [jmap.md](jmap.md) for clients and API keys.
 
-## Mail apps (IMAP)
+## Mail apps (IMAP and SMTP)
 
-To let people use any mail app, turn on IMAP with a certificate that names
+To let people use any mail app, turn on IMAP and SMTP submission with a
+certificate that names
 the host they will type in (usually `MAILSAIL_MAIL_HOST`):
 
 ```yaml
@@ -279,15 +280,20 @@ services:
       MAILSAIL_IMAP_TLS_ADDR: ":9993"
       MAILSAIL_IMAP_TLS_CERT_FILE: /tls/fullchain.pem
       MAILSAIL_IMAP_TLS_KEY_FILE: /tls/privkey.pem
+      MAILSAIL_SUBMISSION_TLS_ADDR: ":9465"
+      MAILSAIL_SUBMISSION_ADDR: ":9587"
     ports:
       - "993:9993"
+      - "465:9465"
+      - "587:9587"
     volumes:
       - /etc/letsencrypt/live/mail.example.com:/tls:ro
 ```
 
-Open port 993 in the firewall. Users sign in with an app password; see
-[imap.md](imap.md) for what they need to enter and how folders appear.
-Sending from mail apps (SMTP submission) is not available yet.
+Open ports 993, 465 and 587 in the firewall. Submission uses the IMAP
+certificate unless you set its own. Users sign in with an app password;
+see [imap.md](imap.md) for what they need to enter, how folders appear
+and what they may send as.
 
 ## Phone apps and notifications
 

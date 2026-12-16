@@ -81,6 +81,7 @@ type Config struct {
 	Storage     Storage
 	SMTP        SMTP
 	IMAP        IMAP
+	Submission  Submission
 	// SendDailyLimit is the default number of recipients a workspace may
 	// send to per UTC day; 0 means no limit.
 	SendDailyLimit int
@@ -173,6 +174,20 @@ type IMAP struct {
 	MaxConnsPerUser int
 }
 
+// Submission configures the SMTP server mail apps send through.
+type Submission struct {
+	// Addr is the STARTTLS listen address (port 587), TLSAddr the
+	// implicit-TLS one (port 465); empty: off.
+	Addr    string
+	TLSAddr string
+	// TLSCertFile and TLSKeyFile default to the IMAP ones (and so to the
+	// SMTP ones).
+	TLSCertFile string
+	TLSKeyFile  string
+	// InsecureAuth allows signing in without TLS, behind a TLS proxy.
+	InsecureAuth bool
+}
+
 // Storage selects and configures the object storage backend.
 type Storage struct {
 	Kind      string // StorageLocal or StorageS3
@@ -217,6 +232,13 @@ type file struct {
 		InsecureAuth    string `yaml:"insecure_auth"`
 		MaxConnsPerUser string `yaml:"max_conns_per_user"`
 	} `yaml:"imap"`
+	Submission struct {
+		Addr         string `yaml:"addr"`
+		TLSAddr      string `yaml:"tls_addr"`
+		TLSCertFile  string `yaml:"tls_cert_file"`
+		TLSKeyFile   string `yaml:"tls_key_file"`
+		InsecureAuth string `yaml:"insecure_auth"`
+	} `yaml:"submission"`
 	Send struct {
 		DailyLimit         string `yaml:"daily_limit"`
 		ForwardDailyLimit  string `yaml:"forward_daily_limit"`
@@ -437,6 +459,7 @@ func Load(getenv func(string) string, path string) (*Config, error) {
 		l.fail("MAILSAIL_SMTP_TLS_CERT_FILE", "smtp.tls_cert_file", "set both the certificate and the key file, or neither")
 	}
 	l.imap(f, cfg)
+	l.submission(f, cfg)
 
 	cfg.Storage.Kind = l.oneOf("MAILSAIL_STORAGE_KIND", "storage.kind", f.Storage.Kind, StorageLocal, StorageLocal, StorageS3)
 	switch cfg.Storage.Kind {
@@ -481,19 +504,22 @@ type loader struct {
 }
 
 // imap reads the IMAP server's settings.
-func (l *loader) imap(f file, cfg *Config) {
-	addr := func(env, key, val string) string {
-		a := l.str(env, key, val, "")
-		if strings.EqualFold(a, "off") {
-			return ""
-		}
-		if a != "" {
-			if _, _, err := net.SplitHostPort(a); err != nil {
-				l.fail(env, key, "must be host:port, :port or off")
-			}
-		}
-		return a
+// optionalAddr reads a listen address that is off when empty or "off".
+func (l *loader) optionalAddr(env, key, val string) string {
+	a := l.str(env, key, val, "")
+	if strings.EqualFold(a, "off") {
+		return ""
 	}
+	if a != "" {
+		if _, _, err := net.SplitHostPort(a); err != nil {
+			l.fail(env, key, "must be host:port, :port or off")
+		}
+	}
+	return a
+}
+
+func (l *loader) imap(f file, cfg *Config) {
+	addr := l.optionalAddr
 	c := &cfg.IMAP
 	c.Addr = addr("MAILSAIL_IMAP_ADDR", "imap.addr", f.IMAP.Addr)
 	c.TLSAddr = addr("MAILSAIL_IMAP_TLS_ADDR", "imap.tls_addr", f.IMAP.TLSAddr)
@@ -519,6 +545,29 @@ func (l *loader) imap(f file, cfg *Config) {
 	}
 	if c.Addr != "" && c.TLSCertFile == "" && !c.InsecureAuth {
 		l.fail("MAILSAIL_IMAP_ADDR", "imap.addr", "needs a certificate for STARTTLS, or MAILSAIL_IMAP_INSECURE_AUTH=true behind a TLS proxy")
+	}
+}
+
+// submission reads the settings of the SMTP server for mail apps.
+func (l *loader) submission(f file, cfg *Config) {
+	c := &cfg.Submission
+	fs := f.Submission
+	c.Addr = l.optionalAddr("MAILSAIL_SUBMISSION_ADDR", "submission.addr", fs.Addr)
+	c.TLSAddr = l.optionalAddr("MAILSAIL_SUBMISSION_TLS_ADDR", "submission.tls_addr", fs.TLSAddr)
+	c.TLSCertFile = l.str("MAILSAIL_SUBMISSION_TLS_CERT_FILE", "submission.tls_cert_file", fs.TLSCertFile, "")
+	c.TLSKeyFile = l.str("MAILSAIL_SUBMISSION_TLS_KEY_FILE", "submission.tls_key_file", fs.TLSKeyFile, "")
+	if (c.TLSCertFile == "") != (c.TLSKeyFile == "") {
+		l.fail("MAILSAIL_SUBMISSION_TLS_CERT_FILE", "submission.tls_cert_file", "set both the certificate and the key file, or neither")
+	}
+	if c.TLSCertFile == "" {
+		c.TLSCertFile, c.TLSKeyFile = cfg.IMAP.TLSCertFile, cfg.IMAP.TLSKeyFile
+	}
+	c.InsecureAuth = l.boolean("MAILSAIL_SUBMISSION_INSECURE_AUTH", "submission.insecure_auth", fs.InsecureAuth, false)
+	if c.TLSAddr != "" && c.TLSCertFile == "" {
+		l.fail("MAILSAIL_SUBMISSION_TLS_ADDR", "submission.tls_addr", "needs a certificate (MAILSAIL_SUBMISSION_TLS_CERT_FILE, or the IMAP or SMTP one)")
+	}
+	if c.Addr != "" && c.TLSCertFile == "" && !c.InsecureAuth {
+		l.fail("MAILSAIL_SUBMISSION_ADDR", "submission.addr", "needs a certificate for STARTTLS, or MAILSAIL_SUBMISSION_INSECURE_AUTH=true behind a TLS proxy")
 	}
 }
 
