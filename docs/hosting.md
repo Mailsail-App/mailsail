@@ -97,6 +97,12 @@ https:// {
 }
 ```
 
+Owners can change their workspace's address under Admin → Workspace, at most
+three times a week, since each address needs a certificate. The address
+before stays the workspace's, for web and mail, until the next change, so
+nobody else can take it at once. Mailboxes, aliases and sign-in addresses on
+the free subdomain move to the new one.
+
 ## Billing links
 
 When an owner clicks the billing button, Mailsail sends them to

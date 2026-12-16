@@ -807,6 +807,7 @@ type Tenant struct {
 	HostedSubdomain     *string
 	DeletedAt           *time.Time
 	TeamSize            *string
+	PreviousSubdomain   *string
 }
 
 type Thread struct {

@@ -289,6 +289,8 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.recovery = recovery.New(e.store, e.sender, origin, logger)
 	e.control.SetRecovery(e.recovery)
 	e.control.SetSignInLinks(e.auth)
+	e.control.SetNameCheck(e.tenants.CheckName)
+	deps.Workspaces = e.control
 	deps.Recovery = e.recovery
 	toolbox := aitools.New(e.store, mailReader, e.jmap, e.cals, e.sender)
 	e.ai = ai.New(e.store, box, toolbox, logger)

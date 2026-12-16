@@ -11,6 +11,23 @@ import (
 	"github.com/google/uuid"
 )
 
+const countRecentAudit = `-- name: CountRecentAudit :one
+SELECT count(*) FROM audit_logs
+WHERE tenant_id = $1 AND action = $2 AND created_at > now() - interval '7 days'
+`
+
+type CountRecentAuditParams struct {
+	TenantID uuid.UUID
+	Action   string
+}
+
+func (q *Queries) CountRecentAudit(ctx context.Context, arg CountRecentAuditParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecentAudit, arg.TenantID, arg.Action)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countTenants = `-- name: CountTenants :one
 SELECT count(*) FROM tenants
 `
@@ -23,7 +40,7 @@ func (q *Queries) CountTenants(ctx context.Context) (int64, error) {
 }
 
 const createTenant = `-- name: CreateTenant :one
-INSERT INTO tenants (id, name) VALUES ($1, $2) RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at, team_size
+INSERT INTO tenants (id, name) VALUES ($1, $2) RETURNING id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at, team_size, previous_subdomain
 `
 
 type CreateTenantParams struct {
@@ -53,12 +70,13 @@ func (q *Queries) CreateTenant(ctx context.Context, arg CreateTenantParams) (Ten
 		&i.HostedSubdomain,
 		&i.DeletedAt,
 		&i.TeamSize,
+		&i.PreviousSubdomain,
 	)
 	return i, err
 }
 
 const getTenant = `-- name: GetTenant :one
-SELECT id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at, team_size FROM tenants WHERE id = $1
+SELECT id, name, plan, status, quota_users, quota_storage_bytes, created_at, daily_send_limit, sending_paused_at, sending_paused_reason, sending_resumed_at, billing_status, trial_ends_at, unpaid_since, status_reason, hosted_subdomain, deleted_at, team_size, previous_subdomain FROM tenants WHERE id = $1
 `
 
 func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (Tenant, error) {
@@ -83,6 +101,7 @@ func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (Tenant, error) {
 		&i.HostedSubdomain,
 		&i.DeletedAt,
 		&i.TeamSize,
+		&i.PreviousSubdomain,
 	)
 	return i, err
 }
@@ -98,13 +117,72 @@ func (q *Queries) LockSetup(ctx context.Context) error {
 	return err
 }
 
-const lockWorkspaceNames = `-- name: LockWorkspaceNames :exec
+const lockSubdomains = `-- name: LockSubdomains :exec
 SELECT pg_advisory_xact_lock(5527002)
 `
 
-// Serialises renames so two workspaces cannot take one name at once.
-func (q *Queries) LockWorkspaceNames(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, lockWorkspaceNames)
+// Serialises giving out free subdomains: a name may be one workspace's
+// address or another's previous one, which no constraint sees.
+func (q *Queries) LockSubdomains(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockSubdomains)
+	return err
+}
+
+const renameAliasesDomain = `-- name: RenameAliasesDomain :exec
+UPDATE aliases SET address = split_part(address, '@', 1) || '@' || $1::text WHERE domain_id = $2
+`
+
+type RenameAliasesDomainParams struct {
+	NewName  string
+	DomainID uuid.UUID
+}
+
+func (q *Queries) RenameAliasesDomain(ctx context.Context, arg RenameAliasesDomainParams) error {
+	_, err := q.db.Exec(ctx, renameAliasesDomain, arg.NewName, arg.DomainID)
+	return err
+}
+
+const renameHostedDomain = `-- name: RenameHostedDomain :many
+UPDATE domains SET name = $1 WHERE tenant_id = $2 AND name = $3 RETURNING id
+`
+
+type RenameHostedDomainParams struct {
+	NewName  string
+	TenantID uuid.UUID
+	OldName  string
+}
+
+func (q *Queries) RenameHostedDomain(ctx context.Context, arg RenameHostedDomainParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, renameHostedDomain, arg.NewName, arg.TenantID, arg.OldName)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const renameMailboxesDomain = `-- name: RenameMailboxesDomain :exec
+UPDATE mailboxes SET address = split_part(address, '@', 1) || '@' || $1::text WHERE domain_id = $2
+`
+
+type RenameMailboxesDomainParams struct {
+	NewName  string
+	DomainID uuid.UUID
+}
+
+func (q *Queries) RenameMailboxesDomain(ctx context.Context, arg RenameMailboxesDomainParams) error {
+	_, err := q.db.Exec(ctx, renameMailboxesDomain, arg.NewName, arg.DomainID)
 	return err
 }
 
@@ -122,8 +200,58 @@ func (q *Queries) RenameTenant(ctx context.Context, arg RenameTenantParams) erro
 	return err
 }
 
+const renameUsersDomain = `-- name: RenameUsersDomain :exec
+UPDATE users SET email = split_part(email, '@', 1) || '@' || $1::text, updated_at = now()
+WHERE tenant_id = $2 AND split_part(email, '@', 2) = $3::text
+`
+
+type RenameUsersDomainParams struct {
+	NewName  string
+	TenantID uuid.UUID
+	OldName  string
+}
+
+func (q *Queries) RenameUsersDomain(ctx context.Context, arg RenameUsersDomainParams) error {
+	_, err := q.db.Exec(ctx, renameUsersDomain, arg.NewName, arg.TenantID, arg.OldName)
+	return err
+}
+
+const setTenantSubdomain = `-- name: SetTenantSubdomain :exec
+UPDATE tenants SET hosted_subdomain = $1, previous_subdomain = $2 WHERE id = $3
+`
+
+type SetTenantSubdomainParams struct {
+	Subdomain *string
+	Previous  *string
+	ID        uuid.UUID
+}
+
+func (q *Queries) SetTenantSubdomain(ctx context.Context, arg SetTenantSubdomainParams) error {
+	_, err := q.db.Exec(ctx, setTenantSubdomain, arg.Subdomain, arg.Previous, arg.ID)
+	return err
+}
+
+const subdomainTaken = `-- name: SubdomainTaken :one
+SELECT EXISTS (
+  SELECT 1 FROM tenants
+  WHERE (hosted_subdomain = $1::text OR previous_subdomain = $1::text) AND id <> $2
+)
+`
+
+type SubdomainTakenParams struct {
+	Subdomain string
+	ID        uuid.UUID
+}
+
+func (q *Queries) SubdomainTaken(ctx context.Context, arg SubdomainTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, subdomainTaken, arg.Subdomain, arg.ID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const tenantByHostedSubdomain = `-- name: TenantByHostedSubdomain :one
-SELECT id, name FROM tenants WHERE hosted_subdomain = $1 AND deleted_at IS NULL
+SELECT id, name FROM tenants WHERE (hosted_subdomain = $1 OR previous_subdomain = $1) AND deleted_at IS NULL
 `
 
 type TenantByHostedSubdomainRow struct {
@@ -131,29 +259,11 @@ type TenantByHostedSubdomainRow struct {
 	Name string
 }
 
-// The workspace a hosted subdomain's web address belongs to.
+// The workspace a hosted subdomain's web address belongs to, or belonged
+// to until its last change.
 func (q *Queries) TenantByHostedSubdomain(ctx context.Context, hostedSubdomain *string) (TenantByHostedSubdomainRow, error) {
 	row := q.db.QueryRow(ctx, tenantByHostedSubdomain, hostedSubdomain)
 	var i TenantByHostedSubdomainRow
 	err := row.Scan(&i.ID, &i.Name)
 	return i, err
-}
-
-const workspaceNameTaken = `-- name: WorkspaceNameTaken :one
-SELECT EXISTS (
-  SELECT 1 FROM tenants
-  WHERE lower(btrim(name)) = lower($1::text) AND id <> $2 AND deleted_at IS NULL
-)
-`
-
-type WorkspaceNameTakenParams struct {
-	Name string
-	ID   uuid.UUID
-}
-
-func (q *Queries) WorkspaceNameTaken(ctx context.Context, arg WorkspaceNameTakenParams) (bool, error) {
-	row := q.db.QueryRow(ctx, workspaceNameTaken, arg.Name, arg.ID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }

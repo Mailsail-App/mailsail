@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/mailsail-app/mailsail/internal/control"
+	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/export"
 	"github.com/mailsail-app/mailsail/internal/mail/inbound"
 	"github.com/mailsail-app/mailsail/internal/storage"
@@ -147,7 +149,7 @@ func keys(m map[string]string) []string {
 	return out
 }
 
-// Admins rename the workspace, to a name no other one has.
+// Admins rename the workspace; names need not be unique.
 func TestWorkspaceRename(t *testing.T) {
 	e := newEnv(t)
 	e.tenants.SetBlockedWords([]string{"Mailsail", "pay-pal"})
@@ -164,30 +166,133 @@ func TestWorkspaceRename(t *testing.T) {
 	put(member, "Acme Inc").want(403)
 	put(ana, "  ").wantError(400, "invalid_workspace_name")
 	put(ana, strings.Repeat("名", 101)).wantError(400, "invalid_workspace_name")
-	put(ana, "Acme other").wantError(409, "workspace_name_taken")
-	put(ana, " acme  OTHER ").wantError(409, "workspace_name_taken")
 	put(ana, "Mail-Sail Support").wantError(400, "workspace_name_blocked")
 	put(ana, "PayPa1 Help").wantError(400, "workspace_name_blocked")
+	put(ana, "Acme other").want(200)
 
 	var ws tenant.Workspace
 	put(admin, "  Acme   公司 ").want(200).decode(&ws)
 	if ws.Name != "Acme 公司" {
 		t.Fatalf("name %q", ws.Name)
 	}
-	put(ana, "ACME 公司").want(200) // its own name in another case
 	var s struct {
 		Workspace struct{ Name string }
 	}
 	ana.get("/session").want(200).decode(&s)
-	if s.Workspace.Name != "ACME 公司" {
+	if s.Workspace.Name != "Acme 公司" {
 		t.Errorf("session says %q", s.Workspace.Name)
 	}
+}
 
-	// A deleted workspace's name is free again.
+// An owner changes the free subdomain: what is on it moves along, the old
+// address works until the next change, and nobody else can have either.
+func TestWorkspaceAddress(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.tenants.SetHostedDomain("hosted.test")
+	e.tenants.SetBlockedWords([]string{"mailsail"})
+	e.provision("amce", "ana")
+	e.provision("other", "olga")
+	ana := e.client()
+	ana.login("ana@amce.hosted.test", testPassword).want(200)
+	admin, _ := e.member(ana, "ben@amce.hosted.test", "admin")
+	put := func(c *client, sub string) *response {
+		return c.do("PUT", "/admin/workspace/address", map[string]any{"subdomain": sub})
+	}
+	resolves := func(addr string) bool {
+		t.Helper()
+		_, err := e.inbound.Resolve(ctx, addr)
+		if err != nil && !errors.Is(err, inbound.ErrUnknownRecipient) {
+			t.Fatal(err)
+		}
+		return err == nil
+	}
+	opens := func(host string) bool {
+		t.Helper()
+		_, ok, err := e.tenants.HostWorkspace(ctx, host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	taken := func(sub string) {
+		t.Helper()
+		e.ctl("POST", "/tenants", map[string]any{"name": "Late", "subdomain": sub, "trial_ends_at": e.clock().Add(24 * time.Hour),
+			"owner": map[string]any{"local_part": "x", "password": testPassword}}).wantError(409, "subdomain_taken")
+	}
+
+	put(admin, "acme").wantError(403, "owner_required")
+	put(ana, "other").wantError(409, "subdomain_taken")
+	put(ana, "www").wantError(400, "invalid_subdomain")
+	put(ana, "a--b").wantError(400, "invalid_subdomain")
+	put(ana, "mailsail-help").wantError(400, "workspace_name_blocked")
+	var addr control.Address
+	put(ana, "amce").want(200).decode(&addr) // the one it has
+	if addr.Host != "amce.hosted.test" || addr.PreviousHost != "" {
+		t.Fatalf("%+v", addr)
+	}
+
+	put(ana, " ACME ").want(200).decode(&addr)
+	if addr.Host != "acme.hosted.test" || addr.PreviousHost != "amce.hosted.test" {
+		t.Fatalf("%+v", addr)
+	}
+	var ws tenant.Workspace
+	ana.get("/admin/workspace").want(200).decode(&ws) // still signed in
+	if ws.Address != "acme.hosted.test" || !ws.CanChangeAddress {
+		t.Errorf("%+v", ws)
+	}
+	if who := whoAmI(ana); who != "ana@acme.hosted.test" {
+		t.Errorf("signed in as %s", who)
+	}
+	e.client().login("ben@acme.hosted.test", testPassword).want(200)
+	e.client().login("ben@amce.hosted.test", testPassword).want(401)
+	for _, a := range []string{"ana@acme.hosted.test", "ana@amce.hosted.test"} {
+		if !resolves(a) {
+			t.Errorf("no mail for %s", a)
+		}
+	}
+	if !opens("acme.hosted.test") || !opens("amce.hosted.test") {
+		t.Error("an address does not open the workspace")
+	}
+	taken("acme")
+	taken("amce")
 	olga := e.client()
 	olga.login("olga@other.hosted.test", testPassword).want(200)
-	olga.post("/admin/workspace/delete", map[string]any{"name": "Acme other", "password": testPassword}).want(200)
-	put(ana, "Acme other").want(200)
+	put(olga, "amce").wantError(409, "subdomain_taken")
+
+	// The old address is not offered for new mailboxes.
+	e.domains.SetHostedDomain("hosted.test")
+	var doms []domain.View
+	ana.get("/admin/domains").want(200).decode(&doms)
+	if len(doms) != 1 || doms[0].Name != "acme.hosted.test" {
+		t.Errorf("domains %+v", doms)
+	}
+
+	// Invitations to the old address are still Ana's.
+	id := tenantIDOf(t, e, "ana@acme.hosted.test")
+	var anaID uuid.UUID
+	if err := e.store.Pool().QueryRow(ctx, `SELECT id FROM users WHERE email = 'ana@acme.hosted.test'`).Scan(&anaID); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := e.cals.Addresses(ctx, id, anaID); err != nil || !slices.Equal(list, []string{"ana@acme.hosted.test", "ana@amce.hosted.test"}) {
+		t.Errorf("addresses %v %v", list, err)
+	}
+	if list, err := e.cals.UsersForAddress(ctx, id, "ana@amce.hosted.test"); err != nil || len(list) != 1 || list[0].UserID != anaID {
+		t.Errorf("users %v %v", list, err)
+	}
+
+	// Back to the one before: the two change places.
+	put(ana, "amce").want(200)
+	if !resolves("ana@acme.hosted.test") || !resolves("ana@amce.hosted.test") || whoAmI(ana) != "ana@amce.hosted.test" {
+		t.Error("swapping the addresses lost one")
+	}
+	// Another one: the one before the last is free again.
+	put(ana, "acme-inc").want(200)
+	if !resolves("ana@acme-inc.hosted.test") || !resolves("ana@amce.hosted.test") || resolves("ana@acme.hosted.test") || opens("acme.hosted.test") {
+		t.Error("wrong addresses after the third change")
+	}
+	put(olga, "acme").want(200)
+	put(ana, "acme-co").wantError(429, "address_change_limit")
 }
 
 // M7 acceptance: a workspace deletes itself; it can be restored for 30

@@ -531,6 +531,7 @@
       "webhook_rotate_secret": "Webhook secret rotated",
       "webhook_disabled": "Webhook turned off after failures",
       "workspace_rename": "Workspace renamed",
+      "workspace_address": "Workspace address changed",
       "ai_settings_change": "AI key changed",
       "ai_settings_remove": "AI key removed"
     }
@@ -668,7 +669,9 @@
     "passkey_exists": "This passkey is already registered.",
     "invalid_email": "Enter a valid email address.",
     "email_taken": "That email address is already in use.",
-    "workspace_name_taken": "Another workspace already has this name. Choose another.",
+    "subdomain_taken": "Another workspace has this address. Choose another.",
+    "invalid_subdomain": "Use 1 to 32 lowercase letters, digits and single hyphens. Some words are reserved.",
+    "address_change_limit": "The address can be changed 3 times a week. Try again later.",
     "workspace_name_blocked": "This name is not allowed. Choose another.",
     "invalid_workspace_name": "Enter a workspace name of up to 100 characters.",
     "invalid_name": "That name is too long.",
@@ -1503,7 +1506,14 @@
     "rename": {
       "button": "Rename",
       "title": "Rename workspace",
-      "hint": "Everyone in the workspace sees this name. Email addresses and the web address stay the same."
+      "hint": "Everyone in the workspace sees this name."
+    },
+    "address": {
+      "label": "Address",
+      "button": "Change",
+      "title": "Change address",
+      "hint": "If members sign in with an address ending in @{{host}}, it changes too, and so do mailboxes there.",
+      "keeps": "{{host}} keeps working until you change the address again."
     },
     "title": "Workspace",
     "description": "Your plan, its limits, and what the workspace uses.",

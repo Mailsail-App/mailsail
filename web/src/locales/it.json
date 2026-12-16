@@ -541,6 +541,7 @@
       "webhook_rotate_secret": "Segreto del webhook rigenerato",
       "webhook_disabled": "Webhook disattivato dopo errori",
       "workspace_rename": "Workspace rinominato",
+      "workspace_address": "Indirizzo del workspace cambiato",
       "ai_settings_change": "Chiave AI modificata",
       "ai_settings_remove": "Chiave AI rimossa"
     }
@@ -679,7 +680,9 @@
     "passkey_exists": "Questa passkey è già registrata.",
     "invalid_email": "Inserisci un indirizzo email valido.",
     "email_taken": "Questo indirizzo email è già in uso.",
-    "workspace_name_taken": "Un altro workspace ha già questo nome. Scegline un altro.",
+    "subdomain_taken": "Un altro workspace ha questo indirizzo. Scegline un altro.",
+    "invalid_subdomain": "Usa da 1 a 32 lettere minuscole, cifre e trattini singoli. Alcune parole sono riservate.",
+    "address_change_limit": "L’indirizzo può essere cambiato 3 volte a settimana. Riprova più tardi.",
     "workspace_name_blocked": "Questo nome non è consentito. Scegline un altro.",
     "invalid_workspace_name": "Inserisci un nome del workspace di massimo 100 caratteri.",
     "invalid_name": "Il nome è troppo lungo.",
@@ -1527,7 +1530,14 @@
     "rename": {
       "button": "Rinomina",
       "title": "Rinomina workspace",
-      "hint": "Tutti i membri vedono questo nome. Gli indirizzi email e l’indirizzo web restano gli stessi."
+      "hint": "Tutti i membri vedono questo nome."
+    },
+    "address": {
+      "label": "Indirizzo",
+      "button": "Cambia",
+      "title": "Cambia indirizzo",
+      "hint": "Se i membri accedono con un indirizzo che termina in @{{host}}, cambia anche quello, così come le caselle di quel dominio.",
+      "keeps": "{{host}} continua a funzionare finché non cambi di nuovo l’indirizzo."
     },
     "title": "Workspace",
     "description": "Il tuo piano, i suoi limiti e le risorse usate dal workspace.",

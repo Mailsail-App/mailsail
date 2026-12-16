@@ -48,6 +48,10 @@ type Workspace struct {
 	CreatedAt     time.Time  `json:"created_at"`
 	// CanDelete is true for owners, who may delete the workspace.
 	CanDelete bool `json:"can_delete"`
+	// Address is the workspace's web address on a hosted install, such as
+	// acme.mailsail.app; CanChangeAddress is true for owners.
+	Address          string `json:"address,omitempty"`
+	CanChangeAddress bool   `json:"can_change_address"`
 	// Billing is true when the caller, an owner, can open the hosted
 	// service's billing page (POST /admin/workspace/billing).
 	Billing bool `json:"billing"`
@@ -76,6 +80,10 @@ func (s *Service) Workspace(ctx context.Context, id *auth.Identity) (Workspace, 
 			QuotaUsers: t.QuotaUsers, QuotaStorageBytes: t.QuotaStorageBytes, Users: u.Users, StorageBytes: u.StorageBytes,
 			CanDelete: id.Role == auth.RoleOwner, Billing: id.Role == auth.RoleOwner && s.billingURL != "",
 		}
+		if t.HostedSubdomain != nil && s.hostedDomain != "" {
+			out.Address = *t.HostedSubdomain + "." + s.hostedDomain
+			out.CanChangeAddress = id.Role == auth.RoleOwner
+		}
 		return nil
 	})
 	return out, err
@@ -86,8 +94,8 @@ type RenameInput struct {
 	Name string `json:"name"`
 }
 
-// SetBlockedWords refuses renaming a workspace to a name containing one of
-// words, such as a hosted service's own name or a bank's.
+// SetBlockedWords refuses new workspace names and addresses containing one
+// of words, such as a hosted service's own name or a bank's.
 func (s *Service) SetBlockedWords(words []string) {
 	for _, w := range words {
 		if w = foldName(w); w != "" {
@@ -112,36 +120,34 @@ func foldName(name string) string {
 	}, name)
 }
 
-// RenameWorkspace gives the caller's workspace another name, which no other
-// workspace on the server may have (whatever the case). Its addresses stay.
+// CheckName refuses a workspace name or subdomain with a blocked word.
+func (s *Service) CheckName(name string) error {
+	folded := foldName(name)
+	for _, w := range s.blockedWords {
+		if strings.Contains(folded, w) {
+			return apperr.Invalid("workspace_name_blocked", "This name is not allowed. Choose another.")
+		}
+	}
+	return nil
+}
+
+// RenameWorkspace gives the caller's workspace another name; its address
+// stays. Names need not be unique.
 func (s *Service) RenameWorkspace(ctx context.Context, id *auth.Identity, in RenameInput, m auth.Meta) (Workspace, error) {
 	name := strings.Join(strings.Fields(in.Name), " ")
 	if name == "" || utf8.RuneCountInString(name) > 100 {
 		return Workspace{}, apperr.Invalid("invalid_workspace_name", "Enter a workspace name of up to 100 characters.")
 	}
-	folded := foldName(name)
-	for _, w := range s.blockedWords {
-		if strings.Contains(folded, w) {
-			return Workspace{}, apperr.Invalid("workspace_name_blocked", "This name is not allowed. Choose another.")
-		}
+	if err := s.CheckName(name); err != nil {
+		return Workspace{}, err
 	}
 	err := s.store.System(ctx, func(q *dbgen.Queries) error {
-		if err := q.LockWorkspaceNames(ctx); err != nil {
-			return err
-		}
 		t, err := q.GetTenant(ctx, id.TenantID)
 		if err != nil {
 			return err
 		}
 		if t.Name == name {
 			return nil
-		}
-		taken, err := q.WorkspaceNameTaken(ctx, dbgen.WorkspaceNameTakenParams{Name: name, ID: t.ID})
-		if err != nil {
-			return err
-		}
-		if taken {
-			return apperr.Conflict("workspace_name_taken", "Another workspace already has this name.")
 		}
 		if err := q.RenameTenant(ctx, dbgen.RenameTenantParams{ID: t.ID, Name: name}); err != nil {
 			return err

@@ -103,6 +103,8 @@ type Deps struct {
 	Backups *backup.Service
 	// Control is the hosted service's control-plane API, at /control/v1.
 	Control *control.Handler
+	// Workspaces changes a hosted workspace's address.
+	Workspaces *control.Service
 	// Push sends notifications to the apps; nil turns push off.
 	Push *push.Service
 	// Recovery keeps recovery addresses and resets forgotten passwords.

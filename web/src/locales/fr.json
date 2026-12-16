@@ -541,6 +541,7 @@
       "webhook_rotate_secret": "Secret du webhook renouvelé",
       "webhook_disabled": "Webhook désactivé après des échecs",
       "workspace_rename": "Espace de travail renommé",
+      "workspace_address": "Adresse de l’espace de travail modifiée",
       "ai_settings_change": "Clé IA modifiée",
       "ai_settings_remove": "Clé IA supprimée"
     }
@@ -679,7 +680,9 @@
     "passkey_exists": "Cette clé d’accès est déjà enregistrée.",
     "invalid_email": "Saisissez une adresse e-mail valide.",
     "email_taken": "Cette adresse e-mail est déjà utilisée.",
-    "workspace_name_taken": "Un autre espace de travail porte déjà ce nom. Choisissez-en un autre.",
+    "subdomain_taken": "Un autre espace de travail utilise cette adresse. Choisissez-en une autre.",
+    "invalid_subdomain": "Utilisez 1 à 32 lettres minuscules, chiffres et tirets simples. Certains mots sont réservés.",
+    "address_change_limit": "L’adresse peut être modifiée 3 fois par semaine. Réessayez plus tard.",
     "workspace_name_blocked": "Ce nom n’est pas autorisé. Choisissez-en un autre.",
     "invalid_workspace_name": "Saisissez un nom d’espace de travail de 100 caractères maximum.",
     "invalid_name": "Ce nom est trop long.",
@@ -1527,7 +1530,14 @@
     "rename": {
       "button": "Renommer",
       "title": "Renommer l’espace de travail",
-      "hint": "Tous les membres voient ce nom. Les adresses e-mail et l’adresse web ne changent pas."
+      "hint": "Tous les membres voient ce nom."
+    },
+    "address": {
+      "label": "Adresse",
+      "button": "Modifier",
+      "title": "Modifier l’adresse",
+      "hint": "Si des membres se connectent avec une adresse en @{{host}}, elle change aussi, de même que les boîtes aux lettres correspondantes.",
+      "keeps": "{{host}} continue de fonctionner jusqu’au prochain changement d’adresse."
     },
     "title": "Espace de travail",
     "description": "Votre forfait, ses limites et l’utilisation de l’espace de travail.",

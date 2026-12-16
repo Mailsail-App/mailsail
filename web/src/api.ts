@@ -323,6 +323,9 @@ export interface WorkspaceInfo {
   users: number;
   storage_bytes: number;
   can_delete: boolean;
+  /** The workspace's web address on a hosted install, such as acme.mailsail.app. */
+  address?: string;
+  can_change_address: boolean;
   /** The caller, an owner, can open the hosted service's billing page. */
   billing: boolean;
 }

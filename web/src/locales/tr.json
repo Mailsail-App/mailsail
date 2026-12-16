@@ -531,6 +531,7 @@
       "webhook_rotate_secret": "Webhook sırrı yenilendi",
       "webhook_disabled": "Webhook hatalar nedeniyle kapatıldı",
       "workspace_rename": "Çalışma alanı yeniden adlandırıldı",
+      "workspace_address": "Çalışma alanı adresi değiştirildi",
       "ai_settings_change": "Yapay zekâ anahtarı değiştirildi",
       "ai_settings_remove": "Yapay zekâ anahtarı kaldırıldı"
     }
@@ -668,7 +669,9 @@
     "passkey_exists": "Bu geçiş anahtarı zaten kayıtlı.",
     "invalid_email": "Geçerli bir e-posta adresi girin.",
     "email_taken": "Bu e-posta adresi zaten kullanılıyor.",
-    "workspace_name_taken": "Başka bir çalışma alanı bu adı kullanıyor. Başka bir ad seçin.",
+    "subdomain_taken": "Bu adresi başka bir çalışma alanı kullanıyor. Başka bir adres seçin.",
+    "invalid_subdomain": "1-32 küçük harf, rakam ve tek tire kullanın. Bazı sözcükler ayrılmıştır.",
+    "address_change_limit": "Adres haftada 3 kez değiştirilebilir. Daha sonra tekrar deneyin.",
     "workspace_name_blocked": "Bu ada izin verilmiyor. Başka bir ad seçin.",
     "invalid_workspace_name": "En fazla 100 karakterlik bir çalışma alanı adı girin.",
     "invalid_name": "Bu ad çok uzun.",
@@ -1503,7 +1506,14 @@
     "rename": {
       "button": "Yeniden adlandır",
       "title": "Çalışma alanını yeniden adlandır",
-      "hint": "Bu adı tüm üyeler görür. E-posta adresleri ve web adresi aynı kalır."
+      "hint": "Bu adı tüm üyeler görür."
+    },
+    "address": {
+      "label": "Adres",
+      "button": "Değiştir",
+      "title": "Adresi değiştir",
+      "hint": "Üyeler @{{host}} ile biten bir adresle oturum açıyorsa o adres ve oradaki posta kutuları da değişir.",
+      "keeps": "{{host}}, adresi yeniden değiştirene kadar çalışmaya devam eder."
     },
     "title": "Çalışma alanı",
     "description": "Planınız, sınırları ve çalışma alanının kullanımı.",

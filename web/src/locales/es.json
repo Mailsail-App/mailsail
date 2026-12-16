@@ -541,6 +541,7 @@
       "webhook_rotate_secret": "Secreto del webhook rotado",
       "webhook_disabled": "Webhook desactivado tras varios fallos",
       "workspace_rename": "Nombre del espacio de trabajo cambiado",
+      "workspace_address": "Dirección del espacio de trabajo cambiada",
       "ai_settings_change": "Clave de IA cambiada",
       "ai_settings_remove": "Clave de IA eliminada"
     }
@@ -679,7 +680,9 @@
     "passkey_exists": "Esta llave de acceso ya está registrada.",
     "invalid_email": "Introduce una dirección de correo válida.",
     "email_taken": "Esa dirección de correo ya está en uso.",
-    "workspace_name_taken": "Otro espacio de trabajo ya tiene este nombre. Elige otro.",
+    "subdomain_taken": "Otro espacio de trabajo tiene esta dirección. Elige otra.",
+    "invalid_subdomain": "Usa de 1 a 32 letras minúsculas, dígitos y guiones sueltos. Algunas palabras están reservadas.",
+    "address_change_limit": "La dirección se puede cambiar 3 veces por semana. Inténtalo más tarde.",
     "workspace_name_blocked": "Este nombre no está permitido. Elige otro.",
     "invalid_workspace_name": "Introduce un nombre de espacio de trabajo de hasta 100 caracteres.",
     "invalid_name": "Ese nombre es demasiado largo.",
@@ -1527,7 +1530,14 @@
     "rename": {
       "button": "Cambiar nombre",
       "title": "Cambiar el nombre del espacio de trabajo",
-      "hint": "Todos los miembros ven este nombre. Las direcciones de correo y la dirección web no cambian."
+      "hint": "Todos los miembros ven este nombre."
+    },
+    "address": {
+      "label": "Dirección",
+      "button": "Cambiar",
+      "title": "Cambiar la dirección",
+      "hint": "Si los miembros inician sesión con una dirección que termina en @{{host}}, también cambia, igual que los buzones de ese dominio.",
+      "keeps": "{{host}} seguirá funcionando hasta que vuelvas a cambiar la dirección."
     },
     "title": "Espacio de trabajo",
     "description": "Tu plan, sus límites y lo que usa el espacio de trabajo.",

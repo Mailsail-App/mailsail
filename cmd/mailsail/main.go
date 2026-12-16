@@ -288,6 +288,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	recov := recovery.New(dbStore, sender, cfg.PublicURL.String(), logger)
 	ctl.SetRecovery(recov)
 	ctl.SetSignInLinks(authSvc)
+	ctl.SetNameCheck(tenants.CheckName)
 	exports := export.New(dbStore, store, logger)
 	hooks := webhook.New(dbStore, box, store, logger)
 	hooks.SetMailer(sender)
@@ -406,6 +407,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	if !cfg.MultiTenant {
 		deps.Backups = backups
 	}
+	deps.Workspaces = ctl
 	if cfg.ControlKey != nil {
 		deps.Control = control.NewHandler(ctl, cfg.ControlKey, deps.ClientIP)
 	}

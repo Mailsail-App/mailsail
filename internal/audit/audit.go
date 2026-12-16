@@ -54,6 +54,7 @@ const (
 	OperatorStatus    = "operator.status"
 	OperatorBilling   = "operator.billing"
 	WorkspaceRename   = "workspace.rename"
+	WorkspaceAddress  = "workspace.address"
 	WorkspaceDelete   = "workspace.delete"
 	WorkspaceRestore  = "workspace.restore"
 	ExportStart       = "workspace.export"

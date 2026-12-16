@@ -531,6 +531,7 @@
       "webhook_rotate_secret": "Webhook-Geheimnis erneuert",
       "webhook_disabled": "Webhook nach Fehlern ausgeschaltet",
       "workspace_rename": "Workspace umbenannt",
+      "workspace_address": "Workspace-Adresse geändert",
       "ai_settings_change": "KI-Schlüssel geändert",
       "ai_settings_remove": "KI-Schlüssel entfernt"
     }
@@ -668,7 +669,9 @@
     "passkey_exists": "Dieser Passkey ist bereits registriert.",
     "invalid_email": "Gib eine gültige E-Mail-Adresse ein.",
     "email_taken": "Diese E-Mail-Adresse wird bereits verwendet.",
-    "workspace_name_taken": "Ein anderer Workspace hat bereits diesen Namen. Wähle einen anderen.",
+    "subdomain_taken": "Ein anderer Workspace hat diese Adresse. Wähle eine andere.",
+    "invalid_subdomain": "Verwende 1 bis 32 Kleinbuchstaben, Ziffern und einzelne Bindestriche. Einige Wörter sind reserviert.",
+    "address_change_limit": "Die Adresse kann dreimal pro Woche geändert werden. Versuche es später erneut.",
     "workspace_name_blocked": "Dieser Name ist nicht erlaubt. Wähle einen anderen.",
     "invalid_workspace_name": "Gib einen Namen für den Arbeitsbereich mit bis zu 100 Zeichen ein.",
     "invalid_name": "Der Name ist zu lang.",
@@ -1503,7 +1506,14 @@
     "rename": {
       "button": "Umbenennen",
       "title": "Workspace umbenennen",
-      "hint": "Alle im Workspace sehen diesen Namen. E-Mail-Adressen und Webadresse bleiben gleich."
+      "hint": "Alle im Workspace sehen diesen Namen."
+    },
+    "address": {
+      "label": "Adresse",
+      "button": "Ändern",
+      "title": "Adresse ändern",
+      "hint": "Wenn Mitglieder sich mit einer Adresse auf @{{host}} anmelden, ändert sich diese mit, ebenso die Postfächer dort.",
+      "keeps": "{{host}} funktioniert weiter, bis du die Adresse erneut änderst."
     },
     "title": "Arbeitsbereich",
     "description": "Dein Tarif, seine Grenzen und was der Arbeitsbereich nutzt.",

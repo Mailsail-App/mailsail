@@ -334,6 +334,9 @@ func (s *Service) List(ctx context.Context, id *auth.Identity) ([]View, error) {
 			return err
 		}
 		for _, d := range domains {
+			if d.AliasOf != nil && s.isHosted(d.Name) {
+				continue // the workspace's address before its last change
+			}
 			checks, err := q.ListDomainDNSChecks(ctx, d.ID)
 			if err != nil {
 				return err

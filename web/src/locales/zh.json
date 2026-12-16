@@ -521,6 +521,7 @@
       "webhook_rotate_secret": "更换 Webhook 密钥",
       "webhook_disabled": "Webhook 因持续失败被关闭",
       "workspace_rename": "工作区已重命名",
+      "workspace_address": "工作区网址已修改",
       "ai_settings_change": "修改 AI 密钥",
       "ai_settings_remove": "移除 AI 密钥"
     }
@@ -657,7 +658,9 @@
     "passkey_exists": "这个通行密钥已经添加过了。",
     "invalid_email": "请输入有效的邮箱地址。",
     "email_taken": "该邮箱地址已被使用。",
-    "workspace_name_taken": "已有其他工作区使用这个名称，请换一个。",
+    "subdomain_taken": "已有其他工作区使用这个网址，请换一个。",
+    "invalid_subdomain": "请使用 1 到 32 个小写字母、数字或不连续的连字符；部分词语是保留字。",
+    "address_change_limit": "网址每周最多修改 3 次，请稍后再试。",
     "workspace_name_blocked": "不能使用这个名称，请换一个。",
     "invalid_workspace_name": "请输入不超过 100 个字符的工作区名称。",
     "invalid_name": "名称太长。",
@@ -1479,7 +1482,14 @@
     "rename": {
       "button": "重命名",
       "title": "重命名工作区",
-      "hint": "工作区的所有成员都会看到这个名称。邮箱地址和网址不会改变。"
+      "hint": "工作区的所有成员都会看到这个名称。"
+    },
+    "address": {
+      "label": "网址",
+      "button": "修改",
+      "title": "修改网址",
+      "hint": "如果成员用 @{{host}} 结尾的地址登录，登录地址和对应的邮箱地址也会一起改变。",
+      "keeps": "在你下次修改网址之前，{{host}} 仍然可用。"
     },
     "title": "工作区",
     "description": "你的套餐、套餐限额，以及工作区的用量。",

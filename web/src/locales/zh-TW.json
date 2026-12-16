@@ -521,6 +521,7 @@
       "webhook_rotate_secret": "更換 Webhook 密鑰",
       "webhook_disabled": "Webhook 因持續失敗而關閉",
       "workspace_rename": "工作區已重新命名",
+      "workspace_address": "工作區網址已變更",
       "ai_settings_change": "修改 AI 金鑰",
       "ai_settings_remove": "移除 AI 金鑰"
     }
@@ -657,7 +658,9 @@
     "passkey_exists": "此通行密鑰已經註冊過了。",
     "invalid_email": "請輸入有效的電子郵件地址。",
     "email_taken": "此電子郵件地址已被使用。",
-    "workspace_name_taken": "已有其他工作區使用這個名稱，請換一個。",
+    "subdomain_taken": "已有其他工作區使用這個網址，請換一個。",
+    "invalid_subdomain": "請使用 1 到 32 個小寫字母、數字或不連續的連字號；部分詞語為保留字。",
+    "address_change_limit": "網址每週最多變更 3 次，請稍後再試。",
     "workspace_name_blocked": "不能使用這個名稱，請換一個。",
     "invalid_workspace_name": "請輸入不超過 100 個字元的工作區名稱。",
     "invalid_name": "名稱太長。",
@@ -1479,7 +1482,14 @@
     "rename": {
       "button": "重新命名",
       "title": "重新命名工作區",
-      "hint": "工作區的所有成員都會看到這個名稱。電子郵件地址和網址不會改變。"
+      "hint": "工作區的所有成員都會看到這個名稱。"
+    },
+    "address": {
+      "label": "網址",
+      "button": "變更",
+      "title": "變更網址",
+      "hint": "如果成員使用 @{{host}} 結尾的地址登入，登入地址和對應的信箱地址也會一起變更。",
+      "keeps": "在你下次變更網址之前，{{host}} 仍可使用。"
     },
     "title": "工作區",
     "description": "你的方案、方案限制，以及工作區的使用量。",
