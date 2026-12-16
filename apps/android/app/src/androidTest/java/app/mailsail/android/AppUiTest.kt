@@ -3,6 +3,9 @@ package app.mailsail.android
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasTestTag
@@ -93,6 +96,29 @@ class AppUiTest {
         val took = (System.nanoTime() - start) / 1e9
         println("first messages visible after $took s")
         assertTrue("took $took s", took < 3)
+    }
+
+    /** With a shared mailbox, the menu says whose folders are whose and switches between them. */
+    @Test fun drawerNamesEachMailbox() {
+        val admin = Web("owner@northquay.co")
+        val address = "a-team-${UUID.randomUUID().toString().take(6)}@northquay.co"
+        val shared = admin.sharedMailbox(address)
+        admin.setAccess(shared, admin.userId("ana@northquay.co"), "read")
+        try {
+            compose.signIn("ana@northquay.co")
+            compose.waitFor("compose")
+            compose.tag("back").performClick()
+            compose.waitFor(hasText(address))
+            compose.onAllNodes(hasTestTag("mailAccount")).apply {
+                assertCountEquals(2)
+                get(0).assertTextEquals("ana@northquay.co") // the user's own first
+                get(1).assertTextEquals(address)
+            }
+            compose.onAllNodes(hasTestTag("mailbox-inbox"))[1].performScrollTo().performClick()
+            compose.waitFor(hasText(string(R.string.no_mail)))
+        } finally {
+            admin.json("DELETE", "/api/v1/admin/mailboxes/$shared")
+        }
     }
 
     /** Sending, settings, the lock option, account deletion's entry, and signing out (which erases the device). */

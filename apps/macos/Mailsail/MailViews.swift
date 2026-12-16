@@ -184,7 +184,12 @@ struct MailView: View {
         .task {
             do {
                 for try await all in MailboxGroup.observe(account) {
+                    let shown = activeAccountId
                     groups = all
+                    // The mailbox shown is no longer open to the user: back to the first.
+                    if !isAllInboxes, let shown, !all.isEmpty, !all.contains(where: { $0.accountId == shown }) {
+                        mailboxID = nil
+                    }
                     if mailboxID == nil,
                        let inbox = all.first?.mailboxes.first(where: { $0.role == "inbox" }) ?? all.first?.mailboxes.first {
                         mailboxID = inbox.id

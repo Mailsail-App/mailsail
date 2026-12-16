@@ -13,3 +13,6 @@ docs/releases/README.md.
   keys. API keys still work. A reverse proxy that passes only some paths must
   also pass `/oauth/` and `/.well-known/oauth-*`.
 - Migration 00034 adds the tables for this.
+- Access to a shared mailbox given or taken on the admin pages shows in the account menu at once, without a reload.
+- [mac, ios, android] A shared mailbox you are given access to appears at the next sync, and one you lose access to goes away, without restarting the app.
+- [android] The menu names each mailbox when you have several, your own first.

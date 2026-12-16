@@ -56,13 +56,17 @@ struct MailboxGroup: Sendable, Equatable {
         let sync = account.sync, db = account.store.db
         return AsyncThrowingStream { continuation in
             let task = Task {
-                let names = (try? await sync.accounts())?.reduce(into: [String: String]()) { $0[$1.id] = $1.account.name } ?? [:]
+                var names: [String: String] = [:]
                 let observation = ValueObservation.tracking { db in
                     (try Mailbox.order(Column("sortOrder"), Column("name")).fetchAll(db), try MailLabel.fetchAll(db))
                 }
                 do {
                     for try await (all, labels) in observation.values(in: db) {
                         let grouped = Dictionary(grouping: all, by: \.accountId)
+                        // A shared mailbox may be opened to the user at any time.
+                        if grouped.keys.contains(where: { names[$0] == nil }), let open = try? await sync.accounts() {
+                            names = Dictionary(uniqueKeysWithValues: open.map { ($0.id, $0.account.name) })
+                        }
                         let labelled = Dictionary(grouping: labels, by: \.accountId)
                         continuation.yield(grouped.keys.sorted { (names[$0] ?? $0) < (names[$1] ?? $1) }.map { id in
                             MailboxGroup(accountId: id, name: names[id] ?? "", mailboxes: (grouped[id] ?? []).sorted(by: MailboxStyle.order),

@@ -72,7 +72,14 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
      */
     suspend fun sync() = withContext(Dispatchers.Default) {
         running.withLock {
-            for (id in accounts()) {
+            // Read anew each time: access to a shared mailbox comes and goes.
+            val s = client.session().also { session = it }
+            val open = accounts()
+            db.withTransaction {
+                (dao.storedAccounts() - open.toSet()).forEach { dao.forgetAccount(it) }
+                dao.saveMailAccounts(open.map { MailAccount(it, s.accounts.getValue(it).name) })
+            }
+            for (id in open) {
                 if (dao.state("email:$id") == null) firstSync(id) else changes(id)
             }
         }

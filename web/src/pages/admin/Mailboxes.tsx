@@ -6,6 +6,7 @@ import { Link, useNavigate } from "react-router";
 
 import { Input } from "@/components/ui/input";
 import { api, errorText, type Domain, type Mailbox, type Member } from "../../api";
+import { refreshAccounts } from "../../mail/hooks";
 import { Avatar } from "../../mail/MessageList";
 import { Alert, Button, Card, cx, Empty, inputClass, Loading, Modal, PageHeader, Select, SelectField, TextField } from "../../ui";
 import { primaryDomainId } from "./Domains";
@@ -65,7 +66,10 @@ export function Mailboxes() {
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
-  const refresh = () => client.invalidateQueries({ queryKey: ["mailboxes"] });
+  const refresh = () => {
+    void refreshAccounts(client);
+    return client.invalidateQueries({ queryKey: ["mailboxes"] });
+  };
 
   const noDomains = domains.data?.length === 0;
   const primaryBoxes = primaryMailboxIds(mailboxes.data);

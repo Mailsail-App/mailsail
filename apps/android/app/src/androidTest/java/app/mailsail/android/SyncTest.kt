@@ -11,6 +11,7 @@ import app.mailsail.android.core.MailDb
 import app.mailsail.android.core.Mailbox
 import app.mailsail.android.core.MobileApi
 import app.mailsail.android.core.Sync
+import app.mailsail.android.core.mailAccounts
 import app.mailsail.android.core.str
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -92,6 +93,33 @@ class SyncTest {
         } catch (_: JmapError) {
             assertEquals(before.unreadEmails, dao.mailbox(inbox)!!.unreadEmails)
         }
+    }
+
+    /** Access to a shared mailbox given and taken away while signed in. */
+    @Test fun sharedMailboxComesAndGoes() = runBlocking {
+        val (sync, _) = signIn("ana@northquay.co")
+        sync.sync()
+        val dao = db!!.mail()
+        val own = sync.accounts().first()
+        val admin = Web("owner@northquay.co")
+        val address = "a-team-${UUID.randomUUID().toString().take(6)}@northquay.co"
+        val shared = admin.sharedMailbox(address)
+        val ana = admin.userId("ana@northquay.co")
+
+        admin.setAccess(shared, ana, "read")
+        sync.sync()
+        // Named, and the user's own first although the other sorts before it.
+        assertEquals(listOf(own to "ana@northquay.co", shared to address), dao.mailAccounts().first().map { it.id to it.address })
+        assertTrue(dao.roleId(shared, "inbox") != null)
+
+        admin.json("DELETE", "/api/v1/admin/mailboxes/$shared/members/$ana")
+        sync.sync()
+        assertEquals(listOf(own), dao.mailAccounts().first().map { it.id })
+        assertEquals(0, dao.mailboxCount(shared))
+        assertEquals(null, dao.state("email:$shared"))
+        assertTrue(dao.mailboxCount(own) > 0)
+        admin.json("DELETE", "/api/v1/admin/mailboxes/$shared")
+        Unit
     }
 
     @Test fun cacheIsEncrypted() = runBlocking {

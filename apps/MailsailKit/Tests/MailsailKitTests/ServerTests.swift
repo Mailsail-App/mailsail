@@ -24,6 +24,41 @@ func inbox(_ store: Store) throws -> String {
     try #require(try store.db.read { try String.fetchOne($0, sql: "SELECT id FROM mailbox WHERE role = 'inbox'") })
 }
 
+/// The workspace's owner on the web app's API, signed in with a session cookie.
+struct Admin {
+    let http = URLSession(configuration: .ephemeral)
+
+    init() async throws {
+        try await send("POST", "/auth/login", ["email": "owner@northquay.co", "password": password])
+    }
+
+    @discardableResult
+    func send(_ method: String, _ path: String, _ body: [String: String]? = nil) async throws -> JSON? {
+        var req = URLRequest(url: testServer!.appending(path: "/api/v1" + path))
+        req.httpMethod = method
+        req.setValue(testServer!.absoluteString, forHTTPHeaderField: "Origin")
+        if let body {
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try JSONEncoder().encode(body)
+        }
+        let (data, res) = try await http.data(for: req)
+        let status = (res as! HTTPURLResponse).statusCode
+        try #require(200..<300 ~= status, "\(method) \(path): \(status)")
+        return data.isEmpty ? nil : try JSONDecoder().decode(JSON.self, from: data)
+    }
+
+    func userID(_ email: String) async throws -> String {
+        let all = try #require(try await send("GET", "/admin/members")?.array)
+        return try #require(all.first { $0["email"]?.string == email }?["id"]?.string)
+    }
+
+    /// Creates a shared mailbox nobody can open yet, and returns its id.
+    func sharedMailbox() async throws -> String {
+        let address = "team-\(UUID().uuidString.prefix(6).lowercased())@northquay.co"
+        return try #require(try await send("POST", "/admin/mailboxes", ["address": address, "display_name": "Team", "type": "shared"])?["id"]?.string)
+    }
+}
+
 func eventually(_ what: Comment, timeout: TimeInterval = 20, _ check: () async throws -> Bool) async throws {
     let end = Date().addingTimeInterval(timeout)
     while Date() < end {
@@ -56,6 +91,28 @@ struct ServerTests {
         #expect(shown.map(\.receivedAt) == shown.map(\.receivedAt).sorted(by: >))
         #expect(took < .seconds(3), "first 50 took \(took)")
         print("first sync of 100,000 messages: 50 shown after \(took)")
+    }
+
+    /// Access to a shared mailbox given and taken away while signed in.
+    @Test func sharedMailboxComesAndGoes() async throws {
+        let (_, sync, store) = try await signedIn("ana@northquay.co")
+        try await sync.sync()
+        let own = try #require(try await sync.accounts().first?.id)
+        let admin = try await Admin()
+        let shared = try await admin.sharedMailbox()
+        let ana = try await admin.userID("ana@northquay.co")
+
+        try await admin.send("PUT", "/admin/mailboxes/\(shared)/members/\(ana)", ["permission": "read"])
+        try await sync.sync()
+        #expect(try await sync.accounts().map(\.id) == [own, shared])
+        #expect(try store.mailboxes(account: shared).contains { $0.role == "inbox" })
+
+        try await admin.send("DELETE", "/admin/mailboxes/\(shared)/members/\(ana)")
+        try await sync.sync()
+        #expect(try store.mailboxes(account: shared).isEmpty)
+        #expect(try store.state("email:\(shared)") == nil)
+        #expect(try !store.mailboxes(account: own).isEmpty)
+        try await admin.send("DELETE", "/admin/mailboxes/\(shared)")
     }
 
     @Test func readActionsRefreshUnreadCountsWithoutFullSync() async throws {
