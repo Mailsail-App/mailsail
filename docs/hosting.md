@@ -82,7 +82,9 @@ address, for each existing workspace's subdomain, for `mta-sts.<domain>`
 of each verified domain (its MTA-STS policy, see
 [deliverability.md](deliverability.md)), for `autoconfig.<domain>` and
 `autodiscover.<domain>` while IMAP is on (mail app setup, see
-[imap.md](imap.md#automatic-setup)), and 404 for anything else. With Caddy:
+[imap.md](imap.md#automatic-setup); the hosted domain counts too, as
+Thunderbird asks `autoconfig.<hosted domain>` for its subdomains), and
+404 for anything else. With Caddy:
 
 ```
 {

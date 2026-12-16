@@ -145,3 +145,12 @@ func TestCloudflareSRV(t *testing.T) {
 		t.Fatal("listed SRV record does not match")
 	}
 }
+
+func TestServesHostedDomain(t *testing.T) {
+	s := &Service{hosted: "hosted.test"} // no store: answered without one
+	for name, want := range map[string]bool{"hosted.test": true, "Hosted.Test.": true, "localhost": false} {
+		if got, err := s.Serves(context.Background(), name); got != want || err != nil {
+			t.Errorf("%q: %v %v", name, got, err)
+		}
+	}
+}

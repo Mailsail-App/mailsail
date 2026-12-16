@@ -108,11 +108,17 @@ func checkSRV(ctx context.Context, r Resolver, host, expected string) Result {
 }
 
 // Serves reports whether name is a verified domain of a workspace on this
-// server, so autoconfiguration may answer for it.
+// server, or the hosted service's own domain, so autoconfiguration may
+// answer for it.
 func (s *Service) Serves(ctx context.Context, name string) (bool, error) {
 	name = strings.ToLower(strings.TrimSuffix(name, "."))
 	if !strings.Contains(name, ".") {
 		return false, nil
+	}
+	if s.hosted != "" && name == s.hosted {
+		// Thunderbird asks autoconfig.<hosted domain> for workspaces on
+		// its subdomains, after finding the MX there.
+		return true, nil
 	}
 	err := s.store.System(ctx, func(q *dbgen.Queries) error {
 		_, err := q.MTASTSPolicyDomain(ctx, name)
