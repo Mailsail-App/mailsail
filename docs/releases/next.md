@@ -7,5 +7,3 @@ docs/releases/README.md.
 
 **Changes**
 
-- [mac, ios, android] A shared mailbox you are given access to appears at the next sync, and one you lose access to goes away, without restarting the app.
-- [android] The menu names each mailbox when you have several, your own first.
