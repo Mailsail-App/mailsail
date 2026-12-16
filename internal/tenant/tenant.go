@@ -273,9 +273,13 @@ type UpdateMemberInput struct {
 	DisplayName *string `json:"display_name,omitempty"`
 	Role        *string `json:"role,omitempty"`
 	Status      *string `json:"status,omitempty"`
+	// Email is the address the user signs in with. Their mailboxes stay.
+	Email *string `json:"email,omitempty"`
+	// Password is the caller's own, needed to change their own Email.
+	Password string `json:"password,omitempty"`
 }
 
-// UpdateMember changes a user's name, role or status.
+// UpdateMember changes a user's name, sign-in email, role or status.
 func (s *Service) UpdateMember(ctx context.Context, id *auth.Identity, userID uuid.UUID, in UpdateMemberInput, m auth.Meta) (Member, error) {
 	var out Member
 	err := s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
@@ -283,7 +287,7 @@ func (s *Service) UpdateMember(ctx context.Context, id *auth.Identity, userID uu
 		if err != nil {
 			return apperr.From(err)
 		}
-		next := dbgen.UpdateUserProfileParams{ID: u.ID, DisplayName: u.DisplayName, Role: u.Role, Status: u.Status}
+		next := dbgen.UpdateUserProfileParams{ID: u.ID, DisplayName: u.DisplayName, Role: u.Role, Status: u.Status, Email: u.Email}
 		if in.DisplayName != nil {
 			next.DisplayName = strings.TrimSpace(*in.DisplayName)
 		}
@@ -299,13 +303,28 @@ func (s *Service) UpdateMember(ctx context.Context, id *auth.Identity, userID uu
 			}
 			next.Status = *in.Status
 		}
-		roleChanged, statusChanged := next.Role != u.Role, next.Status != u.Status
+		if in.Email != nil {
+			if next.Email, err = cleanEmail(*in.Email); err != nil {
+				return err
+			}
+		}
+		roleChanged, statusChanged, emailChanged := next.Role != u.Role, next.Status != u.Status, next.Email != u.Email
 		// Anything that touches an owner, or makes one, needs an owner.
-		if (u.Role == auth.RoleOwner || next.Role == auth.RoleOwner) && (roleChanged || statusChanged) && id.Role != auth.RoleOwner {
+		if (u.Role == auth.RoleOwner || next.Role == auth.RoleOwner) && (roleChanged || statusChanged || emailChanged) && id.Role != auth.RoleOwner {
 			return errOwnerOnly
 		}
 		if u.ID == id.UserID && statusChanged {
 			return apperr.Invalid("cannot_suspend_self", "You cannot suspend your own account.")
+		}
+		if u.ID == id.UserID && emailChanged {
+			// A browser left open is not enough to lock its user out.
+			ok, err := auth.VerifyPassword(u.PasswordHash, in.Password)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return apperr.New(http.StatusForbidden, "wrong_password", "The password is wrong.")
+			}
 		}
 		if u.Role == auth.RoleOwner && u.Status == "active" && (next.Role != auth.RoleOwner || next.Status != "active") {
 			if err := requireAnotherOwner(ctx, q); err != nil {
@@ -330,14 +349,25 @@ func (s *Service) UpdateMember(ctx context.Context, id *auth.Identity, userID uu
 				return err
 			}
 		}
+		if emailChanged {
+			if err := audit.Record(ctx, q, audit.Entry{
+				TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.UserEmailChange,
+				Target: next.Email, Detail: map[string]any{"from": u.Email}, IP: m.IP,
+			}); err != nil {
+				return err
+			}
+		}
 		if statusChanged || next.DisplayName != u.DisplayName {
 			return audit.Record(ctx, q, audit.Entry{
 				TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.UserUpdate,
-				Target: u.Email, Detail: map[string]any{"status": next.Status}, IP: m.IP,
+				Target: next.Email, Detail: map[string]any{"status": next.Status}, IP: m.IP,
 			})
 		}
 		return nil
 	})
+	if apperr.IsUniqueViolation(err, "users_email_key") {
+		return out, apperr.Conflict("email_taken", "That email address is already in use.")
+	}
 	return out, err
 }
 

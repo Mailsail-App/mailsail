@@ -10,3 +10,5 @@ docs/releases/README.md.
 - With Amazon SES, a new domain whose DNS is in place now says it is being
   verified for sending instead of "Waiting for DNS", and is checked every
   minute until it is.
+- Admins can change a member's name and sign-in email under Admin → Members,
+  their own included, for instance after a typo in the domain.

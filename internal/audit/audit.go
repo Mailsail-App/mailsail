@@ -16,6 +16,7 @@ const (
 	UserCreate        = "user.create"
 	UserUpdate        = "user.update"
 	UserRoleChange    = "user.role_change"
+	UserEmailChange   = "user.email_change"
 	UserDelete        = "user.delete"
 	LoginSuccess      = "auth.login"
 	LoginFailure      = "auth.login_failed"

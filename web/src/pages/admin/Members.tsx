@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Input } from "@/components/ui/input";
 import { api, errorText, type Member, type Role, type User } from "../../api";
+import { sessionKey } from "../../session";
 import { Avatar } from "../../mail/MessageList";
 import { Alert, Button, Card, Chip, cx, Empty, IconButton, inputClass, Loading, Modal, PageHeader, Select, SelectField, TextField, useDateFormat } from "../../ui";
 
@@ -18,6 +19,7 @@ export function Members({ me, minLength }: { me: User; minLength: number }) {
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Member | null>(null);
+  const [editing, setEditing] = useState<Member | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: ["members"] });
 
   const update = useMutation({
@@ -31,6 +33,7 @@ export function Members({ me, minLength }: { me: User; minLength: number }) {
   });
   // Only owners may touch owners; nobody edits their own role or status here.
   const canEdit = (m: Member) => m.id !== me.id && (me.role === "owner" || m.role !== "owner");
+  const canEditDetails = (m: Member) => me.role === "owner" || m.role !== "owner";
 
   const q = query.trim().toLowerCase();
   const filtered = (members.data ?? []).filter((m) => !q || m.email.toLowerCase().includes(q) || m.display_name.toLowerCase().includes(q));
@@ -143,16 +146,23 @@ export function Members({ me, minLength }: { me: User; minLength: number }) {
                       </td>
                       <td className="hidden whitespace-nowrap px-3 py-3 text-xs text-text2 lg:table-cell">{date(m.created_at)}</td>
                       <td className="px-4 py-3">
-                        {canEdit(m) && (
-                          <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {canEdit(m) && (
                             <Button variant="secondary" size="sm" onClick={() => update.mutate({ id: m.id, status: m.status === "active" ? "suspended" : "active" })}>
                               {m.status === "active" ? t("members.suspend") : t("members.activate")}
                             </Button>
+                          )}
+                          {canEditDetails(m) && (
+                            <IconButton aria-label={`${t("common.edit")} ${m.email}`} title={t("common.edit")} onClick={() => setEditing(m)}>
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </IconButton>
+                          )}
+                          {canEdit(m) && (
                             <IconButton aria-label={t("common.delete")} className="hover:text-danger" onClick={() => setRemoving(m)}>
                               <Trash2 className="size-4" aria-hidden="true" />
                             </IconButton>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -164,6 +174,7 @@ export function Members({ me, minLength }: { me: User; minLength: number }) {
       </Card>
 
       {adding && <AddMember me={me} minLength={minLength} onClose={() => setAdding(false)} onDone={() => void refresh()} />}
+      {editing && <EditMember member={editing} own={editing.id === me.id} onClose={() => setEditing(null)} />}
       {removing && (
         <Modal title={t("members.deleteTitle")} onClose={() => setRemoving(null)}>
           <p className="text-sm text-text2">{t("members.deleteBody", { email: removing.email })}</p>
@@ -183,6 +194,51 @@ export function Members({ me, minLength }: { me: User; minLength: number }) {
         </Modal>
       )}
     </>
+  );
+}
+
+/** Corrects a member's name and the address they sign in with. */
+function EditMember({ member, own, onClose }: { member: Member; own: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [form, setForm] = useState({ email: member.email, display_name: member.display_name, password: "" });
+  const moved = form.email.trim().toLowerCase() !== member.email;
+  const save = useMutation({
+    mutationFn: () =>
+      api<Member>("PATCH", `/admin/members/${member.id}`, {
+        email: form.email,
+        display_name: form.display_name,
+        ...(own && moved && { password: form.password }),
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["members"] });
+      if (own) void client.invalidateQueries({ queryKey: sessionKey });
+      onClose();
+    },
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    save.mutate();
+  };
+  return (
+    <Modal title={t("members.editTitle")} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <TextField label={t("common.email")} hint={t("members.editEmailHint")} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required autoFocus autoComplete="off" />
+        <TextField label={t("common.name")} value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} autoComplete="off" />
+        {own && moved && (
+          <TextField label={t("members.yourPassword")} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required autoComplete="current-password" />
+        )}
+        {save.isError && <Alert>{errorText(t, save.error)}</Alert>}
+        <div className="mt-2 flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" busy={save.isPending}>
+            {t("common.save")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

@@ -522,7 +522,7 @@ func (a *app) coreRoutes() []Route {
 				}
 				return tn.CreateMember(r.Context(), id, in, a.meta(r))
 			}},
-		{Method: "PATCH", Path: "/admin/members/{id}", Summary: "Change a member's name, role or status", Access: Admin, Request: tenant.UpdateMemberInput{}, Response: tenant.Member{},
+		{Method: "PATCH", Path: "/admin/members/{id}", Summary: "Change a member's name, sign-in email, role or status; changing your own email takes your password", Access: Admin, Request: tenant.UpdateMemberInput{}, Response: tenant.Member{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				userID, err := pathID(r, "id")
 				if err != nil {

@@ -19,7 +19,7 @@ SELECT * FROM users ORDER BY created_at, id;
 SELECT count(*) FROM users WHERE role = 'owner' AND status = 'active';
 
 -- name: UpdateUserProfile :one
-UPDATE users SET display_name = $2, role = $3, status = $4, updated_at = now()
+UPDATE users SET display_name = $2, role = $3, status = $4, email = $5, updated_at = now()
 WHERE id = $1
 RETURNING *;
 

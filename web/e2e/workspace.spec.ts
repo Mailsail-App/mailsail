@@ -44,3 +44,26 @@ test("an admin renames the workspace", async ({ browser }) => {
   await rename(before);
   await expect(page.getByText(before, { exact: true }).first()).toBeVisible();
 });
+
+test("an admin corrects a member's sign-in email", async ({ browser }) => {
+  const page = await signIn(browser, "owner@northquay.co");
+  await page.goto("/admin/members");
+  await page.getByRole("button", { name: "Add member" }).click();
+  const add = page.getByRole("dialog");
+  await add.getByLabel("Email").fill("tess@northqauy.co");
+  await add.getByLabel("Initial password").fill("correct horse battery");
+  await add.getByRole("button", { name: "Add member" }).click();
+  await page.getByRole("button", { name: "Edit tess@northqauy.co" }).click();
+  const edit = page.getByRole("dialog");
+  await edit.getByLabel("Email").fill("tess@northquay.co");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("tess@northquay.co")).toBeVisible();
+  await expect(page.getByText("tess@northqauy.co")).toBeHidden();
+
+  // One's own takes the password.
+  await page.getByRole("button", { name: "Edit owner@northquay.co" }).click();
+  await expect(edit.getByLabel("Your password")).toBeHidden();
+  await edit.getByLabel("Email").fill("boss@northquay.co");
+  await expect(edit.getByLabel("Your password")).toBeVisible();
+  await edit.getByRole("button", { name: "Cancel" }).click();
+});
