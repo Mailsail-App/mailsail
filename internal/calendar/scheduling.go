@@ -15,7 +15,7 @@ import (
 )
 
 // Addresses are a user's calendar-user addresses: their login address and
-// the personal mailboxes they may send from.
+// the personal mailboxes they may send from, also at domain aliases.
 func (s *Service) Addresses(ctx context.Context, tenantID, userID uuid.UUID) ([]string, error) {
 	var list []string
 	err := s.store.TenantTx(ctx, tenantID, func(tx pgx.Tx) error {
@@ -31,6 +31,11 @@ func addresses(ctx context.Context, tx pgx.Tx, userID uuid.UUID) ([]string, erro
 		SELECT lower(email) FROM users WHERE id = $1
 		UNION ALL
 		SELECT lower(b.address) FROM mailboxes b JOIN mailbox_members m ON m.mailbox_id = b.id
+		WHERE m.user_id = $1 AND b.type = 'personal' AND m.permission <> 'read'
+		UNION ALL
+		SELECT split_part(lower(b.address), '@', 1) || '@' || d.name
+		FROM mailboxes b JOIN mailbox_members m ON m.mailbox_id = b.id
+		JOIN domains d ON d.alias_of = b.domain_id AND d.verified_at IS NOT NULL
 		WHERE m.user_id = $1 AND b.type = 'personal' AND m.permission <> 'read'`, userID)
 	if err != nil {
 		return nil, err
@@ -67,7 +72,9 @@ func (s *Service) UsersForAddress(ctx context.Context, tenantID uuid.UUID, addre
 			SELECT u.id, u.email, u.display_name FROM users u
 			WHERE u.status = 'active' AND (lower(u.email) = $1 OR EXISTS (
 				SELECT 1 FROM mailboxes b JOIN mailbox_members m ON m.mailbox_id = b.id
-				WHERE m.user_id = u.id AND b.type = 'personal' AND m.permission <> 'read' AND lower(b.address) = $1))
+				LEFT JOIN domains d ON d.alias_of = b.domain_id AND d.verified_at IS NOT NULL
+				WHERE m.user_id = u.id AND b.type = 'personal' AND m.permission <> 'read'
+				  AND (lower(b.address) = $1 OR split_part(lower(b.address), '@', 1) || '@' || d.name = $1)))
 			ORDER BY u.created_at`, address)
 		if err != nil {
 			return err

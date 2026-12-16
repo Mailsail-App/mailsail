@@ -539,7 +539,7 @@ func (s *Server) emailSet(c *call) (any, error) {
 				ids = append(ids, id)
 				byID[id] = raw
 			}
-			gone, err := deleteMessages(c.ctx, tx, a.ID, ids)
+			gone, err := store.Delete(c.ctx, tx, a.ID, ids)
 			if err != nil {
 				return err
 			}

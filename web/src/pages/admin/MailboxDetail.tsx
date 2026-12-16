@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { api, errorText, type Alias, type Domain, type Mailbox, type Member, type Permission } from "../../api";
+import { refreshAccounts } from "../../mail/hooks";
 import { Avatar } from "../../mail/MessageList";
 import { Alert, Button, Card, cx, Empty, IconButton, Loading, Modal, Select, TextField, useDateFormat } from "../../ui";
 import { primaryDomainId } from "./Domains";
@@ -33,7 +34,11 @@ export function MailboxDetail() {
   const [permission, setPermission] = useState<Permission>("read");
   const [deleting, setDeleting] = useState(false);
 
-  const refresh = () => client.invalidateQueries({ queryKey: ["mailboxes"] });
+  // The user's own access may be what changed: the account menu follows.
+  const refresh = () => {
+    void refreshAccounts(client);
+    return client.invalidateQueries({ queryKey: ["mailboxes"] });
+  };
 
   const saveProfile = useMutation({
     mutationFn: (display_name: string) => api<Mailbox>("PATCH", `/admin/mailboxes/${id}`, { display_name }),

@@ -89,6 +89,7 @@ export function Workspace() {
           </p>
         </Card>
       </div>
+      {w.address && <WorkspaceAddress address={w.address} canChange={w.can_change_address && w.status === "active"} />}
       {w.billing && (
         <Card className="mb-6 rounded-3xl">
           <BillingButton status={w.billing_status} />
@@ -145,6 +146,84 @@ function RenameWorkspace({ name }: { name: string }) {
         </Modal>
       )}
     </>
+  );
+}
+
+/** The free subdomain the workspace is at, which its owners can change. */
+function WorkspaceAddress({ address, canChange }: { address: string; canChange: boolean }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const current = address.slice(0, address.indexOf("."));
+  const suffix = address.slice(address.indexOf("."));
+  const [typed, setTyped] = useState(current);
+  const change = useMutation({
+    mutationFn: () => api<{ host: string }>("PUT", "/admin/workspace/address", { subdomain: typed }),
+    onSuccess: (r) => {
+      if (window.location.hostname === address) {
+        window.location.assign(`${window.location.protocol}//${r.host}/admin/workspace`);
+        return;
+      }
+      setOpen(false);
+      void client.invalidateQueries();
+    },
+  });
+  const start = () => {
+    change.reset();
+    setTyped(current);
+    setOpen(true);
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    change.mutate();
+  };
+
+  return (
+    <Card className="mb-6 rounded-3xl">
+      <div className="flex flex-wrap items-center gap-4 px-6 py-5">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold text-ink">{t("workspace.address.label")}</h2>
+          <p className="mt-1 break-all text-sm text-text2">{address}</p>
+        </div>
+        {canChange && (
+          <Button variant="secondary" onClick={start}>
+            {t("workspace.address.button")}
+          </Button>
+        )}
+      </div>
+      {open && (
+        <Modal title={t("workspace.address.title")} onClose={() => setOpen(false)}>
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <TextField
+                  label={t("workspace.address.label")}
+                  value={typed}
+                  maxLength={32}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  onChange={(e) => setTyped(e.target.value.toLowerCase())}
+                  autoFocus
+                />
+              </div>
+              <span className="shrink-0 pb-2.5 text-sm text-text2">{suffix}</span>
+            </div>
+            <p className="text-sm text-text2">{t("workspace.address.hint", { host: address })}</p>
+            <p className="text-sm text-text2">{t("workspace.address.keeps", { host: address })}</p>
+            {change.isError && <Alert>{errorText(t, change.error)}</Alert>}
+            <div className="mt-2 flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" busy={change.isPending} disabled={typed.trim() === "" || typed.trim() === current}>
+                {t("common.save")}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </Card>
   );
 }
 

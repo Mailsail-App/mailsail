@@ -25,6 +25,11 @@ export function useJmapSession() {
   return useQuery({ queryKey: [jmapKey, "session"], queryFn: getSession, staleTime: 5 * 60_000 });
 }
 
+/** Reads again which mailboxes the user can open, after access to one changed. */
+export function refreshAccounts(client: QueryClient) {
+  return client.invalidateQueries({ queryKey: [jmapKey, "session"] });
+}
+
 /** Accounts in display order: personal first, then shared by name. */
 export function useAccounts() {
   const session = useJmapSession();

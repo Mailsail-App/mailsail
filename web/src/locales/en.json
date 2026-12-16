@@ -127,6 +127,9 @@
     "suspend": "Suspend",
     "activate": "Reactivate",
     "emailHint": "The address they sign in with.",
+    "editTitle": "Edit member",
+    "editEmailHint": "They sign in with this address. Mailboxes stay as they are.",
+    "yourPassword": "Your password",
     "initialPassword": "Initial password",
     "initialPasswordHint": "At least {{count}} characters. Share it privately and ask them to change it.",
     "deleteTitle": "Delete this member?",
@@ -152,6 +155,11 @@
       "pending": "Waiting for DNS",
       "active": "Active",
       "failing": "Failing"
+    },
+    "verifying": {
+      "status": "Verifying",
+      "title": "DNS is set up. Verifying the domain for sending.",
+      "body": "There is nothing more to do: {{name}} starts working by itself, usually within a few minutes. Mailsail checks every minute."
     },
     "ready": "Ready",
     "notReady": "Not ready",
@@ -497,9 +505,12 @@
       "user_create": "Member added",
       "user_update": "Member changed",
       "user_role_change": "Role changed",
+      "user_email_change": "Sign-in email changed",
       "user_delete": "Member deleted",
       "auth_login": "Signed in",
       "auth_login_failed": "Sign-in failed",
+      "auth_oauth_approve": "App allowed",
+      "auth_oauth_revoke": "App access ended",
       "auth_password_change": "Password changed",
       "auth_totp_enable": "Two-step turned on",
       "auth_totp_disable": "Two-step turned off",
@@ -538,9 +549,20 @@
       "webhook_rotate_secret": "Webhook secret rotated",
       "webhook_disabled": "Webhook turned off after failures",
       "workspace_rename": "Workspace renamed",
+      "workspace_address": "Workspace address changed",
       "ai_settings_change": "AI key changed",
       "ai_settings_remove": "AI key removed"
     }
+  },
+  "authorize": {
+    "title": "Allow {{name}} to use your mail?",
+    "subtitle": "Then you go back to {{host}}.",
+    "account": "Account",
+    "other": "Use another account",
+    "allow": "Allow",
+    "sendWarning": "It could send mail in your name without asking you first.",
+    "trust": "Allow only tools you trust. You can end access at any time in Settings → API keys.",
+    "failed": "This app cannot connect"
   },
   "security": {
     "title": "Account security",
@@ -551,7 +573,7 @@
     "neverUsed": "never used",
     "password": {
       "title": "Password",
-      "description": "Changing it signs out your other devices and revokes every app password.",
+      "description": "Changing it signs out your other devices and revokes every app password. Connected apps must be connected again.",
       "current": "Current password",
       "new": "New password",
       "submit": "Change password",
@@ -604,6 +626,11 @@
         "tls": "SSL/TLS",
         "starttls": "STARTTLS"
       }
+    },
+    "apps": {
+      "title": "Connected apps",
+      "description": "AI tools such as Claude, ChatGPT and Grok can use your mail and calendar. Give them this address; they send you here to sign in and choose what they may do.",
+      "empty": "No apps connected."
     },
     "apiKeys": {
       "title": "API keys",
@@ -692,13 +719,17 @@
     "passkey_exists": "This passkey is already registered.",
     "invalid_email": "Enter a valid email address.",
     "email_taken": "That email address is already in use.",
-    "workspace_name_taken": "Another workspace already has this name. Choose another.",
+    "subdomain_taken": "Another workspace has this address. Choose another.",
+    "invalid_subdomain": "Use 1 to 32 lowercase letters, digits and single hyphens. Some words are reserved.",
+    "address_change_limit": "The address can be changed 3 times a week. Try again later.",
     "workspace_name_blocked": "This name is not allowed. Choose another.",
     "invalid_workspace_name": "Enter a workspace name of up to 100 characters.",
     "invalid_name": "That name is too long.",
     "invalid_role": "Choose a valid role.",
     "invalid_status": "Choose a valid status.",
     "owner_required": "Only an owner can manage owners.",
+    "oauth_client_unknown": "This app is not registered here any more. Remove the connection in the app and add it again.",
+    "invalid_oauth_request": "The app sent a request Mailsail cannot accept. Try connecting again from the app.",
     "last_owner": "A workspace needs at least one active owner.",
     "cannot_delete_self": "You cannot delete your own account.",
     "cannot_suspend_self": "You cannot suspend your own account.",
@@ -1527,7 +1558,14 @@
     "rename": {
       "button": "Rename",
       "title": "Rename workspace",
-      "hint": "Everyone in the workspace sees this name. Email addresses and the web address stay the same."
+      "hint": "Everyone in the workspace sees this name."
+    },
+    "address": {
+      "label": "Address",
+      "button": "Change",
+      "title": "Change address",
+      "hint": "If members sign in with an address ending in @{{host}}, it changes too, and so do mailboxes there.",
+      "keeps": "{{host}} keeps working until you change the address again."
     },
     "title": "Workspace",
     "description": "Your plan, its limits, and what the workspace uses.",

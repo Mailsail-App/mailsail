@@ -127,6 +127,9 @@
     "suspend": "정지",
     "activate": "다시 활성화",
     "emailHint": "로그인에 사용할 주소입니다.",
+    "editTitle": "구성원 편집",
+    "editEmailHint": "로그인에 사용하는 주소입니다. 메일함은 바뀌지 않습니다.",
+    "yourPassword": "내 비밀번호",
     "initialPassword": "초기 비밀번호",
     "initialPasswordHint": "{{count}}자 이상. 비공개로 전달하고 변경하도록 안내하세요.",
     "deleteTitle": "이 구성원을 삭제하시겠습니까?",
@@ -150,6 +153,11 @@
       "pending": "DNS 대기 중",
       "active": "활성",
       "failing": "오류"
+    },
+    "verifying": {
+      "status": "확인 중",
+      "title": "DNS 설정이 완료되었습니다. 발송을 위해 도메인을 확인하고 있습니다.",
+      "body": "더 할 일은 없습니다. {{name}}은(는) 보통 몇 분 안에 자동으로 활성화됩니다. Mailsail이 1분마다 확인합니다."
     },
     "ready": "준비됨",
     "notReady": "준비 안 됨",
@@ -487,9 +495,12 @@
       "user_create": "구성원 추가됨",
       "user_update": "구성원 변경됨",
       "user_role_change": "역할 변경됨",
+      "user_email_change": "로그인 주소 변경됨",
       "user_delete": "구성원 삭제됨",
       "auth_login": "로그인함",
       "auth_login_failed": "로그인 실패",
+      "auth_oauth_approve": "앱 허용됨",
+      "auth_oauth_revoke": "앱 액세스 종료됨",
       "auth_password_change": "비밀번호 변경됨",
       "auth_totp_enable": "2단계 인증 켜짐",
       "auth_totp_disable": "2단계 인증 꺼짐",
@@ -528,9 +539,20 @@
       "webhook_rotate_secret": "웹훅 비밀 키 교체됨",
       "webhook_disabled": "실패로 웹훅 꺼짐",
       "workspace_rename": "워크스페이스 이름 변경됨",
+      "workspace_address": "워크스페이스 주소 변경됨",
       "ai_settings_change": "AI 키 변경됨",
       "ai_settings_remove": "AI 키 제거됨"
     }
+  },
+  "authorize": {
+    "title": "{{name}}에서 내 메일을 사용하도록 허용할까요?",
+    "subtitle": "허용하면 {{host}}(으)로 돌아갑니다.",
+    "account": "계정",
+    "other": "다른 계정 사용",
+    "allow": "허용",
+    "sendWarning": "먼저 묻지 않고 내 이름으로 메일을 보낼 수 있습니다.",
+    "trust": "신뢰하는 도구만 허용하세요. 설정 → API 키에서 언제든지 액세스를 종료할 수 있습니다.",
+    "failed": "이 앱을 연결할 수 없습니다"
   },
   "security": {
     "title": "계정 보안",
@@ -541,7 +563,7 @@
     "neverUsed": "사용한 적 없음",
     "password": {
       "title": "비밀번호",
-      "description": "비밀번호를 변경하면 다른 기기에서 로그아웃되고 모든 앱 비밀번호가 취소됩니다.",
+      "description": "비밀번호를 변경하면 다른 기기에서 로그아웃되고 모든 앱 비밀번호가 취소됩니다. 연결된 앱은 다시 연결해야 합니다.",
       "current": "현재 비밀번호",
       "new": "새 비밀번호",
       "submit": "비밀번호 변경",
@@ -594,6 +616,11 @@
         "tls": "SSL/TLS",
         "starttls": "STARTTLS"
       }
+    },
+    "apps": {
+      "title": "연결된 앱",
+      "description": "Claude, ChatGPT, Grok 같은 AI 도구에서 메일과 캘린더를 사용할 수 있습니다. 도구에 이 주소를 입력하면 여기에서 로그인하고 허용할 작업을 선택합니다.",
+      "empty": "연결된 앱이 없습니다."
     },
     "apiKeys": {
       "title": "API 키",
@@ -681,13 +708,17 @@
     "passkey_exists": "이 패스키는 이미 등록되어 있습니다.",
     "invalid_email": "올바른 이메일 주소를 입력하세요.",
     "email_taken": "이미 사용 중인 이메일 주소입니다.",
-    "workspace_name_taken": "다른 워크스페이스에서 이미 사용 중인 이름입니다. 다른 이름을 선택하세요.",
+    "subdomain_taken": "다른 워크스페이스에서 사용 중인 주소입니다. 다른 주소를 선택하세요.",
+    "invalid_subdomain": "영문 소문자, 숫자, 연속되지 않은 하이픈을 1~32자로 입력하세요. 일부 단어는 사용할 수 없습니다.",
+    "address_change_limit": "주소는 일주일에 3번까지 변경할 수 있습니다. 나중에 다시 시도하세요.",
     "workspace_name_blocked": "사용할 수 없는 이름입니다. 다른 이름을 선택하세요.",
     "invalid_workspace_name": "100자 이내의 워크스페이스 이름을 입력하세요.",
     "invalid_name": "이름이 너무 깁니다.",
     "invalid_role": "올바른 역할을 선택하세요.",
     "invalid_status": "올바른 상태를 선택하세요.",
     "owner_required": "소유자만 소유자를 관리할 수 있습니다.",
+    "oauth_client_unknown": "이 앱의 등록이 더 이상 유효하지 않습니다. 앱에서 연결을 삭제한 후 다시 추가하세요.",
+    "invalid_oauth_request": "앱이 보낸 요청을 처리할 수 없습니다. 앱에서 다시 연결해 보세요.",
     "last_owner": "워크스페이스에는 활성 소유자가 한 명 이상 있어야 합니다.",
     "cannot_delete_self": "본인 계정은 삭제할 수 없습니다.",
     "cannot_suspend_self": "본인 계정은 정지할 수 없습니다.",
@@ -1503,7 +1534,14 @@
     "rename": {
       "button": "이름 변경",
       "title": "워크스페이스 이름 변경",
-      "hint": "모든 구성원에게 이 이름이 표시됩니다. 이메일 주소와 웹 주소는 바뀌지 않습니다."
+      "hint": "모든 구성원에게 이 이름이 표시됩니다."
+    },
+    "address": {
+      "label": "주소",
+      "button": "변경",
+      "title": "주소 변경",
+      "hint": "구성원이 @{{host}}(으)로 끝나는 주소로 로그인한다면 로그인 주소와 해당 메일함 주소도 함께 바뀝니다.",
+      "keeps": "{{host}}은(는) 주소를 다시 변경할 때까지 계속 작동합니다."
     },
     "title": "워크스페이스",
     "description": "요금제와 한도, 워크스페이스 사용량입니다.",

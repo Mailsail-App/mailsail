@@ -27,6 +27,7 @@ import { Workspace } from "./pages/admin/Workspace";
 import { ConfirmRecovery, ForgotPassword, ResetPassword } from "./pages/Recovery";
 import { Setup } from "./pages/Setup";
 import { Shell } from "./pages/Shell";
+import { Authorize } from "./pages/Authorize";
 import { SignIn } from "./pages/SignIn";
 import { useSession } from "./session";
 import { Alert, Button, Splash } from "./ui";
@@ -64,6 +65,8 @@ export function App() {
   // A fresh install shows the wizard and nothing else; the server redirects
   // page loads the same way.
   if (setupRequired) return location.pathname === "/setup" ? <Setup /> : <Navigate to="/setup" replace />;
+  // An app asking for access; the page has people sign in itself, if needed.
+  if (location.pathname === "/oauth/authorize") return <Authorize />;
   if (!user) {
     if (location.pathname === "/forgot") return <ForgotPassword />;
     return location.pathname === "/sign-in" ? <SignIn /> : <Navigate to="/sign-in" replace />;

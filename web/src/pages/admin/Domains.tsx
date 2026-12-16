@@ -79,7 +79,7 @@ export function Domains() {
                     </span>
                     {attention(d) > 0 && <span className="mt-0.5 block text-xs text-text2">{t("domains.attention", { count: attention(d) })}</span>}
                   </span>
-                  <Chip tone={domainTone[d.status]}>{t(`domains.statuses.${d.status}`)}</Chip>
+                  <Chip tone={domainTone[d.status]}>{d.verifying ? t("domains.verifying.status") : t(`domains.statuses.${d.status}`)}</Chip>
                   <span className="w-full whitespace-nowrap text-xs text-text2 sm:w-auto sm:text-right">{t("domains.checkedAt", { when: date(d.last_checked_at) })}</span>
                   <ChevronRight className="hidden size-4 shrink-0 text-text2/60 sm:block" aria-hidden="true" />
                 </Link>

@@ -18,6 +18,7 @@ import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -224,6 +225,13 @@ interface MailDao {
     @Query("SELECT value FROM syncState WHERE `key` = :key")
     suspend fun state(key: String): String?
 
+    /** Every stored state whose key starts with [prefix]. */
+    @Query("SELECT * FROM syncState WHERE `key` LIKE :prefix || '%' ORDER BY value, `key`")
+    fun states(prefix: String): Flow<List<SyncState>>
+
+    @Query("SELECT accountId FROM mailbox UNION SELECT accountId FROM email UNION SELECT accountId FROM label")
+    suspend fun storedAccounts(): List<String>
+
     @Upsert
     suspend fun putState(s: SyncState)
 
@@ -293,6 +301,37 @@ abstract class MailDb : RoomDatabase() {
         fun delete(file: File) {
             for (suffix in listOf("", "-wal", "-shm", "-journal")) File(file.path + suffix).delete()
         }
+    }
+}
+
+/**
+ * A mail account the user can open (their own or a shared mailbox), as of the
+ * last sync: kept in syncState so the drawer can name it offline.
+ */
+data class MailAccount(val id: String, val address: String)
+
+private const val ACCOUNT = "account:"
+
+/** The accounts the user can open, the primary one first, then by address. */
+fun MailDao.mailAccounts(): Flow<List<MailAccount>> = states(ACCOUNT).map { list ->
+    // The value starts with the account's place in that order.
+    list.map { MailAccount(it.key.removePrefix(ACCOUNT), it.value.substringAfter(' ')) }
+}
+
+suspend fun MailDao.saveMailAccounts(list: List<MailAccount>) =
+    list.forEachIndexed { i, a -> setState(ACCOUNT + a.id, "%04d %s".format(java.util.Locale.ROOT, i, a.address)) }
+
+/**
+ * Drops the stored mail of a mailbox the user can no longer open. Messages
+ * waiting to be sent stay: they exist nowhere else.
+ */
+suspend fun MailDao.forgetAccount(id: String) {
+    unlinkAccount(id)
+    deleteAccountEmails(id)
+    deleteMailboxes(id)
+    deleteLabels(id)
+    for (key in listOf("account", "mailbox", "email", "identity", "identityEmail", "identityName", "backfilled", "labels")) {
+        clearState("$key:$id")
     }
 }
 

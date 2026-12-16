@@ -64,11 +64,33 @@ public actor Sync {
         if running { return }
         running = true
         defer { running = false }
-        for (id, _) in try await accounts() {
+        // Read anew each time: access to a shared mailbox comes and goes.
+        session = try await client.session()
+        let open = try await accounts()
+        try await forgetAccounts(except: open.map(\.id))
+        for (id, _) in open {
             if try store.state("email:\(id)") == nil {
                 try await firstSync(account: id)
             } else {
                 try await changes(account: id)
+            }
+        }
+    }
+
+    /// Drops the stored mail of mailboxes the user can no longer open.
+    /// Messages waiting to be sent stay: they exist nowhere else.
+    func forgetAccounts(except open: [String]) async throws {
+        try await store.db.write { db in
+            let stored = try String.fetchAll(db, sql: """
+                SELECT accountId FROM mailbox UNION SELECT accountId FROM email UNION SELECT accountId FROM label
+                """)
+            for id in stored where !open.contains(id) {
+                try Email.filter(Column("accountId") == id).deleteAll(db)
+                try Mailbox.filter(Column("accountId") == id).deleteAll(db)
+                try MailLabel.filter(Column("accountId") == id).deleteAll(db)
+                for key in ["mailbox", "email", "identity", "identityEmail", "identityName", "backfilled", "labels"] {
+                    try self.store.setState(db, "\(key):\(id)", nil)
+                }
             }
         }
     }

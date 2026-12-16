@@ -17,7 +17,7 @@ export default defineConfig({
   },
   server: {
     proxy: Object.fromEntries(
-      ["/api", "/jmap", "/healthz", "/readyz", "/.well-known"].map((path) => [path, backend]),
+      ["/api", "/jmap", "/healthz", "/readyz", "/.well-known", "/mcp", "/oauth/token", "/oauth/register", "/oauth/revoke"].map((path) => [path, backend]),
     ),
   },
   test: {

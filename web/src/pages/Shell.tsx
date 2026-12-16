@@ -95,7 +95,7 @@ function useNavOpen() {
 /** The first of the workspace's domains whose DNS is not in place, for admins. */
 function useDomainToFix(enabled: boolean) {
   const domains = useQuery({ queryKey: ["domains"], queryFn: () => api<Domain[]>("GET", "/admin/domains"), enabled, staleTime: 5 * 60_000 });
-  return domains.data?.find((d) => d.status !== "active" && !d.hosted);
+  return domains.data?.find((d) => d.status !== "active" && !d.verifying && !d.hosted);
 }
 
 export function Shell({ session }: { session: Session }) {

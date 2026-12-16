@@ -44,3 +44,57 @@ test("an admin renames the workspace", async ({ browser }) => {
   await rename(before);
   await expect(page.getByText(before, { exact: true }).first()).toBeVisible();
 });
+
+test("an admin corrects a member's sign-in email", async ({ browser }) => {
+  const page = await signIn(browser, "owner@northquay.co");
+  await page.goto("/admin/members");
+  await page.getByRole("button", { name: "Add member" }).click();
+  const add = page.getByRole("dialog");
+  await add.getByLabel("Email").fill("tess@northqauy.co");
+  await add.getByLabel("Initial password").fill("correct horse battery");
+  await add.getByRole("button", { name: "Add member" }).click();
+  await page.getByRole("button", { name: "Edit tess@northqauy.co" }).click();
+  const edit = page.getByRole("dialog");
+  await edit.getByLabel("Email").fill("tess@northquay.co");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("tess@northquay.co")).toBeVisible();
+  await expect(page.getByText("tess@northqauy.co")).toBeHidden();
+
+  // One's own takes the password.
+  await page.getByRole("button", { name: "Edit owner@northquay.co" }).click();
+  await expect(edit.getByLabel("Your password")).toBeHidden();
+  await edit.getByLabel("Email").fill("boss@northquay.co");
+  await expect(edit.getByLabel("Your password")).toBeVisible();
+  await edit.getByRole("button", { name: "Cancel" }).click();
+});
+
+test("a shared mailbox shows in the account menu as soon as access is given", async ({ browser }) => {
+  const page = await signIn(browser, "owner@northquay.co");
+  const address = "e2e-team@northquay.co";
+  const menu = async (shown: boolean) => {
+    await page.getByRole("button", { name: /^Account/ }).click();
+    const entry = page.getByRole("dialog").getByRole("button").filter({ hasText: address });
+    await expect(entry).toHaveCount(shown ? 1 : 0);
+    return entry;
+  };
+  // Navigate inside the app: a reload would read the mailboxes anew anyway.
+  await page.getByRole("button", { name: /^Account/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Admin" }).click();
+  await page.getByRole("link", { name: "Mailboxes" }).first().click();
+  await page.getByRole("button", { name: "New mailbox" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Address").first().fill("e2e-team");
+  await dialog.getByLabel("Type").click();
+  await page.getByRole("option", { name: "Shared" }).click();
+  await dialog.locator("button[type=submit]").click();
+  await expect(page).toHaveURL(/\/admin\/mailboxes\/[0-9a-f-]+$/);
+  await menu(false);
+  await page.keyboard.press("Escape");
+
+  await page.getByLabel("Add a person…").click();
+  await page.getByRole("option", { name: /owner@northquay\.co/ }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).last().click();
+  await expect(page.getByLabel(/owner@northquay\.co/)).toBeVisible();
+  await (await menu(true)).click();
+  await expect(page).toHaveURL(/\/mail\/a\/[0-9a-f-]+/);
+});

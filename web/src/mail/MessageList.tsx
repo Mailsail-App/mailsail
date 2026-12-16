@@ -466,6 +466,7 @@ export function EmailContextMenu({
       onContextMenu={(ev) => ev.preventDefault()}
       className="fixed z-50 min-w-[232px] rounded-2xl border border-line/80 bg-popover p-1.5 text-ink shadow-xl backdrop-blur-sm"
     >
+      {readOnly && <p className="px-3 py-2 text-[13px] text-text2">{t("mail.errors.accountReadOnly")}</p>}
       {!readOnly && (
         <>
           {isDraft ? (
@@ -592,7 +593,7 @@ export function EmailContextMenu({
 
       {(senderEmail || email.subject) && (
         <>
-          {!readOnly && <MenuSeparator />}
+          <MenuSeparator />
           {senderEmail && onSearchSender && (
             <MenuItem icon={<Search className="size-4" />} label={t("mail.actions.findFromSender")} onClick={() => onSearchSender(senderEmail)} />
           )}

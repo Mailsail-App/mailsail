@@ -104,6 +104,8 @@ type Deps struct {
 	Backups *backup.Service
 	// Control is the hosted service's control-plane API, at /control/v1.
 	Control *control.Handler
+	// Workspaces changes a hosted workspace's address.
+	Workspaces *control.Service
 	// Push sends notifications to the apps; nil turns push off.
 	Push *push.Service
 	// Recovery keeps recovery addresses and resets forgotten passwords.
@@ -222,9 +224,13 @@ func NewRouter(d Deps) http.Handler {
 		})
 	}
 	if d.MCP != nil {
-		// API keys only (Bearer), so no cookie and no same-origin check;
-		// the handler refuses other sites' browsers by their Origin.
+		// API keys and OAuth tokens (Bearer), so no cookie and no
+		// same-origin check; the handler refuses other sites' browsers by
+		// their Origin.
 		r.Handle(mcp.Path, d.MCP)
+		if d.Auth != nil {
+			a.mountOAuth(r)
+		}
 	}
 	if d.DAV != nil && d.Auth != nil {
 		d.DAV.Mount(r, dav.Options{Auth: d.Auth, ClientIP: func(req *http.Request) string { return clientIP(req, d.TrustedProxies) }})
@@ -360,7 +366,8 @@ func spa(web fs.FS) http.Handler {
 			files.ServeHTTP(w, req)
 			return
 		}
-		if strings.HasPrefix(name, "assets/") {
+		// Clients probe well-known addresses and expect no page there.
+		if strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, ".well-known/") {
 			http.NotFound(w, req)
 			return
 		}

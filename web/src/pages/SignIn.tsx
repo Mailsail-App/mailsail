@@ -8,29 +8,36 @@ import { passkeysSupported, signInWithPasskey } from "../passkey";
 import { useAcceptSession, useSession } from "../session";
 import { Alert, Button, LanguageSwitch, Logo, TextField } from "../ui";
 
-export function SignIn() {
+/** onDone, when given, is where a sign-in leads instead of to the mail. */
+export function SignIn({ onDone }: { onDone?: () => void } = {}) {
   const { t } = useTranslation();
   const accept = useAcceptSession();
   const session = useSession();
   const hostWorkspace = session.data?.host_workspace;
   // Signed in already, adding another account to switch between.
-  const adding = !!session.data?.user;
+  const adding = !!session.data?.user && !onDone;
   // Accounts still signed in on this browser, to go back to in one click.
-  const signedIn = useQuery({ queryKey: ["auth-accounts"], enabled: !adding, queryFn: () => api<SignedInAccount[]>("GET", "/auth/accounts") });
+  const signedIn = useQuery({ queryKey: ["auth-accounts"], enabled: !adding && !onDone, queryFn: () => api<SignedInAccount[]>("GET", "/auth/accounts") });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [needsCode, setNeedsCode] = useState(false);
 
+  const finish = (s: Session) => {
+    if (adding) return window.location.assign("/mail");
+    accept(s);
+    onDone?.();
+  };
+
   const login = useMutation({
     mutationFn: () => api<Session>("POST", "/auth/login", { email, password, totp_code: needsCode ? code : undefined }),
     // A new account starts from a clean page, so nothing of the other stays.
-    onSuccess: (s) => (adding ? window.location.assign("/mail") : accept(s)),
+    onSuccess: finish,
     onError: (err) => {
       if (err instanceof ApiError && err.code === "totp_required") setNeedsCode(true);
     },
   });
-  const passkey = useMutation({ mutationFn: signInWithPasskey, onSuccess: (s) => (adding ? window.location.assign("/mail") : accept(s)) });
+  const passkey = useMutation({ mutationFn: signInWithPasskey, onSuccess: finish });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();

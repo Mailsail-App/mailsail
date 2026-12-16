@@ -65,6 +65,43 @@ func TestMemberIsForbiddenOnEveryAdminRoute(t *testing.T) {
 	member.get("/account/app-passwords").want(200)
 }
 
+// The sign-in email of a member, and of the caller, can be corrected.
+func TestMemberEmailChange(t *testing.T) {
+	e := newEnv(t)
+	owner := e.setup()
+	admin, ada := e.member(owner, "ada@northquay.co", "admin")
+	_, ben := e.member(owner, "ben@northqauy.co", "member")
+	var me struct {
+		User struct{ ID, Email string }
+	}
+	owner.get("/session").want(200).decode(&me)
+	was, ownerID, adminID, benID := me.User.Email, me.User.ID, ada.ID.String(), ben.ID.String()
+	put := func(c *client, id string, in map[string]string) *response {
+		return c.do("PATCH", "/admin/members/"+id, in)
+	}
+
+	put(admin, benID, map[string]string{"email": "nonsense"}).wantError(400, "invalid_email")
+	put(admin, benID, map[string]string{"email": was}).wantError(409, "email_taken")
+	put(admin, ownerID, map[string]string{"email": "x@northquay.co"}).wantError(403, "owner_required")
+	var m tenant.Member
+	put(admin, benID, map[string]string{"email": " Ben@NorthQuay.co "}).want(200).decode(&m)
+	if m.Email != "ben@northquay.co" || m.Role != "member" || m.Status != "active" {
+		t.Fatalf("%+v", m)
+	}
+	e.client().login("ben@northqauy.co", testPassword).want(401)
+	e.client().login("ben@northquay.co", testPassword).want(200)
+
+	// One's own takes the password; the session goes on.
+	put(admin, adminID, map[string]string{"email": "ada2@northquay.co"}).wantError(403, "wrong_password")
+	put(admin, adminID, map[string]string{"email": "ada@northquay.co", "display_name": "Ada"}).want(200) // unchanged
+	put(owner, ownerID, map[string]string{"email": "new@northquay.co", "password": testPassword}).want(200)
+	owner.get("/session").want(200).decode(&me)
+	if me.User.Email != "new@northquay.co" {
+		t.Errorf("signed in as %s", me.User.Email)
+	}
+	e.client().login("new@northquay.co", testPassword).want(200)
+}
+
 func TestMemberManagement(t *testing.T) {
 	e := newEnv(t)
 	owner := e.setup()

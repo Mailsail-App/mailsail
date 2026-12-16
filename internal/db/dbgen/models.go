@@ -251,17 +251,18 @@ type ControlNonce struct {
 }
 
 type Credential struct {
-	ID         uuid.UUID
-	TenantID   uuid.UUID
-	UserID     uuid.UUID
-	Kind       string
-	Name       string
-	SecretHash []byte
-	Scopes     []string
-	ExternalID []byte
-	Data       []byte
-	LastUsedAt *time.Time
-	CreatedAt  time.Time
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	UserID        uuid.UUID
+	Kind          string
+	Name          string
+	SecretHash    []byte
+	Scopes        []string
+	ExternalID    []byte
+	Data          []byte
+	LastUsedAt    *time.Time
+	CreatedAt     time.Time
+	OauthClientID *uuid.UUID
 }
 
 type DavChange struct {
@@ -675,6 +676,42 @@ type Message struct {
 	SentAtOffset  *int16
 }
 
+type OauthClient struct {
+	ID           uuid.UUID
+	Name         string
+	RedirectUris []string
+	AuthMethod   string
+	SecretHash   []byte
+	CreatedAt    time.Time
+	LastUsedAt   *time.Time
+}
+
+type OauthCode struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	UserID        uuid.UUID
+	ClientID      uuid.UUID
+	CodeHash      []byte
+	RedirectUri   string
+	CodeChallenge string
+	Scopes        []string
+	ExpiresAt     time.Time
+	UsedAt        *time.Time
+	CredentialID  *uuid.UUID
+	CreatedAt     time.Time
+}
+
+type OauthToken struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	CredentialID uuid.UUID
+	Kind         string
+	TokenHash    []byte
+	ExpiresAt    time.Time
+	UsedAt       *time.Time
+	CreatedAt    time.Time
+}
+
 type OperatorAction struct {
 	ID        uuid.UUID
 	Operator  string
@@ -807,6 +844,7 @@ type Tenant struct {
 	HostedSubdomain     *string
 	DeletedAt           *time.Time
 	TeamSize            *string
+	PreviousSubdomain   *string
 }
 
 type Thread struct {

@@ -14,7 +14,7 @@ import (
 const createCredential = `-- name: CreateCredential :one
 INSERT INTO credentials (id, tenant_id, user_id, kind, name, secret_hash, scopes, external_id, data)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, tenant_id, user_id, kind, name, secret_hash, scopes, external_id, data, last_used_at, created_at
+RETURNING id, tenant_id, user_id, kind, name, secret_hash, scopes, external_id, data, last_used_at, created_at, oauth_client_id
 `
 
 type CreateCredentialParams struct {
@@ -54,6 +54,7 @@ func (q *Queries) CreateCredential(ctx context.Context, arg CreateCredentialPara
 		&i.Data,
 		&i.LastUsedAt,
 		&i.CreatedAt,
+		&i.OauthClientID,
 	)
 	return i, err
 }
@@ -94,7 +95,7 @@ func (q *Queries) DeleteUserCredentialsOfKinds(ctx context.Context, arg DeleteUs
 }
 
 const getCredentialByExternalID = `-- name: GetCredentialByExternalID :one
-SELECT id, tenant_id, user_id, kind, name, secret_hash, scopes, external_id, data, last_used_at, created_at FROM credentials WHERE external_id = $1 AND kind = 'passkey'
+SELECT id, tenant_id, user_id, kind, name, secret_hash, scopes, external_id, data, last_used_at, created_at, oauth_client_id FROM credentials WHERE external_id = $1 AND kind = 'passkey'
 `
 
 func (q *Queries) GetCredentialByExternalID(ctx context.Context, externalID []byte) (Credential, error) {
@@ -112,12 +113,13 @@ func (q *Queries) GetCredentialByExternalID(ctx context.Context, externalID []by
 		&i.Data,
 		&i.LastUsedAt,
 		&i.CreatedAt,
+		&i.OauthClientID,
 	)
 	return i, err
 }
 
 const getCredentialBySecretHash = `-- name: GetCredentialBySecretHash :one
-SELECT id, tenant_id, user_id, kind, name, secret_hash, scopes, external_id, data, last_used_at, created_at FROM credentials WHERE secret_hash = $1
+SELECT id, tenant_id, user_id, kind, name, secret_hash, scopes, external_id, data, last_used_at, created_at, oauth_client_id FROM credentials WHERE secret_hash = $1
 `
 
 func (q *Queries) GetCredentialBySecretHash(ctx context.Context, secretHash []byte) (Credential, error) {
@@ -135,12 +137,13 @@ func (q *Queries) GetCredentialBySecretHash(ctx context.Context, secretHash []by
 		&i.Data,
 		&i.LastUsedAt,
 		&i.CreatedAt,
+		&i.OauthClientID,
 	)
 	return i, err
 }
 
 const listUserCredentials = `-- name: ListUserCredentials :many
-SELECT id, tenant_id, user_id, kind, name, secret_hash, scopes, external_id, data, last_used_at, created_at FROM credentials WHERE user_id = $1 AND kind = $2 ORDER BY created_at, id
+SELECT id, tenant_id, user_id, kind, name, secret_hash, scopes, external_id, data, last_used_at, created_at, oauth_client_id FROM credentials WHERE user_id = $1 AND kind = $2 ORDER BY created_at, id
 `
 
 type ListUserCredentialsParams struct {
@@ -169,6 +172,7 @@ func (q *Queries) ListUserCredentials(ctx context.Context, arg ListUserCredentia
 			&i.Data,
 			&i.LastUsedAt,
 			&i.CreatedAt,
+			&i.OauthClientID,
 		); err != nil {
 			return nil, err
 		}

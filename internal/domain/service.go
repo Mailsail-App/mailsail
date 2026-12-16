@@ -144,15 +144,18 @@ type RecordView struct {
 
 // View is a domain as the API returns it.
 type View struct {
-	ID            uuid.UUID    `json:"id"`
-	Name          string       `json:"name"`
-	Status        string       `json:"status"`
-	VerifiedAt    *time.Time   `json:"verified_at"`
-	LastCheckedAt *time.Time   `json:"last_checked_at"`
-	CreatedAt     time.Time    `json:"created_at"`
-	Receiving     bool         `json:"receiving"`
-	Sending       bool         `json:"sending"`
-	Records       []RecordView `json:"records"`
+	ID            uuid.UUID  `json:"id"`
+	Name          string     `json:"name"`
+	Status        string     `json:"status"`
+	VerifiedAt    *time.Time `json:"verified_at"`
+	LastCheckedAt *time.Time `json:"last_checked_at"`
+	CreatedAt     time.Time  `json:"created_at"`
+	Receiving     bool       `json:"receiving"`
+	Sending       bool       `json:"sending"`
+	// Verifying is true while a new domain's required records are all in
+	// place and only the sending relay has yet to verify it.
+	Verifying bool         `json:"verifying"`
+	Records   []RecordView `json:"records"`
 	// SendingRelay is the kind of the workspace's sending relay ("" if none).
 	SendingRelay string `json:"sending_relay"`
 	// Relay is what a relay that signs with its own key (Resend, Postmark)
@@ -235,6 +238,7 @@ func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sendin
 	if snd.Registers() && rs != nil && !rs.Verified && !v.Hosted {
 		// Registered with the relay, which has not verified it yet.
 		v.Sending = false
+		v.Verifying = v.Status == Pending && !recordsMissing(v)
 	}
 	if v.Hosted && s.hostedReceiveOnly {
 		v.Sending = false
@@ -345,6 +349,9 @@ func (s *Service) List(ctx context.Context, id *auth.Identity) ([]View, error) {
 			return err
 		}
 		for _, d := range domains {
+			if d.AliasOf != nil && s.isHosted(d.Name) {
+				continue // the workspace's address before its last change
+			}
 			checks, err := q.ListDomainDNSChecks(ctx, d.ID)
 			if err != nil {
 				return err
@@ -682,7 +689,8 @@ func (s *Service) getByTenant(ctx context.Context, tenantID, domainID uuid.UUID)
 }
 
 // CheckDue re-checks every domain whose next check is due: every 5 minutes
-// during a domain's first 24 hours, hourly after that. It returns how many
+// during a domain's first 24 hours, hourly after that, and more often while
+// only the relay's verification is missing. It returns how many
 // were checked.
 func (s *Service) CheckDue(ctx context.Context) (int, error) {
 	var due []dbgen.ListDomainsDueForCheckRow

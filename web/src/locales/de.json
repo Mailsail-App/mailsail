@@ -127,6 +127,9 @@
     "suspend": "Sperren",
     "activate": "Entsperren",
     "emailHint": "Die Adresse, mit der sich die Person anmeldet.",
+    "editTitle": "Mitglied bearbeiten",
+    "editEmailHint": "Mit dieser Adresse meldet sich die Person an. Postfächer bleiben unverändert.",
+    "yourPassword": "Dein Passwort",
     "initialPassword": "Startpasswort",
     "initialPasswordHint": "Mindestens {{count}} Zeichen. Teile es vertraulich mit und bitte darum, es zu ändern.",
     "deleteTitle": "Dieses Mitglied löschen?",
@@ -152,6 +155,11 @@
       "pending": "Wartet auf DNS",
       "active": "Aktiv",
       "failing": "Fehlerhaft"
+    },
+    "verifying": {
+      "status": "Wird verifiziert",
+      "title": "DNS ist eingerichtet. Die Domain wird für den Versand verifiziert.",
+      "body": "Du musst nichts weiter tun: {{name}} wird automatisch aktiviert, meist innerhalb weniger Minuten. Mailsail prüft jede Minute."
     },
     "ready": "Bereit",
     "notReady": "Nicht bereit",
@@ -497,9 +505,12 @@
       "user_create": "Mitglied hinzugefügt",
       "user_update": "Mitglied geändert",
       "user_role_change": "Rolle geändert",
+      "user_email_change": "Anmeldeadresse geändert",
       "user_delete": "Mitglied gelöscht",
       "auth_login": "Angemeldet",
       "auth_login_failed": "Anmeldung fehlgeschlagen",
+      "auth_oauth_approve": "App erlaubt",
+      "auth_oauth_revoke": "App-Zugriff beendet",
       "auth_password_change": "Passwort geändert",
       "auth_totp_enable": "2FA aktiviert",
       "auth_totp_disable": "2FA deaktiviert",
@@ -538,9 +549,20 @@
       "webhook_rotate_secret": "Webhook-Geheimnis erneuert",
       "webhook_disabled": "Webhook nach Fehlern ausgeschaltet",
       "workspace_rename": "Workspace umbenannt",
+      "workspace_address": "Workspace-Adresse geändert",
       "ai_settings_change": "KI-Schlüssel geändert",
       "ai_settings_remove": "KI-Schlüssel entfernt"
     }
+  },
+  "authorize": {
+    "title": "{{name}} Zugriff auf deine E-Mails erlauben?",
+    "subtitle": "Danach geht es zurück zu {{host}}.",
+    "account": "Konto",
+    "other": "Anderes Konto verwenden",
+    "allow": "Erlauben",
+    "sendWarning": "Die App könnte E-Mails in deinem Namen senden, ohne dich vorher zu fragen.",
+    "trust": "Erlaube nur Tools, denen du vertraust. Du kannst den Zugriff jederzeit unter Einstellungen → API-Schlüssel beenden.",
+    "failed": "Diese App kann keine Verbindung herstellen"
   },
   "security": {
     "title": "Kontosicherheit",
@@ -551,7 +573,7 @@
     "neverUsed": "nie verwendet",
     "password": {
       "title": "Passwort",
-      "description": "Eine Änderung meldet deine anderen Geräte ab und widerruft alle App-Passwörter.",
+      "description": "Eine Änderung meldet deine anderen Geräte ab und widerruft alle App-Passwörter. Verbundene Apps müssen neu verbunden werden.",
       "current": "Aktuelles Passwort",
       "new": "Neues Passwort",
       "submit": "Passwort ändern",
@@ -604,6 +626,11 @@
         "tls": "SSL/TLS",
         "starttls": "STARTTLS"
       }
+    },
+    "apps": {
+      "title": "Verbundene Apps",
+      "description": "KI-Tools wie Claude, ChatGPT und Grok können deine E-Mails und deinen Kalender nutzen. Gib ihnen diese Adresse; sie leiten dich zur Anmeldung hierher, und du legst fest, was sie dürfen.",
+      "empty": "Keine Apps verbunden."
     },
     "apiKeys": {
       "title": "API-Schlüssel",
@@ -692,13 +719,17 @@
     "passkey_exists": "Dieser Passkey ist bereits registriert.",
     "invalid_email": "Gib eine gültige E-Mail-Adresse ein.",
     "email_taken": "Diese E-Mail-Adresse wird bereits verwendet.",
-    "workspace_name_taken": "Ein anderer Workspace hat bereits diesen Namen. Wähle einen anderen.",
+    "subdomain_taken": "Ein anderer Workspace hat diese Adresse. Wähle eine andere.",
+    "invalid_subdomain": "Verwende 1 bis 32 Kleinbuchstaben, Ziffern und einzelne Bindestriche. Einige Wörter sind reserviert.",
+    "address_change_limit": "Die Adresse kann dreimal pro Woche geändert werden. Versuche es später erneut.",
     "workspace_name_blocked": "Dieser Name ist nicht erlaubt. Wähle einen anderen.",
     "invalid_workspace_name": "Gib einen Namen für den Arbeitsbereich mit bis zu 100 Zeichen ein.",
     "invalid_name": "Der Name ist zu lang.",
     "invalid_role": "Wähle eine gültige Rolle.",
     "invalid_status": "Wähle einen gültigen Status.",
     "owner_required": "Nur Inhaber können Inhaber verwalten.",
+    "oauth_client_unknown": "Diese App ist hier nicht mehr registriert. Entferne die Verbindung in der App und füge sie neu hinzu.",
+    "invalid_oauth_request": "Die Anfrage der App kann nicht angenommen werden. Stelle die Verbindung in der App erneut her.",
     "last_owner": "Ein Arbeitsbereich braucht mindestens einen aktiven Inhaber.",
     "cannot_delete_self": "Du kannst dein eigenes Konto nicht löschen.",
     "cannot_suspend_self": "Du kannst dein eigenes Konto nicht sperren.",
@@ -1527,7 +1558,14 @@
     "rename": {
       "button": "Umbenennen",
       "title": "Workspace umbenennen",
-      "hint": "Alle im Workspace sehen diesen Namen. E-Mail-Adressen und Webadresse bleiben gleich."
+      "hint": "Alle im Workspace sehen diesen Namen."
+    },
+    "address": {
+      "label": "Adresse",
+      "button": "Ändern",
+      "title": "Adresse ändern",
+      "hint": "Wenn Mitglieder sich mit einer Adresse auf @{{host}} anmelden, ändert sich diese mit, ebenso die Postfächer dort.",
+      "keeps": "{{host}} funktioniert weiter, bis du die Adresse erneut änderst."
     },
     "title": "Arbeitsbereich",
     "description": "Dein Tarif, seine Grenzen und was der Arbeitsbereich nutzt.",

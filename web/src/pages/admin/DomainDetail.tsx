@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -243,9 +243,15 @@ export function DomainDetail() {
   const domain = useQuery({
     queryKey: key,
     queryFn: () => api<Domain>("GET", `/admin/domains/${id}`),
-    // The server re-checks young domains every 5 minutes; pick the result up.
-    refetchInterval: (q) => (q.state.data?.status === "active" ? false : 60_000),
+    // The server re-checks young domains every 5 minutes, and every minute
+    // while only verification is missing; pick the result up.
+    refetchInterval: (q) => (q.state.data?.status === "active" ? false : q.state.data?.verifying ? 15_000 : 60_000),
   });
+  // Keep the list, and the notice about a domain to fix, in step.
+  const state = domain.data && `${domain.data.status} ${domain.data.verifying}`;
+  useEffect(() => {
+    if (state) void client.invalidateQueries({ queryKey: ["domains"], exact: true });
+  }, [client, state]);
   const allDomains = useQuery({ queryKey: ["domains"], queryFn: () => api<Domain[]>("GET", "/admin/domains") });
   const check = useMutation({
     mutationFn: () => api<Domain>("POST", `/admin/domains/${id}/check`),
@@ -279,7 +285,9 @@ export function DomainDetail() {
         {d.id === primaryDomainId(allDomains.data) && (
           <span className="rounded-full bg-sail-tint px-2.5 py-0.5 text-xs font-medium text-sail-deep">{t("domains.primary")}</span>
         )}
-        <Chip tone={pending === 0 ? "pass" : domainTone[d.status]}>{pending === 0 ? t("domains.allGood") : t("domains.attention", { count: pending })}</Chip>
+        <Chip tone={pending === 0 && !d.verifying ? "pass" : domainTone[d.status]}>
+          {d.verifying ? t("domains.verifying.status") : pending === 0 ? t("domains.allGood") : t("domains.attention", { count: pending })}
+        </Chip>
         <div className="ml-auto flex gap-2">
           <Button variant="danger" onClick={() => setDeleting(true)}>
             {t("common.delete")}
@@ -296,6 +304,14 @@ export function DomainDetail() {
       )}
 
       <CloudflareResult />
+      {d.verifying && (
+        <div className="mb-6">
+          <Alert tone="info">
+            <p className="font-semibold">{t("domains.verifying.title")}</p>
+            <p className="mt-1">{t("domains.verifying.body", { name: d.name })}</p>
+          </Alert>
+        </div>
+      )}
       {d.dns_host === "cloudflare" && (pending > 0 || [...d.reporting, ...(d.mail_apps ?? [])].some((r) => r.status !== "pass")) && <CloudflareSetup domain={d} />}
 
       {d.mail_elsewhere.length > 0 && (
@@ -308,7 +324,7 @@ export function DomainDetail() {
       )}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={t("domains.stats.status")} value={t(`domains.statuses.${d.status}`)} />
+        <Stat label={t("domains.stats.status")} value={d.verifying ? t("domains.verifying.status") : t(`domains.statuses.${d.status}`)} />
         <Stat label={t("domains.stats.receiving")} value={yesNo(d.receiving)} note={t("domains.stats.receivingNote")} />
         <Stat
           label={t("domains.stats.sending")}
@@ -358,9 +374,11 @@ export function DomainDetail() {
       )}
       {!d.hosted && <DomainAliasCard domain={d} all={allDomains.data ?? []} />}
       {d.verified_at && !d.hosted && <DomainReportsCard domain={d} />}
-      <div className="mt-4">
-        <Alert tone="info">{t("domains.propagation")}</Alert>
-      </div>
+      {!d.verifying && (
+        <div className="mt-4">
+          <Alert tone="info">{t("domains.propagation")}</Alert>
+        </div>
+      )}
 
       {deleting && (
         <Modal title={t("domains.deleteTitle")} onClose={() => setDeleting(false)}>

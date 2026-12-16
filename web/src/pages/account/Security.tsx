@@ -38,6 +38,7 @@ export function Security({ user, minLength }: { user: User; minLength: number })
       <Devices />
       <AppPasswords />
       <MailApps />
+      <ConnectedApps />
       <ApiKeys />
     </main>
   );
@@ -271,6 +272,7 @@ function CredentialList({ items, empty, onRemove, busy }: { items: Credential[] 
               {c.name || t("security.unnamed")}
               {scopeChips(c.scopes).map((label) => (
                 <Chip key={label.key} tone="neutral">
+                  {label.key.includes(".calendarScopes.") && `${t("security.apiKeys.calendar")}: `}
                   {t(label.key, { count: label.count })}
                 </Chip>
               ))}
@@ -509,6 +511,29 @@ export function AppPasswords() {
             <Button onClick={() => setCreated(null)}>{t("common.done")}</Button>
           </div>
         </Modal>
+      )}
+    </Section>
+  );
+}
+
+/** The address AI tools connect to, and the ones that signed in there. */
+export function ConnectedApps() {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const list = useQuery({ queryKey: ["apps"], queryFn: () => api<Credential[]>("GET", "/account/apps") });
+  const remove = useMutation({ mutationFn: (id: string) => api("DELETE", `/account/apps/${id}`), onSettled: () => client.invalidateQueries({ queryKey: ["apps"] }) });
+  const address = `${window.location.origin}/mcp`;
+  return (
+    <Section title={t("security.apps.title")} description={t("security.apps.description")}>
+      <div className="mb-4 flex items-center gap-2">
+        <code className="min-w-0 flex-1 break-all rounded-field bg-ground px-3 py-2.5 font-mono text-sm">{address}</code>
+        <CopyButton value={address} />
+      </div>
+      <CredentialList items={list.data} empty={t("security.apps.empty")} busy={remove.isPending} onRemove={(id) => remove.mutate(id)} />
+      {(list.isError || remove.isError) && (
+        <div className="mt-3">
+          <Alert>{errorText(t, list.error ?? remove.error)}</Alert>
+        </div>
       )}
     </Section>
   );

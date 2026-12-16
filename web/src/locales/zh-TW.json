@@ -127,6 +127,9 @@
     "suspend": "停權",
     "activate": "恢復使用",
     "emailHint": "對方登入時使用的地址。",
+    "editTitle": "編輯成員",
+    "editEmailHint": "登入時使用的地址，不會影響信箱。",
+    "yourPassword": "你的密碼",
     "initialPassword": "初始密碼",
     "initialPasswordHint": "至少 {{count}} 個字元。請私下告知對方，並提醒對方登入後變更。",
     "deleteTitle": "要刪除此成員嗎？",
@@ -150,6 +153,11 @@
       "pending": "等待 DNS 生效",
       "active": "已啟用",
       "failing": "異常"
+    },
+    "verifying": {
+      "status": "正在驗證",
+      "title": "DNS 已設定好，正在驗證寄信功能。",
+      "body": "不需要再做任何操作，{{name}} 通常會在幾分鐘內自動啟用。Mailsail 每分鐘檢查一次。"
     },
     "ready": "已就緒",
     "notReady": "尚未就緒",
@@ -487,9 +495,12 @@
       "user_create": "已新增成員",
       "user_update": "已變更成員",
       "user_role_change": "已變更角色",
+      "user_email_change": "登入地址已變更",
       "user_delete": "已刪除成員",
       "auth_login": "已登入",
       "auth_login_failed": "登入失敗",
+      "auth_oauth_approve": "已允許應用程式",
+      "auth_oauth_revoke": "已取消應用程式授權",
       "auth_password_change": "已變更密碼",
       "auth_totp_enable": "已開啟兩步驟驗證",
       "auth_totp_disable": "已關閉兩步驟驗證",
@@ -528,9 +539,20 @@
       "webhook_rotate_secret": "更換 Webhook 密鑰",
       "webhook_disabled": "Webhook 因持續失敗而關閉",
       "workspace_rename": "工作區已重新命名",
+      "workspace_address": "工作區網址已變更",
       "ai_settings_change": "修改 AI 金鑰",
       "ai_settings_remove": "移除 AI 金鑰"
     }
+  },
+  "authorize": {
+    "title": "允許 {{name}} 使用你的郵件嗎？",
+    "subtitle": "允許後會回到 {{host}}。",
+    "account": "帳號",
+    "other": "使用其他帳號",
+    "allow": "允許",
+    "sendWarning": "它可以直接以你的名義寄信，不會先問你。",
+    "trust": "只允許你信任的工具。你可以隨時在「設定 → API 金鑰」中取消授權。",
+    "failed": "這個應用程式無法連線"
   },
   "security": {
     "title": "帳號安全性",
@@ -541,7 +563,7 @@
     "neverUsed": "從未使用",
     "password": {
       "title": "密碼",
-      "description": "變更密碼會將你的其他裝置登出，並撤銷所有應用程式密碼。",
+      "description": "變更密碼會將你的其他裝置登出，並撤銷所有應用程式密碼。已連線的應用程式需要重新連線。",
       "current": "目前的密碼",
       "new": "新密碼",
       "submit": "變更密碼",
@@ -594,6 +616,11 @@
         "tls": "SSL/TLS",
         "starttls": "STARTTLS"
       }
+    },
+    "apps": {
+      "title": "已連線的應用程式",
+      "description": "Claude、ChatGPT、Grok 等 AI 工具可以使用你的郵件和行事曆。把這個網址填到工具裡，它會帶你來這裡登入，並選擇允許它做什麼。",
+      "empty": "還沒有連線任何應用程式。"
     },
     "apiKeys": {
       "title": "API 金鑰",
@@ -681,13 +708,17 @@
     "passkey_exists": "此通行密鑰已經註冊過了。",
     "invalid_email": "請輸入有效的電子郵件地址。",
     "email_taken": "此電子郵件地址已被使用。",
-    "workspace_name_taken": "已有其他工作區使用這個名稱，請換一個。",
+    "subdomain_taken": "已有其他工作區使用這個網址，請換一個。",
+    "invalid_subdomain": "請使用 1 到 32 個小寫字母、數字或不連續的連字號；部分詞語為保留字。",
+    "address_change_limit": "網址每週最多變更 3 次，請稍後再試。",
     "workspace_name_blocked": "不能使用這個名稱，請換一個。",
     "invalid_workspace_name": "請輸入不超過 100 個字元的工作區名稱。",
     "invalid_name": "名稱太長。",
     "invalid_role": "請選擇有效的角色。",
     "invalid_status": "請選擇有效的狀態。",
     "owner_required": "只有擁有者可以管理擁有者。",
+    "oauth_client_unknown": "這個應用程式的註冊已失效。請在應用程式中移除連線，再重新新增。",
+    "invalid_oauth_request": "無法接受這個應用程式的請求，請從應用程式重新連線。",
     "last_owner": "工作區至少需要一位使用中的擁有者。",
     "cannot_delete_self": "你無法刪除自己的帳號。",
     "cannot_suspend_self": "你無法將自己的帳號停權。",
@@ -1503,7 +1534,14 @@
     "rename": {
       "button": "重新命名",
       "title": "重新命名工作區",
-      "hint": "工作區的所有成員都會看到這個名稱。電子郵件地址和網址不會改變。"
+      "hint": "工作區的所有成員都會看到這個名稱。"
+    },
+    "address": {
+      "label": "網址",
+      "button": "變更",
+      "title": "變更網址",
+      "hint": "如果成員使用 @{{host}} 結尾的地址登入，登入地址和對應的信箱地址也會一起變更。",
+      "keeps": "在你下次變更網址之前，{{host}} 仍可使用。"
     },
     "title": "工作區",
     "description": "你的方案、方案限制，以及工作區的使用量。",

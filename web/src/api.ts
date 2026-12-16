@@ -151,6 +151,8 @@ export interface Domain {
   created_at: string;
   receiving: boolean;
   sending: boolean;
+  /** The records are in place; only the sending service has yet to verify the domain. */
+  verifying?: boolean;
   records: DnsRecord[];
   sending_relay: "" | RelayKind;
   relay: RelayDomainStatus | null;
@@ -355,6 +357,9 @@ export interface WorkspaceInfo {
   users: number;
   storage_bytes: number;
   can_delete: boolean;
+  /** The workspace's web address on a hosted install, such as acme.mailsail.app. */
+  address?: string;
+  can_change_address: boolean;
   /** The caller, an owner, can open the hosted service's billing page. */
   billing: boolean;
 }
@@ -416,6 +421,16 @@ export interface AuditEntry {
   detail: Record<string, unknown> | null;
   ip: string;
   created_at: string;
+}
+
+/** What an app asks for at the approval page (OAuth). */
+export interface OAuthRequestInfo {
+  /** What the app calls itself; nobody has checked it. */
+  name: string;
+  return_to: string;
+  scopes: string[];
+  /** The accounts signed in on this browser, the one in use first. */
+  accounts: { user_id: string; email: string; display_name: string; workspace: string; mailboxes: { id: string; address: string }[] }[];
 }
 
 export interface Credential {

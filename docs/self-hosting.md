@@ -304,6 +304,13 @@ your public web address, which needs certificates for them: with
 on-demand TLS asking `/tls/allowed` ([hosting.md](hosting.md)) the proxy
 gets them as mail apps ask; otherwise add the names to your certificate.
 
+## AI tools (MCP)
+
+Claude, ChatGPT, Grok and others connect to `/mcp` and sign in with OAuth. A
+reverse proxy must pass `/mcp`, `/oauth/` and `/.well-known/oauth-*` through,
+and `http.public_url` must be the HTTPS address people open. See
+[mcp.md](mcp.md).
+
 ## Phone apps and notifications
 
 The iPhone and Android apps connect to your server by its address and need

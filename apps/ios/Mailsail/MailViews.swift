@@ -290,6 +290,10 @@ struct MailView: View {
                         UserDefaults.standard.set(named.accountId, forKey: Self.ownAccountKey(account))
                     }
                     let own = named ?? all.first
+                    // The mailbox shown is no longer open to the user: back to their own.
+                    if let current = mailbox, !all.isEmpty, !all.contains(where: { $0.accountId == current.accountId }) {
+                        mailbox = nil
+                    }
                     if mailbox == nil,
                        let inbox = own?.mailboxes.first(where: { $0.role == "inbox" }) ?? own?.mailboxes.first {
                         mailbox = inbox

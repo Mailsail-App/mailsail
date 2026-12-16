@@ -291,6 +291,7 @@ func (u *upload) mbox(r io.Reader, offset int64, at func(end int64)) (bool, erro
 		o := rejected
 		if !m.TooLarge {
 			it, skip := u.mailItem(m.Raw, m.From)
+			it.Pieces = m.Pieces
 			if skip {
 				o = skipped
 			} else if o, err = u.p.file(it); err != nil {

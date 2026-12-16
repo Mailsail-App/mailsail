@@ -119,13 +119,22 @@ import app.mailsail.android.core.Address
 import app.mailsail.android.core.Email
 import app.mailsail.android.core.Label
 import app.mailsail.android.core.Mailbox
+import app.mailsail.android.core.mailAccounts
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
 fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
     val nav = rememberNavController()
-    val mailboxes by account.mail.mailboxes().collectAsState(emptyList())
+    // In the accounts' order: the user's own mailbox first, then the shared ones.
+    val accountMail by remember(account) {
+        combine(account.mail.mailboxes(), account.mail.mailAccounts()) { list, open ->
+            val place = open.withIndex().associate { (i, a) -> a.id to i }
+            open.associate { it.id to it.address } to list.sortedBy { place[it.accountId] ?: Int.MAX_VALUE }
+        }
+    }.collectAsState(emptyMap<String, String>() to emptyList())
+    val (addresses, mailboxes) = accountMail
     val labels by account.mail.labels().collectAsState(emptyList())
     val openEmail by activity.openEmail.collectAsState()
     var activeMailboxId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -150,6 +159,7 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
                     account = account,
                     model = model,
                     mailboxes = mailboxes,
+                    addresses = addresses,
                     labels = labels,
                     activeMailboxId = activeMailboxId,
                     onSelectMailbox = { activeMailboxId = it },
@@ -240,6 +250,7 @@ fun GmailHomeScreen(
     account: Account,
     model: AccountModel,
     mailboxes: List<Mailbox>,
+    addresses: Map<String, String>,
     labels: List<Label>,
     activeMailboxId: String?,
     onSelectMailbox: (String) -> Unit,
@@ -306,7 +317,15 @@ fun GmailHomeScreen(
                     val multiAccount = grouped.size > 1
                     grouped.forEach { (accountId, list) ->
                         if (multiAccount) {
-                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                addresses[accountId].orEmpty(),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 14.dp, bottom = 6.dp).testTag("mailAccount"),
+                            )
                         }
                         list.forEach { m ->
                             val selected = m.id == activeMailboxId

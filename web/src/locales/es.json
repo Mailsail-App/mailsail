@@ -127,6 +127,9 @@
     "suspend": "Suspender",
     "activate": "Reactivar",
     "emailHint": "La dirección con la que inicia sesión.",
+    "editTitle": "Editar miembro",
+    "editEmailHint": "La dirección con la que inicia sesión. Los buzones no cambian.",
+    "yourPassword": "Tu contraseña",
     "initialPassword": "Contraseña inicial",
     "initialPasswordHint": "Al menos {{count}} caracteres. Compártela en privado y pídele que la cambie.",
     "deleteTitle": "¿Eliminar este miembro?",
@@ -154,6 +157,11 @@
       "pending": "Esperando DNS",
       "active": "Activo",
       "failing": "Con errores"
+    },
+    "verifying": {
+      "status": "Verificando",
+      "title": "El DNS está listo. Verificando el dominio para el envío.",
+      "body": "No tienes que hacer nada más: {{name}} se activará automáticamente, normalmente en unos minutos. Mailsail lo comprueba cada minuto."
     },
     "ready": "Listo",
     "notReady": "No está listo",
@@ -507,9 +515,12 @@
       "user_create": "Miembro añadido",
       "user_update": "Miembro modificado",
       "user_role_change": "Rol cambiado",
+      "user_email_change": "Correo de inicio de sesión cambiado",
       "user_delete": "Miembro eliminado",
       "auth_login": "Inicio de sesión",
       "auth_login_failed": "Inicio de sesión fallido",
+      "auth_oauth_approve": "Aplicación permitida",
+      "auth_oauth_revoke": "Acceso de la aplicación retirado",
       "auth_password_change": "Contraseña cambiada",
       "auth_totp_enable": "Verificación en dos pasos activada",
       "auth_totp_disable": "Verificación en dos pasos desactivada",
@@ -548,9 +559,20 @@
       "webhook_rotate_secret": "Secreto del webhook rotado",
       "webhook_disabled": "Webhook desactivado tras varios fallos",
       "workspace_rename": "Nombre del espacio de trabajo cambiado",
+      "workspace_address": "Dirección del espacio de trabajo cambiada",
       "ai_settings_change": "Clave de IA cambiada",
       "ai_settings_remove": "Clave de IA eliminada"
     }
+  },
+  "authorize": {
+    "title": "¿Permitir que {{name}} use tu correo?",
+    "subtitle": "Después volverás a {{host}}.",
+    "account": "Cuenta",
+    "other": "Usar otra cuenta",
+    "allow": "Permitir",
+    "sendWarning": "Podría enviar correo en tu nombre sin preguntarte antes.",
+    "trust": "Permite solo herramientas de confianza. Puedes retirar el acceso cuando quieras en Ajustes → Claves de API.",
+    "failed": "Esta aplicación no se puede conectar"
   },
   "security": {
     "title": "Seguridad de la cuenta",
@@ -561,7 +583,7 @@
     "neverUsed": "nunca usada",
     "password": {
       "title": "Contraseña",
-      "description": "Al cambiarla se cierra la sesión en tus otros dispositivos y se revocan todas las contraseñas de aplicación.",
+      "description": "Al cambiarla se cierra la sesión en tus otros dispositivos y se revocan todas las contraseñas de aplicación. Habrá que volver a conectar las aplicaciones conectadas.",
       "current": "Contraseña actual",
       "new": "Nueva contraseña",
       "submit": "Cambiar contraseña",
@@ -614,6 +636,11 @@
         "tls": "SSL/TLS",
         "starttls": "STARTTLS"
       }
+    },
+    "apps": {
+      "title": "Aplicaciones conectadas",
+      "description": "Herramientas de IA como Claude, ChatGPT y Grok pueden usar tu correo y tu calendario. Dales esta dirección; te enviarán aquí para iniciar sesión y elegir qué pueden hacer.",
+      "empty": "No hay aplicaciones conectadas."
     },
     "apiKeys": {
       "title": "Claves de API",
@@ -703,13 +730,17 @@
     "passkey_exists": "Esta llave de acceso ya está registrada.",
     "invalid_email": "Introduce una dirección de correo válida.",
     "email_taken": "Esa dirección de correo ya está en uso.",
-    "workspace_name_taken": "Otro espacio de trabajo ya tiene este nombre. Elige otro.",
+    "subdomain_taken": "Otro espacio de trabajo tiene esta dirección. Elige otra.",
+    "invalid_subdomain": "Usa de 1 a 32 letras minúsculas, dígitos y guiones sueltos. Algunas palabras están reservadas.",
+    "address_change_limit": "La dirección se puede cambiar 3 veces por semana. Inténtalo más tarde.",
     "workspace_name_blocked": "Este nombre no está permitido. Elige otro.",
     "invalid_workspace_name": "Introduce un nombre de espacio de trabajo de hasta 100 caracteres.",
     "invalid_name": "Ese nombre es demasiado largo.",
     "invalid_role": "Elige un rol válido.",
     "invalid_status": "Elige un estado válido.",
     "owner_required": "Solo un propietario puede gestionar a los propietarios.",
+    "oauth_client_unknown": "Esta aplicación ya no está registrada aquí. Elimina la conexión en la aplicación y vuelve a añadirla.",
+    "invalid_oauth_request": "La aplicación envió una solicitud que Mailsail no puede aceptar. Vuelve a conectar desde la aplicación.",
     "last_owner": "Un espacio de trabajo necesita al menos un propietario activo.",
     "cannot_delete_self": "No puedes eliminar tu propia cuenta.",
     "cannot_suspend_self": "No puedes suspender tu propia cuenta.",
@@ -1551,7 +1582,14 @@
     "rename": {
       "button": "Cambiar nombre",
       "title": "Cambiar el nombre del espacio de trabajo",
-      "hint": "Todos los miembros ven este nombre. Las direcciones de correo y la dirección web no cambian."
+      "hint": "Todos los miembros ven este nombre."
+    },
+    "address": {
+      "label": "Dirección",
+      "button": "Cambiar",
+      "title": "Cambiar la dirección",
+      "hint": "Si los miembros inician sesión con una dirección que termina en @{{host}}, también cambia, igual que los buzones de ese dominio.",
+      "keeps": "{{host}} seguirá funcionando hasta que vuelvas a cambiar la dirección."
     },
     "title": "Espacio de trabajo",
     "description": "Tu plan, sus límites y lo que usa el espacio de trabajo.",

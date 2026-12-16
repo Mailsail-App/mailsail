@@ -4,7 +4,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/mailsail-app/mailsail/internal/apperr"
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/control"
 	"github.com/mailsail-app/mailsail/internal/export"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 )
@@ -38,7 +40,7 @@ func (a *app) workspaceRoutes() []Route {
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				return tn.BillingLink(r.Context(), id, time.Now())
 			}},
-		{Method: "PUT", Path: "/admin/workspace/name", Summary: "Rename the workspace; no other workspace on the server may have the name", Access: Admin,
+		{Method: "PUT", Path: "/admin/workspace/name", Summary: "Rename the workspace", Access: Admin,
 			Request: tenant.RenameInput{}, Response: tenant.Workspace{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				var in tenant.RenameInput
@@ -46,6 +48,18 @@ func (a *app) workspaceRoutes() []Route {
 					return nil, err
 				}
 				return tn.RenameWorkspace(r.Context(), id, in, a.meta(r))
+			}},
+		{Method: "PUT", Path: "/admin/workspace/address", Summary: "Change a hosted workspace's free subdomain (owners); one another workspace has is refused. Mailboxes and sign-in addresses on it move along, and the old address works until the next change", Access: Admin,
+			Request: control.AddressInput{}, Response: control.Address{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				var in control.AddressInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				if a.d.Workspaces == nil {
+					return nil, apperr.ErrNotFound
+				}
+				return a.d.Workspaces.ChangeAddress(r.Context(), id, in, a.meta(r))
 			}},
 		{Method: "POST", Path: "/admin/workspace/delete", Summary: "Delete the workspace (owners; purged after 30 days)", Access: Admin,
 			Request: tenant.DeleteInput{}, Response: tenant.Deleted{}, WhileReadOnly: true,

@@ -62,9 +62,11 @@ type Service struct {
 	// recovery confirms new owners' recovery addresses; nil: not asked.
 	recovery *recovery.Service
 	// links makes sign-in links for new owners; nil: none.
-	links  SignInLinker
-	logger *slog.Logger
-	now    func() time.Time
+	links SignInLinker
+	// checkName refuses blocked words in a changed address; nil: none.
+	checkName func(string) error
+	logger    *slog.Logger
+	now       func() time.Time
 }
 
 // SetStorage sets the object storage purged workspaces are removed from.
@@ -239,6 +241,8 @@ var reserved = []string{"www", "mail", "mx", "smtp", "imap", "pop", "api", "app"
 	// The hosted service's own pages and its mail relay's records.
 	"cloud", "webmail", "login", "signup", "account", "console", "auth", "static", "cdn", "send", "bounce", "resend", "ses"}
 
+func isReserved(sub string) bool { return slices.Contains(reserved, sub) }
+
 // ErrNoHostedDomain refuses provisioning on a server without one.
 var ErrNoHostedDomain = apperr.New(http.StatusConflict, "no_hosted_domain", "This server has no hosted mail domain (MAILSAIL_HOSTED_DOMAIN).")
 
@@ -253,9 +257,9 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 	if name == "" || len(name) > 100 {
 		return out, apperr.Invalid("invalid_workspace_name", "Enter a workspace name of up to 100 characters.")
 	}
-	sub := strings.ToLower(strings.TrimSpace(in.Subdomain))
-	if !subdomainRe.MatchString(sub) || strings.Contains(sub, "--") || slices.Contains(reserved, sub) {
-		return out, apperr.Invalid("invalid_subdomain", "Choose a subdomain of 1 to 32 lowercase letters, digits and single hyphens that is not reserved.")
+	sub, err := cleanSubdomain(in.Subdomain)
+	if err != nil {
+		return out, err
 	}
 	if in.Plan == "" {
 		in.Plan = "trial"
@@ -323,9 +327,19 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 	var t dbgen.Tenant
 	ownerID := uuid.Must(uuid.NewV7())
 	err = s.store.System(ctx, func(q *dbgen.Queries) error {
-		var err error
+		if err := q.LockSubdomains(ctx); err != nil {
+			return err
+		}
+		tenantID := uuid.Must(uuid.NewV7())
+		taken, err := q.SubdomainTaken(ctx, dbgen.SubdomainTakenParams{Subdomain: sub, ID: tenantID})
+		if err != nil {
+			return err
+		}
+		if taken {
+			return errSubdomainTaken
+		}
 		t, err = q.CreateHostedTenant(ctx, dbgen.CreateHostedTenantParams{
-			ID: uuid.Must(uuid.NewV7()), Name: name, Plan: in.Plan, QuotaUsers: in.QuotaUsers,
+			ID: tenantID, Name: name, Plan: in.Plan, QuotaUsers: in.QuotaUsers,
 			QuotaStorageBytes: in.QuotaStorageBytes, DailySendLimit: in.DailySendLimit,
 			BillingStatus: in.BillingStatus, TrialEndsAt: in.TrialEndsAt, HostedSubdomain: &sub, TeamSize: teamSize,
 		})
@@ -343,7 +357,7 @@ func (s *Service) Provision(ctx context.Context, in ProvisionInput, op Operator)
 	})
 	switch {
 	case apperr.IsUniqueViolation(err, "tenants_hosted_subdomain_key"):
-		return out, apperr.Conflict("subdomain_taken", "That subdomain is taken.")
+		return out, errSubdomainTaken
 	case apperr.IsUniqueViolation(err, "users_email_key"):
 		return out, apperr.Conflict("email_taken", "That email address is already in use.")
 	case err != nil:

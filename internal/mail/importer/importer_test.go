@@ -157,6 +157,43 @@ func TestMboxScanner(t *testing.T) {
 	}
 }
 
+// Text lines that start with "From " are not separators, even when the app
+// that wrote the file did not quote them.
+func TestMboxUnquotedFrom(t *testing.T) {
+	one := "Subject: One\n\nFrom Goog=\nle Cloud <http://example.org>\n\n" +
+		"From our blog\nhttps://example.org/a\n\nFrom today: more\nNote: this is text\n"
+	for name, seps := range map[string][2]string{
+		"dated":        {"From a@x Tue Dec  1 09:00:00 2026\n", "From b@x Wed Dec 02 10:30:00 +0000 2026\n"},
+		"named zone":   {"From a@x Tue Dec  1 09:00:00 UTC 2026\n", "From b@x Wed Dec  2 10:30:00 2026 +0100\n"},
+		"odd senders":  {"From Tue Dec  1 09:00:00 2026\n", "From Ana B Wed Dec  2 10:30:00 2026\n"},
+		"windows line": {"From - Tue Dec 01 09:00:00 2026\r\n", "From - Wed Dec 02 10:30:00 2026\r\n"},
+	} {
+		msgs := scanAll(t, strings.NewReader(seps[0]+one+"\n"+seps[1]+"Subject: Two\n\nx\n"), 0)
+		if len(msgs) != 2 || string(msgs[0].Raw) != one || string(msgs[1].Raw) != "Subject: Two\n\nx\n" {
+			t.Errorf("%s: %d messages, first %q", name, len(msgs), msgs[0].Raw)
+		} else if msgs[0].From.IsZero() || msgs[1].From.IsZero() {
+			t.Errorf("%s: no date", name)
+		}
+	}
+
+	// What the old splitting made of it, to find and replace.
+	msgs := scanAll(t, strings.NewReader("From a@x Tue Dec  1 09:00:00 2026\n"+one+"\nFrom b@x Wed Dec  2 10:30:00 2026\nSubject: Two\n\n>From x\n"), 0)
+	want := []string{"Subject: One\n", "le Cloud <http://example.org>\n", "https://example.org/a\n", "Note: this is text\n"}
+	if !slices.EqualFunc(msgs[0].Pieces, want, func(a []byte, b string) bool { return string(a) == b }) {
+		t.Errorf("pieces: %q", msgs[0].Pieces)
+	}
+	if msgs[1].Pieces != nil {
+		t.Errorf("pieces of a quoted line: %q", msgs[1].Pieces)
+	}
+
+	// Separators without dates: a blank line before and a header after.
+	text := "Subject: One\n\nHello\nFrom me\nNote: text\n\nFrom our blog\nhttps://example.org/a\n"
+	msgs = scanAll(t, strings.NewReader("From a@x\n"+text+"\nFrom b@x\nSubject: Two\n\nx\n"), 0)
+	if len(msgs) != 2 || string(msgs[0].Raw) != text {
+		t.Errorf("undated: %d messages, first %q", len(msgs), msgs[0].Raw)
+	}
+}
+
 func TestPartsReader(t *testing.T) {
 	blobs, err := storage.NewLocal(t.TempDir())
 	if err != nil {

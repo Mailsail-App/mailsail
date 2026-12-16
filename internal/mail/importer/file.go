@@ -49,6 +49,9 @@ type item struct {
 	// Label, for a duplicate, is a keyword to add to the copy already
 	// there (a Gmail label seen in another folder).
 	Label string
+	// Pieces is how an earlier release cut the message up (see
+	// mboxMessage); what it filed of them is replaced by the message.
+	Pieces [][]byte
 }
 
 // file copies one message into the mailbox unless it is already there.
@@ -59,11 +62,21 @@ func (s *Service) file(ctx context.Context, t *target, it item) (outcome, error)
 	parsed := mailmime.ParseBytes(it.Raw)
 	sum := sha256.Sum256(it.Raw)
 	var existing uuid.UUID
+	var old leftovers
 	err := s.store.TenantTx(ctx, t.tenantID, func(tx pgx.Tx) error {
 		var err error
-		existing, err = findCopy(ctx, tx, t.mailboxID, parsed.MessageID, sum[:])
-		if err != nil || existing == uuid.Nil || it.Label == "" {
+		if old, err = findLeftovers(ctx, tx, t, it.Pieces); err != nil {
 			return err
+		}
+		existing, err = findCopy(ctx, tx, t.mailboxID, parsed.MessageID, sum[:], old.IDs)
+		if err != nil || existing == uuid.Nil {
+			return err
+		}
+		if _, err := store.Delete(ctx, tx, t.mailboxID, old.IDs); err != nil {
+			return err
+		}
+		if it.Label == "" {
+			return nil
 		}
 		if err := addKeywords(ctx, tx, existing, []string{it.Label}); err != nil {
 			return err
@@ -93,6 +106,9 @@ func (s *Service) file(ctx context.Context, t *target, it item) (outcome, error)
 		received = s.now()
 	}
 	kws := normalizeKeywords(it.Keywords)
+	if old.Folder != uuid.Nil {
+		kws = old.Keywords // as the user left the cut-off message
+	}
 	err = s.store.TenantTx(ctx, t.tenantID, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
 		if err := folders.Ensure(ctx, q, t.tenantID, t.mailboxID); err != nil {
@@ -102,7 +118,9 @@ func (s *Service) file(ctx context.Context, t *target, it item) (outcome, error)
 			TenantID: t.tenantID, MailboxID: t.mailboxID, Keywords: kws, Parsed: parsed,
 			RawSize: int64(len(it.Raw)), Attachments: atts, ReceivedAt: received.UTC(),
 		}
-		if it.Place.Role != "" {
+		if old.Folder != uuid.Nil {
+			msg.FolderID = old.Folder
+		} else if it.Place.Role != "" {
 			msg.Role = it.Place.Role
 		} else {
 			id, err := t.folder(ctx, tx, it.Place.Path)
@@ -118,6 +136,9 @@ func (s *Service) file(ctx context.Context, t *target, it item) (outcome, error)
 			return err
 		}
 		msg.RawBlobID = blob.ID
+		if _, err := store.Delete(ctx, tx, t.mailboxID, old.IDs); err != nil {
+			return err
+		}
 		if _, err := store.File(ctx, q, msg); err != nil {
 			return err
 		}
@@ -136,21 +157,71 @@ func (s *Service) file(ctx context.Context, t *target, it item) (outcome, error)
 }
 
 // findCopy looks for the message in the mailbox: by Message-ID, or by its
-// exact bytes when it has none.
-func findCopy(ctx context.Context, tx pgx.Tx, mailboxID uuid.UUID, messageID string, sum []byte) (uuid.UUID, error) {
+// exact bytes when it has none. The messages in except do not count.
+func findCopy(ctx context.Context, tx pgx.Tx, mailboxID uuid.UUID, messageID string, sum []byte, except []uuid.UUID) (uuid.UUID, error) {
+	if except == nil {
+		except = []uuid.UUID{} // not NULL
+	}
 	var id uuid.UUID
 	var err error
 	if messageID != "" {
-		err = tx.QueryRow(ctx, `SELECT id FROM messages WHERE mailbox_id = $1 AND message_id_hdr = $2 LIMIT 1`, mailboxID, messageID).Scan(&id)
+		err = tx.QueryRow(ctx, `SELECT id FROM messages WHERE mailbox_id = $1 AND message_id_hdr = $2 AND id <> ALL ($3) LIMIT 1`, mailboxID, messageID, except).Scan(&id)
 	} else {
 		err = tx.QueryRow(ctx, `
 			SELECT m.id FROM messages m JOIN blobs b ON b.id = m.raw_blob_id
-			WHERE m.mailbox_id = $1 AND b.sha256 = $2 LIMIT 1`, mailboxID, sum).Scan(&id)
+			WHERE m.mailbox_id = $1 AND b.sha256 = $2 AND m.id <> ALL ($3) LIMIT 1`, mailboxID, sum, except).Scan(&id)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, nil
 	}
 	return id, err
+}
+
+// leftovers are the pieces of one message that an earlier release filed.
+type leftovers struct {
+	IDs []uuid.UUID
+	// Folder and Keywords are those of the message's cut-off start; Folder
+	// is nil when that is not there.
+	Folder   uuid.UUID
+	Keywords []string
+}
+
+// findLeftovers looks for pieces in the mailbox by their exact bytes. The
+// pieces after the first were filed without a Message-ID; a message that
+// has one is never taken for one of them.
+func findLeftovers(ctx context.Context, tx pgx.Tx, t *target, pieces [][]byte) (leftovers, error) {
+	var old leftovers
+	if len(pieces) == 0 {
+		return old, nil
+	}
+	sums := make([][]byte, 0, len(pieces))
+	for i, p := range pieces {
+		if i == 0 || len(p) > 0 { // empty ones were not filed
+			sum := sha256.Sum256(p)
+			sums = append(sums, sum[:])
+		}
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT m.id, m.folder_id, m.keywords, b.sha256 = $3 FROM messages m JOIN blobs b ON b.id = m.raw_blob_id
+		WHERE m.mailbox_id = $1 AND b.tenant_id = $2 AND b.sha256 = ANY ($4) AND (b.sha256 = $3 OR m.message_id_hdr = '')`,
+		t.mailboxID, t.tenantID, sums[0], sums)
+	if err != nil {
+		return old, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, folder uuid.UUID
+		var kws []string
+		var start bool
+		if err := rows.Scan(&id, &folder, &kws, &start); err != nil {
+			return old, err
+		}
+		old.IDs = append(old.IDs, id)
+		if start {
+			old.Folder, old.Keywords = folder, kws
+		}
+	}
+	return old, rows.Err()
 }
 
 // addKeywords merges label keywords into a message already in the

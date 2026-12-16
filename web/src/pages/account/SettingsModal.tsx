@@ -6,7 +6,7 @@ import type { Session } from "../../api";
 import { BookingSettings } from "../../booking/BookingSettings";
 import { cx, IconButton } from "../../ui";
 import { Imports } from "./Import";
-import { ApiKeys, AppPasswords, Devices, Passkeys, Password, RecoveryEmail, TwoStep } from "./Security";
+import { ApiKeys, AppPasswords, ConnectedApps, Devices, Passkeys, Password, RecoveryEmail, TwoStep } from "./Security";
 import { AutoReply, Blocked, General, Rules, Subscriptions } from "./Settings";
 import { Templates } from "./Templates";
 
@@ -136,7 +136,12 @@ export function SettingsModal({
                     <AppPasswords />
                   </>
                 )}
-                {active === "api-keys" && <ApiKeys />}
+                {active === "api-keys" && (
+                  <>
+                    <ConnectedApps />
+                    <ApiKeys />
+                  </>
+                )}
               </div>
             </div>
           </div>

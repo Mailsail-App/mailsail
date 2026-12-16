@@ -7,6 +7,3 @@ docs/releases/README.md.
 
 **Changes**
 
-- Admins can rename the workspace under Admin → Workspace. The name must not
-  be another workspace's; addresses stay the same. Hosted servers can refuse
-  words in it (`MAILSAIL_BLOCKED_WORKSPACE_WORDS`).

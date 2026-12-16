@@ -421,7 +421,7 @@ func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPassword
 }
 
 const updateUserProfile = `-- name: UpdateUserProfile :one
-UPDATE users SET display_name = $2, role = $3, status = $4, updated_at = now()
+UPDATE users SET display_name = $2, role = $3, status = $4, email = $5, updated_at = now()
 WHERE id = $1
 RETURNING id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at
 `
@@ -431,6 +431,7 @@ type UpdateUserProfileParams struct {
 	DisplayName string
 	Role        string
 	Status      string
+	Email       string
 }
 
 func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error) {
@@ -439,6 +440,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		arg.DisplayName,
 		arg.Role,
 		arg.Status,
+		arg.Email,
 	)
 	var i User
 	err := row.Scan(

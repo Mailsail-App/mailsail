@@ -1,0 +1,53 @@
+{
+  "version": "1.0.5",
+  "notes": {
+    "en": [
+      "A shared mailbox you are given access to now appears by itself, and one you lose access to goes away, without restarting the app.",
+      "With several mailboxes, the menu now shows the address of each one, your own first."
+    ],
+    "de": [
+      "Ein gemeinsames Postfach, auf das du Zugriff erhältst, erscheint jetzt von selbst, und eines, auf das du keinen Zugriff mehr hast, verschwindet – ohne Neustart der App.",
+      "Bei mehreren Postfächern zeigt das Menü jetzt die Adresse jedes Postfachs, dein eigenes zuerst."
+    ],
+    "es": [
+      "Un buzón compartido al que te dan acceso ahora aparece solo, y uno al que pierdes el acceso desaparece, sin reiniciar la app.",
+      "Si tienes varios buzones, el menú ahora muestra la dirección de cada uno, con el tuyo primero."
+    ],
+    "fr": [
+      "Une boîte partagée à laquelle on vous donne accès apparaît désormais d’elle-même, et celle dont vous perdez l’accès disparaît, sans redémarrer l’app.",
+      "Si vous avez plusieurs boîtes, le menu affiche désormais l’adresse de chacune, la vôtre en premier."
+    ],
+    "it": [
+      "Una casella condivisa a cui ottieni l’accesso ora compare da sola, e una a cui lo perdi scompare, senza riavviare l’app.",
+      "Se hai più caselle, il menu ora mostra l’indirizzo di ciascuna, con la tua per prima."
+    ],
+    "ja": [
+      "共有メールボックスへのアクセス権が付与されると自動的に表示され、アクセス権がなくなると消えるようになりました。アプリの再起動は不要です。",
+      "メールボックスが複数ある場合、メニューにそれぞれのアドレスが表示されるようになりました。自分のものが先頭です。"
+    ],
+    "ko": [
+      "공유 메일함에 대한 액세스 권한을 받으면 앱을 다시 시작하지 않아도 자동으로 나타나고, 권한이 없어지면 사라집니다.",
+      "메일함이 여러 개이면 이제 메뉴에 각 메일함의 주소가 표시되며, 내 메일함이 맨 위에 나옵니다."
+    ],
+    "pt-BR": [
+      "Uma caixa de correio compartilhada à qual você recebe acesso agora aparece sozinha, e uma à qual você perde o acesso some, sem reiniciar o app.",
+      "Com várias caixas de correio, o menu agora mostra o endereço de cada uma, com a sua primeiro."
+    ],
+    "ru": [
+      "Общий почтовый ящик, к которому вам дали доступ, теперь появляется сам, а ящик, к которому доступ закрыт, исчезает — без перезапуска приложения.",
+      "Если почтовых ящиков несколько, в меню теперь указан адрес каждого, ваш — первым."
+    ],
+    "tr": [
+      "Erişim verilen paylaşılan posta kutusu artık kendiliğinden görünür, erişiminiz kaldırılan ise kaybolur; uygulamayı yeniden başlatmanız gerekmez.",
+      "Birden fazla posta kutunuz varsa menü artık her birinin adresini gösterir; sizinki en üsttedir."
+    ],
+    "zh-Hans": [
+      "获得共享邮箱的权限后，它会自动出现；失去权限后会自动消失，无需重启 App。",
+      "有多个邮箱时，菜单会标明每个邮箱的地址，你自己的排在最前。"
+    ],
+    "zh-Hant": [
+      "取得共用信箱的權限後，它會自動出現；失去權限後會自動消失，無需重新啟動 App。",
+      "有多個信箱時，選單會標明每個信箱的位址，你自己的排在最前。"
+    ]
+  }
+}
