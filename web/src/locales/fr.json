@@ -189,7 +189,12 @@
       "dmarc": "DMARC",
       "mta_sts": "MTA-STS",
       "mta_sts_host": "Hôte de la politique MTA-STS",
-      "tls_rpt": "Rapports TLS"
+      "tls_rpt": "Rapports TLS",
+      "imap_srv": "IMAP (SSL/TLS)",
+      "submissions_srv": "Envoi SMTP (SSL/TLS)",
+      "submission_srv": "Envoi SMTP (STARTTLS)",
+      "autoconfig": "Hôte de configuration Thunderbird",
+      "autodiscover": "Hôte de configuration Outlook"
     },
     "recordStatuses": {
       "pass": "Valide",
@@ -246,6 +251,8 @@
     },
     "reportingRecords": "Rapports de délivrabilité",
     "reportingRecordsHint": "Facultatif. Avec ces enregistrements, les autres systèmes de messagerie vous indiquent comment se comportent vos e-mails et le TLS de vos e-mails entrants, et exigent TLS lorsqu’ils envoient ici.",
+    "mailAppRecords": "Applications de messagerie",
+    "mailAppRecordsHint": "Facultatif. Avec ces enregistrements, Apple Mail, Outlook, Thunderbird et les autres applications trouvent le serveur seules dès qu’on saisit son adresse e-mail.",
     "reports": {
       "title": "Rapports de délivrabilité",
       "hint": "Ce que les autres systèmes de messagerie rapportent sur les e-mails provenant de ce domaine et à destination de celui-ci.",
@@ -612,6 +619,23 @@
       "add": "Créer un mot de passe d’application",
       "createdTitle": "Votre nouveau mot de passe d’application",
       "createdBody": "Copiez-le maintenant et collez-le dans l’application. Pour votre sécurité, il ne sera plus affiché."
+    },
+    "mailApps": {
+      "title": "Applications de messagerie (IMAP et SMTP)",
+      "description": "Utilisez vos e-mails dans Apple Mail, Outlook, Thunderbird ou toute autre application. La plupart se configurent seules avec votre adresse e-mail et un mot de passe d’application.",
+      "incoming": "Courrier entrant (IMAP)",
+      "outgoing": "Courrier sortant (SMTP)",
+      "username": "Nom d’utilisateur",
+      "password": "Mot de passe",
+      "passwordValue": "Un mot de passe d’application (à créer ci-dessus), pas votre mot de passe Mailsail",
+      "noSending": "L’envoi depuis les applications de messagerie n’est pas activé sur ce serveur ; envoyez depuis Mailsail.",
+      "apple": "Sur iPhone, iPad ou Mac, un profil configure Mail pour vous. Installez-le, puis saisissez un mot de passe d’application quand Mail le demande.",
+      "appleProfile": "Télécharger le profil pour Apple Mail",
+      "appleProfileFor": "Profil pour {{address}}",
+      "sockets": {
+        "tls": "SSL/TLS",
+        "starttls": "STARTTLS"
+      }
     },
     "apps": {
       "title": "Applications connectées",

@@ -24,6 +24,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
 	"github.com/mailsail-app/mailsail/internal/events"
 	"github.com/mailsail-app/mailsail/internal/mail/outbound/provider"
+	"github.com/mailsail-app/mailsail/internal/mailapps"
 	"github.com/mailsail-app/mailsail/internal/secretbox"
 )
 
@@ -59,6 +60,8 @@ type Service struct {
 	webHost string
 	// spfInclude replaces the relay's own name in SPF records.
 	spfInclude string
+	// mailApps is how mail apps reach this server, for their records.
+	mailApps mailapps.Settings
 }
 
 // SetEvents reports domains as they become verified (webhooks).
@@ -169,6 +172,10 @@ type View struct {
 	// Reporting are the optional records for deliverability reports:
 	// MTA-STS and TLS-RPT. They never affect the domain's status.
 	Reporting []RecordView `json:"reporting"`
+	// MailApps are the optional records that let mail apps set
+	// themselves up (SRV, autoconfig, autodiscover); empty while IMAP is
+	// off. They never affect the domain's status.
+	MailApps []RecordView `json:"mail_apps"`
 	// MTASTSMode is the mode of the policy served for the domain.
 	MTASTSMode string `json:"mta_sts_mode"`
 	// AliasOf is the domain this one is an alias of: mail to an address
@@ -190,7 +197,7 @@ func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sendin
 		Hosted: s.isHosted(d.Name),
 		ID:     d.ID, Name: d.Name, Status: d.Status, VerifiedAt: d.VerifiedAt,
 		LastCheckedAt: d.LastCheckedAt, CreatedAt: d.CreatedAt, SendingRelay: snd.Kind,
-		MTASTSMode: d.MtaStsMode, Reporting: []RecordView{}, AliasOf: d.AliasOf,
+		MTASTSMode: d.MtaStsMode, Reporting: []RecordView{}, MailApps: []RecordView{}, AliasOf: d.AliasOf,
 	}
 	// A status from an earlier relay says nothing about this one.
 	rs := storedRelayStatus(d, snd)
@@ -211,6 +218,10 @@ func (s *Service) view(d dbgen.Domain, checks []dbgen.DomainDnsCheck, snd Sendin
 		}
 		if isReporting(rec.Type) {
 			v.Reporting = append(v.Reporting, rv)
+			continue
+		}
+		if isMailApp(rec.Type) {
+			v.MailApps = append(v.MailApps, rv)
 			continue
 		}
 		pass[rec.Type] = rv.Status == StatusPass
@@ -498,8 +509,8 @@ func (s *Service) Check(ctx context.Context, tenantID, domainID uuid.UUID) (View
 	requiredPass, lookupError := true, false
 	for i, rec := range records {
 		rr := r
-		if rec.Type == TypeMTASTSHost {
-			rr = s.resolver // needs address and CNAME lookups
+		if rec.Type == TypeMTASTSHost || isMailApp(rec.Type) {
+			rr = s.resolver // needs address, CNAME or SRV lookups
 		}
 		results[i] = CheckRecord(lookupCtx, rr, rec, s.mailHost)
 		if rec.Required {
@@ -669,7 +680,8 @@ func dkimPublished(records []Record, results []Result) bool {
 // allRecords are the domain's records, required and optional, then the
 // reporting ones.
 func (s *Service) allRecords(d dbgen.Domain, snd Sending) []Record {
-	return append(ExpectedRecords(d.Name, s.mailHost, d.DkimSelector, d.DkimPublicKey, snd), s.reportingRecords(d)...)
+	out := append(ExpectedRecords(d.Name, s.mailHost, d.DkimSelector, d.DkimPublicKey, snd), s.reportingRecords(d)...)
+	return append(out, s.mailAppRecords(d)...)
 }
 
 func (s *Service) getByTenant(ctx context.Context, tenantID, domainID uuid.UUID) (View, error) {

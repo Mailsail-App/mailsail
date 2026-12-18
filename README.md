@@ -53,6 +53,8 @@
   [App Store](https://apps.apple.com/app/id6846182663),
   [Google Play](https://play.google.com/store/apps/details?id=app.mailsail.android)
   and [mailsail.app/download](https://mailsail.app/download) (Mac).
+- IMAP and SMTP for any mail app (Apple Mail, Outlook, Thunderbird…),
+  which set themselves up from an email address and an app password.
 - [JMAP](https://jmap.io) for other mail apps and for scripts.
 
 **For administrators**
@@ -105,7 +107,7 @@ need a PostgreSQL database, a master key and a few steps after deploying.
 | --- | --- |
 | Running it | [Self-hosting](docs/self-hosting.md) · [Configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) · [Performance](docs/performance.md) |
 | Platforms | [Zenavo](docs/zenavo.md) · [Cloudflare](docs/cloudflare.md) · [Kubernetes](deploy/helm/mailsail/README.md) |
-| Using it | [Importing mail](docs/importing.md) · [Calendars and contacts](docs/calendars.md) · [Drive](docs/drive.md) · [Phone and Mac apps](docs/mobile.md) · [Webhooks](docs/webhooks.md) |
+| Using it | [Importing mail](docs/importing.md) · [Calendars and contacts](docs/calendars.md) · [Drive](docs/drive.md) · [Phone and Mac apps](docs/mobile.md) · [Mail apps (IMAP and SMTP)](docs/imap.md) · [Webhooks](docs/webhooks.md) |
 | Building on it | [JMAP for apps and scripts](docs/jmap.md) · [Hosted service and control-plane API](docs/hosting.md) |
 
 ## Development

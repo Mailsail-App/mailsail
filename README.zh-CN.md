@@ -49,6 +49,8 @@
   密钥的中继。下载：[App Store](https://apps.apple.com/app/id6846182663)、
   [Google Play](https://play.google.com/store/apps/details?id=app.mailsail.android)、
   [mailsail.app/download](https://mailsail.app/download)（Mac）。
+- 提供 IMAP 和 SMTP，可用任何邮件客户端（Apple Mail、Outlook、Thunderbird
+  等）收发信，只需邮箱地址和应用专用密码即可自动配置。
 - 提供 [JMAP](https://jmap.io) 接口，供其他邮件客户端和脚本使用。
 
 **管理**
@@ -100,7 +102,7 @@ PostgreSQL 数据库、一个主密钥，部署后还有几步设置。
 | --- | --- |
 | 运行 | [自托管](docs/self-hosting.md) · [配置项](docs/configuration.md) · [故障排查](docs/troubleshooting.md) · [性能](docs/performance.md) |
 | 平台 | [Zenavo](docs/zenavo.md) · [Cloudflare](docs/cloudflare.md) · [Kubernetes](deploy/helm/mailsail/README.md) |
-| 使用 | [导入邮件](docs/importing.md) · [日历和通讯录](docs/calendars.md) · [网盘](docs/drive.md) · [手机和 Mac 应用](docs/mobile.md) · [Webhook](docs/webhooks.md) |
+| 使用 | [导入邮件](docs/importing.md) · [日历和通讯录](docs/calendars.md) · [网盘](docs/drive.md) · [手机和 Mac 应用](docs/mobile.md) · [邮件客户端（IMAP 和 SMTP）](docs/imap.md) · [Webhook](docs/webhooks.md) |
 | 二次开发 | [JMAP：给客户端和脚本](docs/jmap.md) · [托管服务与控制面 API](docs/hosting.md) |
 
 ## 开发

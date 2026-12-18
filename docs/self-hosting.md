@@ -266,6 +266,44 @@ through, with no response buffering for `/jmap/eventsource` and with
 WebSocket upgrades allowed for `/jmap/ws`, or push updates arrive late.
 See [jmap.md](jmap.md) for clients and API keys.
 
+## Mail apps (IMAP and SMTP)
+
+To let people use any mail app, turn on IMAP and SMTP submission with a
+certificate that names
+the host they will type in (usually `MAILSAIL_MAIL_HOST`):
+
+```yaml
+# docker-compose.override.yml
+services:
+  app:
+    environment:
+      MAILSAIL_IMAP_TLS_ADDR: ":9993"
+      MAILSAIL_IMAP_TLS_CERT_FILE: /tls/fullchain.pem
+      MAILSAIL_IMAP_TLS_KEY_FILE: /tls/privkey.pem
+      MAILSAIL_SUBMISSION_TLS_ADDR: ":9465"
+      MAILSAIL_SUBMISSION_ADDR: ":9587"
+    ports:
+      - "993:9993"
+      - "465:9465"
+      - "587:9587"
+    volumes:
+      - /etc/letsencrypt/live/mail.example.com:/tls:ro
+```
+
+Open ports 993, 465 and 587 in the firewall. If people should type a
+different host than the SMTP host name, set `MAILSAIL_CLIENT_HOST` to it
+(and use a certificate that names it). Submission uses the IMAP
+certificate unless you set its own. Users sign in with an app password;
+see [imap.md](imap.md) for what they need to enter, how folders appear
+and what they may send as.
+
+Each domain's page then also lists optional **Mail apps** records (SRV
+records and the `autoconfig.` and `autodiscover.` hosts) so that mail
+apps set themselves up from an email address. The two hosts point at
+your public web address, which needs certificates for them: with
+on-demand TLS asking `/tls/allowed` ([hosting.md](hosting.md)) the proxy
+gets them as mail apps ask; otherwise add the names to your certificate.
+
 ## AI tools (MCP)
 
 Claude, ChatGPT, Grok and others connect to `/mcp` and sign in with OAuth. A
@@ -393,7 +431,9 @@ damaged archive) it stops and leaves the database as it was. `--force`
 replaces the workspaces of a database that is not empty; `--other-key`
 restores without the old master key, leaving its stored secrets unusable
 (re-enter relay credentials, set up TOTP again). Then start the server and
-upgrade as usual if needed.
+upgrade as usual if needed. Every folder gets a new IMAP UIDVALIDITY, so
+mail apps download their folders again instead of trusting what they had
+cached.
 
 ### Backups from the admin pages
 

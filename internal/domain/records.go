@@ -40,8 +40,8 @@ const (
 
 // Record is one DNS record the domain owner must publish.
 type Record struct {
-	Type     string `json:"type"`     // mx, spf, dkim, dmarc, mta_sts, mta_sts_host, tls_rpt
-	DNSType  string `json:"dns_type"` // MX, TXT or CNAME
+	Type     string `json:"type"`     // mx, spf, dkim, dmarc, mta_sts, mta_sts_host, tls_rpt, imap_srv, submissions_srv, submission_srv, autoconfig, autodiscover
+	DNSType  string `json:"dns_type"` // MX, TXT, CNAME or SRV
 	Host     string `json:"host"`
 	Expected string `json:"expected"`
 	// Required records gate activation: MX for receiving, SPF and DKIM for
@@ -212,8 +212,11 @@ func CheckRecord(ctx context.Context, r Resolver, rec Record, mailHost string) R
 		ok := len(rpt) == 1 && slices.Contains(strings.Split(strings.ToLower(tags(rpt[0])["rua"]), ","), want)
 		return verdict(ok, strings.Join(rpt, " | "))
 
-	case TypeMTASTSHost:
+	case TypeMTASTSHost, TypeAutoconfig, TypeAutodiscover:
 		return checkHost(ctx, r, rec.Host, rec.Expected)
+
+	case TypeIMAPSRV, TypeSubmissionsSRV, TypeSubmissionSRV:
+		return checkSRV(ctx, r, rec.Host, rec.Expected)
 	}
 	return Result{Status: StatusError}
 }

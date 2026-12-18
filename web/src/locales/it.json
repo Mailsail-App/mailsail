@@ -189,7 +189,12 @@
       "dmarc": "DMARC",
       "mta_sts": "MTA-STS",
       "mta_sts_host": "Host della policy MTA-STS",
-      "tls_rpt": "Report TLS"
+      "tls_rpt": "Report TLS",
+      "imap_srv": "IMAP (SSL/TLS)",
+      "submissions_srv": "Invio SMTP (SSL/TLS)",
+      "submission_srv": "Invio SMTP (STARTTLS)",
+      "autoconfig": "Host di configurazione Thunderbird",
+      "autodiscover": "Host di configurazione Outlook"
     },
     "recordStatuses": {
       "pass": "OK",
@@ -246,6 +251,8 @@
     },
     "reportingRecords": "Report di recapito",
     "reportingRecordsHint": "Facoltativo. Con questi record, gli altri sistemi di posta ti dicono come vanno la tua posta e il TLS in entrata, e richiedono TLS quando scrivono qui.",
+    "mailAppRecords": "App di posta",
+    "mailAppRecordsHint": "Facoltativo. Con questi record, Apple Mail, Outlook, Thunderbird e altre app di posta trovano il server da sole quando si inserisce il proprio indirizzo email.",
     "reports": {
       "title": "Report di recapito",
       "hint": "Cosa riferiscono gli altri sistemi di posta sulla posta da e verso questo dominio.",
@@ -612,6 +619,23 @@
       "add": "Crea password per app",
       "createdTitle": "La tua nuova password per app",
       "createdBody": "Copiala ora e incollala nell'app. Per la tua sicurezza non verrà mostrata di nuovo."
+    },
+    "mailApps": {
+      "title": "App di posta (IMAP e SMTP)",
+      "description": "Usa la tua posta in Apple Mail, Outlook, Thunderbird o qualsiasi altra app. La maggior parte si configura da sola inserendo l’indirizzo email e una password per app.",
+      "incoming": "Posta in arrivo (IMAP)",
+      "outgoing": "Posta in uscita (SMTP)",
+      "username": "Nome utente",
+      "password": "Password",
+      "passwordValue": "Una password per app (creala qui sopra), non la tua password di Mailsail",
+      "noSending": "L’invio dalle app di posta non è attivo su questo server; invia da Mailsail.",
+      "apple": "Su iPhone, iPad o Mac un profilo configura Mail per te. Installalo e inserisci una password per app quando Mail la chiede.",
+      "appleProfile": "Scarica il profilo per Apple Mail",
+      "appleProfileFor": "Profilo per {{address}}",
+      "sockets": {
+        "tls": "SSL/TLS",
+        "starttls": "STARTTLS"
+      }
     },
     "apps": {
       "title": "App connesse",

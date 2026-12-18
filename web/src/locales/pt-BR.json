@@ -189,7 +189,12 @@
       "dmarc": "DMARC",
       "mta_sts": "MTA-STS",
       "mta_sts_host": "Host da política MTA-STS",
-      "tls_rpt": "Relatórios TLS"
+      "tls_rpt": "Relatórios TLS",
+      "imap_srv": "IMAP (SSL/TLS)",
+      "submissions_srv": "Envio SMTP (SSL/TLS)",
+      "submission_srv": "Envio SMTP (STARTTLS)",
+      "autoconfig": "Host de configuração do Thunderbird",
+      "autodiscover": "Host de configuração do Outlook"
     },
     "recordStatuses": {
       "pass": "OK",
@@ -246,6 +251,8 @@
     },
     "reportingRecords": "Relatórios de entregabilidade",
     "reportingRecordsHint": "Opcional. Com estes registros, outros sistemas de e-mail informam como estão seus e-mails e o TLS de entrada, e exigem TLS ao enviar para cá.",
+    "mailAppRecords": "Apps de e-mail",
+    "mailAppRecordsHint": "Opcional. Com estes registros, Apple Mail, Outlook, Thunderbird e outros apps de e-mail encontram o servidor sozinhos quando alguém digita o endereço de e-mail.",
     "reports": {
       "title": "Relatórios de entregabilidade",
       "hint": "O que outros sistemas de e-mail informam sobre as mensagens deste domínio, enviadas e recebidas.",
@@ -612,6 +619,23 @@
       "add": "Criar senha de app",
       "createdTitle": "Sua nova senha de app",
       "createdBody": "Copie agora e cole no app. Por segurança, ela não será exibida novamente."
+    },
+    "mailApps": {
+      "title": "Apps de e-mail (IMAP e SMTP)",
+      "description": "Use seu e-mail no Apple Mail, Outlook, Thunderbird ou qualquer outro app. A maioria se configura sozinha quando você digita seu endereço e uma senha de app.",
+      "incoming": "E-mail recebido (IMAP)",
+      "outgoing": "E-mail enviado (SMTP)",
+      "username": "Nome de usuário",
+      "password": "Senha",
+      "passwordValue": "Uma senha de app (crie acima), não sua senha do Mailsail",
+      "noSending": "O envio por apps de e-mail não está ativado neste servidor; envie pelo Mailsail.",
+      "apple": "No iPhone, iPad ou Mac, um perfil configura o Mail para você. Instale-o e digite uma senha de app quando o Mail pedir.",
+      "appleProfile": "Baixar perfil para o Apple Mail",
+      "appleProfileFor": "Perfil para {{address}}",
+      "sockets": {
+        "tls": "SSL/TLS",
+        "starttls": "STARTTLS"
+      }
     },
     "apps": {
       "title": "Apps conectados",

@@ -191,7 +191,12 @@
       "dmarc": "DMARC",
       "mta_sts": "MTA-STS",
       "mta_sts_host": "Хост политики MTA-STS",
-      "tls_rpt": "Отчёты TLS"
+      "tls_rpt": "Отчёты TLS",
+      "imap_srv": "IMAP (SSL/TLS)",
+      "submissions_srv": "Отправка SMTP (SSL/TLS)",
+      "submission_srv": "Отправка SMTP (STARTTLS)",
+      "autoconfig": "Хост настройки Thunderbird",
+      "autodiscover": "Хост настройки Outlook"
     },
     "recordStatuses": {
       "pass": "В порядке",
@@ -249,6 +254,8 @@
     },
     "reportingRecords": "Отчёты о доставляемости",
     "reportingRecordsHint": "Необязательно. С этими записями другие почтовые системы сообщат, как проходит ваша почта и входящий TLS, и будут требовать TLS при отправке сюда.",
+    "mailAppRecords": "Почтовые приложения",
+    "mailAppRecordsHint": "Необязательно. С этими записями Apple Mail, Outlook, Thunderbird и другие почтовые приложения сами находят сервер, когда пользователь вводит свой адрес.",
     "reports": {
       "title": "Отчёты о доставляемости",
       "hint": "Что другие почтовые системы сообщают о почте от этого домена и к нему.",
@@ -622,6 +629,23 @@
       "add": "Создать пароль приложения",
       "createdTitle": "Новый пароль приложения",
       "createdBody": "Скопируйте его сейчас и вставьте в приложение. В целях безопасности он больше не будет показан."
+    },
+    "mailApps": {
+      "title": "Почтовые приложения (IMAP и SMTP)",
+      "description": "Пользуйтесь почтой в Apple Mail, Outlook, Thunderbird или любом другом приложении. Большинство настраиваются сами, когда вы вводите адрес и пароль приложения.",
+      "incoming": "Входящая почта (IMAP)",
+      "outgoing": "Исходящая почта (SMTP)",
+      "username": "Имя пользователя",
+      "password": "Пароль",
+      "passwordValue": "Пароль приложения (создайте выше), а не ваш пароль Mailsail",
+      "noSending": "Отправка из почтовых приложений на этом сервере не включена; отправляйте из Mailsail.",
+      "apple": "На iPhone, iPad или Mac профиль настроит Почту за вас. Установите его и введите пароль приложения, когда Почта попросит.",
+      "appleProfile": "Скачать профиль для Apple Mail",
+      "appleProfileFor": "Профиль для {{address}}",
+      "sockets": {
+        "tls": "SSL/TLS",
+        "starttls": "STARTTLS"
+      }
     },
     "apps": {
       "title": "Подключённые приложения",

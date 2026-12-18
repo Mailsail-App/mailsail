@@ -6,12 +6,15 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/mailsail-app/mailsail/internal/backup"
 	"github.com/mailsail-app/mailsail/internal/db"
@@ -93,6 +96,20 @@ func TestBackupRestoreDrill(t *testing.T) {
 	owner.post("/drive/folders", map[string]any{"name": "Docs"}).want(200).decode(&docs)
 	owner.uploadFile(ptrUUID(docs.ID), "big.bin", bytes.Repeat([]byte("0123456789abcdef"), 600_000))
 	before := owner.exportFiles()
+	validity := func(pool interface {
+		QueryRow(context.Context, string, ...any) pgx.Row
+	}) map[string]int64 {
+		out := map[string]int64{}
+		var raw []byte
+		if err := pool.QueryRow(context.Background(), `SELECT coalesce(jsonb_object_agg(folder_id, uidvalidity), '{}') FROM imap_folder_uids`).Scan(&raw); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	validBefore := validity(e.store.Pool())
 
 	var archive bytes.Buffer
 	sum, err := backup.Write(context.Background(), e.store.Pool(), e.blobs, &archive, backup.Options{Version: "test", MasterKey: testMasterKey, TempDir: t.TempDir()})
@@ -116,6 +133,16 @@ func TestBackupRestoreDrill(t *testing.T) {
 	}
 	b := newEnvOn(t, url, dir)
 	b.checkCounts()
+	// IMAP clients start over: every folder has a new UIDVALIDITY.
+	validAfter := validity(b.store.Pool())
+	if len(validAfter) != len(validBefore) || len(validAfter) == 0 {
+		t.Errorf("%d folders with IMAP counters after, %d before", len(validAfter), len(validBefore))
+	}
+	for f, v := range validBefore {
+		if validAfter[f] <= v {
+			t.Errorf("folder %s: UIDVALIDITY %d after the restore, %d before", f, validAfter[f], v)
+		}
+	}
 	owner2 := b.client()
 	owner2.login("owner@northquay.co", testPassword).want(200)
 	after := owner2.exportFiles()
@@ -133,6 +160,11 @@ func TestBackupRestoreDrill(t *testing.T) {
 	// The restored instance keeps working: mail arrives, secrets open
 	// (the relay's), and new rows take new ids.
 	b.deliver("From: Cy <cy@example.org>\r\nTo: harriet@northquay.co\r\nSubject: After\r\n\r\nStill here.\r\n", w.address)
+	var uids string
+	if err := b.store.Pool().QueryRow(context.Background(), `SELECT string_agg(m.uid::text, ',' ORDER BY m.uid) FROM messages m
+		JOIN folders f ON f.id = m.folder_id WHERE f.role = 'inbox'`).Scan(&uids); err != nil || uids != "1,2" {
+		t.Errorf("inbox UIDs after the restore: %q %v", uids, err)
+	}
 	owner2.post("/mail/send", map[string]any{"from": w.address, "to": []string{"someone@example.org"}, "subject": "Out", "text": "Hi"}).want(200)
 	owner2.post("/admin/exports", nil).want(200)
 

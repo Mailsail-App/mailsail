@@ -16,6 +16,8 @@ type Resolver struct {
 	ip  map[string][]net.IPAddr
 	ptr map[string][]string
 	ns  map[string][]string
+	srv map[string][]*net.SRV
+	cn  map[string]string
 	Err error
 	// Hang makes every lookup block until its context ends, like an
 	// unreachable DNS server.
@@ -26,7 +28,7 @@ type Resolver struct {
 
 // New returns an empty resolver.
 func New() *Resolver {
-	return &Resolver{mx: map[string][]string{}, txt: map[string][]string{}, ip: map[string][]net.IPAddr{}, ptr: map[string][]string{}, ns: map[string][]string{}, Lookups: map[string]int{}}
+	return &Resolver{mx: map[string][]string{}, txt: map[string][]string{}, ip: map[string][]net.IPAddr{}, ptr: map[string][]string{}, ns: map[string][]string{}, srv: map[string][]*net.SRV{}, cn: map[string]string{}, Lookups: map[string]int{}}
 }
 
 // SetMX replaces the MX hosts of name; none removes the record.
@@ -208,4 +210,66 @@ func (r *Resolver) LookupNS(ctx context.Context, name string) ([]*net.NS, error)
 		out[i] = &net.NS{Host: h}
 	}
 	return out, nil
+}
+
+// SetSRV replaces the SRV records of name, each "priority weight port
+// target"; none removes them.
+func (r *Resolver) SetSRV(name string, records ...*net.SRV) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(records) == 0 {
+		delete(r.srv, trimDot(name))
+		return
+	}
+	r.srv[trimDot(name)] = records
+}
+
+// LookupSRV implements domain.SRVResolver, for names looked up directly
+// (empty service and proto).
+func (r *Resolver) LookupSRV(ctx context.Context, service, proto, name string) (string, []*net.SRV, error) {
+	if err := r.hang(ctx); err != nil {
+		return "", nil, err
+	}
+	if service != "" || proto != "" {
+		name = "_" + service + "._" + proto + "." + name
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.Lookups["SRV "+name]++
+	if r.Err != nil {
+		return "", nil, r.Err
+	}
+	recs, ok := r.srv[trimDot(name)]
+	if !ok {
+		return "", nil, notFound(name)
+	}
+	return name, append([]*net.SRV(nil), recs...), nil
+}
+
+// SetCNAME makes name an alias of target; "" removes it.
+func (r *Resolver) SetCNAME(name, target string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if target == "" {
+		delete(r.cn, trimDot(name))
+		return
+	}
+	r.cn[trimDot(name)] = trimDot(target)
+}
+
+// LookupCNAME implements domain.CNAMEResolver.
+func (r *Resolver) LookupCNAME(ctx context.Context, name string) (string, error) {
+	if err := r.hang(ctx); err != nil {
+		return "", err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.Lookups["CNAME "+name]++
+	if r.Err != nil {
+		return "", r.Err
+	}
+	if c, ok := r.cn[trimDot(name)]; ok {
+		return c + ".", nil
+	}
+	return "", notFound(name)
 }

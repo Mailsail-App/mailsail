@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -193,8 +194,16 @@ func TestPromotionsClassification(t *testing.T) {
 		return strings.Replace(strings.Replace(newsletter, "%s", subject, 1), "%s", id, 1)
 	}
 	w.e.deliverAuthed(nl("Weekly deals", "n1"), "bounce@shop.example", w.address)
-	w.e.deliverFrom("From: Promo <promo@brand.example>\r\nTo: harriet@northquay.co\r\nSubject: 50% off\r\nPrecedence: bulk\r\n\r\nx\r\n", "promo@brand.example", w.address)
-	w.e.deliverFrom("From: Mailer <hi@esp.example>\r\nTo: harriet@northquay.co\r\nSubject: hello\r\nX-SG-EID: abc\r\n\r\nx\r\n", "hi@esp.example", w.address)
+	// Bulk-mail infrastructure with a way to unsubscribe is a newsletter.
+	w.e.deliverFrom("From: Promo <promo@brand.example>\r\nTo: harriet@northquay.co\r\nSubject: 50% off\r\nPrecedence: bulk\r\n"+
+		"List-Unsubscribe: <https://brand.example/u>\r\n\r\nx\r\n", "promo@brand.example", w.address)
+	w.e.deliverFrom("From: Mailer <hi@esp.example>\r\nTo: harriet@northquay.co\r\nSubject: hello\r\nX-SG-EID: abc\r\n"+
+		"List-Unsubscribe: <mailto:leave@esp.example>\r\n\r\nx\r\n", "hi@esp.example", w.address)
+	// The same infrastructure alone is not: SES puts Feedback-ID on every
+	// message, receipts and person-to-person mail included.
+	w.e.deliverFrom("From: Billing <billing@saas.example>\r\nTo: harriet@northquay.co\r\nSubject: Your invoice\r\n"+
+		"Feedback-ID: 1.us-east-1.abc:AmazonSES\r\n\r\nx\r\n", "billing@saas.example", w.address)
+	w.e.deliverFrom("From: Shop <reset@esp.example>\r\nTo: harriet@northquay.co\r\nSubject: Reset your password\r\nX-SG-EID: def\r\n\r\nx\r\n", "reset@esp.example", w.address)
 	// A discussion list and a person stay in the inbox.
 	w.e.deliverFrom("From: dev@example.org\r\nTo: harriet@northquay.co\r\nSubject: [dev] patch\r\nList-Id: <dev.lists.example.org>\r\n"+
 		"List-Post: <mailto:dev@lists.example.org>\r\nList-Unsubscribe: <mailto:dev-leave@lists.example.org>\r\nPrecedence: list\r\n\r\nx\r\n", "dev@example.org", w.address)
@@ -213,8 +222,8 @@ func TestPromotionsClassification(t *testing.T) {
 			t.Errorf("%s has no $promotion", id)
 		}
 	}
-	if n := len(w.inFolder(roles["inbox"])); n != 2 {
-		t.Errorf("%d in inbox, want 2", n)
+	if n := len(w.inFolder(roles["inbox"])); n != 4 {
+		t.Errorf("%d in inbox, want 4", n)
 	}
 	mbs := c.call("Mailbox/get", map[string]any{"accountId": acct, "ids": []string{sorting.FolderID.String()}})["list"].([]any)
 	if len(mbs) != 1 || mbs[0].(map[string]any)["name"] != "Promotions" {
@@ -238,7 +247,7 @@ func TestPromotionsClassification(t *testing.T) {
 	}
 	w.e.deliverAuthed(nl("More deals", "n3"), "bounce@shop.example", w.address)
 	inbox := w.inFolder(roles["inbox"])
-	if len(inbox) != 3 || len(w.inFolder(sorting.FolderID.String())) != 3 {
+	if len(inbox) != 5 || len(w.inFolder(sorting.FolderID.String())) != 3 {
 		t.Errorf("inbox %v", inbox)
 	}
 	found := false
@@ -391,4 +400,131 @@ func promotionsFolder(t *testing.T, w *jmapWorld) string {
 		t.Fatal("no Promotions folder")
 	}
 	return s.FolderID.String()
+}
+
+// promotionDetails returns what the classifier recorded for a message.
+func (w *jmapWorld) promotionDetails(subject string) (promo bool, because string, signals []string) {
+	w.e.t.Helper()
+	var raw []byte
+	err := w.e.store.Pool().QueryRow(context.Background(), `SELECT coalesce(auth_details->'promotion', 'null'::jsonb)::text::bytea
+		FROM messages WHERE subject = $1 ORDER BY received_at DESC LIMIT 1`, subject).Scan(&raw)
+	if err != nil {
+		w.e.t.Fatalf("%s: %v", subject, err)
+	}
+	var p inbound.Promotion
+	if err := json.Unmarshal(raw, &p); err != nil {
+		w.e.t.Fatal(err)
+	}
+	return p.Promotion, p.Because, p.Signals
+}
+
+func (w *jmapWorld) jmapIDOf(subject string) string {
+	w.e.t.Helper()
+	got := ids(w.owner.call("Email/query", map[string]any{"accountId": w.account, "filter": map[string]any{"subject": subject}})["ids"])
+	if len(got) != 1 {
+		w.e.t.Fatalf("%s: %v", subject, got)
+	}
+	return got[0]
+}
+
+func TestPromotionsContextAndLearning(t *testing.T) {
+	w := newJMAPWorld(t)
+	c, acct := w.owner, w.account
+	roles := c.roles(acct)
+	news := func(from, subject, extra string) string {
+		return "From: " + from + "\r\nTo: harriet@northquay.co\r\nSubject: " + subject + "\r\nMessage-ID: <" + strings.ReplaceAll(subject, " ", "-") + "@x.example>\r\n" +
+			extra + "List-Unsubscribe: <https://x.example/u>\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n\r\nx\r\n"
+	}
+	where := func(subject string) string {
+		var folder string
+		_ = w.e.store.Pool().QueryRow(context.Background(), `SELECT folder_id::text FROM messages WHERE subject = $1 ORDER BY received_at DESC LIMIT 1`, subject).Scan(&folder)
+		return folder
+	}
+	var sorting subscriptions.Sorting
+
+	// A newsletter is a promotion, and says why.
+	w.e.deliverFrom(news("deals@shop.example", "Deals 1", ""), "deals@shop.example", w.address)
+	c.get("/mail/mailboxes/" + acct + "/sorting").want(200).decode(&sorting)
+	promoFolder := sorting.FolderID.String()
+	if where("Deals 1") != promoFolder {
+		t.Fatal("newsletter not in Promotions")
+	}
+	if p, because, signals := w.promotionDetails("Deals 1"); !p || because != "" || !slices.Contains(signals, "list-unsubscribe-post") {
+		t.Errorf("%v %q %v", p, because, signals)
+	}
+
+	// Someone the mailbox has written to: a message in Sent counts, in
+	// any letter case.
+	c.call("Email/set", map[string]any{"accountId": acct, "create": map[string]any{"s": map[string]any{
+		"mailboxIds": map[string]any{roles["sent"]: true}, "keywords": map[string]any{"$seen": true},
+		"from": []any{map[string]any{"email": w.address}}, "to": []any{map[string]any{"email": "Founder@Startup.example"}},
+		"subject": "hello there", "messageId": []string{"hello-there@northquay.co"},
+		"textBody": []any{map[string]any{"partId": "t", "type": "text/plain"}}, "bodyValues": map[string]any{"t": map[string]any{"value": "hi"}},
+	}}})
+	w.e.deliverFrom(news("founder@startup.example", "Founder update", ""), "founder@startup.example", w.address)
+	if where("Founder update") != roles["inbox"] {
+		t.Error("mail from someone written to went to Promotions")
+	}
+	if p, because, _ := w.promotionDetails("Founder update"); p || because != "written-to" {
+		t.Errorf("%v %q", p, because)
+	}
+
+	// A contact.
+	var books []struct {
+		ID string `json:"id"`
+	}
+	c.get("/addressbooks").want(200).decode(&books)
+	c.post("/addressbooks/"+books[0].ID+"/contacts", map[string]any{"full_name": "Club", "emails": []any{map[string]any{"value": "News@Club.example"}}}).want(200)
+	w.e.deliverFrom(news("news@club.example", "Club news", ""), "news@club.example", w.address)
+	if p, because, _ := w.promotionDetails("Club news"); p || because != "contact" || where("Club news") != roles["inbox"] {
+		t.Errorf("%v %q", p, because)
+	}
+
+	// A reply to the mailbox's own message, from a stranger's mailer.
+	w.e.deliverFrom(news("support@vendor.example", "Re hello there", "In-Reply-To: <hello-there@northquay.co>\r\n"), "support@vendor.example", w.address)
+	if p, because, _ := w.promotionDetails("Re hello there"); p || because != "reply" || where("Re hello there") != roles["inbox"] {
+		t.Errorf("%v %q", p, because)
+	}
+
+	// An out-of-office reply from a list server.
+	w.e.deliverFrom(news("ooo@corp.example", "Out of office", "Auto-Submitted: auto-replied\r\nPrecedence: bulk\r\n"), "ooo@corp.example", w.address)
+	if p, because, _ := w.promotionDetails("Out of office"); p || because != "auto-reply" || where("Out of office") != roles["inbox"] {
+		t.Errorf("%v %q", p, because)
+	}
+
+	// Moving a promotion to the inbox teaches the mailbox: the label goes
+	// and the sender's next newsletter stays in the inbox.
+	id := w.inFolder(promoFolder)[0]
+	c.call("Email/set", map[string]any{"accountId": acct, "update": map[string]any{id: map[string]any{"mailboxIds": map[string]any{roles["inbox"]: true}}}})
+	if w.keywordsOf(id)["$promotion"] != nil {
+		t.Error("moved newsletter kept $promotion")
+	}
+	w.e.deliverFrom(news("Deals@Shop.example", "Deals 2", ""), "deals@shop.example", w.address)
+	if p, because, _ := w.promotionDetails("Deals 2"); p || because != "learned" || where("Deals 2") != roles["inbox"] {
+		t.Errorf("%v %q", p, because)
+	}
+
+	// And the other way: moving a person's mail to Promotions labels it,
+	// and the next one goes there by itself, even without any bulk headers.
+	w.e.deliverFrom("From: chatty@friend.example\r\nTo: harriet@northquay.co\r\nSubject: Chatty 1\r\n\r\nx\r\n", "chatty@friend.example", w.address)
+	chatty := w.jmapIDOf("Chatty 1")
+	c.call("Email/set", map[string]any{"accountId": acct, "update": map[string]any{chatty: map[string]any{"mailboxIds": map[string]any{promoFolder: true}}}})
+	if w.keywordsOf(chatty)["$promotion"] != true {
+		t.Error("mail moved to Promotions has no $promotion")
+	}
+	w.e.deliverFrom("From: chatty@friend.example\r\nTo: harriet@northquay.co\r\nSubject: Chatty 2\r\n\r\nx\r\n", "chatty@friend.example", w.address)
+	if p, because, _ := w.promotionDetails("Chatty 2"); !p || because != "learned" || where("Chatty 2") != promoFolder {
+		t.Errorf("%v %q", p, because)
+	}
+	if w.keywordsOf(w.jmapIDOf("Chatty 2"))["$promotion"] != true {
+		t.Error("learned promotion has no $promotion")
+	}
+
+	// Mail from a person carries no promotion details at all.
+	w.e.deliverFrom("From: friend@example.org\r\nTo: harriet@northquay.co\r\nSubject: lunch\r\n\r\nnoon?\r\n", "friend@example.org", w.address)
+	var has bool
+	_ = w.e.store.Pool().QueryRow(context.Background(), `SELECT auth_details ? 'promotion' FROM messages WHERE subject = 'lunch'`).Scan(&has)
+	if has {
+		t.Error("plain mail has promotion details")
+	}
 }

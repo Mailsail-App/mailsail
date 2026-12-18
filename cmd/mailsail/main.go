@@ -247,6 +247,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		}
 	}
 	domains.SetRelays(relays)
+	domains.SetMailApps(mailAppSettings(cfg))
 	domains.SetSPFInclude(cfg.SPFInclude)
 	sender := outbound.New(dbStore, store, box, relays, outbound.NewMetrics(reg), logger,
 		outbound.Options{DefaultDailyLimit: cfg.SendDailyLimit, MultiTenant: cfg.MultiTenant, Abuse: outbound.Abuse{
@@ -369,7 +370,17 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	go mail.Hub().Run(ctx)
 	go mail.Maintain(ctx)
 
+	imapSrv, err := startIMAP(ctx, cfg.IMAP, dbStore, mail, authSvc, logger)
+	if err != nil {
+		return err
+	}
+	submitSrv, err := startSubmission(ctx, cfg.Submission, cfg.SMTP.Hostname, mail, authSvc, logger)
+	if err != nil {
+		return err
+	}
+
 	deps := api.Deps{
+		MailApps: mailAppSettings(cfg),
 		Logger:   logger,
 		Registry: reg,
 		Ready: []api.Check{
@@ -451,6 +462,14 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	defer cancel()
 	if serr := srv.Shutdown(shutdownCtx); serr != nil {
 		logger.Warn("http shutdown", "error", serr)
+	}
+	if imapSrv != nil {
+		_ = imapSrv.Close()
+	}
+	if submitSrv != nil {
+		if serr := submitSrv.Shutdown(shutdownCtx); serr != nil {
+			logger.Warn("submission shutdown", "error", serr)
+		}
 	}
 	if smtpSrv != nil {
 		if serr := smtpSrv.Shutdown(shutdownCtx); serr != nil {

@@ -158,7 +158,7 @@ func (s *Service) CloudflareStart(ctx context.Context, id *auth.Identity, domain
 
 // SetupItem is what happened to one record.
 type SetupItem struct {
-	Type    string `json:"type"` // MX, TXT, CNAME
+	Type    string `json:"type"` // MX, TXT, CNAME, SRV
 	Host    string `json:"host"`
 	Content string `json:"content"`
 	// Outcome is added, present (already right), kept (another value is
@@ -303,10 +303,20 @@ type cfRecord struct {
 	ID       string `json:"id,omitempty"`
 	Type     string `json:"type"`
 	Name     string `json:"name"`
-	Content  string `json:"content"`
+	Content  string `json:"content,omitempty"`
 	Priority *int   `json:"priority,omitempty"`
 	TTL      int    `json:"ttl,omitempty"`
 	Proxied  *bool  `json:"proxied,omitempty"`
+	// Data holds an SRV record's fields when adding one; Cloudflare lists
+	// it back with Content "weight port target" and Priority.
+	Data *cfSRV `json:"data,omitempty"`
+}
+
+type cfSRV struct {
+	Priority int    `json:"priority"`
+	Weight   int    `json:"weight"`
+	Port     int    `json:"port"`
+	Target   string `json:"target"`
 }
 
 func (s *Service) cfDo(ctx context.Context, token, method, path string, body, out any) error {
@@ -376,8 +386,16 @@ func (s *Service) cfZone(ctx context.Context, token, name string) (string, error
 // sending relay keeps its own, the relay's.
 func wantedRecords(v View) []cfRecord {
 	var out []cfRecord
-	for _, r := range append(append([]RecordView{}, v.Records...), v.Reporting...) {
+	all := append(append(append([]RecordView{}, v.Records...), v.Reporting...), v.MailApps...)
+	for _, r := range all {
 		switch r.DNSType {
+		case "SRV":
+			var d cfSRV
+			if _, err := fmt.Sscanf(r.Expected, "%d %d %d %s", &d.Priority, &d.Weight, &d.Port, &d.Target); err != nil {
+				continue
+			}
+			prio := d.Priority
+			out = append(out, cfRecord{Type: "SRV", Name: r.Host, Content: fmt.Sprintf("%d %d %s", d.Weight, d.Port, d.Target), Priority: &prio, Data: &d})
 		case "CNAME":
 			out = append(out, cfRecord{Type: "CNAME", Name: r.Host, Content: r.Expected})
 		case "MX":
@@ -423,7 +441,7 @@ func sameContent(a, b cfRecord) bool {
 		return false
 	}
 	ca, cb := unquote(a.Content), unquote(b.Content)
-	if a.Type == "MX" || a.Type == "CNAME" {
+	if a.Type == "MX" || a.Type == "CNAME" || strings.EqualFold(a.Type, "SRV") {
 		ca, cb = strings.TrimSuffix(strings.ToLower(ca), "."), strings.TrimSuffix(strings.ToLower(cb), ".")
 	}
 	return ca == cb
@@ -447,7 +465,7 @@ func family(txt string) string {
 // Mailsail's; nothing else is changed.
 func (s *Service) cfEnsure(ctx context.Context, token, zone string, want cfRecord, replace bool) SetupItem {
 	it := SetupItem{Type: want.Type, Host: want.Name, Content: want.Content}
-	if want.Priority != nil && want.Type == "MX" {
+	if want.Priority != nil && (want.Type == "MX" || want.Type == "SRV") {
 		it.Content = fmt.Sprintf("%d %s", *want.Priority, want.Content)
 	}
 	var existing []cfRecord
@@ -465,7 +483,7 @@ func (s *Service) cfEnsure(ctx context.Context, token, zone string, want cfRecor
 	var conflicts []cfRecord
 	for _, e := range existing {
 		switch want.Type {
-		case "MX", "CNAME":
+		case "MX", "CNAME", "SRV":
 			conflicts = append(conflicts, e)
 		case "TXT":
 			if family(want.Content) != "" && family(e.Content) == family(want.Content) {
@@ -489,6 +507,10 @@ func (s *Service) cfEnsure(ctx context.Context, token, zone string, want cfRecor
 	}
 	f := false
 	want.TTL, want.Proxied = 1, nil
+	if want.Type == "SRV" {
+		// Cloudflare takes an SRV record's fields in data, not content.
+		want.Content, want.Priority = "", nil
+	}
 	if want.Type == "CNAME" {
 		want.Proxied = &f // mail records must not go through Cloudflare's proxy
 	}

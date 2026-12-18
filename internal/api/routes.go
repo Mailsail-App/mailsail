@@ -244,6 +244,7 @@ func (a *app) signedIn(w http.ResponseWriter, r *http.Request, token string) (an
 
 func (a *app) routes() []Route {
 	list := append(a.coreRoutes(), a.deviceRoutes()...)
+	list = append(list, a.mailAppRoutes()...)
 	if a.d.Calendars != nil && a.d.Contacts != nil {
 		list = append(list, a.calendarRoutes()...)
 		list = append(list, a.eventRoutes()...)

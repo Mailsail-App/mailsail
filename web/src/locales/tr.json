@@ -187,7 +187,12 @@
       "dmarc": "DMARC",
       "mta_sts": "MTA-STS",
       "mta_sts_host": "MTA-STS ilke ana makinesi",
-      "tls_rpt": "TLS raporlama"
+      "tls_rpt": "TLS raporlama",
+      "imap_srv": "IMAP (SSL/TLS)",
+      "submissions_srv": "SMTP gönderimi (SSL/TLS)",
+      "submission_srv": "SMTP gönderimi (STARTTLS)",
+      "autoconfig": "Thunderbird kurulum sunucusu",
+      "autodiscover": "Outlook kurulum sunucusu"
     },
     "recordStatuses": {
       "pass": "Geçti",
@@ -243,6 +248,8 @@
     },
     "reportingRecords": "Teslim edilebilirlik raporlaması",
     "reportingRecordsHint": "İsteğe bağlı. Bu kayıtlarla diğer posta sistemleri postalarınızın ve gelen TLS bağlantılarınızın durumunu size bildirir ve buraya posta gönderirken TLS'i zorunlu tutar.",
+    "mailAppRecords": "E-posta uygulamaları",
+    "mailAppRecordsHint": "İsteğe bağlı. Bu kayıtlarla Apple Mail, Outlook, Thunderbird ve diğer e-posta uygulamaları, biri e-posta adresini girdiğinde sunucuyu kendileri bulur.",
     "reports": {
       "title": "Teslim edilebilirlik raporları",
       "hint": "Diğer posta sistemlerinin bu alan adından gelen ve bu alan adına giden postalar hakkında bildirdikleri.",
@@ -602,6 +609,23 @@
       "add": "Uygulama şifresi oluştur",
       "createdTitle": "Yeni uygulama şifreniz",
       "createdBody": "Şimdi kopyalayıp uygulamaya yapıştırın. Güvenliğiniz için bir daha gösterilmeyecek."
+    },
+    "mailApps": {
+      "title": "E-posta uygulamaları (IMAP ve SMTP)",
+      "description": "E-postanızı Apple Mail, Outlook, Thunderbird veya başka bir uygulamada kullanın. Çoğu uygulama e-posta adresinizi ve bir uygulama parolasını girince kendini ayarlar.",
+      "incoming": "Gelen posta (IMAP)",
+      "outgoing": "Giden posta (SMTP)",
+      "username": "Kullanıcı adı",
+      "password": "Parola",
+      "passwordValue": "Bir uygulama parolası (yukarıda oluşturun), Mailsail parolanız değil",
+      "noSending": "Bu sunucuda e-posta uygulamalarından gönderim açık değil; Mailsail'den gönderin.",
+      "apple": "iPhone, iPad veya Mac'te bir profil Mail'i sizin için ayarlar. Yükleyin ve Mail parola istediğinde bir uygulama parolası girin.",
+      "appleProfile": "Apple Mail profilini indir",
+      "appleProfileFor": "{{address}} için profil",
+      "sockets": {
+        "tls": "SSL/TLS",
+        "starttls": "STARTTLS"
+      }
     },
     "apps": {
       "title": "Bağlı uygulamalar",

@@ -3,7 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, ApiError, errorText, type Credential, type RecoveryInfo, type User } from "../../api";
+import { api, ApiError, errorText, type Credential, type MailAppServer, type MailAppsInfo, type RecoveryInfo, type User } from "../../api";
 import { passkeysSupported, registerPasskey } from "../../passkey";
 import { sessionKey } from "../../session";
 import { useConfirm } from "../../confirm";
@@ -37,6 +37,7 @@ export function Security({ user, minLength }: { user: User; minLength: number })
       <Passkeys />
       <Devices />
       <AppPasswords />
+      <MailApps />
       <ConnectedApps />
       <ApiKeys />
     </main>
@@ -532,6 +533,64 @@ export function ConnectedApps() {
       {(list.isError || remove.isError) && (
         <div className="mt-3">
           <Alert>{errorText(t, list.error ?? remove.error)}</Alert>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+/** Settings for Apple Mail, Outlook, Thunderbird and other IMAP apps. */
+export function MailApps() {
+  const { t } = useTranslation();
+  const info = useQuery({ queryKey: ["mail-apps"], queryFn: () => api<MailAppsInfo>("GET", "/account/mail-apps") });
+  const d = info.data;
+  if (!d?.enabled) return null;
+  const server = (s: MailAppServer) => (
+    <div key={`${s.protocol}-${s.port}`} className="flex flex-wrap items-baseline gap-x-2">
+      <code className="font-mono text-ink">
+        {s.host}:{s.port}
+      </code>
+      <span className="text-xs text-text2">{t(`security.mailApps.sockets.${s.socket}`)}</span>
+    </div>
+  );
+  const users = d.addresses.length > 0 ? d.addresses : [d.username];
+  const row = (label: string, value: ReactNode) => (
+    <div className="flex flex-col gap-1 border-t border-line py-3 first:border-t-0 sm:flex-row sm:gap-4">
+      <div className="text-sm font-medium text-text2 sm:w-40 sm:shrink-0">{label}</div>
+      <div className="min-w-0 flex-1 text-sm">{value}</div>
+    </div>
+  );
+  return (
+    <Section title={t("security.mailApps.title")} description={t("security.mailApps.description")}>
+      <div className="rounded-field bg-ground px-4 py-1">
+        {row(t("security.mailApps.incoming"), d.incoming.map(server))}
+        {d.outgoing.length > 0 && row(t("security.mailApps.outgoing"), d.outgoing.map(server))}
+        {row(
+          t("security.mailApps.username"),
+          users.map((u) => (
+            <code key={u} className="block break-all font-mono text-ink">
+              {u}
+            </code>
+          )),
+        )}
+        {row(t("security.mailApps.password"), t("security.mailApps.passwordValue"))}
+      </div>
+      {d.outgoing.length === 0 && <p className="mt-3 text-sm text-text2">{t("security.mailApps.noSending")}</p>}
+      {d.addresses.length > 0 && (
+        <div className="mt-4">
+          <p className="text-sm text-text2">{t("security.mailApps.apple")}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {d.addresses.map((a) => (
+              <a
+                key={a}
+                href={`/api/v1/account/mail-apps/apple-profile?address=${encodeURIComponent(a)}`}
+                download
+                className="inline-flex items-center rounded-field px-3 py-2 text-sm font-medium text-ink ring-1 ring-line hover:bg-ground"
+              >
+                {d.addresses.length > 1 ? t("security.mailApps.appleProfileFor", { address: a }) : t("security.mailApps.appleProfile")}
+              </a>
+            ))}
+          </div>
         </div>
       )}
     </Section>

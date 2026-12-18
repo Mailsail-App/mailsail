@@ -16,6 +16,7 @@ every problem by name.
 | `MAILSAIL_HTTP_ADDR` | `http.addr` | `:8080` | Listen address for the web UI and all HTTP APIs |
 | `MAILSAIL_PUBLIC_URL` | `http.public_url` | `http://localhost:8080` | The address people type to reach Mailsail, e.g. `https://mail.example.com`. No path. Passkeys are bound to this host name, and requests from any other origin are refused, so set it before anyone signs in. With `https`, domains' `mta-sts.<domain>` records point at this host, which serves their MTA-STS policies ([deliverability.md](deliverability.md)) |
 | `MAILSAIL_MAIL_HOST` | `mail.host` | host of the public URL | Host name your domains' MX records must point at. Shown on the DNS setup page, and named as the only MX in domains' MTA-STS policies |
+| `MAILSAIL_CLIENT_HOST` | `mail.client_host` | the SMTP host name | Host name mail apps connect to for IMAP and SMTP submission, as given by automatic setup, the domains' SRV records and the settings page. The IMAP certificate must name it |
 | `MAILSAIL_TRUSTED_PROXIES` | `http.trusted_proxies` | – | Comma-separated IPs or CIDR ranges of your reverse proxies. `X-Forwarded-For` is only believed when the request comes from one of them. Needed for per-IP sign-in limits and audit-log addresses to show real client IPs |
 | `MAILSAIL_AUTO_MIGRATE` | `auto_migrate` | `true` | Apply pending database migrations when `serve` starts |
 | `MAILSAIL_MULTI_TENANT` | `multi_tenant` | `false` | SaaS mode. Self-hosted installs keep one default tenant |
@@ -53,6 +54,37 @@ never overwrites an existing key file.
 
 Fixed limits: 25 MB per message, 100 recipients per message, 60
 connections per minute per client IP (`451` beyond that).
+
+## IMAP
+
+IMAP is off unless one of the addresses is set. See [imap.md](imap.md).
+
+| Environment variable | YAML key | Default | Description |
+| --- | --- | --- | --- |
+| `MAILSAIL_IMAP_TLS_ADDR` | `imap.tls_addr` | – (off) | `host:port` for IMAP over implicit TLS, usually `:993`. Needs a certificate |
+| `MAILSAIL_IMAP_ADDR` | `imap.addr` | – (off) | `host:port` for plain IMAP with STARTTLS, usually `:143`. Needs a certificate, or `MAILSAIL_IMAP_INSECURE_AUTH` |
+| `MAILSAIL_IMAP_TLS_CERT_FILE` | `imap.tls_cert_file` | the SMTP certificate | PEM certificate (with chain). Read again within a minute when the file changes. Set both or neither |
+| `MAILSAIL_IMAP_TLS_KEY_FILE` | `imap.tls_key_file` | the SMTP key | PEM private key |
+| `MAILSAIL_IMAP_INSECURE_AUTH` | `imap.insecure_auth` | `false` | Allow signing in without TLS, for a server behind a proxy that terminates TLS on a private network |
+| `MAILSAIL_IMAP_MAX_CONNS_PER_USER` | `imap.max_conns_per_user` | `20` | Open IMAP connections per user |
+
+Fixed limits: 50 MB per appended message.
+
+## SMTP submission
+
+Sending from mail apps, off unless one of the addresses is set. See
+[imap.md](imap.md#sending).
+
+| Environment variable | YAML key | Default | Description |
+| --- | --- | --- | --- |
+| `MAILSAIL_SUBMISSION_TLS_ADDR` | `submission.tls_addr` | – (off) | `host:port` for submission over implicit TLS, usually `:465`. Needs a certificate |
+| `MAILSAIL_SUBMISSION_ADDR` | `submission.addr` | – (off) | `host:port` for submission with STARTTLS, usually `:587`. Needs a certificate, or `MAILSAIL_SUBMISSION_INSECURE_AUTH` |
+| `MAILSAIL_SUBMISSION_TLS_CERT_FILE` | `submission.tls_cert_file` | the IMAP certificate | PEM certificate (with chain). Read again within a minute when the file changes. Set both or neither |
+| `MAILSAIL_SUBMISSION_TLS_KEY_FILE` | `submission.tls_key_file` | the IMAP key | PEM private key |
+| `MAILSAIL_SUBMISSION_INSECURE_AUTH` | `submission.insecure_auth` | `false` | Allow signing in without TLS, for a server behind a proxy that terminates TLS on a private network |
+
+Fixed limits: the sending limits of the web app (50 recipients, 25 MB per
+message, the daily limit) and 60 new connections per minute per client IP.
 
 ## Sending
 
@@ -107,6 +139,11 @@ smtp:
   hostname: mx.example.com
   tls_cert_file: /etc/mailsail/tls/fullchain.pem
   tls_key_file: /etc/mailsail/tls/privkey.pem
+imap:
+  tls_addr: ":993"
+submission:
+  tls_addr: ":465"
+  addr: ":587"
 send:
   daily_limit: 2000
 push:

@@ -118,6 +118,11 @@ var (
 // empty, migrated database from NewDatabase.
 func RunWithPostgres(m *testing.M) int {
 	ctx := context.Background()
+	// An existing server (a superuser URL), for machines without Docker.
+	if u := os.Getenv("MAILSAIL_TEST_DATABASE_URL"); u != "" {
+		sharedURL = u
+		return m.Run()
+	}
 	ctr, err := tcpostgres.Run(ctx, PostgresImage(),
 		tcpostgres.WithDatabase("mailsail"),
 		tcpostgres.WithUsername("mailsail"),

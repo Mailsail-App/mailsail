@@ -185,7 +185,12 @@
       "dmarc": "DMARC",
       "mta_sts": "MTA-STS",
       "mta_sts_host": "MTA-STS 策略主机",
-      "tls_rpt": "TLS 报告"
+      "tls_rpt": "TLS 报告",
+      "imap_srv": "IMAP（SSL/TLS）",
+      "submissions_srv": "SMTP 发信（SSL/TLS）",
+      "submission_srv": "SMTP 发信（STARTTLS）",
+      "autoconfig": "Thunderbird 自动配置主机",
+      "autodiscover": "Outlook 自动配置主机"
     },
     "recordStatuses": {
       "pass": "通过",
@@ -240,6 +245,8 @@
     },
     "reportingRecords": "投递报告",
     "reportingRecordsHint": "可选。添加这些记录后，其他邮件系统会告诉你本域名邮件的认证情况和收信 TLS 的情况，并在向这里投递时要求使用 TLS。",
+    "mailAppRecords": "邮件客户端",
+    "mailAppRecordsHint": "可选。加上这些记录后，用户在 Apple Mail、Outlook、Thunderbird 等邮件客户端里输入邮箱地址，客户端就能自动找到服务器。",
     "reports": {
       "title": "投递报告",
       "hint": "其他邮件系统对本域名收发邮件的报告。",
@@ -592,6 +599,23 @@
       "add": "创建 App 密码",
       "createdTitle": "你的新 App 密码",
       "createdBody": "请立即复制并粘贴到对应的应用中。出于安全考虑，它不会再次显示。"
+    },
+    "mailApps": {
+      "title": "邮件客户端（IMAP 和 SMTP）",
+      "description": "在 Apple Mail、Outlook、Thunderbird 或任何邮件客户端里收发邮件。大多数客户端只要输入邮箱地址和应用专用密码就能自动配置。",
+      "incoming": "收信（IMAP）",
+      "outgoing": "发信（SMTP）",
+      "username": "用户名",
+      "password": "密码",
+      "passwordValue": "应用专用密码（在上方创建），不是你的 Mailsail 密码",
+      "noSending": "此服务器未开启邮件客户端发信，请在 Mailsail 中发送。",
+      "apple": "在 iPhone、iPad 或 Mac 上，可以用描述文件自动设置“邮件”。安装后，在“邮件”要求输入密码时填写应用专用密码。",
+      "appleProfile": "下载 Apple 邮件描述文件",
+      "appleProfileFor": "{{address}} 的描述文件",
+      "sockets": {
+        "tls": "SSL/TLS",
+        "starttls": "STARTTLS"
+      }
     },
     "apps": {
       "title": "已连接的应用",

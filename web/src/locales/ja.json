@@ -185,7 +185,12 @@
       "dmarc": "DMARC",
       "mta_sts": "MTA-STS",
       "mta_sts_host": "MTA-STS ポリシーホスト",
-      "tls_rpt": "TLS レポート"
+      "tls_rpt": "TLS レポート",
+      "imap_srv": "IMAP（SSL/TLS）",
+      "submissions_srv": "SMTP 送信（SSL/TLS）",
+      "submission_srv": "SMTP 送信（STARTTLS）",
+      "autoconfig": "Thunderbird 自動設定ホスト",
+      "autodiscover": "Outlook 自動設定ホスト"
     },
     "recordStatuses": {
       "pass": "正常",
@@ -240,6 +245,8 @@
     },
     "reportingRecords": "到達性レポート",
     "reportingRecordsHint": "任意です。これらのレコードを追加すると、ほかのメールシステムから送信メールや受信 TLS の状況が報告され、こちらへの送信時に TLS が必須になります。",
+    "mailAppRecords": "メールアプリ",
+    "mailAppRecordsHint": "任意。これらのレコードがあると、Apple Mail、Outlook、Thunderbird などのメールアプリでメールアドレスを入力するだけでサーバーが自動的に見つかります。",
     "reports": {
       "title": "到達性レポート",
       "hint": "このドメインとの送受信メールについて、ほかのメールシステムから届いた報告です。",
@@ -592,6 +599,23 @@
       "add": "アプリパスワードを作成",
       "createdTitle": "新しいアプリパスワード",
       "createdBody": "今すぐコピーしてアプリに貼り付けてください。セキュリティのため、再表示はされません。"
+    },
+    "mailApps": {
+      "title": "メールアプリ（IMAP と SMTP）",
+      "description": "Apple Mail、Outlook、Thunderbird などのメールアプリでメールを使えます。多くのアプリはメールアドレスとアプリパスワードを入力するだけで自動設定されます。",
+      "incoming": "受信（IMAP）",
+      "outgoing": "送信（SMTP）",
+      "username": "ユーザー名",
+      "password": "パスワード",
+      "passwordValue": "アプリパスワード（上で作成）。Mailsail のパスワードではありません",
+      "noSending": "このサーバーではメールアプリからの送信が有効になっていません。Mailsail から送信してください。",
+      "apple": "iPhone、iPad、Mac ではプロファイルでメールを自動設定できます。インストール後、パスワードを求められたらアプリパスワードを入力してください。",
+      "appleProfile": "Apple メール用プロファイルをダウンロード",
+      "appleProfileFor": "{{address}} のプロファイル",
+      "sockets": {
+        "tls": "SSL/TLS",
+        "starttls": "STARTTLS"
+      }
     },
     "apps": {
       "title": "接続済みのアプリ",
