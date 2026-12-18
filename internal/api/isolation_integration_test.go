@@ -209,6 +209,11 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	w.template = tpl["id"].(string)
 	owner.call("Email/set", map[string]any{"accountId": acct, "update": map[string]any{w.message.String(): map[string]any{
 		"snoozedUntil": time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339)}}})
+	// A sender the mailbox has taught Promotions about.
+	if _, err := e.store.Pool().Exec(context.Background(), `INSERT INTO sender_sorting (mailbox_id, tenant_id, address, promotions)
+		SELECT mailbox_id, tenant_id, 'deals@shop.example', true FROM messages WHERE id = $1`, w.message); err != nil {
+		e.t.Fatal(err)
+	}
 
 	var x export.Export
 	owner.post("/admin/exports", nil).want(200).decode(&x)

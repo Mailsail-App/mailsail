@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"slices"
 	"strings"
@@ -279,7 +280,8 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 			mailboxes = append(mailboxes, r.MailboxID)
 		}
 	}
-	details, _ := json.Marshal(map[string]any{"auth": p.auth, "spam": p.verdict, "parse_problems": len(p.msg.Problems)})
+	base := map[string]any{"auth": p.auth, "spam": p.verdict, "parse_problems": len(p.msg.Problems)}
+	details, _ := json.Marshal(base)
 	role := folders.Inbox
 	keywords := []string{}
 	if p.verdict.Junk {
@@ -334,7 +336,16 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 				}
 				continue
 			}
-			if p.bulk.Bulk {
+			promo, err := p.promotionFor(ctx, tx, mailboxID)
+			if err != nil {
+				return nil, err
+			}
+			if len(promo.Signals) > 0 || promo.Because != "" {
+				withPromo := maps.Clone(base)
+				withPromo["promotion"] = promo
+				msg.Auth.Details, _ = json.Marshal(withPromo)
+			}
+			if promo.Promotion {
 				// The built-in rule: newsletters and promotions are labelled,
 				// and filed in Promotions unless a rule chose a folder.
 				msg.Keywords = append(slices.Clone(msg.Keywords), bulk.Keyword)

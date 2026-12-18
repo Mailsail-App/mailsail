@@ -13,18 +13,48 @@ func TestClassify(t *testing.T) {
 		bulk          bool
 	}{
 		{"person", "From: a@example.org\r\n", false},
-		{"unsubscribe", "List-Unsubscribe: <https://x.example/u>\r\n", true},
-		{"precedence bulk", "Precedence: bulk\r\n", true},
-		{"esp header", "X-SG-EID: 1\r\n", true},
-		{"esp mailer", "X-Mailer: MailChimp Mailer\r\n", true},
+
+		// One sending signal alone: receipts, alerts, person-to-person mail.
+		{"amazon ses (any mail it sends)", "Feedback-ID: 1.us-east-1.abc=:AmazonSES\r\n", false},
+		{"google alert", "Feedback-ID: P0:22:accountsecurity:google\r\n", false},
+		{"sendgrid password reset", "X-SG-EID: 1\r\n", false},
+		{"mailgun receipt", "X-CSA-Complaints: csa-complaints@eco.de\r\nX-Mailgun-Tag: receipt\r\n", false},
+		{"cron mail", "Precedence: bulk\r\n", false},
+		{"sendgrid mailer", "X-Mailer: SendGrid\r\n", false},
+
+		// A way to unsubscribe alone: notifications.
+		{"notification", "List-Unsubscribe: <https://x.example/u>\r\n", false},
+		{"github notification", "List-ID: o/r <r.o.github.com>\r\nList-Unsubscribe: <mailto:u@reply.github.com>, <https://github.com/notifications/unsubscribe/x>\r\nList-Archive: https://github.com/o/r\r\n", false},
+
+		// Marketing signals.
+		{"one-click unsubscribe", "List-Unsubscribe: <https://x.example/u>\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n", true},
+		{"marketing header", "X-Mailchimp-Campaign: 1\r\n", true},
+		{"marketing mailer", "X-Mailer: MailChimp Mailer\r\n", true},
 		{"announcement list", "List-Id: <news.x.example>\r\nList-Post: NO\r\n", true},
+
+		// A sending signal with a way to unsubscribe.
+		{"newsletter via ses", "Feedback-ID: 1:AmazonSES\r\nList-Unsubscribe: <mailto:u@x.example>\r\n", true},
+		{"newsletter via sendgrid", "X-SG-EID: 1\r\nList-Unsubscribe: <https://x.example/u>\r\n", true},
+		{"old-style list", "Precedence: bulk\r\nList-Unsubscribe: <mailto:u@x.example>\r\n", true},
+
+		// Discussion lists and automatic replies.
 		{"discussion list", "List-Id: <dev.x.example>\r\nList-Post: <mailto:dev@x.example>\r\nList-Unsubscribe: <mailto:u@x.example>\r\nPrecedence: list\r\n", false},
-		{"discussion list via an ESP", "List-Id: <dev.x.example>\r\nList-Post: <mailto:dev@x.example>\r\nX-Mailgun-Tag: x\r\n", true},
+		{"discussion list via an ESP", "List-Id: <dev.x.example>\r\nList-Post: <mailto:dev@x.example>\r\nX-Mailgun-Tag: x\r\nList-Unsubscribe: <mailto:u@x.example>\r\n", false},
+		{"discussion list post by a marketer", "List-Id: <dev.x.example>\r\nList-Post: <mailto:dev@x.example>\r\nX-Mailer: MailChimp\r\n", true},
+		{"out of office", "Auto-Submitted: auto-replied\r\nPrecedence: bulk\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\nList-Unsubscribe: <https://x.example/u>\r\n", false},
+		{"x-autoreply", "X-Autoreply: yes\r\nX-Mailer: MailChimp\r\n", false},
+		{"auto-generated is not a reply", "Auto-Submitted: auto-generated\r\nX-Mailer: MailChimp\r\n", true},
 	} {
 		m := mailmime.ParseBytes([]byte("From: a@example.org\r\nSubject: s\r\n" + tc.headers + "\r\nbody\r\n"))
 		if got := Classify(m); got.Bulk != tc.bulk {
 			t.Errorf("%s: bulk = %v (%v)", tc.name, got.Bulk, got.Reasons)
 		}
+	}
+	// The reasons name every signal, whether or not it decided.
+	m := mailmime.ParseBytes([]byte("From: a@x.example\r\nFeedback-ID: 1\r\nList-Unsubscribe: <https://x.example/u>\r\nAuto-Submitted: auto-replied\r\n\r\nb"))
+	got := Classify(m)
+	if !slices.Equal(got.Reasons, []string{"list-unsubscribe", "feedback-id"}) || !got.AutoReply || got.Bulk {
+		t.Errorf("%+v", got)
 	}
 }
 

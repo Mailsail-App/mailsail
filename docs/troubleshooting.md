@@ -110,6 +110,40 @@ SPF, DKIM and DMARC results. A sender whose domain publishes DMARC `p=reject`
 and whose mail fails DMARC always lands in Junk; usually that means the mail
 was forwarded or the sender's own DNS is wrong.
 
+## A message landed in Promotions, or a newsletter did not
+
+Only the message's header fields are read, never its text. A message is a
+promotion when it has a marketing signal: one-click unsubscribe
+(`List-Unsubscribe-Post`), a marketing service's campaign field (such as
+`X-Mailchimp-Campaign`), a marketing `X-Mailer`, or `List-Post: NO`. Signs of
+bulk-mail infrastructure (`Feedback-ID`, `X-SG-EID`, `X-CSA-Complaints`,
+`Precedence: bulk`, a sending service's `X-Mailer`) count only together with a
+way to unsubscribe, since Amazon SES, SendGrid and Mailgun also carry
+receipts, password resets and person-to-person mail. `List-Unsubscribe` or
+`List-Id` alone (GitHub, Jira) is not enough, and a discussion list counts
+only with a marketing signal.
+
+Before the headers, a mailbox's own context wins. A message is never a
+promotion when it is an automatic reply (`Auto-Submitted: auto-replied`), its
+sender is someone the mailbox has sent mail to or is in an owner's or
+writer's contacts, or it replies to a message in the mailbox's Sent folder.
+
+Moving a message from Promotions to the inbox removes its `$promotion` label
+and keeps that sender's later mail out of Promotions; moving any message into
+Promotions does the opposite. This is kept per mailbox and sender address
+(`sender_sorting`) and always comes first.
+
+What decided is stored with the message, in `messages.auth_details`:
+
+```sql
+SELECT subject, auth_details->'promotion' FROM messages
+WHERE mailbox_id = '<mailbox id>' ORDER BY received_at DESC LIMIT 20;
+```
+
+`promotion` is the verdict, `signals` the bulk headers found and `because`
+what overrode them: `learned`, `written-to`, `contact`, `reply` or
+`auto-reply`. Mail with no bulk headers has no `promotion` entry.
+
 ## Relay webhooks return 401
 
 The signature did not verify. For Resend, re-enter the signing secret of

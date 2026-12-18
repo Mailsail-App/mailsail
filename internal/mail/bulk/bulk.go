@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/emersion/go-message"
+
 	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 )
 
@@ -22,6 +24,9 @@ type Info struct {
 	Discussion bool
 	// Reasons are the headers that decided it.
 	Reasons []string
+	// AutoReply is true for an automatic reply (Auto-Submitted:
+	// auto-replied), which is never a promotion.
+	AutoReply bool
 	Unsubscribe
 }
 
@@ -38,20 +43,38 @@ type Unsubscribe struct {
 // Any reports whether there is a way to unsubscribe.
 func (u Unsubscribe) Any() bool { return u.URL != "" || u.Mail != "" }
 
-// espHeaders are header fields bulk-mail services add to what they send.
-var espHeaders = []string{
-	"X-Campaign", "X-Campaign-Id", "X-CampaignID", "X-Mailchimp-Campaign", "X-MC-User", "X-Mailgun-Tag",
-	"X-Mailgun-Campaign-Id", "X-SG-EID", "X-SFMC-Stack", "X-Marketo-Id", "X-MarketoID", "X-CSA-Complaints",
-	"X-Mailjet-Campaign", "X-Sendinblue-Campaign", "X-Brevo-Campaign", "X-Klaviyo-Campaign", "X-HubSpot-Campaign",
-	"X-Iterable-Campaign", "X-Customerio-Campaign", "X-Constant-Contact", "X-Emarsys-Campaign", "X-Mailer-RecptId",
-	"X-rpcampaign", "X-Report-Abuse-To", "X-Newsletter",
+// Signals come in two strengths. A marketing signal alone makes a
+// message a promotion. A sending signal says only that the message came
+// through bulk-mail infrastructure, which sends receipts, password resets,
+// alerts and person-to-person mail too (Amazon SES puts Feedback-ID on
+// every message): it counts only together with a way to unsubscribe.
+// List-Unsubscribe and List-Id alone are notifications as often as
+// newsletters (GitHub, Jira), so they do not count either.
+
+// marketingHeaders are header fields marketing services add to campaigns.
+var marketingHeaders = []string{
+	"X-Campaign", "X-Campaign-Id", "X-CampaignID", "X-Mailchimp-Campaign", "X-MC-User", "X-Mailgun-Campaign-Id",
+	"X-Marketo-Id", "X-MarketoID", "X-Mailjet-Campaign", "X-Sendinblue-Campaign", "X-Brevo-Campaign",
+	"X-Klaviyo-Campaign", "X-HubSpot-Campaign", "X-Iterable-Campaign", "X-Customerio-Campaign", "X-Constant-Contact",
+	"X-Emarsys-Campaign", "X-rpcampaign", "X-Newsletter",
 }
 
-// espMailers are names bulk-mail software puts in X-Mailer.
-var espMailers = []string{
-	"mailchimp", "sendgrid", "mailgun", "campaign monitor", "createsend", "klaviyo", "hubspot", "marketo", "salesforce",
-	"exacttarget", "sendinblue", "brevo", "mailjet", "constant contact", "mailerlite", "convertkit", "substack", "beehiiv",
-	"acoustic", "braze", "iterable", "customer.io", "phplist", "sendy", "listmonk", "mautic", "acumbamail", "getresponse",
+// sendingHeaders are header fields sending services add to everything
+// they send, campaigns or not.
+var sendingHeaders = []string{
+	"X-SG-EID", "X-Mailgun-Tag", "X-SFMC-Stack", "X-CSA-Complaints", "X-Mailer-RecptId", "X-Report-Abuse-To",
+}
+
+// marketingMailers are names marketing software puts in X-Mailer.
+var marketingMailers = []string{
+	"mailchimp", "campaign monitor", "createsend", "klaviyo", "hubspot", "marketo", "constant contact", "mailerlite",
+	"convertkit", "substack", "beehiiv", "phplist", "sendy", "listmonk", "mautic", "acumbamail", "getresponse",
+}
+
+// sendingMailers are names sending services put in X-Mailer.
+var sendingMailers = []string{
+	"sendgrid", "mailgun", "salesforce", "exacttarget", "sendinblue", "brevo", "mailjet", "acoustic", "braze",
+	"iterable", "customer.io",
 }
 
 // Classify reads the headers of m.
@@ -59,58 +82,98 @@ func Classify(m *mailmime.Message) Info {
 	var info Info
 	h := m.Header
 	info.Unsubscribe = ParseUnsubscribe(h.Get("List-Unsubscribe"), h.Get("List-Unsubscribe-Post"))
+	announcement := false
 	if h.Has("List-Post") {
 		v := strings.ToLower(strings.TrimSpace(h.Get("List-Post")))
 		// "List-Post: NO" says nobody may post: an announcement list.
 		info.Discussion = v != "" && v != "no"
+		announcement = v == "no"
 	}
+	var marketing, sending bool
 	add := func(reason string) { info.Reasons = append(info.Reasons, reason) }
 	if info.Any() {
 		add("list-unsubscribe")
 	}
 	if info.OneClick {
+		// RFC 8058 one-click unsubscribe is what Gmail and Yahoo require
+		// of bulk marketing senders.
 		add("list-unsubscribe-post")
+		marketing = true
+	}
+	if announcement {
+		add("announcement-list")
+		marketing = true
 	}
 	switch strings.ToLower(strings.TrimSpace(h.Get("Precedence"))) {
 	case "bulk":
 		add("precedence-bulk")
+		sending = true
 	case "list":
 		if !info.Discussion {
 			add("precedence-list")
+			sending = true
 		}
 	}
-	for _, f := range espHeaders {
+	for _, f := range marketingHeaders {
 		if h.Has(f) {
 			add("esp:" + strings.ToLower(f))
+			marketing = true
 			break
 		}
 	}
-	mailer := strings.ToLower(h.Get("X-Mailer"))
-	for _, n := range espMailers {
-		if mailer != "" && strings.Contains(mailer, n) {
-			add("x-mailer:" + n)
+	for _, f := range sendingHeaders {
+		if h.Has(f) {
+			add("esp:" + strings.ToLower(f))
+			sending = true
 			break
+		}
+	}
+	if mailer := strings.ToLower(h.Get("X-Mailer")); mailer != "" {
+		for _, n := range marketingMailers {
+			if strings.Contains(mailer, n) {
+				add("x-mailer:" + n)
+				marketing = true
+				break
+			}
+		}
+		if !marketing {
+			for _, n := range sendingMailers {
+				if strings.Contains(mailer, n) {
+					add("x-mailer:" + n)
+					sending = true
+					break
+				}
+			}
 		}
 	}
 	if h.Has("Feedback-ID") {
 		add("feedback-id")
+		sending = true
 	}
 	if h.Has("List-Id") && !info.Discussion {
 		add("list-id")
 	}
-	// Mail people write to a discussion list is not a promotion, even
-	// though lists add List-Unsubscribe; a bulk sender's own markers still
-	// count.
-	if info.Discussion {
-		for _, r := range info.Reasons {
-			if strings.HasPrefix(r, "esp:") || strings.HasPrefix(r, "x-mailer:") || r == "precedence-bulk" {
-				info.Bulk = true
-			}
-		}
+	if autoReplied(h) {
+		info.AutoReply = true
 		return info
 	}
-	info.Bulk = len(info.Reasons) > 0
+	if info.Discussion {
+		// Mail people write to a discussion list is not a promotion, even
+		// though lists add List-Unsubscribe; a marketing sender's own
+		// markers still count.
+		info.Bulk = marketing
+		return info
+	}
+	info.Bulk = marketing || (sending && info.Any())
 	return info
+}
+
+// autoReplied reports whether the message is an automatic reply, such as
+// an out-of-office message (RFC 3834 Auto-Submitted, or the X-Autoreply
+// and X-Autorespond fields some servers use instead).
+func autoReplied(h message.Header) bool {
+	v := strings.ToLower(strings.TrimSpace(h.Get("Auto-Submitted")))
+	return strings.HasPrefix(v, "auto-replied") || h.Has("X-Autoreply") || h.Has("X-Autorespond")
 }
 
 // ParseUnsubscribe reads List-Unsubscribe (a list of <URI>) and

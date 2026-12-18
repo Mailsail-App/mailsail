@@ -3,6 +3,7 @@ package inbound
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -282,3 +283,96 @@ func (p *prepared) recordSubscription(ctx context.Context, tx pgx.Tx, mailboxID 
 
 // classify reads the bulk-mail headers once per message.
 func (p *prepared) classify() { p.bulk = bulk.Classify(p.msg) }
+
+// Promotion is the built-in rule's decision for one mailbox, kept with the
+// message (auth_details "promotion") so a misfiled message can be
+// explained.
+type Promotion struct {
+	Promotion bool `json:"promotion"`
+	// Signals are the bulk-mail headers the message has.
+	Signals []string `json:"signals,omitempty"`
+	// Because names what decided against the headers, if anything:
+	// learned (someone moved this sender's mail before), contact (the
+	// sender is in a member's contacts), written-to (the mailbox has sent
+	// them mail), reply (the message answers one the mailbox sent) or
+	// auto-reply.
+	Because string `json:"because,omitempty"`
+}
+
+// maxRefs bounds the message ids a reply is matched against.
+const maxRefs = 20
+
+// promotionFor decides whether the message is a promotion for mailboxID:
+// what people taught the mailbox first, then the headers, except for
+// mail from people the mailbox knows.
+func (p *prepared) promotionFor(ctx context.Context, tx pgx.Tx, mailboxID uuid.UUID) (Promotion, error) {
+	d := Promotion{Signals: p.bulk.Reasons}
+	from := ""
+	if p.msg.From != nil {
+		from = strings.ToLower(p.msg.From.Email)
+	}
+	if from != "" {
+		var learned bool
+		err := tx.QueryRow(ctx, `SELECT promotions FROM sender_sorting WHERE mailbox_id = $1 AND address = $2`, mailboxID, from).Scan(&learned)
+		switch {
+		case err == nil:
+			d.Promotion, d.Because = learned, "learned"
+			return d, nil
+		case !errors.Is(err, pgx.ErrNoRows):
+			return d, err
+		}
+	}
+	if p.bulk.AutoReply {
+		d.Because = "auto-reply"
+		return d, nil
+	}
+	if !p.bulk.Bulk {
+		return d, nil
+	}
+	if from != "" {
+		var because string
+		err := tx.QueryRow(ctx, `SELECT CASE
+				WHEN EXISTS (SELECT 1 FROM sent_recipients WHERE mailbox_id = $1 AND address = $2) THEN 'written-to'
+				WHEN EXISTS (SELECT 1 FROM contacts c JOIN addressbooks a ON a.id = c.addressbook_id
+					JOIN mailbox_members mm ON mm.user_id = a.owner_id AND mm.mailbox_id = $1 AND mm.permission IN ('owner', 'write')
+					WHERE c.emails @> ARRAY[$2]::text[]) THEN 'contact'
+				ELSE '' END`, mailboxID, from).Scan(&because)
+		if err != nil {
+			return d, err
+		}
+		if because != "" {
+			d.Because = because
+			return d, nil
+		}
+	}
+	if refs := p.replyRefs(); len(refs) > 0 {
+		var reply bool
+		err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM messages m JOIN folders f ON f.id = m.folder_id AND f.role = 'sent'
+			WHERE m.mailbox_id = $1 AND m.message_id_hdr = ANY ($2::text[]))`, mailboxID, refs).Scan(&reply)
+		if err != nil {
+			return d, err
+		}
+		if reply {
+			d.Because = "reply"
+			return d, nil
+		}
+	}
+	d.Promotion = true
+	return d, nil
+}
+
+// replyRefs are the message ids the message answers: In-Reply-To and the
+// most recent References.
+func (p *prepared) replyRefs() []string {
+	refs := append([]string(nil), p.msg.InReplyTo...)
+	r := p.msg.References
+	if len(r) > maxRefs {
+		r = r[len(r)-maxRefs:]
+	}
+	for _, id := range r {
+		if id != "" && !slices.Contains(refs, id) {
+			refs = append(refs, id)
+		}
+	}
+	return refs
+}
