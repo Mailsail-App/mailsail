@@ -35,7 +35,7 @@ android {
         // play/release.sh passes the next version code Play will take; the
         // version name is bumped here by hand, like the iOS app's.
         versionCode = prop("mailsail.versionCode").ifEmpty { "2" }.toInt()
-        versionName = "1.0.5"
+        versionName = "1.0.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["MAILSAIL_TEST_SERVER"] = prop("mailsailTestServer").ifEmpty { "http://localhost:8765" }
         buildConfigField("String", "FCM_PROJECT_ID", "\"${prop("mailsail.fcm.projectId")}\"")

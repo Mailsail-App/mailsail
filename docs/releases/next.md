@@ -7,4 +7,3 @@ docs/releases/README.md.
 
 **Changes**
 
-- [ios, android] Long-press a folder, Promotions for one, to mark all its mail read, including mail not yet on the phone. On iPhone, All Inboxes has it too.
