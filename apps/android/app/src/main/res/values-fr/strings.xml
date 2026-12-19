@@ -44,6 +44,7 @@
     <string name="to_list">À %1$s</string>
     <string name="trash">Corbeille</string>
     <string name="unread">Non lu</string>
+    <string name="mark_all_read">Tout marquer comme lu</string>
     <string name="flag">Ajouter un drapeau</string>
     <string name="unflag">Retirer le drapeau</string>
     <string name="no_sender">(aucun expéditeur)</string>

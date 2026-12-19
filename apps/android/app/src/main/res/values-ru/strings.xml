@@ -44,6 +44,7 @@
     <string name="to_list">Кому: %1$s</string>
     <string name="trash">Корзина</string>
     <string name="unread">Непрочитанное</string>
+    <string name="mark_all_read">Отметить все как прочитанные</string>
     <string name="flag">Пометить флажком</string>
     <string name="unflag">Снять флажок</string>
     <string name="no_sender">(без отправителя)</string>

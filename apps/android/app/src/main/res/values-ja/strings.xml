@@ -44,6 +44,7 @@
     <string name="to_list">宛先: %1$s</string>
     <string name="trash">ゴミ箱</string>
     <string name="unread">未読</string>
+    <string name="mark_all_read">すべて既読にする</string>
     <string name="flag">フラグを付ける</string>
     <string name="unflag">フラグを外す</string>
     <string name="no_sender">(送信者なし)</string>

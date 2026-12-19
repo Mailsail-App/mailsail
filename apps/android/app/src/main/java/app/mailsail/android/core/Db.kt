@@ -216,6 +216,12 @@ interface MailDao {
     @Query("UPDATE email SET isUnread = :unread WHERE id = :id")
     suspend fun setUnread(id: String, unread: Boolean)
 
+    @Query(
+        """UPDATE email SET isUnread = 0 WHERE accountId = :account AND isUnread
+           AND id IN (SELECT emailId FROM emailMailbox WHERE mailboxId = :mailbox)""",
+    )
+    suspend fun markMailboxRead(account: String, mailbox: String)
+
     @Query("UPDATE email SET isFlagged = :flagged WHERE id = :id")
     suspend fun setFlagged(id: String, flagged: Boolean)
 

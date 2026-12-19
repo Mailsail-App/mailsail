@@ -85,6 +85,31 @@ final class MailsailUITests: XCTestCase {
         allowNotifications()
     }
 
+    /// A long press on a folder offers Mark All as Read, off when nothing
+    /// is unread.
+    func testFolderLongPressMenu() {
+        signIn("lee@northquay.co")
+        openInbox()
+        XCTAssertTrue(app.buttons["message"].firstMatch.waitForExistence(timeout: 10))
+        allowNotifications()
+        let drawerButton = app.buttons["menu"].exists ? app.buttons["menu"] : app.navigationBars.buttons["BackButton"]
+        let inbox = app.buttons["mailbox-inbox"].firstMatch
+        tap(drawerButton, until: inbox)
+        let item = app.buttons["Mark All as Read"]
+        inbox.press(forDuration: 1.2)
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        XCTAssertTrue(item.isEnabled)
+        let menu = XCTAttachment(screenshot: app.screenshot())
+        menu.name = "folder-menu"
+        menu.lifetime = .keepAlways
+        add(menu)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.1)).tap()
+        XCTAssertTrue(item.waitForNonExistence(timeout: 5))
+        app.buttons["mailbox-drafts"].firstMatch.press(forDuration: 1.2)
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        XCTAssertFalse(item.isEnabled)
+    }
+
     /// Sending, settings, the Face ID option, account deletion's entry, and
     /// signing out (which erases the device).
     func testSendSettingsAndSignOut() {

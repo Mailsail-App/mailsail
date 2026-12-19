@@ -44,6 +44,7 @@
     <string name="to_list">发给 %1$s</string>
     <string name="trash">废纸篓</string>
     <string name="unread">未读</string>
+    <string name="mark_all_read">全部标为已读</string>
     <string name="flag">旗标</string>
     <string name="unflag">取消旗标</string>
     <string name="no_sender">（无发件人）</string>

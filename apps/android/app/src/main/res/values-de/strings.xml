@@ -44,6 +44,7 @@
     <string name="to_list">An %1$s</string>
     <string name="trash">Papierkorb</string>
     <string name="unread">Ungelesen</string>
+    <string name="mark_all_read">Alle als gelesen markieren</string>
     <string name="flag">Markieren</string>
     <string name="unflag">Markierung entfernen</string>
     <string name="no_sender">(kein Absender)</string>

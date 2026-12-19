@@ -44,6 +44,7 @@
     <string name="to_list">Para %1$s</string>
     <string name="trash">Lixeira</string>
     <string name="unread">Não lida</string>
+    <string name="mark_all_read">Marcar tudo como lido</string>
     <string name="flag">Sinalizar</string>
     <string name="unflag">Remover sinalização</string>
     <string name="no_sender">(sem remetente)</string>

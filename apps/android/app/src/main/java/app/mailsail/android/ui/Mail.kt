@@ -3,6 +3,9 @@ package app.mailsail.android.ui
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -58,6 +61,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -98,9 +103,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -329,6 +340,7 @@ fun GmailHomeScreen(
                         }
                         list.forEach { m ->
                             val selected = m.id == activeMailboxId
+                            FolderMenu(m.unreadEmails, { model.act { a -> a.sync.markAllRead(m.accountId, m.id) } }) { menu ->
                             NavigationDrawerItem(
                                 label = {
                                     Text(
@@ -362,9 +374,11 @@ fun GmailHomeScreen(
                                     selectedBadgeColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 ),
                                 modifier = Modifier
+                                    .then(menu)
                                     .padding(end = 14.dp, top = 1.dp, bottom = 1.dp)
                                     .testTag(m.role?.let { "mailbox-$it" } ?: "mailbox"),
                             )
+                            }
                         }
                         val accountLabels = labelsByAccount[accountId].orEmpty()
                         if (accountLabels.isNotEmpty()) {
@@ -1408,4 +1422,51 @@ fun forwardBody(e: Email): String {
     if (e.cc.isNotEmpty()) head += "Cc: " + e.cc.joinToString { it.email }
     val text = e.bodyText?.takeIf { it.isNotBlank() } ?: e.bodyHtml?.let(::stripHtml) ?: e.preview
     return "\n\n" + head.joinToString("\n") + "\n\n" + text
+}
+
+/**
+ * A folder in the drawer with a menu on long press: Mark all as read, which
+ * also reaches mail not stored on the phone. A tap still opens the folder.
+ */
+@Composable
+private fun FolderMenu(unread: Int, onMarkAllRead: () -> Unit, content: @Composable (Modifier) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val label = stringResource(R.string.mark_all_read)
+    Box {
+        content(
+            Modifier
+                .pointerInput(Unit) {
+                    // Watches before the item does, and swallows the rest of a long
+                    // press so that letting go does not also open the folder.
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                            waitForUpOrCancellation(PointerEventPass.Initial)
+                        }
+                        if (up == null) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            open = true
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                event.changes.forEach { it.consume() }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    }
+                }
+                .semantics { onLongClick(label) { open = true; true } },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(label) },
+                leadingIcon = { Icon(Icons.Default.MarkEmailRead, null) },
+                enabled = unread > 0,
+                onClick = {
+                    open = false
+                    onMarkAllRead()
+                },
+                modifier = Modifier.testTag("markAllRead"),
+            )
+        }
+    }
 }

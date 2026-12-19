@@ -44,6 +44,7 @@
     <string name="to_list">A %1$s</string>
     <string name="trash">Cestino</string>
     <string name="unread">Non letto</string>
+    <string name="mark_all_read">Segna tutti come letti</string>
     <string name="flag">Contrassegna</string>
     <string name="unflag">Rimuovi contrassegno</string>
     <string name="no_sender">(nessun mittente)</string>

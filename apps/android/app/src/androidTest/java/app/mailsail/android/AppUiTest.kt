@@ -3,7 +3,13 @@ package app.mailsail.android
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.view.KeyEvent
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -119,6 +125,28 @@ class AppUiTest {
         } finally {
             admin.json("DELETE", "/api/v1/admin/mailboxes/$shared")
         }
+    }
+
+    /** A long press on a folder offers Mark all as read, off when nothing is unread; a tap still opens it. */
+    @Test fun folderLongPressMenu() {
+        compose.signIn("lee@northquay.co")
+        compose.waitFor("message")
+        compose.tag("back").performClick()
+        compose.waitFor("mailbox-drafts")
+        compose.tag("mailbox-drafts").performTouchInput { longClick() }
+        compose.waitFor("markAllRead")
+        compose.tag("markAllRead").assertIsNotEnabled()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("markAllRead")).fetchSemanticsNodes().isEmpty() }
+        // The long press did not open Drafts.
+        compose.tag("mailbox-inbox").assertIsSelected()
+        compose.tag("mailbox-inbox").performTouchInput { longClick() }
+        compose.waitFor("markAllRead")
+        compose.tag("markAllRead").assertIsEnabled()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("markAllRead")).fetchSemanticsNodes().isEmpty() }
+        compose.tag("mailbox-drafts").performClick()
+        compose.waitFor(hasText(string(R.string.no_mail)))
     }
 
     /** Sending, settings, the lock option, account deletion's entry, and signing out (which erases the device). */

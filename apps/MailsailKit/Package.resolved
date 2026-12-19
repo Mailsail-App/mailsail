@@ -1,15 +1,6 @@
 {
-  "originHash" : "b264f073dee889fdd632a69bbba3823d1ce1fbc61a133c7df225fc6cc8d89d84",
+  "originHash" : "9d2502ab41f425f922141dc398ad20e7bfd9e0c4946f283293cad04a3468713a",
   "pins" : [
-    {
-      "identity" : "sparkle",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/sparkle-project/Sparkle",
-      "state" : {
-        "revision" : "ab7d71291238df6e0492143b120c9b696a35f603",
-        "version" : "2.10.1"
-      }
-    },
     {
       "identity" : "sqlcipher.swift",
       "kind" : "remoteSourceControl",

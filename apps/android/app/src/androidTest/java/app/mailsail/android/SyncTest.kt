@@ -140,6 +140,47 @@ class SyncTest {
         }
     }
 
+    /** Mark all as read reaches mail not stored here, and the counts follow without a full sync. */
+    @Test fun markAllRead() = runBlocking {
+        val senderFile = File(context.cacheDir, "test-${UUID.randomUUID()}.db")
+        val senderDb = MailDb.open(context, senderFile, ByteArray(32) { 9 })
+        try {
+            val s = MobileApi(TestServer.url.toHttpUrl()).login("owner@northquay.co", TestServer.PASSWORD, null,
+                DeviceInput("Sync test sender", "android", "test", "1"))
+            val sender = Sync(JmapClient(s.jmapUrl, s.token), senderDb)
+            sender.sync()
+            val from = sender.accounts().first()
+            val (sync, _) = signIn("ana@northquay.co")
+            sync.sync()
+            val subject = "Unread ${UUID.randomUUID().toString().take(8)}"
+            repeat(3) { sender.enqueue(from, listOf(Address(email = "ana@northquay.co")), emptyList(), "$subject $it", "Later.", null) }
+            assertEquals(3, sender.flushOutbox())
+
+            val dao = db!!.mail()
+            val account = sync.accounts().first()
+            val inbox = dao.roleId(account, "inbox")!!
+            var mine = emptyList<app.mailsail.android.core.Email>()
+            for (i in 0 until 80) {
+                sync.sync()
+                mine = dao.emails(inbox, 500).first().filter { it.subject.startsWith(subject) && it.isUnread }
+                if (mine.size == 3) break
+                Thread.sleep(250)
+            }
+            assertEquals(3, mine.size)
+            // One of them is not stored here.
+            dao.unlink(listOf(mine.first().id))
+            dao.deleteEmailRows(listOf(mine.first().id))
+
+            assertTrue(sync.markAllRead(account, inbox) >= 3)
+            assertEquals(0, dao.mailbox(inbox)!!.unreadEmails)
+            assertTrue(dao.emails(inbox, 500).first().none { it.isUnread })
+            assertEquals(0, sync.markAllRead(account, inbox))
+        } finally {
+            senderDb.close()
+            MailDb.delete(senderFile)
+        }
+    }
+
     /** Offline mail waits in the outbox; a second flush never sends twice; a revoked device gets 401. */
     @Test fun outboxAndRevocation() = runBlocking {
         val (sync, name) = signIn("ana@northquay.co")

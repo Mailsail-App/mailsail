@@ -524,6 +524,7 @@ struct MailView: View {
 
 struct GmailDrawer: View {
     let account: Account
+    @Environment(AccountModel.self) var model
     let groups: [MailboxGroup]
     let selection: Mailbox?
     let isAllInboxesSelected: Bool
@@ -531,6 +532,29 @@ struct GmailDrawer: View {
     let onSelectAllInboxes: () -> Void
     let onSelect: (Mailbox) -> Void
     let onOpenSettings: () -> Void
+
+    /// Marks a folder's mail read, including mail not stored on the phone.
+    func markAllRead(_ m: Mailbox) {
+        let sync = account.sync
+        Task {
+            do { try await sync.markAllRead(account: m.accountId, mailbox: m.id) } catch { model.handle(error, for: account) }
+        }
+    }
+
+    /// Every inbox of every signed-in account.
+    func markAllInboxesRead() {
+        for acct in model.accounts {
+            let sync = acct.sync, store = acct.store
+            Task {
+                do {
+                    let inboxes = try await store.db.read { db in
+                        try Mailbox.filter(Column("role") == "inbox" && Column("unreadEmails") > 0).fetchAll(db)
+                    }
+                    for m in inboxes { try await sync.markAllRead(account: m.accountId, mailbox: m.id) }
+                } catch { model.handle(error, for: acct) }
+            }
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -587,6 +611,10 @@ struct GmailDrawer: View {
                     .buttonStyle(.plain)
                     .padding(.trailing, 14)
                     .accessibilityIdentifier("mailbox-all-inboxes")
+                    .contextMenu {
+                        Button("Mark All as Read", systemImage: "envelope.open") { markAllInboxesRead() }
+                            .disabled(allInboxesUnread == 0)
+                    }
 
                     Divider().padding(.vertical, 6)
 
@@ -638,6 +666,10 @@ struct GmailDrawer: View {
                             .buttonStyle(.plain)
                             .padding(.trailing, 14)
                             .accessibilityIdentifier(m.role.map { "mailbox-\($0)" } ?? "mailbox")
+                            .contextMenu {
+                                Button("Mark All as Read", systemImage: "envelope.open") { markAllRead(m) }
+                                    .disabled(m.unreadEmails == 0)
+                            }
                         }
                         if !group.labels.isEmpty {
                             Text("Labels")

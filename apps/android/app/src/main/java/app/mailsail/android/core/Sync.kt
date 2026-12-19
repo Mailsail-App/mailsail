@@ -21,6 +21,8 @@ import java.time.temporal.ChronoUnit
  */
 class Sync(private val client: JmapClient, private val db: MailDb) {
     companion object {
+        /** Messages marked read per request (the server takes up to 500). */
+        const val READ_BATCH = 500
         const val OFFLINE_WINDOW_MS = 30L * 24 * 3600 * 1000
         const val FIRST_PAGE = 50
         const val PAGE_SIZE = 250
@@ -263,6 +265,31 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         dao.setUnread(email.id, unread)
         // Badges observe mailbox totals, not the partially cached email list.
         refreshMailboxes(email.accountId)
+    }
+
+    /**
+     * Marks every unread message in a mailbox read: on the server, which also has
+     * mail not stored here, and then here. Returns how many.
+     */
+    suspend fun markAllRead(account: String, mailbox: String): Int = withContext(Dispatchers.Default) {
+        val s = currentSession()
+        var done = 0
+        // Each round reads the unread mail left; the cap only guards against a
+        // server that keeps answering with the same messages.
+        for (round in 0 until 1000) {
+            val q = client.result(client.call(s, listOf(Invocation("Email/query", args("accountId" to account,
+                "filter" to mapOf("inMailbox" to mailbox, "notKeyword" to "\$seen"), "limit" to READ_BATCH), "q"))), "q")
+            val ids = q.list("ids").mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+            if (ids.isEmpty()) break
+            val r = client.result(client.call(s, listOf(Invocation("Email/set", args("accountId" to account,
+                "update" to ids.associateWith { mapOf("keywords/\$seen" to true) }), "s"))), "s")
+            ids.forEach { checkSet(r, it) }
+            done += ids.size
+            if (ids.size < READ_BATCH) break
+        }
+        dao.markMailboxRead(account, mailbox)
+        refreshMailboxes(account)
+        done
     }
 
     suspend fun setFlagged(email: Email, flagged: Boolean) {

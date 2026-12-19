@@ -44,6 +44,7 @@
     <string name="to_list">Alıcı: %1$s</string>
     <string name="trash">Çöp Kutusu</string>
     <string name="unread">Okunmamış</string>
+    <string name="mark_all_read">Tümünü okundu olarak işaretle</string>
     <string name="flag">Bayrak koy</string>
     <string name="unflag">Bayrağı kaldır</string>
     <string name="no_sender">(gönderen yok)</string>

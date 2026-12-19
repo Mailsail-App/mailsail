@@ -44,6 +44,7 @@
     <string name="to_list">받는 사람: %1$s</string>
     <string name="trash">휴지통</string>
     <string name="unread">읽지 않음</string>
+    <string name="mark_all_read">모두 읽음으로 표시</string>
     <string name="flag">플래그</string>
     <string name="unflag">플래그 해제</string>
     <string name="no_sender">(보낸 사람 없음)</string>
