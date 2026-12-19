@@ -219,6 +219,37 @@ struct ServerTests {
         #expect(try astore.state("backfilled:\(try #require(try await async_.accounts().first?.id))") == "1")
     }
 
+    /// Mark all as read reaches mail the device has not stored, and the
+    /// counts follow without a full sync.
+    @Test func markAllRead() async throws {
+        let (_, hsync, hstore) = try await signedIn("owner@northquay.co")
+        let (_, sync, store) = try await signedIn("ana@northquay.co")
+        try await sync.sync()
+        try await hsync.sync()
+        let account = try #require(try await hsync.accounts().first?.id)
+        let subject = "Unread \(UUID().uuidString.prefix(8))"
+        for i in 0..<3 {
+            try hstore.enqueue(account: account, to: [Address(email: "ana@northquay.co")], subject: "\(subject) \(i)", body: "Later.")
+        }
+        #expect(try await hsync.flushOutbox() == 3)
+        let own = try #require(try await sync.accounts().first?.id)
+        let inboxId = try inbox(store)
+        try await eventually("Ana gets them") {
+            try await sync.sync()
+            return try await store.db.read { try Email.filter(Column("subject").like("\(subject)%") && Column("isUnread") == true).fetchCount($0) } == 3
+        }
+        // One of them is not stored here.
+        let gone = try #require(try await store.db.read { try Email.filter(Column("subject") == "\(subject) 0").fetchOne($0) })
+        try await store.db.write { db in _ = try Email.deleteOne(db, key: gone.id) }
+
+        #expect(try await sync.markAllRead(account: own, mailbox: inboxId) >= 3)
+        #expect(try store.mailboxes(account: own).first { $0.id == inboxId }?.unreadEmails == 0)
+        #expect(try await store.db.read { try Email.filter(Column("isUnread") == true).fetchCount($0) } == 0)
+        try await sync.sync()
+        #expect(try await store.db.read { try Email.filter(Column("subject") == "\(subject) 0").fetchOne($0)?.isUnread } != true)
+        #expect(try await sync.markAllRead(account: own, mailbox: inboxId) == 0)
+    }
+
     /// A label made in the app goes on a conversation, lists its mail
     /// under the label, and another device that synced before reads it.
     @Test func labels() async throws {

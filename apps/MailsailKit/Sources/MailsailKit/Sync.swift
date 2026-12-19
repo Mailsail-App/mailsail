@@ -317,6 +317,44 @@ public actor Sync {
         try await refreshMailboxes(account: email.accountId)
     }
 
+    /// Marks every unread message in a mailbox read: on the server, which
+    /// also has mail not stored here, and then here. Returns how many.
+    @discardableResult
+    public func markAllRead(account: String, mailbox: String) async throws -> Int {
+        let s = try await currentSession()
+        var done = 0
+        // Each round reads the unread mail left; the cap only guards against
+        // a server that keeps answering with the same messages.
+        for _ in 0..<1000 {
+            let q = try client.result(try await client.call(s, [
+                Invocation("Email/query", ["accountId": .string(account),
+                                           "filter": ["inMailbox": .string(mailbox), "notKeyword": "$seen"],
+                                           "limit": .number(Double(Self.readBatch))], id: "q"),
+            ]), "q")
+            let ids = (q["ids"]?.array ?? []).compactMap(\.string)
+            if ids.isEmpty { break }
+            var patch: [String: JSON] = [:]
+            for id in ids { patch[id] = ["keywords/$seen": true] }
+            let r = try client.result(try await client.call(s, [
+                Invocation("Email/set", ["accountId": .string(account), "update": .object(patch)], id: "s"),
+            ]), "s")
+            for id in ids { try Self.checkSet(r, id) }
+            done += ids.count
+            if ids.count < Self.readBatch { break }
+        }
+        try await store.db.write { db in
+            try db.execute(sql: """
+                UPDATE email SET isUnread = 0 WHERE accountId = ? AND isUnread
+                AND id IN (SELECT emailId FROM emailMailbox WHERE mailboxId = ?)
+                """, arguments: [account, mailbox])
+        }
+        try await refreshMailboxes(account: account)
+        return done
+    }
+
+    /// Messages marked read per request (the server takes up to 500).
+    static let readBatch = 500
+
     public func setFlagged(_ email: Email, _ flagged: Bool) async throws {
         try await update(email, ["keywords/$flagged": flagged ? true : .null])
         try await store.db.write { db in

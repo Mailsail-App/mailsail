@@ -100,6 +100,27 @@ final class MailsailUITests: XCTestCase {
         XCTAssertTrue(el("compose").waitForExistence(timeout: 5))
     }
 
+    /// A folder's context menu marks all its mail read; with nothing
+    /// unread the item is off.
+    func testFolderContextMenu() {
+        signIn("lee@northquay.co")
+        XCTAssertTrue(el("message").waitForExistence(timeout: 10))
+        let item = app.menuItems["Mark All as Read"]
+        el("mailbox-inbox").rightClick()
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        XCTAssertTrue(item.isEnabled)
+        shot("folder-menu")
+        app.typeKey(.escape, modifierFlags: [])
+        el("mailbox-drafts").rightClick()
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        XCTAssertFalse(item.isEnabled)
+        app.typeKey(.escape, modifierFlags: [])
+        el("mailbox-all-inboxes").rightClick()
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        XCTAssertTrue(item.isEnabled)
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
     /// M6: the first 50 messages of a huge mailbox (100,000 here) show
     /// within 3 seconds of signing in.
     func testLargeMailboxShowsQuickly() {

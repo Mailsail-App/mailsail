@@ -86,6 +86,7 @@
   "In Mailsail on the web, open Security → Phones and computers → Sign in an app, then choose Open in the Mac app, or paste the link here.": "在网页版 Mailsail 中打开 安全 → 手机和电脑 → 登录应用，然后选择“在 Mac 应用中打开”，或把链接粘贴到这里。",
   "Mail from the last 30 days is kept on this Mac, encrypted, so you can read it offline.": "最近 30 天的邮件会加密保存在这台 Mac 上，离线也能阅读。",
   "Mail stored on this Mac will be erased. Your account and mail stay on the server.": "这台 Mac 上保存的邮件将被清除。你的账户和邮件仍保留在服务器上。",
+  "Mark All as Read": "全部标为已读",
   "Mark as Read": "标记为已读",
   "Mark as Unread": "标记为未读",
   "Message": "邮件",

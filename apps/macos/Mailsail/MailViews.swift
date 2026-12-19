@@ -460,6 +460,10 @@ struct MailView: View {
                     ) {
                         mailboxID = Self.allInboxesID
                     }
+                    .contextMenu {
+                        Button("Mark All as Read", systemImage: "envelope.open") { markAllInboxesRead() }
+                            .disabled(totalAllInboxesUnread == 0)
+                    }
 
                     if groups.isEmpty && model.syncing {
                         HStack(spacing: 8) {
@@ -493,6 +497,10 @@ struct MailView: View {
                                 isSelected: active,
                                 identifier: m.role.map { "mailbox-\($0)" } ?? "mailbox"
                             ) { mailboxID = m.id }
+                            .contextMenu {
+                                Button("Mark All as Read", systemImage: "envelope.open") { markAllRead(m) }
+                                    .disabled(m.unreadEmails == 0)
+                            }
                         }
                     }
                 }
@@ -506,6 +514,28 @@ struct MailView: View {
                 .padding(.bottom, 10)
         }
         .background(GmailPalette.chrome)
+    }
+
+    func markAllRead(_ m: Mailbox) {
+        let sync = account.sync
+        Task {
+            do { try await sync.markAllRead(account: m.accountId, mailbox: m.id) } catch { model.handle(error, for: account) }
+        }
+    }
+
+    /// Every inbox of every signed-in account.
+    func markAllInboxesRead() {
+        for acct in model.accounts {
+            let sync = acct.sync, store = acct.store
+            Task {
+                do {
+                    let inboxes = try await store.db.read { db in
+                        try Mailbox.filter(Column("role") == "inbox" && Column("unreadEmails") > 0).fetchAll(db)
+                    }
+                    for m in inboxes { try await sync.markAllRead(account: m.accountId, mailbox: m.id) }
+                } catch { model.handle(error, for: acct) }
+            }
+        }
     }
 
     // MARK: Message list and reader
