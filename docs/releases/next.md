@@ -6,4 +6,5 @@ mac|ios|android X.Y.Z` moves an app's lines into its notes. See
 docs/releases/README.md.
 
 **Changes**
+
 - [mac] Right-click a folder, Promotions for one, or All Inboxes to mark all its mail read, including mail not yet on this Mac.
