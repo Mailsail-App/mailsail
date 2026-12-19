@@ -6,4 +6,5 @@ mac|ios|android X.Y.Z` moves an app's lines into its notes. See
 docs/releases/README.md.
 
 **Changes**
+
 - [ios, android] Long-press a folder, Promotions for one, to mark all its mail read, including mail not yet on the phone. On iPhone, All Inboxes has it too.
