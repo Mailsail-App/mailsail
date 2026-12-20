@@ -60,13 +60,15 @@ enum MessageHTML {
             font-family:-apple-system,"Helvetica Neue",Helvetica,Arial,"PingFang SC",sans-serif;line-height:1.45;
             overflow-wrap:break-word;word-wrap:break-word}img{max-width:100%;height:auto}table{max-width:100%}
             pre{white-space:pre-wrap}blockquote{margin:0 0 0 .8ex;border-left:2px solid #d0d7de;padding-left:1ex;color:#59636e}
-            .ms-attachment{display:block;margin:12px 0 0}\(css)</style>
+            .ms-attachment{display:block;margin:12px 0 0}#ms-wrap{display:flow-root}#ms-end{clear:both}\(css)</style>
             </head><body><div id="ms-wrap">\(doc.html)\(extra)</div><div id="ms-end"></div></body></html>
             """
     }
 
     /// Run in the app's own script world (page scripts are off): shrinks a
-    /// page wider than the view to fit, and returns its height.
+    /// page wider than the view to fit, and returns its height. The wrapper
+    /// holds floats (a layout table with align="left" floats), so the end
+    /// marker sits under all of the mail.
     static let fit = """
         (function(){var b=document.body,d=document.documentElement;if(!b)return 0;b.style.zoom='';
         var w=d.clientWidth,sw=Math.max(b.scrollWidth,d.scrollWidth);
