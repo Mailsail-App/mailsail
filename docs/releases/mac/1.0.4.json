@@ -1,0 +1,41 @@
+{
+  "version": "1.0.4",
+  "notes": {
+    "en": [
+      "Some mail, such as Fly.io's sign-in codes, showed as an empty strip. It now shows in full."
+    ],
+    "de": [
+      "Manche E-Mails, etwa die Anmeldecodes von Fly.io, erschienen nur als leerer Streifen. Jetzt werden sie vollständig angezeigt."
+    ],
+    "es": [
+      "Algunos correos, como los códigos de inicio de sesión de Fly.io, aparecían como una franja vacía. Ahora se muestran completos."
+    ],
+    "fr": [
+      "Certains e-mails, comme les codes de connexion de Fly.io, s’affichaient comme une bande vide. Ils s’affichent désormais en entier."
+    ],
+    "it": [
+      "Alcuni messaggi, come i codici di accesso di Fly.io, apparivano come una striscia vuota. Ora vengono mostrati per intero."
+    ],
+    "ja": [
+      "Fly.io のサインインコードなど一部のメールが、空の帯のように表示されていた問題を修正しました。全文が表示されるようになりました。"
+    ],
+    "ko": [
+      "Fly.io 로그인 코드 같은 일부 메일이 빈 띠처럼 표시되던 문제를 고쳤습니다. 이제 전체 내용이 보입니다."
+    ],
+    "pt-BR": [
+      "Alguns e-mails, como os códigos de login do Fly.io, apareciam como uma faixa vazia. Agora são exibidos por completo."
+    ],
+    "ru": [
+      "Некоторые письма, например коды входа Fly.io, отображались как пустая полоса. Теперь они показываются полностью."
+    ],
+    "tr": [
+      "Fly.io giriş kodları gibi bazı e-postalar boş bir şerit olarak görünüyordu. Artık tamamı gösteriliyor."
+    ],
+    "zh-Hans": [
+      "部分邮件（比如 Fly.io 的登录验证码）只显示成一条空白，现在可以完整显示了。"
+    ],
+    "zh-Hant": [
+      "部分郵件（例如 Fly.io 的登入驗證碼）只顯示成一條空白，現在可以完整顯示了。"
+    ]
+  }
+}
