@@ -2214,6 +2214,7 @@ struct ComposeView: View {
     var replyAll = false
     @Environment(AccountModel.self) var model
     @Environment(\.dismiss) var dismiss
+    @State private var inReplyTo: String?
     @State var to = ""
     @State var cc = ""
     @State var showCc = false
@@ -2388,6 +2389,8 @@ struct ComposeView: View {
                 subject = MessageText.replySubject(r.subject)
                 text = MessageText.replyBody(original)
                 quoted = text
+                let sync = account.sync
+                Task { inReplyTo = try? await sync.messageIdHeader(of: r) }
             }
             // Mail older than what is kept offline has no body yet: fetch
             // it, then quote it unless writing has started.
@@ -2406,7 +2409,7 @@ struct ComposeView: View {
         defer { sending = false }
         do {
             try await model.send(account: accountId, loginAccountId: account.id, to: MessageText.addresses(to), cc: MessageText.addresses(cc), subject: subject, body: text,
-                                 replyTo: replyTo)
+                                 inReplyTo: inReplyTo, replyTo: replyTo)
             dismiss()
         } catch {
             self.error = error.localizedDescription

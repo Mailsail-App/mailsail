@@ -49,6 +49,8 @@ public struct Email: Codable, Sendable, Hashable, Identifiable, FetchableRecord,
     /// Path on the server of the sender's picture (a contact photo or BIMI
     /// logo); nil when the app draws initials. Load it with `AvatarLoader`.
     public var avatar: String? = nil
+    /// Replied to (the `$answered` keyword).
+    public var isAnswered: Bool = false
     /// Where the sender asks for replies to go (the Reply-To header).
     /// Empty when there is none, and for mail stored before it was synced.
     public var replyTo: [Address] = []
@@ -198,7 +200,12 @@ public final class Store: Sendable {
                 t.add(column: "avatar", .text)
             }
         }
-        m.registerMigration("v4-replies") { db in
+        m.registerMigration("v4-answered") { db in
+            try db.alter(table: "email") { t in
+                t.add(column: "isAnswered", .boolean).notNull().defaults(to: false)
+            }
+        }
+        m.registerMigration("v5-replies") { db in
             try db.alter(table: "email") { t in
                 t.add(column: "replyTo", .jsonText).notNull().defaults(to: "[]")
             }
@@ -270,6 +277,23 @@ public final class Store: Sendable {
     }
 
     /// The emails of a conversation stored here.
+    /// The conversation `email` belongs to, oldest first: the messages of
+    /// its thread stored here, other than those in Trash, Junk or Drafts
+    /// (unless that is `email` itself).
+    public func conversation(of email: Email) throws -> [Email] {
+        try db.read { try Self.conversation($0, of: email) }
+    }
+
+    /// `conversation(of:)` in a read, to observe it.
+    public static func conversation(_ db: Database, of email: Email) throws -> [Email] {
+        let hidden = Set(try String.fetchAll(db, sql: "SELECT id FROM mailbox WHERE accountId = ? AND role IN ('trash', 'junk', 'drafts')",
+                                             arguments: [email.accountId]))
+        let all = try Email.filter(Column("accountId") == email.accountId && Column("threadId") == email.threadId)
+            .order(Column("receivedAt")).fetchAll(db)
+        let shown = all.filter { $0.id == email.id || $0.mailboxIds.contains { !hidden.contains($0) } }
+        return shown.contains { $0.id == email.id } ? shown : (shown + [email]).sorted { $0.receivedAt < $1.receivedAt }
+    }
+
     public func thread(account: String, threadId: String) throws -> [Email] {
         try db.read { try Email.filter(Column("accountId") == account && Column("threadId") == threadId).order(Column("receivedAt")).fetchAll($0) }
     }

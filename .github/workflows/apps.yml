@@ -19,14 +19,24 @@ concurrency:
 jobs:
   apple:
     name: Apple apps (MailsailKit tests, iOS and Mac builds)
-    runs-on: macos-latest
+    # Our own Mac mini: GitHub's arm64 macOS runners are often out of capacity.
+    runs-on: [self-hosted, mailsail]
     steps:
       - uses: actions/checkout@v4
+      # The newest Xcode in /Applications: the Mac mini's own developer
+      # directory may be the command line tools.
+      - name: Pick Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          app=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$app" ] || { echo "::error::No Xcode in /Applications on this runner"; exit 1; }
+          echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
+      - run: xcodebuild -version && swift --version
       - name: GRDB with SQLCipher
         run: apps/scripts/grdb-sqlcipher.sh
       # Unit tests; the server tests run locally with apps/scripts/with-test-server.sh.
       - run: swift test --package-path apps/MailsailKit
-      - run: brew install xcodegen
+      - run: command -v xcodegen || brew install xcodegen
       - name: Build the iOS app and its UI tests for the simulator
         working-directory: apps/ios
         run: |

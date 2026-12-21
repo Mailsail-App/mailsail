@@ -102,5 +102,6 @@
   "That is not a Mailsail sign-in link.": "这不是 Mailsail 登录链接。",
   "Password lock": "密码锁定",
   "unlock to see your mail": "解锁以查看你的邮件",
-  "On %@, %@ wrote:": "%1$@，%2$@ 写道："
+  "On %@, %@ wrote:": "%1$@，%2$@ 写道：",
+  "Replied": "已回复"
 }

@@ -137,6 +137,9 @@ func (s *Service) attempt(ctx context.Context, tenantID, jobID uuid.UUID) error 
 		if err := q.MarkOutboundSent(ctx, dbgen.MarkOutboundSentParams{ID: job.ID, ProviderMsgID: &providerMsgID}); err != nil {
 			return err
 		}
+		if err := markAnswered(ctx, tx, job.MessageID); err != nil {
+			return err
+		}
 		return leaveScheduled(ctx, tx, job.MessageID, folders.Sent)
 	})
 	if err != nil {
@@ -356,6 +359,19 @@ func (s *Service) emitBounce(ctx context.Context, job dbgen.OutboundJob, rcpt, k
 // folder with role: Sent once its send is over, or Drafts (as a draft
 // again) when the send is cancelled. A message the user has moved
 // elsewhere stays where it is.
+// markAnswered sets $answered on the messages in the sender's mailbox that
+// the sent message replies to, as mail clients do (RFC 8621 §2.6).
+func markAnswered(ctx context.Context, tx pgx.Tx, messageID *uuid.UUID) error {
+	if messageID == nil {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `UPDATE messages m SET keywords = ARRAY(SELECT DISTINCT k FROM unnest(m.keywords || '{$answered}'::text[]) AS k ORDER BY k)
+		FROM messages s
+		WHERE s.id = $1 AND m.mailbox_id = s.mailbox_id AND m.id <> s.id AND m.message_id_hdr <> ''
+		  AND m.message_id_hdr = ANY(s.in_reply_to) AND NOT m.keywords @> '{$answered}'::text[]`, *messageID)
+	return err
+}
+
 func leaveScheduled(ctx context.Context, tx pgx.Tx, messageID *uuid.UUID, role string) error {
 	if messageID == nil {
 		return nil

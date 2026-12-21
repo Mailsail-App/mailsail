@@ -34,7 +34,7 @@ public actor Sync {
 
     /// Runs `body`, and once more without asking for "avatar" when the server
     /// does not know that property; messages then show initials.
-    func withAvatarFallback<T>(_ body: () async throws -> T) async throws -> T {
+    func withAvatarFallback<T: Sendable>(_ body: () async throws -> T) async throws -> T {
         do {
             return try await body()
         } catch let e as JMAPError where serverHasAvatars && e.type == "invalidArguments" && (e.description ?? "").contains("avatar") {
@@ -183,17 +183,19 @@ public actor Sync {
                     """, arguments: [account, since, Self.bodyBatch])
             }
             if ids.isEmpty { return }
-            try await downloadBodies(ids, account: account, session: s)
+            try await fetchBodies(account: account, ids: ids, session: s)
         }
     }
 
     /// Downloads one message's body whatever its age, for mail older than
     /// what is kept offline: to read it, or to quote it in a reply.
     public func fetchBody(_ email: Email) async throws {
-        try await downloadBodies([email.id], account: email.accountId, session: try await currentSession())
+        try await fetchBodies(account: email.accountId, ids: [email.id], session: try await currentSession())
     }
 
-    func downloadBodies(_ ids: [String], account: String, session s: JMAPSession) async throws {
+    /// Downloads the bodies of the given messages; those gone on the server
+    /// are removed.
+    func fetchBodies(account: String, ids: [String], session s: JMAPSession) async throws {
         let g = try client.result(try await client.call(s, [Invocation("Email/get", [
             "accountId": .string(account), "ids": .array(ids.map { .string($0) }),
             "properties": ["id", "textBody", "htmlBody", "bodyValues"],
@@ -212,6 +214,37 @@ public actor Sync {
             let missing = Set(ids).subtracting(found.compactMap { $0["id"]?.string })
             for id in missing { try Email.deleteOne(db, key: id) }
         }
+    }
+
+    /// The Message-ID of `email`, for the In-Reply-To of a reply, so the
+    /// reply joins its conversation and marks it answered.
+    public func messageIdHeader(of email: Email) async throws -> String? {
+        let s = try await currentSession()
+        let g = try client.result(try await client.call(s, [Invocation("Email/get", [
+            "accountId": .string(email.accountId), "ids": [.string(email.id)], "properties": ["id", "messageId"],
+        ], id: "m")]), "m")
+        return g["list"]?.array?.first?["messageId"]?.array?.first?.string
+    }
+
+    /// Fetches the whole conversation of `email` from the server, replies
+    /// in Sent and older mail included, with the bodies it lacks here.
+    public func loadConversation(_ email: Email) async throws {
+        let s = try await currentSession()
+        let account = email.accountId
+        let emails = try await withAvatarFallback {
+            let answers = try await client.call(s, [
+                Invocation("Thread/get", ["accountId": .string(account), "ids": [.string(email.threadId)]], id: "t"),
+                Invocation("Email/get", ["accountId": .string(account), "properties": summaryProps,
+                                         "#ids": ["resultOf": "t", "name": "Thread/get", "path": "/list/*/emailIds"]], id: "g"),
+            ])
+            return try (client.result(answers, "g")["list"]?.array ?? []).map { try Self.email($0, account: account) }
+        }
+        try await store.db.write { db in try self.store.save(db, emails) }
+        let missing = try await store.db.read { db in
+            try String.fetchAll(db, sql: "SELECT id FROM email WHERE accountId = ? AND threadId = ? AND bodyText IS NULL AND bodyHTML IS NULL",
+                                arguments: [account, email.threadId])
+        }
+        if !missing.isEmpty { try await fetchBodies(account: account, ids: missing, session: s) }
     }
 
     // MARK: Attachments
@@ -541,7 +574,8 @@ public actor Sync {
                      hasAttachment: e["hasAttachment"]?.bool ?? false,
                      isUnread: keywords?["$seen"]?.bool != true, isFlagged: keywords?["$flagged"]?.bool == true,
                      mailboxIds: mailboxIds, bodyText: nil, bodyHTML: nil, labels: labels,
-                     avatar: e["avatar"]?.string, replyTo: addresses(e["replyTo"]))
+                     avatar: e["avatar"]?.string, isAnswered: keywords?["$answered"]?.bool == true,
+                     replyTo: addresses(e["replyTo"]))
     }
 
     static func body(_ e: JSON, _ key: String) -> String? {

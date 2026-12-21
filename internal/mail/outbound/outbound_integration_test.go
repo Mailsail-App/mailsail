@@ -416,6 +416,12 @@ func TestReplyJoinsThread(t *testing.T) {
 	if len(sent) != 2 || sent[0].ThreadID != sent[1].ThreadID {
 		t.Fatalf("reply not in the same thread: %+v", sent)
 	}
+	// Once the reply is out, the message it answers carries $answered.
+	for _, m := range sent {
+		if answered := slices.Contains(m.Keywords, "$answered"); answered != (m.ID == first.MessageID) {
+			t.Errorf("message %q: $answered is %v", m.Subject, answered)
+		}
+	}
 	var p, parent *mailmime.Message
 	for _, m := range e.relay.received() { // the two may arrive in either order
 		if pm := mailmime.ParseBytes(m.raw); pm.Subject == "Re: Hello" {
