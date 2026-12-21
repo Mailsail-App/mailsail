@@ -21,11 +21,16 @@ jobs:
     name: Apple apps (MailsailKit tests, iOS and Mac builds)
     # Our own Mac mini: GitHub's arm64 macOS runners are often out of capacity.
     runs-on: [self-hosted, mailsail]
-    # The Mac mini's own developer directory may be the command line tools.
-    env:
-      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
+      # The newest Xcode in /Applications: the Mac mini's own developer
+      # directory may be the command line tools.
+      - name: Pick Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          app=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$app" ] || { echo "::error::No Xcode in /Applications on this runner"; exit 1; }
+          echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
       - run: xcodebuild -version && swift --version
       - name: GRDB with SQLCipher
         run: apps/scripts/grdb-sqlcipher.sh
