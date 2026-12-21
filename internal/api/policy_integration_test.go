@@ -78,7 +78,7 @@ func TestSecurityPolicies(t *testing.T) {
 	e.client().get("/shares/" + link.Token).want(200)
 	put(owner, with("external_links", false)).want(200)
 	owner.post("/drive/items/"+folder.ID.String()+"/shares", map[string]any{}).wantError(403, "links_off")
-	e.client().get("/shares/" + link.Token).wantError(404, "not_found")
+	e.client().get("/shares/"+link.Token).wantError(404, "not_found")
 	// Sharing with people inside the workspace still works.
 	owner.post("/drive/items/"+folder.ID.String()+"/access", map[string]any{"email": "ana@northquay.co", "role": "viewer"}).want(200)
 	put(owner, base).want(200)
