@@ -86,6 +86,18 @@ type Service struct {
 	now   func() time.Time
 	mu    sync.Mutex
 	cache map[uuid.UUID]*compiled
+	// ssoRequired tells whether a workspace signs its people in only
+	// through its identity provider; nil means never.
+	ssoRequired func(ctx context.Context, tenantID uuid.UUID) (bool, error)
+}
+
+// SetSSOPolicy tells the service which workspaces sign people in only
+// through their identity provider, whose own two-step sign-in then counts
+// for the app passwords and keys people make.
+func (s *Service) SetSSOPolicy(f func(ctx context.Context, tenantID uuid.UUID) (bool, error)) {
+	s.mu.Lock()
+	s.ssoRequired = f
+	s.mu.Unlock()
 }
 
 // New creates the service.
@@ -100,8 +112,7 @@ const cacheFor = 30 * time.Second
 var (
 	// ErrSecondFactor is returned while someone must set up two-step
 	// sign-in before doing anything else.
-	ErrSecondFactor = apperr.New(http.StatusForbidden, "two_factor_required",
-		"Your workspace requires two-step sign-in. Turn it on, or add a passkey, under Settings → Password & 2FA.")
+	ErrSecondFactor = auth.ErrSecondFactor
 	// ErrLinksOff is returned for public links where they are not allowed.
 	ErrLinksOff = apperr.New(http.StatusForbidden, "links_off", "Your workspace does not allow sharing files by public link.")
 )
@@ -233,7 +244,9 @@ func (s *Service) Put(ctx context.Context, id *auth.Identity, in Policies, m aut
 // SecondFactor returns ErrSecondFactor while the caller must set up
 // two-step sign-in: the workspace requires it, they have neither a code
 // generator nor a passkey, and they did not sign in through the
-// workspace's identity provider.
+// workspace's identity provider. It applies to every way in: web sessions,
+// app passwords (IMAP, SMTP, CalDAV, CardDAV, JMAP), API keys, approved
+// apps (MCP) and phone or desktop apps.
 func (s *Service) SecondFactor(ctx context.Context, id *auth.Identity) error {
 	c, err := s.load(ctx, id.TenantID)
 	if err != nil || !c.Require2FA {
@@ -249,6 +262,19 @@ func (s *Service) SecondFactor(ctx context.Context, id *auth.Identity) error {
 func (s *Service) hasSecondFactor(ctx context.Context, id *auth.Identity) (bool, error) {
 	if id.TOTPEnabled {
 		return true, nil
+	}
+	s.mu.Lock()
+	ssoRequired := s.ssoRequired
+	s.mu.Unlock()
+	if id.SessionID == uuid.Nil && id.Role != auth.RoleOwner && ssoRequired != nil {
+		// An app password or key, which has no session to tell how its
+		// owner signed in. Where the workspace requires single sign-on,
+		// everyone but owners signs in through the identity provider, and
+		// owners keep their password, so they are held to the policy.
+		sso, err := ssoRequired(ctx, id.TenantID)
+		if err != nil || sso {
+			return sso, err
+		}
 	}
 	var ok bool
 	err := s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {

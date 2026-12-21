@@ -51,6 +51,10 @@ var (
 	ErrTOTPRequired       = apperr.New(http.StatusUnauthorized, "totp_required", "Enter the code from your authenticator app.")
 	ErrRateLimited        = apperr.New(http.StatusTooManyRequests, "rate_limited", "Too many failed attempts. Try again in a minute.")
 	ErrSuspended          = apperr.New(http.StatusForbidden, "account_suspended", "This account is suspended.")
+	// ErrSecondFactor is returned while someone must set up two-step
+	// sign-in before doing anything else (see SetSecondFactorPolicy).
+	ErrSecondFactor = apperr.New(http.StatusForbidden, "two_factor_required",
+		"Your workspace requires two-step sign-in. Turn it on, or add a passkey, under Settings → Password & 2FA.")
 )
 
 // Identity is the authenticated caller of a request.
@@ -184,6 +188,9 @@ type Service struct {
 	// ssoRequired tells whether a workspace signs its people in only
 	// through its identity provider; nil means never.
 	ssoRequired func(ctx context.Context, tenantID uuid.UUID) (bool, error)
+	// secondFactor refuses someone their workspace requires to set up
+	// two-step sign-in first; nil means nobody is refused.
+	secondFactor func(ctx context.Context, id *Identity) error
 }
 
 // ErrSSORequired refuses a password or passkey where the workspace signs
@@ -194,6 +201,25 @@ var ErrSSORequired = apperr.New(http.StatusForbidden, "sso_required", "Your work
 // owners in workspaces that require single sign-on.
 func (s *Service) SetSSOPolicy(f func(ctx context.Context, tenantID uuid.UUID) (bool, error)) {
 	s.ssoRequired = f
+}
+
+// SetSecondFactorPolicy makes every sign-in that does not go through the
+// web app's own route check (app passwords for mail, calendar and contacts
+// apps, API keys, approved apps and phone or desktop apps) refuse people
+// who must still set up two-step sign-in. f returns the error to answer
+// with, or nil.
+func (s *Service) SetSecondFactorPolicy(f func(ctx context.Context, id *Identity) error) {
+	s.secondFactor = f
+}
+
+// CheckSecondFactor returns the workspace policy's refusal for id, or nil.
+// Callers that accept a web session outside the web app's routes (JMAP)
+// use it; app passwords and keys are checked where they are verified.
+func (s *Service) CheckSecondFactor(ctx context.Context, id *Identity) error {
+	if s.secondFactor == nil || id == nil {
+		return nil
+	}
+	return s.secondFactor(ctx, id)
 }
 
 // mustUseSSO reports ErrSSORequired for a user whose workspace requires
@@ -706,6 +732,10 @@ func (s *Service) VerifyAppPassword(ctx context.Context, email, secret string, m
 	if err != nil {
 		return nil, err
 	}
+	// The app password was right, so this is not a failed attempt.
+	if err := s.CheckSecondFactor(ctx, id); err != nil {
+		return nil, err
+	}
 	return id, nil
 }
 
@@ -826,8 +856,23 @@ func (s *Service) CreateAPIKey(ctx context.Context, id *Identity, name string, s
 }
 
 // VerifyAPIKey authenticates a client by a Bearer token: an API key, or the
-// device key of a phone or desktop app.
+// device key of a phone or desktop app. It refuses people who must still
+// set up two-step sign-in.
 func (s *Service) VerifyAPIKey(ctx context.Context, secret string, m Meta) (*Identity, error) {
+	id, err := s.VerifyKeyBeforePolicy(ctx, secret, m)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.CheckSecondFactor(ctx, id); err != nil {
+		return nil, err
+	}
+	return id, nil
+}
+
+// VerifyKeyBeforePolicy is VerifyAPIKey without the two-step sign-in
+// policy, for callers that apply it themselves: the web app's routes for
+// phones and desktop apps, which still let them sign out.
+func (s *Service) VerifyKeyBeforePolicy(ctx context.Context, secret string, m Meta) (*Identity, error) {
 	if s.failures.Exceeded(m.IP) {
 		return nil, ErrRateLimited
 	}
