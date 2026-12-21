@@ -1,0 +1,53 @@
+{
+  "version": "1.0.5",
+  "notes": {
+    "en": [
+      "Opening a message shows its whole conversation, your replies included, without going to Sent. Earlier messages fold to one line; click one to open it.",
+      "Replied messages show an arrow in the list, and your replies now join the conversation they answer."
+    ],
+    "de": [
+      "Eine geöffnete Nachricht zeigt die ganze Unterhaltung, auch deine Antworten, ohne Umweg über „Gesendet“. Frühere Nachrichten sind auf eine Zeile eingeklappt; ein Klick öffnet sie.",
+      "Beantwortete Nachrichten tragen in der Liste einen Pfeil, und deine Antworten landen jetzt in der Unterhaltung, auf die sie antworten."
+    ],
+    "es": [
+      "Al abrir un mensaje ves toda la conversación, tus respuestas incluidas, sin ir a Enviados. Los mensajes anteriores se pliegan en una línea; haz clic para abrirlos.",
+      "Los mensajes respondidos muestran una flecha en la lista, y tus respuestas ahora se unen a la conversación que responden."
+    ],
+    "fr": [
+      "Un message ouvert affiche toute la conversation, vos réponses comprises, sans passer par Envoyés. Les messages précédents sont repliés sur une ligne ; un clic les ouvre.",
+      "Les messages auxquels vous avez répondu portent une flèche dans la liste, et vos réponses rejoignent désormais la conversation concernée."
+    ],
+    "it": [
+      "Aprendo un messaggio vedi tutta la conversazione, risposte tue comprese, senza passare da Inviati. I messaggi precedenti sono ridotti a una riga; un clic li apre.",
+      "I messaggi a cui hai risposto mostrano una freccia nell’elenco, e le tue risposte ora entrano nella conversazione a cui rispondono."
+    ],
+    "ja": [
+      "メールを開くと、送信済みに移動しなくても、自分の返信を含む会話全体が表示されます。以前のメールは 1 行にまとめられ、クリックで開けます。",
+      "返信済みのメールにはリストに矢印が表示され、送った返信は元の会話にまとまるようになりました。"
+    ],
+    "ko": [
+      "메일을 열면 보낸편지함으로 가지 않아도 내 답장을 포함한 대화 전체가 보입니다. 이전 메일은 한 줄로 접히며, 클릭하면 열립니다.",
+      "답장한 메일은 목록에 화살표가 표시되고, 보낸 답장은 이제 원래 대화에 함께 묶입니다."
+    ],
+    "pt-BR": [
+      "Ao abrir uma mensagem, você vê toda a conversa, incluindo suas respostas, sem ir para Enviados. Mensagens anteriores ficam recolhidas em uma linha; clique para abri-las.",
+      "Mensagens respondidas mostram uma seta na lista, e suas respostas agora entram na conversa que respondem."
+    ],
+    "ru": [
+      "Открытое письмо показывает всю переписку, включая ваши ответы, без перехода в «Отправленные». Более ранние письма свёрнуты в одну строку — откройте их щелчком.",
+      "У писем, на которые вы ответили, в списке появляется стрелка, а ваши ответы теперь попадают в ту же переписку."
+    ],
+    "tr": [
+      "Bir iletiyi açtığınızda, Gönderilenler'e gitmeden yanıtlarınız dahil tüm konuşmayı görürsünüz. Önceki iletiler tek satıra katlanır; açmak için tıklayın.",
+      "Yanıtladığınız iletiler listede bir okla gösterilir ve yanıtlarınız artık yanıtladıkları konuşmaya eklenir."
+    ],
+    "zh-Hans": [
+      "打开邮件即可看到整段对话，包括你的回复，不用再切到“已发送”。较早的邮件折叠成一行，点一下即可展开。",
+      "已回复的邮件在列表中显示箭头，你发出的回复也会归入原来的对话。"
+    ],
+    "zh-Hant": [
+      "打開郵件即可看到整段對話，包括你的回覆，不必再切到「寄件備份」。較早的郵件摺疊成一行，點一下即可展開。",
+      "已回覆的郵件在列表中顯示箭頭，你寄出的回覆也會歸入原本的對話。"
+    ]
+  }
+}

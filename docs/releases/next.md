@@ -7,6 +7,4 @@ docs/releases/README.md.
 
 **Changes**
 
-- When a reply goes out, the message it answers is marked as answered, in every app and over IMAP.
-- [mac] Opening a message shows its whole conversation, your replies included, without going to Sent. Earlier messages fold to one line; a click opens them. Replied messages show an arrow in the list.
-- [mac, ios] Replies from the apps join the conversation of the message they answer.
+- [ios] Replies from the apps join the conversation of the message they answer.
