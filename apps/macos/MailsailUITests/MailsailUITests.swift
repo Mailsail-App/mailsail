@@ -175,6 +175,31 @@ final class MailsailUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["You signed out. The mail stored on this device was erased."].exists)
     }
 
+    /// Mail laid out in a table with align="left" (which floats it), as
+    /// Foundation for Emails does, shows at its full height.
+    func testFloatedLayoutTableShows() throws {
+        let subject = "Floated \(UUID().uuidString.prefix(8))"
+        let lines = (1...12).map { "<p>Line \($0) of the message.</p>" }.joined()
+        let html = """
+            <html><body style="margin:0"><table class="body" align="left" width="100%" height="100%" bgcolor="#F7F8FA"
+            style="height:100%;width:100%"><tr><td><center style="min-width:580px"><table align="center" width="580">
+            <tr><td>\(lines)</td></tr></table></center></td></tr></table></body></html>
+            """
+        let ana = try Web(server: server, email: "ana@northquay.co", password: password)
+        try ana.json("POST", "/api/v1/mail/send", ["from": "ana@northquay.co", "to": ["ana@northquay.co"], "subject": subject,
+                                                     "text": "Line 1 of the message.", "html": html])
+        signIn("ana@northquay.co")
+        let message = row(subject)
+        XCTAssertTrue(message.waitForExistence(timeout: 20))
+        message.click()
+        let body = el("htmlBody")
+        XCTAssertTrue(body.waitForExistence(timeout: 10))
+        let end = Date().addingTimeInterval(10)
+        while body.frame.height <= 250, Date() < end { usleep(200_000) }
+        shot("floated-table")
+        XCTAssertGreaterThan(body.frame.height, 250)
+    }
+
     /// M6: signing the Mac out from the web makes its next request fail,
     /// and the app erases its mail and returns to sign-in.
     func testSignedOutFromTheWeb() throws {
