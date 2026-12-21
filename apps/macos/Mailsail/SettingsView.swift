@@ -15,6 +15,7 @@ struct SettingsView: View {
     @State var cacheSize: Int64?
     @State var confirmClear = false
     @State var clearing = false
+    @State var editingSignature = false
     @State var clearError: String?
 
     var body: some View {
@@ -87,6 +88,18 @@ struct SettingsView: View {
                 }
                 .padding(16)
                 .background(cardBackground)
+
+                HStack {
+                    Text("Signature")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(GmailPalette.ink)
+                    Spacer()
+                    Button("Edit…") { editingSignature = true }
+                        .accessibilityIdentifier("signatureSettings")
+                }
+                .padding(16)
+                .background(cardBackground)
+                .sheet(isPresented: $editingSignature) { SignatureView(account: account) }
 
                 // Security lock card
                 VStack(alignment: .leading, spacing: 8) {

@@ -11,7 +11,7 @@ struct AttachmentChips: View {
             HStack(spacing: 8) {
                 ForEach(attachments) { a in
                     HStack(spacing: 6) {
-                        Image(systemName: Self.icon(a.type))
+                        Image(systemName: FileIcon.name(a.type))
                             .font(.system(size: 12))
                             .foregroundStyle(GmailPalette.accent)
                         Text(a.name)
@@ -44,15 +44,6 @@ struct AttachmentChips: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
         }
-    }
-
-    static func icon(_ type: String) -> String {
-        if type.hasPrefix("image/") { return "photo" }
-        if type.hasPrefix("video/") { return "film" }
-        if type.hasPrefix("audio/") { return "waveform" }
-        if type == "application/pdf" { return "doc.richtext" }
-        if type.contains("zip") { return "doc.zipper" }
-        return "doc"
     }
 
     /// Reads files picked or dropped into the message, up to

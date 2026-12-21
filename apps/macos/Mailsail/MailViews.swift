@@ -15,6 +15,9 @@ enum GmailPalette {
     static let selectedRow = adaptive(light: 0xEBF3FF, dark: 0x243B59)
     static let accent = adaptive(light: 0x245FDE, dark: 0x8EB9FF)
     static let accentButtonText = adaptive(light: 0xFFFFFF, dark: 0x092550)
+    static let onAccent = accentButtonText
+    static let readerBackground = surfaceSubtle
+    static let readerCard = surface
     static let border = adaptive(light: 0xDBE2ED, dark: 0x393F49)
     static let hairline = adaptive(light: 0xE9EDF4, dark: 0x333841)
     static let chipFill = adaptive(light: 0xEDF1F7, dark: 0x353B45)
@@ -572,7 +575,8 @@ struct MailView: View {
                 MessageView(
                     account: readerAccount,
                     email: email,
-                    mailboxName: isAllInboxes ? (selectedMailboxLabel ?? readerAccount.user.email) : mailbox.map(MailboxStyle.name)
+                    mailboxName: isAllInboxes ? (selectedMailboxLabel ?? readerAccount.user.email) : mailbox.map(MailboxStyle.name),
+                    onLeave: { emailID = nil }
                 )
                 .id("\(readerAccount.id)-\(email.id)")
             } else {
@@ -585,6 +589,13 @@ struct MailView: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(GmailPalette.border, lineWidth: 1)
         )
+        .overlay(alignment: .bottomLeading) { UndoBar() }
+        // A message whose sending was undone opens again.
+        .onChange(of: model.reopened?.id) {
+            guard let r = model.reopened else { return }
+            model.reopened = nil
+            openWindow(id: "compose", value: Draft.editing(Store.draftRowId(r.draft.item), accountId: r.draft.item.accountId, loginAccountId: r.accountId))
+        }
     }
 
     private var emptyReader: some View {
@@ -1041,24 +1052,61 @@ struct MessageList: View {
     var onSearchSender: ((String) -> Void)? = nil
     @Environment(AccountModel.self) var model
     @Environment(\.openWindow) var openWindow
-    @State var emails: [Email] = []
+    @State var emails: [Conversation] = []
+    /// How many messages they were read from.
+    @State private var loaded = 0
+    @State private var search = MailSearch()
+    @State private var mine: Set<String> = []
+    /// Chosen with ⌘-click, to act on together.
+    @State private var picked: Set<String> = []
+    @State private var snoozing: [Conversation]?
     @State var limit = 200
 
-    private var filteredEmails: [Email] {
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if q.isEmpty && !unreadOnly { return emails }
-        return emails.filter { e in
-            if unreadOnly && !e.isUnread { return false }
-            if q.isEmpty { return true }
-            return (e.fromName?.lowercased().contains(q) == true)
-                || (e.fromEmail?.lowercased().contains(q) == true)
-                || e.subject.lowercased().contains(q)
-                || e.preview.lowercased().contains(q)
+    private var query: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// The mailbox, or what a search found.
+    private var rows: [Conversation] {
+        let all = query.isEmpty ? emails : search.hits.map { Conversation($0.email) }
+        return unreadOnly ? all.filter(\.isUnread) : all
+    }
+
+    /// Trash and Junk are searched on their own; from anywhere else, all other mail.
+    private var searchTargets: [MailSearch.Target] {
+        let alone = mailbox.role == "trash" || mailbox.role == "junk"
+        return [MailSearch.Target(account: account, mailAccounts: [mailbox.accountId], folder: alone ? mailbox.id : nil)]
+    }
+
+    /// The rows a command on `c` is for: all picked ones when it is among them.
+    private func targets(_ c: Conversation) -> [Conversation] {
+        picked.count > 1 && picked.contains(c.id) ? rows.filter { picked.contains($0.id) } : [c]
+    }
+
+    private func on(_ list: [Conversation], _ f: @escaping @MainActor (Account, [Email]) async throws -> Void) {
+        let chosen = Selection(rows: list.map { (account, $0) })
+        picked = []
+        act { try await chosen.each(f) }
+    }
+
+    private func select(_ c: Conversation) {
+        if NSEvent.modifierFlags.contains(.command) {
+            // The open message counts as the first one picked.
+            if picked.isEmpty, let open = rows.first(where: { shows($0) }) { picked.insert(open.id) }
+            if picked.remove(c.id) == nil { picked.insert(c.id) }
+            return
+        }
+        picked = []
+        if c.email.isDraft {
+            openWindow(id: "compose", value: Draft.editing(c.email.id, accountId: c.email.accountId, loginAccountId: account.id))
+        } else {
+            selection = c.email.id
         }
     }
 
+    /// The reader shows this row.
+    private func shows(_ c: Conversation) -> Bool { selection.map(c.memberIds.contains) ?? false }
+
     var body: some View {
-        let items = filteredEmails
+        let items = rows
         VStack(spacing: 0) {
             let count = searchText.isEmpty && !unreadOnly ? mailbox.totalEmails : items.count
             MessageListHeader(title: MailboxStyle.name(mailbox), count: count, unreadOnly: $unreadOnly)
@@ -1066,25 +1114,31 @@ struct MessageList: View {
             // Message rows
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(items) { e in
+                    ForEach(items) { c in
                         DesktopMessageRow(
-                            email: e,
-                            isSelected: selection == e.id,
-                            onSelect: { selection = e.id },
-                            onToggleRead: { act { try await account.sync.setUnread(e, !e.isUnread) } },
-                            onToggleFlag: { act { try await account.sync.setFlagged(e, !e.isFlagged) } },
-                            onTrash: { trash(e) }
+                            conversation: c,
+                            mine: mine,
+                            isSelected: picked.isEmpty ? shows(c) : picked.contains(c.id),
+                            onSelect: { select(c) },
+                            onToggleRead: { on([c]) { a, emails in try await a.sync.setUnread(c.isUnread ? emails : [c.email], !c.isUnread) } },
+                            onToggleFlag: { flag(c) },
+                            onTrash: { trash([c]) }
                         )
-                        .contextMenu { menu(e) }
+                        .contextMenu { menu(c) }
                         .onAppear {
-                            if e.id == emails.last?.id, emails.count >= limit { limit += 200 }
+                            if !query.isEmpty {
+                                if c.id == search.hits.last?.email.id { Task { await search.loadMore() } }
+                            } else if c.id == emails.last?.id, loaded >= limit {
+                                limit += 200
+                            }
                         }
                     }
+                    if !query.isEmpty, search.searching || search.localOnly { SearchStatus(search: search) }
                 }
             }
             .overlay {
                 if items.isEmpty {
-                    if model.syncing && emails.isEmpty {
+                    if (model.syncing && emails.isEmpty) || (!query.isEmpty && search.searching) {
                         ProgressView()
                     } else {
                         ContentUnavailableView(
@@ -1097,19 +1151,33 @@ struct MessageList: View {
         }
         .environment(\.avatarLoader, account.avatars)
         .onDeleteCommand {
-            if let e = emails.first(where: { $0.id == selection }) { trash(e) }
+            let chosen = picked.isEmpty ? rows.filter { shows($0) } : rows.filter { picked.contains($0.id) }
+            if !chosen.isEmpty { trash(chosen) }
         }
         .task(id: "\(mailbox.id)-\(limit)") {
-            let request = Store.emailRequest(mailbox: mailbox.id, limit: limit)
+            let id = mailbox.id, count = limit
+            mine = Set(((try? account.store.myAddresses()) ?? []).map { $0.lowercased() })
             do {
-                for try await list in ValueObservation.tracking({ try request.fetchAll($0) }).values(in: account.store.db) {
-                    emails = list
+                for try await list in ValueObservation.tracking({ try Store.page($0, mailbox: id, limit: count) }).values(in: account.store.db) {
+                    emails = list.conversations
+                    loaded = list.messages
+                    search.reload()
                 }
             } catch {}
         }
+        .task(id: "\(mailbox.id)-\(query)") { await search.run(query, in: searchTargets) }
+        .onChange(of: mailbox.id) { picked = [] }
+        .sheet(isPresented: Binding(get: { snoozing != nil }, set: { if !$0 { snoozing = nil } })) {
+            let list = snoozing ?? []
+            ScheduleSheet(title: "Snooze") { date in
+                on(list) { a, emails in try await model.snooze(emails, until: date, in: a) }
+            }
+        }
     }
 
-    @ViewBuilder func menu(_ e: Email) -> some View {
+    @ViewBuilder func menu(_ c: Conversation) -> some View {
+        let e = c.email
+        let list = targets(c)
         let archiveBox = accountMailboxes.first(where: { $0.role == "archive" })
         let junkBox = accountMailboxes.first(where: { $0.role == "junk" })
         let inboxBox = accountMailboxes.first(where: { $0.role == "inbox" })
@@ -1141,32 +1209,36 @@ struct MessageList: View {
         Divider()
 
         Button {
-            act { try await account.sync.setUnread(e, !e.isUnread) }
+            on(list) { a, emails in try await a.sync.setUnread(emails, !c.isUnread) }
         } label: {
-            Label(e.isUnread ? "Mark as Read" : "Mark as Unread", systemImage: e.isUnread ? "envelope.open" : "envelope.badge")
+            Label(c.isUnread ? "Mark as Read" : "Mark as Unread", systemImage: c.isUnread ? "envelope.open" : "envelope.badge")
         }
 
         Button {
-            act { try await account.sync.setFlagged(e, !e.isFlagged) }
+            flag(c)
         } label: {
-            Label(e.isFlagged ? "Unflag" : "Flag", systemImage: e.isFlagged ? "star.slash" : "star")
+            Label(c.isFlagged ? "Unflag" : "Flag", systemImage: c.isFlagged ? "star.slash" : "star")
         }
 
         Divider()
 
         if let archiveBox, !e.mailboxIds.contains(archiveBox.id) {
             Button {
-                move(e, to: archiveBox.id)
+                closeReader(list)
+                on(list) { a, emails in try await model.archive(emails, to: archiveBox.id, in: a) }
             } label: {
                 Label("Archive", systemImage: "archivebox")
             }
+        }
+        if !e.isDraft {
+            Button { snoozing = list } label: { Label("Snooze", systemImage: "alarm") }
         }
 
         if !moveTargets.isEmpty {
             Menu {
                 ForEach(moveTargets) { target in
                     Button {
-                        move(e, to: target.id)
+                        move(list, to: target.id)
                     } label: {
                         Label(MailboxStyle.name(target), systemImage: MailboxStyle.icon(target.role))
                     }
@@ -1177,15 +1249,17 @@ struct MessageList: View {
         }
 
         if let junkBox {
-            if inJunk, let inboxBox {
+            if inJunk, inboxBox != nil {
                 Button {
-                    move(e, to: inboxBox.id)
+                    closeReader(list)
+                    on(list) { a, emails in try await model.markJunk(emails, false, in: a) }
                 } label: {
                     Label("Not spam", systemImage: "tray")
                 }
             } else if !inJunk {
                 Button {
-                    move(e, to: junkBox.id)
+                    closeReader(list)
+                    on(list) { a, emails in try await model.markJunk(emails, true, in: a) }
                 } label: {
                     Label("Report spam", systemImage: "xmark.bin")
                 }
@@ -1219,15 +1293,23 @@ struct MessageList: View {
         Divider()
 
         Button(role: .destructive) {
-            trash(e)
+            trash(list)
         } label: {
             Label(inTrash ? "Delete for good" : "Move to Trash", systemImage: "trash")
         }
     }
 
-    func move(_ e: Email, to targetId: String) {
-        if selection == e.id, targetId != mailbox.id { selection = nil }
-        act { try await account.sync.move(e, to: targetId) }
+    private func closeReader(_ list: [Conversation]) {
+        if list.contains(where: { shows($0) }) { selection = nil }
+    }
+
+    func move(_ list: [Conversation], to targetId: String) {
+        if targetId != mailbox.id { closeReader(list) }
+        on(list) { a, emails in try await a.sync.move(emails, to: targetId) }
+    }
+
+    private func flag(_ c: Conversation) {
+        act { try await account.sync.setFlagged(c.isFlagged ? account.store.conversation(of: c.email) : [c.email], !c.isFlagged) }
     }
 
     func copyToPasteboard(_ text: String) {
@@ -1235,9 +1317,9 @@ struct MessageList: View {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
-    func trash(_ e: Email) {
-        if selection == e.id { selection = nil }
-        act { try await account.sync.trash(e) }
+    func trash(_ list: [Conversation]) {
+        closeReader(list)
+        on(list) { a, emails in try await model.trash(emails, in: a) }
     }
 
     func act(_ f: @escaping @MainActor () async throws -> Void) {
@@ -1250,9 +1332,10 @@ struct MessageList: View {
 private struct UnifiedInboxItem: Identifiable {
     let id: String
     let account: Account
-    let email: Email
+    let conversation: Conversation
     let accountLabel: String
     let accountMailboxes: [Mailbox]
+    var email: Email { conversation.email }
 }
 
 private struct AllInboxesMessageList: View {
@@ -1265,38 +1348,59 @@ private struct AllInboxesMessageList: View {
     var onSearchSender: ((String) -> Void)? = nil
     @Environment(AccountModel.self) var model
     @Environment(\.openWindow) var openWindow
-    @State private var emailsByAccount: [String: [Email]] = [:]
+    @State private var emailsByAccount: [String: MailPage] = [:]
+    @State private var search = MailSearch()
+    @State private var mine: Set<String> = []
+    @State private var snoozing: UnifiedInboxItem?
     @State private var groupsByAccount: [String: [MailboxGroup]] = [:]
     @State private var limit = 200
 
+    private var query: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var searchTargets: [MailSearch.Target] {
+        accounts.map { a in MailSearch.Target(account: a, mailAccounts: (groupsByAccount[a.id] ?? []).map(\.accountId)) }
+    }
+
+    /// Changes when there is something else to search for, or somewhere else.
+    private var searchKey: String {
+        query.isEmpty ? "" : ([query] + searchTargets.flatMap(\.mailAccounts)).joined(separator: " ")
+    }
+
+    private func item(_ c: Conversation, _ acct: Account) -> UnifiedInboxItem {
+        let group = groupsByAccount[acct.id]?.first { $0.accountId == c.email.accountId }
+        return UnifiedInboxItem(id: "\(acct.id)::\(c.id)", account: acct, conversation: c,
+                                accountLabel: (group?.name.isEmpty == false ? group?.name : nil) ?? acct.user.email,
+                                accountMailboxes: group?.mailboxes ?? [])
+    }
+
     private var mergedItems: [UnifiedInboxItem] {
-        var out: [UnifiedInboxItem] = []
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        for acct in accounts {
-            let groups = groupsByAccount[acct.id] ?? []
-            let groupByJmapId = Dictionary(uniqueKeysWithValues: groups.map { ($0.accountId, $0) })
-            for e in emailsByAccount[acct.id] ?? [] {
-                if unreadOnly && !e.isUnread { continue }
-                let group = groupByJmapId[e.accountId]
-                let label = (group?.name.isEmpty == false ? group?.name : nil) ?? acct.user.email
-                if !q.isEmpty {
-                    let matches = (e.fromName?.lowercased().contains(q) == true)
-                        || (e.fromEmail?.lowercased().contains(q) == true)
-                        || e.subject.lowercased().contains(q)
-                        || e.preview.lowercased().contains(q)
-                        || label.lowercased().contains(q)
-                    if !matches { continue }
-                }
-                out.append(UnifiedInboxItem(
-                    id: "\(acct.id)::\(e.id)",
-                    account: acct,
-                    email: e,
-                    accountLabel: label,
-                    accountMailboxes: group?.mailboxes ?? []
-                ))
-            }
+        var all: [UnifiedInboxItem] = []
+        if query.isEmpty {
+            for a in accounts { all += (emailsByAccount[a.id]?.conversations ?? []).map { item($0, a) } }
+            all.sort { $0.email.receivedAt > $1.email.receivedAt }
+        } else {
+            all = search.hits.map { item(Conversation($0.email), $0.account) }
         }
-        return out.sorted { $0.email.receivedAt > $1.email.receivedAt }
+        return unreadOnly ? all.filter(\.conversation.isUnread) : all
+    }
+
+    /// Does something with a row's messages.
+    private func on(_ item: UnifiedInboxItem, _ f: @escaping @MainActor (Account, [Email]) async throws -> Void) {
+        let chosen = Selection(rows: [(item.account, item.conversation)])
+        act(item.account) { try await chosen.each(f) }
+    }
+
+    private func shows(_ item: UnifiedInboxItem) -> Bool {
+        selectedAccountID == item.account.id && (selectedEmailID.map(item.conversation.memberIds.contains) ?? false)
+    }
+
+    private func closeReader(_ item: UnifiedInboxItem) {
+        if shows(item) { selectedEmailID = nil }
+    }
+
+    private func flag(_ item: UnifiedInboxItem) {
+        let c = item.conversation, acct = item.account
+        act(acct) { try await acct.sync.setFlagged(c.isFlagged ? acct.store.conversation(of: c.email) : [c.email], !c.isFlagged) }
     }
 
     var body: some View {
@@ -1307,31 +1411,41 @@ private struct AllInboxesMessageList: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(items) { item in
-                        let isSelected = selectedAccountID == item.account.id && selectedEmailID == item.email.id
+                        let isSelected = shows(item)
                         DesktopMessageRow(
-                            email: item.email,
+                            conversation: item.conversation,
+                            mine: mine,
                             accountBadge: item.accountLabel,
                             isSelected: isSelected,
                             onSelect: {
+                                if item.email.isDraft {
+                                    return openWindow(id: "compose", value: Draft.editing(item.email.id, accountId: item.email.accountId, loginAccountId: item.account.id))
+                                }
                                 selectedAccountID = item.account.id
                                 selectedEmailID = item.email.id
                                 selectedLabel = item.accountLabel
                             },
-                            onToggleRead: { act(item.account) { try await item.account.sync.setUnread(item.email, !item.email.isUnread) } },
-                            onToggleFlag: { act(item.account) { try await item.account.sync.setFlagged(item.email, !item.email.isFlagged) } },
+                            onToggleRead: { on(item) { a, emails in try await a.sync.setUnread(item.conversation.isUnread ? emails : [item.email], !item.conversation.isUnread) } },
+                            onToggleFlag: { flag(item) },
                             onTrash: { trash(item) }
                         )
                         .environment(\.avatarLoader, item.account.avatars)
                         .contextMenu { menu(item) }
                         .onAppear {
-                            if item.id == items.last?.id, items.count >= limit { limit += 200 }
+                            guard item.id == items.last?.id else { return }
+                            if !query.isEmpty {
+                                Task { await search.loadMore() }
+                            } else if emailsByAccount.values.contains(where: { $0.messages >= limit }) {
+                                limit += 200
+                            }
                         }
                     }
+                    if !query.isEmpty, search.searching || search.localOnly { SearchStatus(search: search) }
                 }
             }
             .overlay {
                 if items.isEmpty {
-                    if model.syncing && emailsByAccount.values.allSatisfy(\.isEmpty) {
+                    if (model.syncing && emailsByAccount.values.allSatisfy(\.conversations.isEmpty)) || (!query.isEmpty && search.searching) {
                         ProgressView()
                     } else {
                         ContentUnavailableView(
@@ -1343,8 +1457,16 @@ private struct AllInboxesMessageList: View {
             }
         }
         .onDeleteCommand {
-            if let item = items.first(where: { $0.account.id == selectedAccountID && $0.email.id == selectedEmailID }) {
+            if let item = items.first(where: { shows($0) }) {
                 trash(item)
+            }
+        }
+        .task(id: searchKey) { await search.run(query, in: searchTargets) }
+        .onAppear { mine = Set(accounts.flatMap { (try? $0.store.myAddresses()) ?? [] }.map { $0.lowercased() }) }
+        .sheet(item: $snoozing) { item in
+            ScheduleSheet(title: "Snooze") { date in
+                closeReader(item)
+                on(item) { a, emails in try await model.snooze(emails, until: date, in: a) }
             }
         }
         .task(id: "\(accounts.map(\.id).joined(separator: ","))-\(limit)") {
@@ -1358,11 +1480,11 @@ private struct AllInboxesMessageList: View {
                     let db = target.db
                     let stream = target.stream
                     group.addTask {
-                        let req = Store.allInboxEmailsRequest(limit: currentLimit)
                         do {
-                            for try await list in ValueObservation.tracking({ try req.fetchAll($0) }).values(in: db) {
+                            for try await list in ValueObservation.tracking({ try Store.inboxPage($0, limit: currentLimit) }).values(in: db) {
                                 await MainActor.run {
                                     emailsByAccount[acctId] = list
+                                    search.reload()
                                 }
                             }
                         } catch {}
@@ -1412,26 +1534,29 @@ private struct AllInboxesMessageList: View {
         Divider()
 
         Button {
-            act(acct) { try await acct.sync.setUnread(e, !e.isUnread) }
+            on(item) { a, emails in try await a.sync.setUnread(emails, !item.conversation.isUnread) }
         } label: {
-            Label(e.isUnread ? "Mark as Read" : "Mark as Unread", systemImage: e.isUnread ? "envelope.open" : "envelope.badge")
+            Label(item.conversation.isUnread ? "Mark as Read" : "Mark as Unread", systemImage: item.conversation.isUnread ? "envelope.open" : "envelope.badge")
         }
 
         Button {
-            act(acct) { try await acct.sync.setFlagged(e, !e.isFlagged) }
+            flag(item)
         } label: {
-            Label(e.isFlagged ? "Unflag" : "Flag", systemImage: e.isFlagged ? "star.slash" : "star")
+            Label(item.conversation.isFlagged ? "Unflag" : "Flag", systemImage: item.conversation.isFlagged ? "star.slash" : "star")
         }
 
         Divider()
 
         if let archiveBox, !e.mailboxIds.contains(archiveBox.id) {
             Button {
-                move(item, to: archiveBox.id)
+                closeReader(item)
+                on(item) { a, emails in try await model.archive(emails, to: archiveBox.id, in: a) }
             } label: {
                 Label("Archive", systemImage: "archivebox")
             }
         }
+
+        Button { snoozing = item } label: { Label("Snooze", systemImage: "alarm") }
 
         if !moveTargets.isEmpty {
             Menu {
@@ -1449,7 +1574,8 @@ private struct AllInboxesMessageList: View {
 
         if let junkBox {
             Button {
-                move(item, to: junkBox.id)
+                closeReader(item)
+                on(item) { a, emails in try await model.markJunk(emails, true, in: a) }
             } label: {
                 Label("Report spam", systemImage: "xmark.bin")
             }
@@ -1489,17 +1615,13 @@ private struct AllInboxesMessageList: View {
     }
 
     func move(_ item: UnifiedInboxItem, to targetId: String) {
-        if selectedAccountID == item.account.id && selectedEmailID == item.email.id {
-            selectedEmailID = nil
-        }
-        act(item.account) { try await item.account.sync.move(item.email, to: targetId) }
+        closeReader(item)
+        on(item) { a, emails in try await a.sync.move(emails, to: targetId) }
     }
 
     func trash(_ item: UnifiedInboxItem) {
-        if selectedAccountID == item.account.id && selectedEmailID == item.email.id {
-            selectedEmailID = nil
-        }
-        act(item.account) { try await item.account.sync.trash(item.email) }
+        closeReader(item)
+        on(item) { a, emails in try await model.trash(emails, in: a) }
     }
 
     func copyToPasteboard(_ text: String) {
@@ -1514,8 +1636,11 @@ private struct AllInboxesMessageList: View {
 
 private struct DesktopMessageRow: View {
     private static let lineHeight: CGFloat = 18
+    private static let chipsHeight: CGFloat = 30
 
-    let email: Email
+    let conversation: Conversation
+    /// The user's own addresses, to say "me".
+    var mine: Set<String> = []
     var accountBadge: String? = nil
     let isSelected: Bool
     let onSelect: () -> Void
@@ -1524,11 +1649,13 @@ private struct DesktopMessageRow: View {
     let onTrash: () -> Void
     @State private var hovering = false
 
+    private var email: Email { conversation.email }
+
     var body: some View {
         HStack(alignment: .top, spacing: 11) {
             SenderAvatar(name: email.fromName ?? "", email: email.fromEmail ?? "", size: 34, picture: email.avatar)
                 .overlay(alignment: .topLeading) {
-                    if email.isUnread {
+                    if conversation.isUnread {
                         Circle()
                             .fill(GmailPalette.accent)
                             .frame(width: 8, height: 8)
@@ -1540,10 +1667,14 @@ private struct DesktopMessageRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(email.from?.display ?? String(localized: "(no sender)"))
-                        .font(.system(size: 13.5, weight: email.isUnread ? .bold : .medium))
-                        .foregroundStyle(GmailPalette.ink)
+                    conversation.names(mine: mine, ink: GmailPalette.ink, red: GmailPalette.danger)
+                        .font(.system(size: 13.5, weight: conversation.isUnread ? .bold : .medium))
                         .lineLimit(1)
+                    if conversation.count > 1 {
+                        Text(conversation.count, format: .number)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(GmailPalette.secondaryText)
+                    }
                     Spacer(minLength: 0)
                     ZStack(alignment: .trailing) {
                         HStack(spacing: 6) {
@@ -1554,26 +1685,26 @@ private struct DesktopMessageRow: View {
                                     .help("Replied")
                                     .accessibilityLabel("Replied")
                             }
-                            if email.hasAttachment {
+                            if email.hasAttachment, conversation.files.isEmpty {
                                 Image(systemName: "paperclip")
                                     .font(.system(size: 11))
                                     .foregroundStyle(GmailPalette.secondaryText)
                             }
                             Text(email.receivedAt, format: MessageRow.dateStyle(email.receivedAt))
-                                .font(.system(size: 11.5, weight: email.isUnread ? .medium : .regular))
+                                .font(.system(size: 11.5, weight: conversation.isUnread ? .medium : .regular))
                                 .monospacedDigit()
-                                .foregroundStyle(email.isUnread ? GmailPalette.accent : GmailPalette.secondaryText)
+                                .foregroundStyle(conversation.isUnread ? GmailPalette.accent : GmailPalette.secondaryText)
                                 .fixedSize()
                         }
                         .opacity(hovering ? 0 : 1)
                         .accessibilityHidden(hovering)
 
                         HStack(spacing: 1) {
-                            rowActionIcon(email.isUnread ? "envelope.open" : "envelope.badge",
-                                          help: email.isUnread ? "Mark as Read" : "Mark as Unread", action: onToggleRead)
-                            rowActionIcon(email.isFlagged ? "star.fill" : "star",
-                                          tint: email.isFlagged ? GmailPalette.star : nil,
-                                          help: email.isFlagged ? "Unflag" : "Flag", action: onToggleFlag)
+                            rowActionIcon(conversation.isUnread ? "envelope.open" : "envelope.badge",
+                                          help: conversation.isUnread ? "Mark as Read" : "Mark as Unread", action: onToggleRead)
+                            rowActionIcon(conversation.isFlagged ? "star.fill" : "star",
+                                          tint: conversation.isFlagged ? GmailPalette.star : nil,
+                                          help: conversation.isFlagged ? "Unflag" : "Flag", action: onToggleFlag)
                             rowActionIcon("trash", tint: GmailPalette.danger, help: "Move to Trash", action: onTrash)
                         }
                         .opacity(hovering ? 1 : 0)
@@ -1586,11 +1717,11 @@ private struct DesktopMessageRow: View {
 
                 HStack(spacing: 6) {
                     Text(email.subject.isEmpty ? String(localized: "(no subject)") : email.subject)
-                        .font(.system(size: 13, weight: email.isUnread ? .semibold : .regular))
+                        .font(.system(size: 13, weight: conversation.isUnread ? .semibold : .regular))
                         .foregroundStyle(GmailPalette.ink)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if email.isFlagged {
+                    if conversation.isFlagged {
                         Image(systemName: "star.fill")
                             .font(.system(size: 11.5))
                             .foregroundStyle(GmailPalette.star)
@@ -1607,6 +1738,10 @@ private struct DesktopMessageRow: View {
                     .foregroundStyle(GmailPalette.secondaryText)
                     .lineLimit(1)
                     .frame(height: Self.lineHeight)
+
+                if !conversation.files.isEmpty {
+                    FileChips(files: conversation.files).frame(height: Self.chipsHeight)
+                }
 
                 if let accountBadge, !accountBadge.isEmpty {
                     Text(accountBadge)
@@ -1626,7 +1761,7 @@ private struct DesktopMessageRow: View {
         .padding(.vertical, 12)
         // Stable bounds also keep LazyVStack's scroll position when a message
         // is selected, marked read, or reveals its hover actions.
-        .frame(height: accountBadge?.isEmpty == false ? 106 : 84, alignment: .top)
+        .frame(height: (accountBadge?.isEmpty == false ? 106 : 84) + (conversation.files.isEmpty ? 0 : Self.chipsHeight + 3), alignment: .top)
         .background(isSelected ? GmailPalette.selectedRow : (hovering ? GmailPalette.surfaceSubtle : .clear))
         .overlay(alignment: .leading) {
             if isSelected {
@@ -1664,10 +1799,18 @@ struct MessageView: View {
     let account: Account
     let email: Email
     var mailboxName: String? = nil
+    /// The message was put somewhere else: nothing is left to read here.
+    var onLeave: () -> Void = {}
     @Environment(AccountModel.self) var model
     @Environment(\.openWindow) var openWindow
     @State private var conversation: [Email] = []
     @State private var expanded: Set<String> = []
+    @State private var snoozing = false
+    /// How to leave the list the message came from, if it is one.
+    @State private var subscription: MailSubscription?
+    @State private var unsubscribing = false
+    @State private var unsubscribed = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let e = email
@@ -1725,7 +1868,21 @@ struct MessageView: View {
                     help: "Move to Trash",
                     id: "trash"
                 ) {
-                    act { try await account.sync.trash(e) }
+                    leave { try await model.trash(members, in: account) }
+                }
+
+                if let archive = box("archive"), !e.mailboxIds.contains(archive) {
+                    readerToolbarButton(systemName: "archivebox", help: "Archive", id: "archive") {
+                        leave { try await model.archive(members, to: archive, in: account) }
+                    }
+                }
+                readerToolbarButton(systemName: "alarm", help: "Snooze", id: "snooze") { snoozing = true }
+                let inJunk = box("junk").map(e.mailboxIds.contains) ?? false
+                readerToolbarButton(systemName: inJunk ? "tray" : "xmark.bin", help: inJunk ? "Not spam" : "Report spam", id: "junk") {
+                    leave { try await model.markJunk(members, !inJunk, in: account) }
+                }
+                if let subscription, subscription.unsubscribedAt == nil {
+                    readerToolbarButton(systemName: "bell.slash", help: "Unsubscribe", id: "unsubscribe") { unsubscribing = true }
                 }
 
                 Spacer(minLength: 8)
@@ -1759,7 +1916,11 @@ struct MessageView: View {
                     VStack(alignment: .leading, spacing: 18) {
                         ForEach(Array(messages.enumerated()), id: \.element.id) { i, m in
                             if i > 0 { GmailPalette.hairline.frame(height: 1) }
-                            if messages.count == 1 || expanded.contains(m.id) {
+                            if m.isDraft {
+                                FoldedMessage(email: m) {
+                                    openWindow(id: "compose", value: Draft.editing(m.id, accountId: m.accountId, loginAccountId: account.id))
+                                }
+                            } else if messages.count == 1 || expanded.contains(m.id) {
                                 ConversationMessage(account: account, email: m)
                             } else {
                                 FoldedMessage(email: m) {
@@ -1796,6 +1957,25 @@ struct MessageView: View {
         }
         .background(GmailPalette.chrome)
         .environment(\.avatarLoader, account.avatars)
+        .sheet(isPresented: $snoozing) {
+            ScheduleSheet(title: "Snooze") { date in
+                leave { try await model.snooze(members, until: date, in: account) }
+            }
+        }
+        .confirmationDialog("Unsubscribe from \(e.from?.display ?? "")?", isPresented: $unsubscribing, titleVisibility: .visible) {
+            Button("Unsubscribe", role: .destructive) { act { try await unsubscribe() } }
+        }
+        .alert("Unsubscribed", isPresented: $unsubscribed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("It can take a few days until no more mail arrives.")
+        }
+        .task(id: "subscription-\(email.id)") {
+            subscription = nil
+            let sender = email.fromEmail?.lowercased()
+            guard sender != nil, let all = try? await account.api.subscriptions(mailbox: email.accountId) else { return }
+            subscription = all.first { $0.sender.lowercased() == sender }
+        }
         .task(id: email.id) {
             conversation = []
             expanded = [email.id]
@@ -1812,9 +1992,9 @@ struct MessageView: View {
             // Follows the conversation as mail arrives: a reply sent from
             // here shows once it is in Sent. The newest and unread messages open.
             do {
-                for try await list in ValueObservation.tracking({ try Store.conversation($0, of: e) }).values(in: account.store.db) {
+                for try await list in ValueObservation.tracking({ try Store.conversationWithDrafts($0, of: e) }).values(in: account.store.db) {
                     conversation = list
-                    if let last = list.last { expanded.insert(last.id) }
+                    if let last = list.last(where: { !$0.isDraft }) { expanded.insert(last.id) }
                     for m in list where m.isUnread { expanded.insert(m.id) }
                 }
             } catch {}
@@ -1824,6 +2004,36 @@ struct MessageView: View {
     /// The messages to show, with the selected one as the list has it now.
     private var messages: [Email] {
         (conversation.isEmpty ? [email] : conversation).map { $0.id == email.id ? email : $0 }
+    }
+
+    /// Moves the message away, then closes it.
+    private func leave(_ f: @escaping @MainActor () async throws -> Void) {
+        act {
+            try await f()
+            onLeave()
+        }
+    }
+
+    /// The messages in the same mailbox, which archiving and deleting act on.
+    private var members: [Email] {
+        let here = Set(email.mailboxIds)
+        return messages.filter { !$0.isDraft && !here.isDisjoint(with: $0.mailboxIds) }
+    }
+
+    private func box(_ role: String) -> String? {
+        (try? account.store.mailboxes(account: email.accountId))?.first { $0.role == role }?.id
+    }
+
+    /// Leaves the list, or opens the sender's page when it has to be done there.
+    private func unsubscribe() async throws {
+        guard let subscription else { return }
+        let r = try await account.api.unsubscribe(mailbox: email.accountId, subscription.id)
+        if r.method == "browser" {
+            if let u = r.url.flatMap(URL.init(string:)), u.scheme == "https" || u.scheme == "http" { openURL(u) }
+        } else {
+            self.subscription?.unsubscribedAt = Date()
+            unsubscribed = true
+        }
     }
 
     /// Reply, Reply All or Forward under a message.
@@ -1937,6 +2147,8 @@ private struct ConversationMessage: View {
                 }
             }
 
+            InvitationCard(account: account, email: e)
+
             if let html = MessageHTML.source(e) {
                 HTMLMessageBody(account: account, email: e, html: html) { url in
                     openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, mailto: url))
@@ -1963,6 +2175,8 @@ private struct ConversationMessage: View {
                         .foregroundStyle(GmailPalette.secondaryText)
                 }
             }
+
+            ReceivedAttachments(account: account, email: e)
         }
     }
 
@@ -2001,9 +2215,9 @@ private struct FoldedMessage: View {
         Button(action: onOpen) {
             HStack(spacing: 11) {
                 SenderAvatar(name: email.fromName ?? "", email: email.fromEmail ?? "", size: 28, picture: email.avatar)
-                Text(email.from?.display ?? String(localized: "(no sender)"))
+                Text(email.isDraft ? String(localized: "Draft") : email.from?.display ?? String(localized: "(no sender)"))
                     .font(.system(size: 13, weight: email.isUnread ? .bold : .semibold))
-                    .foregroundStyle(GmailPalette.ink)
+                    .foregroundStyle(email.isDraft ? GmailPalette.danger : GmailPalette.ink)
                     .lineLimit(1)
                     .layoutPriority(1)
                 Text(email.preview)
@@ -2035,6 +2249,7 @@ struct ComposeWindow: View {
     @State private var inReplyTo: String?
     @State var to = ""
     @State var cc = ""
+    @State var bcc = ""
     @State var subject = ""
     @State var text = ""
     @State var error: String?
@@ -2043,13 +2258,28 @@ struct ComposeWindow: View {
     @State var attachments: [OutboxAttachment] = []
     @State var pickingFiles = false
     @State var dropTargeted = false
+    /// The message answered or forwarded, when it has formatting to keep.
+    @State private var original: ComposeOriginal?
+    /// Fetching what the message quotes and forwards; sending waits for it.
+    @State private var loading: Task<Void, Never>?
+    /// Names the draft: the same one is saved again and again.
+    @State private var draftId = UUID().uuidString.lowercased()
+    /// The draft this window was opened with.
+    @State private var opened: OutboxItem?
+    /// The message as it was when nothing had been written.
+    @State private var baseline: Snapshot?
+    /// Sent or discarded: nothing is left to keep.
+    @State private var finished = false
+    @State private var signature = ""
+    @State private var scheduling = false
+    @Environment(\.scenePhase) private var scenePhase
 
     private var owningAccount: Account? {
         draft.loginAccountId.flatMap { id in model.accounts.first { $0.id == id } } ?? model.account
     }
 
     private var canSend: Bool {
-        !sending && owningAccount != nil && !MessageText.addresses(to).isEmpty
+        !sending && owningAccount != nil && !(MessageText.addresses(to) + MessageText.addresses(cc) + MessageText.addresses(bcc)).isEmpty
     }
 
     var body: some View {
@@ -2063,6 +2293,7 @@ struct ComposeWindow: View {
                         .foregroundStyle(GmailPalette.ink)
                         .accessibilityIdentifier("to")
                 }
+                if let owningAccount { RecipientSuggestions(account: owningAccount, field: $to) }
                 composeDivider
                 composeFieldRow(label: String(localized: "Cc:")) {
                     TextField("", text: $cc)
@@ -2071,6 +2302,16 @@ struct ComposeWindow: View {
                         .foregroundStyle(GmailPalette.ink)
                         .accessibilityIdentifier("cc")
                 }
+                if let owningAccount { RecipientSuggestions(account: owningAccount, field: $cc) }
+                composeDivider
+                composeFieldRow(label: String(localized: "Bcc:")) {
+                    TextField("", text: $bcc)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13.5))
+                        .foregroundStyle(GmailPalette.ink)
+                        .accessibilityIdentifier("bcc")
+                }
+                if let owningAccount { RecipientSuggestions(account: owningAccount, field: $bcc) }
                 composeDivider
                 composeFieldRow(label: String(localized: "Subject:")) {
                     TextField("", text: $subject)
@@ -2101,6 +2342,32 @@ struct ComposeWindow: View {
                     .accessibilityIdentifier("bodyField")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            // The original, as it goes along under the text.
+            if let original, let owningAccount {
+                composeDivider
+                HStack {
+                    Text(original.quote.barred ? "Original message" : "Forwarded message")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(GmailPalette.secondaryText)
+                    Spacer()
+                    Button { self.original = nil } label: {
+                        Image(systemName: "xmark").font(.system(size: 11)).foregroundStyle(GmailPalette.secondaryText).frame(width: 24, height: 24)
+                    }
+                    .buttonStyle(GmailIconHoverButtonStyle())
+                    .help("Remove")
+                    .accessibilityLabel("Remove")
+                    .accessibilityIdentifier("removeQuote")
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 4)
+                ScrollView {
+                    HTMLMessageBody(account: owningAccount, email: original.email, html: original.html, showsAttachments: false) { _ in }
+                        .padding(.horizontal, 21)
+                        .padding(.bottom, 12)
+                }
+                .frame(minHeight: 80, idealHeight: 200, maxHeight: 220)
+            }
 
             if !attachments.isEmpty {
                 composeDivider
@@ -2171,10 +2438,24 @@ struct ComposeWindow: View {
                 .accessibilityLabel("Attach")
                 .accessibilityIdentifier("attach")
 
+                if canSchedule {
+                    Button { scheduling = true } label: {
+                        Image(systemName: "calendar.badge.clock")
+                            .font(.system(size: 14))
+                            .foregroundStyle(GmailPalette.secondaryText)
+                            .frame(width: 30, height: 30)
+                    }
+                    .buttonStyle(GmailIconHoverButtonStyle())
+                    .disabled(!canSend)
+                    .help("Schedule Send")
+                    .accessibilityLabel("Schedule Send")
+                    .accessibilityIdentifier("scheduleSend")
+                }
+
                 Spacer()
 
                 Button {
-                    dismissWindow()
+                    discard()
                 } label: {
                     Image(systemName: "trash")
                         .font(.system(size: 13.5))
@@ -2212,6 +2493,18 @@ struct ComposeWindow: View {
         }
         .navigationTitle(subject.isEmpty ? (draft.replyTo == nil ? String(localized: "New Message") : String(localized: "Reply")) : subject)
         .onAppear(perform: fill)
+        .sheet(isPresented: $scheduling) {
+            ScheduleSheet(title: "Schedule Send") { date in Task { await send(at: date) } }
+        }
+        // Kept a moment after writing stops, when the app is left, and when
+        // the window closes.
+        .task(id: snapshot) {
+            guard changed else { return }
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { save() }
+        }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { save() } }
+        .onDisappear { save() }
         // Signed out while writing: the draft has nowhere to go.
         .onChange(of: owningAccount == nil) { _, out in if out { dismissWindow() } }
     }
@@ -2237,58 +2530,184 @@ struct ComposeWindow: View {
     func fill() {
         guard !filled else { return }
         filled = true
+        guard let owner = owningAccount else { return }
+        if let id = draft.draftEmail {
+            Task { await reopen(id, owner) }
+            return
+        }
+        signature = owner.store.signatureBlock(account: draft.accountId)
+        text = signature
         if let url = draft.mailto {
             let m = MailtoDraft(url)
-            (to, cc, subject, text) = (m.to, m.cc, m.subject, m.body)
-            return
-        }
-        guard let owner = owningAccount else { return }
-        if let id = draft.forward, let f = try? owner.store.email(id) {
+            (to, cc, subject, text) = (m.to, m.cc, m.subject, m.body + signature)
+        } else if let id = draft.forward, let f = try? owner.store.email(id) {
             subject = MessageText.forwardSubject(f.subject)
-            text = MessageText.forwardBody(f)
-            fetchBodyIfNeeded(f, owner: owner) { MessageText.forwardBody($0) }
-            // The message's files go along; they stay on the server.
-            Task {
-                do {
-                    let parts = try await owner.sync.attachments(of: f)
-                    attachments = parts.filter { $0.disposition != "inline" || $0.cid == nil }.map(OutboxAttachment.init(forwarding:)) + attachments
-                } catch {
-                    self.error = String(localized: "The attachments of the forwarded message could not be loaded.")
-                }
-            }
-            return
+            loading = Task { await quote(f, owner, forward: true) }
+        } else if let id = draft.replyTo, let r = try? owner.store.email(id) {
+            let sync = owner.sync
+            Task { inReplyTo = try? await sync.messageIdHeader(of: r) }
+            let who = Reply.recipients(r, mine: (try? owner.store.myAddresses()) ?? [], all: draft.replyAll == true)
+            to = who.to.map(\.email).joined(separator: ", ")
+            cc = who.cc.map(\.email).joined(separator: ", ")
+            subject = MessageText.replySubject(r.subject)
+            loading = Task { await quote(r, owner, forward: false) }
         }
-        guard let id = draft.replyTo, let r = try? owner.store.email(id) else { return }
-        let sync = owner.sync
-        Task { inReplyTo = try? await sync.messageIdHeader(of: r) }
-        let who = Reply.recipients(r, mine: (try? owner.store.myAddresses()) ?? [], all: draft.replyAll == true)
-        to = who.to.map(\.email).joined(separator: ", ")
-        cc = who.cc.map(\.email).joined(separator: ", ")
-        subject = MessageText.replySubject(r.subject)
-        text = MessageText.replyBody(r)
-        fetchBodyIfNeeded(r, owner: owner) { MessageText.replyBody($0) }
+        baseline = snapshot
     }
 
-    /// Mail older than what is kept offline has no body yet: fetch it and
-    /// fill the text again, unless writing has started.
-    private func fetchBodyIfNeeded(_ e: Email, owner: Account, text make: @escaping (Email) -> String) {
-        guard MessageText.plain(e) == nil else { return }
-        let start = text
-        Task {
+    /// Puts the original under the text: as it looks when it has
+    /// formatting, else as quoted text.
+    private func quote(_ source: Email, _ owner: Account, forward: Bool) async {
+        var e = source
+        // Mail older than what is kept offline has no body yet.
+        if MessageText.plain(e) == nil {
             try? await owner.sync.fetchBody(e)
-            if text == start, let fresh = try? owner.store.email(e.id) { text = make(fresh) }
+            e = (try? owner.store.email(source.id)) ?? e
+        }
+        let html = MessageHTML.source(e)
+        var doc: EmailHTML.Result?
+        if let html { doc = await Task.detached(priority: .userInitiated) { EmailHTML.sanitize(html) }.value }
+        let plain = forward ? MessageText.forwardBody(e) : MessageText.replyBody(e)
+        let header = forward ? MessageText.forwardHeader(e) : [MessageText.replyHeader(e)]
+        untouched {
+            if let html, let doc {
+                original = ComposeOriginal(email: e, html: html, quote: ComposeBody.Quote(doc, parts: [], header: header, barred: !forward, text: plain))
+            } else {
+                text += plain
+            }
+        }
+        guard forward || !(doc?.cids.isEmpty ?? true) else { return }
+        do {
+            let parts = try await owner.sync.attachments(of: e)
+            if let doc, original != nil {
+                original?.quote = ComposeBody.Quote(doc, parts: parts, header: header, barred: !forward, text: plain)
+            }
+            if forward {
+                // The message's files go along; they stay on the server.
+                let shown = Set((doc?.cids ?? []).map { $0.lowercased() })
+                let files = parts.filter { p in
+                    guard let cid = p.cid else { return true }
+                    return doc == nil ? p.disposition != "inline" : !shown.contains(cid.lowercased())
+                }
+                untouched { attachments += files.map { OutboxAttachment(forwarding: $0) } }
+            }
+        } catch {
+            self.error = forward
+                ? String(localized: "The attachments of the forwarded message could not be loaded.")
+                : String(localized: "The images of the quoted message could not be loaded.")
         }
     }
 
-    func send() async {
+    // MARK: Draft
+
+    /// What is written, to tell whether it changed.
+    private struct Snapshot: Equatable {
+        var to, cc, bcc, subject, text: String
+        var attachments: [String]
+        var quoted: Bool
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(to: to, cc: cc, bcc: bcc, subject: subject, text: text, attachments: attachments.map(\.id), quoted: original != nil)
+    }
+
+    private var changed: Bool { baseline != nil && snapshot != baseline }
+
+    /// Makes a change of the app's own, which is not writing.
+    private func untouched(_ change: () -> Void) {
+        let before = changed
+        change()
+        if !before { baseline = snapshot }
+    }
+
+    private func reopen(_ id: String, _ owner: Account) async {
+        do {
+            guard let row = try owner.store.email(id) else { return dismissWindow() }
+            let d = try await owner.sync.draft(for: row)
+            let state = d.item.compose
+            draftId = d.item.id
+            opened = d.item
+            inReplyTo = d.item.inReplyTo
+            subject = d.item.subject
+            to = state?.to ?? d.item.to.map(\.email).joined(separator: ", ")
+            cc = state?.cc ?? d.item.cc.map(\.email).joined(separator: ", ")
+            bcc = state?.bcc ?? d.item.bcc.map(\.email).joined(separator: ", ")
+            original = state?.original
+            // Images among the text, from the iPhone, go along as files here.
+            text = (state?.text ?? d.item.body).filter { $0 != ComposeBody.placeholder }
+            let quoted = Set(state?.original?.quote.files.map(\.id) ?? [])
+            attachments = d.attachments.filter { !quoted.contains($0.id) }.map { a in
+                var file = a
+                file.cid = nil
+                return file
+            }
+            baseline = snapshot
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// The message as it is now, with its files.
+    private func composed() -> (OutboxItem, [OutboxAttachment]) {
+        let quote = original?.quote
+        let state = ComposeState(to: to, cc: cc, bcc: bcc, text: text, images: [], original: original)
+        let item = OutboxItem(id: draftId, account: draft.accountId, to: MessageText.addresses(to), cc: MessageText.addresses(cc), bcc: MessageText.addresses(bcc),
+                              subject: subject, body: ComposeBody.text(text, images: [], quote: quote),
+                              bodyHTML: ComposeBody.html(text, images: [], quote: quote), inReplyTo: inReplyTo,
+                              replyEmailId: draft.replyTo ?? opened?.replyEmailId, draftEmailId: opened?.draftEmailId, compose: state)
+        return (item, attachments + (quote?.files ?? []))
+    }
+
+    /// Keeps what is written as a draft, unless nothing changed.
+    private func save() {
+        guard !finished, !sending, changed, let owner = owningAccount else { return }
+        baseline = snapshot
+        let (item, files) = composed()
+        let model = self.model
+        let empty = attachments.isEmpty && original == nil && [to, cc, bcc, subject, text == signature ? "" : text]
+            .allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        Task {
+            if empty {
+                await model.discardDraft(item, in: owner)
+            } else {
+                await model.saveDraft(item, attachments: files, in: owner)
+            }
+        }
+    }
+
+    private func discard() {
+        finished = true
+        if let owner = owningAccount {
+            let (item, _) = composed()
+            let model = self.model
+            Task { await model.discardDraft(item, in: owner) }
+        }
+        dismissWindow()
+    }
+
+    private var canSchedule: Bool {
+        ((try? owningAccount?.store.mailboxes(account: draft.accountId)) ?? []).contains { $0.role == "scheduled" }
+    }
+
+    func send(at date: Date? = nil) async {
+        guard let owner = owningAccount else { return }
         sending = true
         defer { sending = false }
+        let shown = error
+        await loading?.value
+        // Files or images that could not be fetched meanwhile: say so
+        // rather than send without them.
+        if error != nil, error != shown { return }
+        let (built, files) = composed()
+        var item = built
+        item.sendAt = date
         do {
-            try await model.send(account: draft.accountId, loginAccountId: draft.loginAccountId, to: MessageText.addresses(to), cc: MessageText.addresses(cc),
-                                 subject: subject, body: text, inReplyTo: inReplyTo,
-                                 replyTo: draft.replyTo.flatMap { try? owningAccount?.store.email($0) }, attachments: attachments)
+            finished = true
+            // Sending goes on after the window closes.
+            try model.queue(item, attachments: files, from: owner)
             dismissWindow()
         } catch {
+            finished = false
             self.error = error.localizedDescription
         }
     }

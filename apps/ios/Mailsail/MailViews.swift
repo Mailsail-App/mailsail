@@ -2016,7 +2016,7 @@ struct GmailMessageRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 headerLayout {
-                    sender
+                    conversation.names(mine: mine, ink: .primary, red: .red)
                         .font(.callout.weight(conversation.isUnread ? .semibold : .regular))
                         .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     if conversation.count > 1 {
@@ -2074,30 +2074,6 @@ struct GmailMessageRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(selected ? GmailPalette.drawerActive.opacity(0.5) : Color.clear)
-    }
-
-    /// Who wrote in it, and "Draft" in red when a reply is being written;
-    /// for a draft of its own, who it is to.
-    private var sender: Text {
-        let draft = Text("Draft").foregroundStyle(Color.red)
-        let names = email.isDraft ? (email.to + email.cc).map(\.display) : senders
-        guard !names.isEmpty else {
-            return email.isDraft ? draft : Text("(no sender)").foregroundStyle(.primary)
-        }
-        let all = names.joined(separator: ", ")
-        return conversation.hasDraft
-            ? Text(verbatim: all + ", ").foregroundStyle(.primary) + draft
-            : Text(verbatim: all).foregroundStyle(.primary)
-    }
-
-    /// Full name when there is one, first names when there are more.
-    private var senders: [String] {
-        let people = conversation.senders
-        guard people.count > 1 else { return people.map(\.display) }
-        return people.map { a in
-            if mine.contains(a.email.lowercased()) { return String(localized: "me") }
-            return a.display.split(separator: " ").first.map(String.init) ?? a.display
-        }
     }
 
     private var subject: some View {
@@ -2923,69 +2899,6 @@ struct ComposeView: View {
             finished = false
             self.error = error.localizedDescription
         }
-    }
-}
-
-/// When to send: a few usual times, or any other.
-struct ScheduleSheet: View {
-    var title: LocalizedStringKey
-    var schedule: (Date) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var date = Calendar.current.date(byAdding: .hour, value: 1, to: Date()) ?? Date()
-
-    private struct Choice: Identifiable {
-        var title: LocalizedStringKey
-        var date: Date
-        var id: Date { date }
-    }
-
-    private var choices: [Choice] {
-        let cal = Calendar.current, now = Date()
-        guard let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)) else { return [] }
-        var out: [Choice] = []
-        if let d = cal.date(bySettingHour: 8, minute: 0, second: 0, of: tomorrow) { out.append(Choice(title: "Tomorrow morning", date: d)) }
-        if let d = cal.date(bySettingHour: 13, minute: 0, second: 0, of: tomorrow) { out.append(Choice(title: "Tomorrow afternoon", date: d)) }
-        if let d = cal.nextDate(after: tomorrow, matching: DateComponents(hour: 8, minute: 0, weekday: 2), matchingPolicy: .nextTime),
-           !out.contains(where: { $0.date == d }) {
-            out.append(Choice(title: "Monday morning", date: d))
-        }
-        return out
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    ForEach(choices) { c in
-                        Button { pick(c.date) } label: {
-                            HStack {
-                                Text(c.title).foregroundStyle(Color.primary)
-                                Spacer()
-                                Text(c.date, format: .dateTime.weekday().month().day().hour().minute()).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-                Section {
-                    DatePicker("Date and time", selection: $date, in: Date()...)
-                    Button(title) { pick(date) }
-                        .disabled(date <= Date())
-                }
-            }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-    }
-
-    private func pick(_ d: Date) {
-        dismiss()
-        schedule(d)
     }
 }
 

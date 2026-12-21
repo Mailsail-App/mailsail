@@ -62,6 +62,9 @@ extension Store {
     /// Ids of drafts the server does not have yet, in the list of emails.
     static let localDraftPrefix = "draft:"
 
+    /// The id a draft is listed under.
+    public static func draftRowId(_ item: OutboxItem) -> String { item.draftEmailId ?? localDraftPrefix + item.id }
+
     // MARK: Saving
 
     /// Writes the item and its files. A file already stored is not written

@@ -10,7 +10,7 @@ struct UndoBar: View {
         ZStack {
             if let offer = model.undoOffer {
                 HStack(spacing: 16) {
-                    Text(title(offer.kind)).foregroundStyle(Color(uiColor: .systemBackground))
+                    Text(offer.kind.title).foregroundStyle(Color(uiColor: .systemBackground))
                     Spacer(minLength: 0)
                     Button("Undo") { Task { await model.undo() } }
                         .fontWeight(.semibold)
@@ -30,18 +30,7 @@ struct UndoBar: View {
         }
         .animation(.snappy(duration: 0.25), value: model.undoOffer)
         .onChange(of: model.undoOffer) { _, offer in
-            if let offer { AccessibilityNotification.Announcement(title(offer.kind)).post() }
-        }
-    }
-
-    private func title(_ kind: AccountModel.UndoOffer.Kind) -> String {
-        switch kind {
-        case .archived: String(localized: "Archived")
-        case .trashed: String(localized: "Moved to Trash")
-        case .sent: String(localized: "Message sent")
-        case .snoozed: String(localized: "Snoozed")
-        case .junk: String(localized: "Moved to Junk")
-        case .notJunk: String(localized: "Moved to Inbox")
+            if let offer { AccessibilityNotification.Announcement(offer.kind.title).post() }
         }
     }
 }
