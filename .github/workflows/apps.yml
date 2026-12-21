@@ -23,6 +23,7 @@ jobs:
     runs-on: [self-hosted, mailsail]
     steps:
       - uses: actions/checkout@v4
+      - run: xcodebuild -version && swift --version
       - name: GRDB with SQLCipher
         run: apps/scripts/grdb-sqlcipher.sh
       # Unit tests; the server tests run locally with apps/scripts/with-test-server.sh.

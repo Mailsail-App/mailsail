@@ -34,7 +34,7 @@ public actor Sync {
 
     /// Runs `body`, and once more without asking for "avatar" when the server
     /// does not know that property; messages then show initials.
-    func withAvatarFallback<T>(_ body: () async throws -> T) async throws -> T {
+    func withAvatarFallback<T: Sendable>(_ body: () async throws -> T) async throws -> T {
         do {
             return try await body()
         } catch let e as JMAPError where serverHasAvatars && e.type == "invalidArguments" && (e.description ?? "").contains("avatar") {

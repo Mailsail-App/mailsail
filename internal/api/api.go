@@ -149,6 +149,8 @@ func NewRouter(d Deps) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	r.Get("/readyz", readyz(d))
+	r.Get("/robots.txt", serveRobots)
+	r.Head("/robots.txt", serveRobots)
 	if d.Tenants != nil {
 		// Asked by the TLS proxy before it gets a certificate on demand:
 		// 200 for the public address and each workspace's web address.
@@ -355,6 +357,15 @@ func (a *app) setupGate(next http.Handler) http.Handler {
 	})
 }
 
+// serveRobots permits crawling so search engines can read the noindex response
+// header on authentication pages. A robots.txt disallow would hide that rule.
+func serveRobots(w http.ResponseWriter, req *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	http.ServeContent(w, req, "robots.txt", time.Time{}, strings.NewReader("User-agent: *\nDisallow:\n"))
+}
+
 // spa serves the built frontend: real files as-is, everything else falls back
 // to index.html so client-side routes work.
 func spa(web fs.FS) http.Handler {
@@ -368,6 +379,13 @@ func spa(web fs.FS) http.Handler {
 		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
+		// The app's root is a sign-in entry point for visitors. Keep auth
+		// flows out of search without applying noindex to public booking or
+		// share pages that use the same index.html shell.
+		switch path.Clean(req.URL.Path) {
+		case "/", "/index.html", "/sign-in", "/forgot", "/reset", "/recovery/confirm", "/setup", "/oauth/authorize":
+			h.Set("X-Robots-Tag", "noindex")
+		}
 
 		name := strings.TrimPrefix(req.URL.Path, "/")
 		if st, err := fs.Stat(web, name); name != "" && err == nil && !st.IsDir() {

@@ -195,6 +195,70 @@ func TestSPA(t *testing.T) {
 	}
 }
 
+func TestAuthenticationPagesNoIndex(t *testing.T) {
+	h, _ := newTestRouter(t, Deps{Web: fstest.MapFS{
+		"index.html":        {Data: []byte("<html>app</html>")},
+		"assets/app-abc.js": {Data: []byte("console.log(1)")},
+	}})
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		for _, target := range []string{
+			"/", "/sign-in", "/sign-in?add", "/forgot", "/forgot/",
+			"/reset?token=example", "/recovery/confirm?token=example",
+			"/setup", "/oauth/authorize?client_id=example",
+		} {
+			t.Run(method+" "+target, func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, httptest.NewRequest(method, target, nil))
+				if rec.Code != http.StatusOK {
+					t.Fatalf("status = %d, want 200", rec.Code)
+				}
+				if got := rec.Header().Get("X-Robots-Tag"); got != "noindex" {
+					t.Errorf("X-Robots-Tag = %q, want noindex", got)
+				}
+				if method == http.MethodGet && rec.Body.String() != "<html>app</html>" {
+					t.Errorf("app body changed: %q", rec.Body.String())
+				}
+				if method == http.MethodHead && rec.Body.Len() != 0 {
+					t.Error("HEAD returned a body")
+				}
+			})
+		}
+	}
+	// The direct index URL redirects to /, which also carries noindex.
+	if rec := get(t, h, "/index.html"); rec.Code != http.StatusMovedPermanently || rec.Header().Get("X-Robots-Tag") != "noindex" {
+		t.Fatalf("index redirect: status = %d, headers = %v", rec.Code, rec.Header())
+	}
+	for _, target := range []string{"/book/alex/intro", "/s/example", "/assets/app-abc.js"} {
+		rec := get(t, h, target)
+		if rec.Code != http.StatusOK || rec.Header().Get("X-Robots-Tag") != "" {
+			t.Errorf("GET %s: status = %d, X-Robots-Tag = %q", target, rec.Code, rec.Header().Get("X-Robots-Tag"))
+		}
+	}
+}
+
+func TestRobotsTxt(t *testing.T) {
+	for _, embedded := range []bool{false, true} {
+		d := Deps{}
+		if embedded {
+			d.Web = fstest.MapFS{"index.html": {Data: []byte("<html>app</html>")}}
+		}
+		h, _ := newTestRouter(t, d)
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest(method, "/robots.txt", nil))
+			if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/plain; charset=utf-8" {
+				t.Fatalf("embedded=%v, %s /robots.txt: status = %d, Content-Type = %q", embedded, method, rec.Code, rec.Header().Get("Content-Type"))
+			}
+			if method == http.MethodGet && rec.Body.String() != "User-agent: *\nDisallow:\n" {
+				t.Errorf("robots must permit crawling to read noindex, got %q", rec.Body.String())
+			}
+			if method == http.MethodHead && rec.Body.Len() != 0 {
+				t.Error("HEAD /robots.txt returned a body")
+			}
+		}
+	}
+}
+
 func TestRecovererReturns500(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
