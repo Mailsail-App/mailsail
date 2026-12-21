@@ -881,6 +881,17 @@ struct AccountSwitcherSheet: View {
                                         .lineLimit(1)
                                 }
                                 Spacer(minLength: 0)
+                                AccountUnreadCount(account: other) { unread in
+                                    if unread > 0 {
+                                        Text(unread, format: .number)
+                                            .font(.caption.weight(.semibold))
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 2)
+                                            .background(GmailPalette.drawerActive, in: Capsule())
+                                            .foregroundStyle(GmailPalette.drawerActiveInk)
+                                            .accessibilityLabel(Text("\(unread) unread"))
+                                    }
+                                }
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)

@@ -359,3 +359,24 @@ struct AvatarPicture<Placeholder: View>: View {
         }
     }
 }
+
+/// The unread count of a signed-in account's inboxes, kept current as its
+/// mail syncs: shown beside the account in the account switcher, so there
+/// is no need to switch to it to see whether anything came in.
+struct AccountUnreadCount<Content: View>: View {
+    let account: Account
+    @ViewBuilder var content: (Int) -> Content
+    @State private var unread = 0
+
+    var body: some View {
+        content(unread)
+            .task(id: account.id) {
+                let db = account.store.db
+                do {
+                    for try await n in ValueObservation.tracking({ try Store.inboxUnreadCountRequest().fetchOne($0) ?? 0 }).values(in: db) {
+                        unread = n
+                    }
+                } catch {}
+            }
+    }
+}

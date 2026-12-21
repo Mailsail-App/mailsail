@@ -49,6 +49,14 @@ class Account(
     val mail get() = db.mail()
 }
 
+/**
+ * Unread mail in this account's inboxes: its part of the count on the app
+ * icon, and the number beside it in the account switcher. 0 once its store
+ * is closed, as it is when the account goes.
+ */
+fun Account.inboxUnread(): Flow<Int> =
+    runCatching { mail.inboxUnread() }.getOrElse { flowOf(0) }.catch { emit(0) }
+
 @Serializable
 private data class StoredAccount(val id: String, val server: String, val jmapUrl: String, val user: User, val legacyStore: Boolean)
 
@@ -91,10 +99,6 @@ class AccountModel(
         }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, null)
-
-    /** One account's part; 0 once its store is closed, as it is when the account goes. */
-    private fun Account.inboxUnread(): Flow<Int> =
-        runCatching { mail.inboxUnread() }.getOrElse { flowOf(0) }.catch { emit(0) }
 
     /** The first sync of the shown account's inbox is under way. */
     val syncing = MutableStateFlow(false)

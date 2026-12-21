@@ -19,3 +19,4 @@ docs/releases/README.md.
 - [mac] The reader shows the conversation on a rounded card over a tinted background, with filled Reply, Reply All and Forward buttons.
 - The web client's reader is restyled to match the apps: the subject on a tinted background with a blue folder chip and a star, the actions in one rounded bar, the conversation on a rounded card, and Reply, Reply all and Forward as filled buttons that stay at the bottom while you scroll.
 - [ios] Replies from the apps join the conversation of the message they answer.
+- [ios, mac, android] The account switcher shows how much unread mail each other signed-in account has in its inbox, so there is no need to switch to see.
