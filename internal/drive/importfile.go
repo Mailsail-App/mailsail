@@ -24,14 +24,15 @@ func (s *Service) EnsureFolder(ctx context.Context, id *auth.Identity, parentID 
 	}
 	var folderID uuid.UUID
 	err = s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
-		if err := folder(ctx, tx, id, parentID); err != nil {
+		owner, err := folder(ctx, tx, id, parentID)
+		if err != nil {
 			return err
 		}
 		var kind string
-		err := tx.QueryRow(ctx, `
+		err = tx.QueryRow(ctx, `
 			SELECT id, kind FROM drive_items
 			WHERE owner_id = $1 AND parent_id IS NOT DISTINCT FROM $2 AND lower(name) = lower($3) AND trashed_at IS NULL`,
-			id.UserID, parentID, name).Scan(&folderID, &kind)
+			owner, parentID, name).Scan(&folderID, &kind)
 		if err == nil && kind != KindFolder {
 			return ErrNameTaken
 		}
@@ -40,7 +41,7 @@ func (s *Service) EnsureFolder(ctx context.Context, id *auth.Identity, parentID 
 		}
 		folderID = uuid.Must(uuid.NewV7())
 		_, err = tx.Exec(ctx, `INSERT INTO drive_items (id, tenant_id, owner_id, parent_id, kind, name) VALUES ($1, $2, $3, $4, 'folder', $5)`,
-			folderID, id.TenantID, id.UserID, parentID, name)
+			folderID, id.TenantID, owner, parentID, name)
 		return nameErr(err)
 	})
 	return folderID, err
@@ -57,17 +58,18 @@ func (s *Service) ImportFile(ctx context.Context, id *auth.Identity, parentID *u
 	if size < 0 || size > MaxFileSize {
 		return false, apperr.New(http.StatusRequestEntityTooLarge, "file_too_large", "Files are at most 5 GB.")
 	}
+	var owner uuid.UUID
 	taken := func(tx pgx.Tx) (bool, error) {
 		var n int
 		err := tx.QueryRow(ctx, `
 			SELECT count(*) FROM drive_items
 			WHERE owner_id = $1 AND parent_id IS NOT DISTINCT FROM $2 AND lower(name) = lower($3) AND trashed_at IS NULL`,
-			id.UserID, parentID, name).Scan(&n)
+			owner, parentID, name).Scan(&n)
 		return n > 0, err
 	}
 	var exists bool
 	if err := s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
-		if err := folder(ctx, tx, id, parentID); err != nil {
+		if owner, err = folder(ctx, tx, id, parentID); err != nil {
 			return err
 		}
 		if exists, err = taken(tx); err != nil || exists {
@@ -98,7 +100,7 @@ func (s *Service) ImportFile(ctx context.Context, id *auth.Identity, parentID *u
 	}
 
 	err = s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
-		if err := folder(ctx, tx, id, parentID); err != nil {
+		if owner, err = folder(ctx, tx, id, parentID); err != nil {
 			return err
 		}
 		if exists, err = taken(tx); err != nil || exists {
@@ -110,7 +112,7 @@ func (s *Service) ImportFile(ctx context.Context, id *auth.Identity, parentID *u
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO drive_items (id, tenant_id, owner_id, parent_id, kind, name, size, content_type)
 			VALUES ($1, $2, $3, $4, 'file', $5, $6, $7)`,
-			itemID, id.TenantID, id.UserID, parentID, name, size, contentType("", name)); err != nil {
+			itemID, id.TenantID, owner, parentID, name, size, contentType("", name)); err != nil {
 			return nameErr(err)
 		}
 		for i, k := range keys {

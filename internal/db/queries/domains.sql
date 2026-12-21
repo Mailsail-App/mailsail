@@ -16,7 +16,8 @@ SELECT * FROM domains ORDER BY name;
 DELETE FROM domains WHERE id = $1;
 
 -- name: CountDomainMailboxes :one
-SELECT count(*) FROM mailboxes WHERE domain_id = $1;
+-- Mailboxes and groups with an address on the domain.
+SELECT ((SELECT count(*) FROM mailboxes m WHERE m.domain_id = $1) + (SELECT count(*) FROM groups g WHERE g.domain_id = $1))::bigint AS n;
 
 -- name: SetDomainStatus :exec
 UPDATE domains

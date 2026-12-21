@@ -424,7 +424,7 @@ func (s *Service) Delete(ctx context.Context, id *auth.Identity, domainID uuid.U
 			return err
 		}
 		if n > 0 {
-			return apperr.Conflict("domain_has_mailboxes", "Delete this domain's mailboxes first.")
+			return apperr.Conflict("domain_has_mailboxes", "Delete this domain's mailboxes and groups first.")
 		}
 		if _, err := q.DeleteDomain(ctx, d.ID); err != nil {
 			return err

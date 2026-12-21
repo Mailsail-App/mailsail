@@ -89,12 +89,14 @@
     "addSubtitle": "Melde dich bei einem weiteren Konto an. Über das Kontomenü kannst du zwischen Konten wechseln.",
     "cancel": "Abbrechen",
     "chooseTitle": "Konto auswählen",
-    "chooseHint": "Oder melde dich unten bei einem anderen Konto an."
+    "chooseHint": "Oder melde dich unten bei einem anderen Konto an.",
+    "sso": "Mit Single Sign-on anmelden"
   },
   "admin": {
     "groups": {
       "email": "E-Mail",
-      "administration": "Verwaltung"
+      "administration": "Verwaltung",
+      "security": "Sicherheit & Compliance"
     },
     "nav": {
       "members": "Mitglieder",
@@ -106,7 +108,11 @@
       "workspace": "Arbeitsbereich",
       "backups": "Backups",
       "webhooks": "Webhooks",
-      "ai": "KI-Assistent"
+      "ai": "KI-Assistent",
+      "groups": "Gruppen",
+      "security": "Sicherheitsrichtlinien",
+      "sso": "Single Sign-on",
+      "compliance": "Aufbewahrung & Sperren"
     }
   },
   "members": {
@@ -136,7 +142,10 @@
     "deleteBody": "{{email}} wird abgemeldet und kann sich nicht mehr anmelden. Das lässt sich nicht rückgängig machen.",
     "search": "Mitglieder suchen…",
     "count_one": "{{count}} Mitglied",
-    "count_other": "{{count}} Mitglieder"
+    "count_other": "{{count}} Mitglieder",
+    "signOut": "Überall abmelden",
+    "signOutConfirm": "{{email}} von allen Browsern, Telefonen und Desktop-Apps abmelden?",
+    "signedOut": "Überall abgemeldet."
   },
   "domains": {
     "title": "Domains",
@@ -896,7 +905,36 @@
     "hosted_domain": "Die kostenlose Adresse des Workspace kann kein Alias einer anderen Domain sein.",
     "label_exists": "Es gibt bereits ein Label mit diesem Namen.",
     "invalid_color": "Wähle eine der Label-Farben.",
-    "too_many_labels": "Ein Postfach kann höchstens 500 Labels haben."
+    "too_many_labels": "Ein Postfach kann höchstens 500 Labels haben.",
+    "blocked_by_policy": "Diese Nachricht wurde wegen der Regel „{{detail}}“ deines Arbeitsbereichs nicht gesendet.",
+    "delegate_self": "Du hast bereits Zugriff auf dein eigenes Postfach.",
+    "delegation_off": "Dein Arbeitsbereich erlaubt keine Postfachdelegierung.",
+    "hold_released": "Diese Sperre wurde bereits aufgehoben.",
+    "invalid_client_id": "Gib die Client-ID ein.",
+    "invalid_client_secret": "Das Client-Secret ist zu lang.",
+    "invalid_days": "Bewahre Mail 1 bis 36.500 Tage auf.",
+    "invalid_description": "Die Beschreibung ist zu lang.",
+    "invalid_grantee": "Wähle eine Person oder Gruppe.",
+    "invalid_issuer": "Gib die https-Adresse des Ausstellers ein.",
+    "invalid_rule": "Eine Regel ist ungültig: {{detail}}",
+    "invalid_who_can_post": "Wähle, wer an die Gruppe senden darf.",
+    "links_off": "Dein Arbeitsbereich erlaubt kein Teilen von Dateien per öffentlichem Link.",
+    "owner_has_access": "Der Inhaber hat bereits Zugriff.",
+    "set_up_two_factor_first": "Schalte zuerst die Zwei-Faktor-Anmeldung für dein eigenes Konto ein.",
+    "sso_discovery_failed": "Die OpenID-Konfiguration des Ausstellers konnte nicht gelesen werden. Prüfe die Issuer-Adresse.",
+    "sso_failed": "Die Anmeldung über deinen Identitätsanbieter hat nicht funktioniert. Versuch es noch einmal.",
+    "sso_no_account": "Dein Identitätsanbieter hat eine Adresse bestätigt, für die es hier kein Konto gibt. Bitte einen Admin, dich hinzuzufügen.",
+    "sso_not_configured": "Für diese Adresse ist kein Single Sign-on eingerichtet.",
+    "sso_not_set_up": "Richte zuerst Single Sign-on ein.",
+    "sso_required": "Dein Arbeitsbereich meldet dich über seinen Identitätsanbieter an…",
+    "sso_expired": "Die Anmeldung hat zu lange gedauert. Versuch es noch einmal.",
+    "sso_refused": "Dein Identitätsanbieter hat dich nicht angemeldet.",
+    "too_many_grants": "Dieses Element ist bereits mit so vielen Personen und Gruppen geteilt wie möglich.",
+    "too_many_members": "Diese Gruppe hat bereits so viele Mitglieder wie möglich.",
+    "two_factor_required": "Dein Arbeitsbereich verlangt die Zwei-Faktor-Anmeldung. Schalte sie unter „Passwort & 2FA“ ein.",
+    "unknown_mailbox": "Dieses Postfach gehört nicht zu diesem Arbeitsbereich.",
+    "unknown_person": "Niemand in diesem Arbeitsbereich meldet sich mit dieser Adresse an.",
+    "view_only": "Du kannst das nur ansehen."
   },
   "mail": {
     "folders": "Ordner",
@@ -1531,7 +1569,24 @@
     "withPassword": "Passwort",
     "expired": "abgelaufen",
     "expires": "läuft ab {{date}}",
-    "turnOff": "Deaktivieren"
+    "turnOff": "Deaktivieren",
+    "sharedWithMe": "Mit mir geteilt",
+    "sharedEmpty": "Mit dir wurde noch nichts geteilt.",
+    "sharedWithCount_one": "{{count}} Person",
+    "sharedWithCount_other": "{{count}} Personen",
+    "ownedBy": "Gehört {{name}}",
+    "publicLink": "Öffentlicher Link",
+    "people": "Personen und Gruppen",
+    "changeRole": "Zugriff ändern",
+    "roles": {
+      "viewer": "Kann ansehen",
+      "editor": "Kann bearbeiten"
+    },
+    "stopSharing": "Nicht mehr teilen",
+    "shareWith": "Teilen mit",
+    "groupOption": "{{name}} (Gruppe)",
+    "role": "Zugriff",
+    "shareButton": "Teilen"
   },
   "share": {
     "title": "Mit dir geteilt",
@@ -1916,5 +1971,163 @@
       "input": "Eingabe-Tokens",
       "output": "Ausgabe-Tokens"
     }
+  },
+  "team": {
+    "choosePerson": "Auswählen…"
+  },
+  "groups": {
+    "title": "Gruppen",
+    "description": "Eine Gruppe mit Adresse ist ein Verteiler: Mail an sie erreicht jedes Mitglied. Jeder Gruppe kann Zugriff auf Dateien gegeben werden.",
+    "add": "Gruppe hinzufügen",
+    "edit": "Gruppe bearbeiten",
+    "empty": "Noch keine Gruppen.",
+    "noAddress": "Keine Adresse",
+    "memberCount_one": "{{count}} Mitglied",
+    "memberCount_other": "{{count}} Mitglieder",
+    "post": {
+      "anyone": "Alle können senden",
+      "workspace": "Personen im Arbeitsbereich können senden",
+      "members": "Nur Mitglieder können senden"
+    },
+    "members": "Mitglieder",
+    "confirmDelete": "Gruppe {{name}} löschen? Mail an ihre Adresse wird nicht mehr zugestellt.",
+    "name": "Name",
+    "descriptionLabel": "Beschreibung",
+    "address": "Adresse",
+    "addressHint": "Optional. Eine Adresse auf einer deiner Domains, zum Beispiel sales@example.com.",
+    "whoCanPost": "Wer an sie senden darf",
+    "membersSend": "Mitglieder können als die Gruppe senden",
+    "membersSendHint": "Mitglieder können die Adresse der Gruppe in ihrer Mail als Absender wählen.",
+    "membersOf": "Mitglieder von {{name}}",
+    "noMembers": "Noch niemand ist in dieser Gruppe.",
+    "role": "Rolle",
+    "roles": {
+      "member": "Mitglied",
+      "manager": "Verwalter"
+    },
+    "addMember": "Mitglied hinzufügen"
+  },
+  "sso": {
+    "title": "Single Sign-on",
+    "description": "Lass Personen sich über deinen Identitätsanbieter (Okta, Microsoft Entra ID, Google, Keycloak…) per OpenID Connect anmelden und halte Konten und Gruppen per SCIM synchron.",
+    "provider": "Identitätsanbieter",
+    "on": "An",
+    "off": "Aus",
+    "required": "Erforderlich",
+    "issuer": "Aussteller",
+    "issuerHint": "Die Issuer-Adresse des Anbieters; dort wird seine OpenID-Konfiguration gelesen.",
+    "clientId": "Client-ID",
+    "clientSecret": "Client-Secret",
+    "secretKeep": "Leer lassen, um das gespeicherte Secret zu behalten.",
+    "secretHint": "Für einen öffentlichen Client leer lassen.",
+    "newPeople": "Neue Personen",
+    "autoCreateOn": "Bei der ersten Anmeldung hinzugefügt",
+    "autoCreateOff": "Müssen vorher hinzugefügt werden",
+    "autoCreate": "Personen bei ihrer ersten Anmeldung hinzufügen",
+    "autoCreateHint": "Wer vom Anbieter mit einer Adresse auf einer deiner bestätigten Domains angemeldet wird, bekommt ein Konto und ein Postfach.",
+    "enforce": "Single Sign-on erzwingen",
+    "enforceHint": "Mitglieder können sich nicht mehr mit Passwort oder Passkey anmelden. Inhaber behalten ihre, als Weg zurück, falls der Anbieter ausfällt.",
+    "none": "Nicht eingerichtet. Personen melden sich mit ihrem Passwort an.",
+    "redirectHint": "Registriere diese Weiterleitungsadresse bei deinem Anbieter:",
+    "confirmRemove": "Single Sign-on und Bereitstellung ausschalten? Personen melden sich wieder mit ihren Passwörtern an.",
+    "change": "Ändern",
+    "setUp": "Einrichten",
+    "scimTitle": "Bereitstellung (SCIM)",
+    "scimDescription": "Gib deinem Anbieter diese Adresse und ein Token, dann erstellt, ändert, sperrt und löscht er hier Konten und Gruppen.",
+    "tokenHint": "Token endet auf {{hint}}",
+    "confirmRevoke": "Token widerrufen? Dein Anbieter kann dann hier keine Konten mehr ändern.",
+    "revoke": "Widerrufen",
+    "newToken": "Neues Token",
+    "makeToken": "Token erstellen",
+    "tokenTitle": "Bereitstellungstoken",
+    "tokenOnce": "Kopiere es jetzt: Es wird nicht noch einmal angezeigt. Ein neues Token ersetzt das alte."
+  },
+  "compliance": {
+    "title": "Aufbewahrung & rechtliche Sperren",
+    "description": "Lösche Mail nach einer festen Zeit oder bewahre für ein Rechtsverfahren alles in einem Postfach auf, gelöschte Mail eingeschlossen.",
+    "retentionTitle": "Aufbewahrung",
+    "retentionDescription": "Mail, die älter als der Zeitraum ist, wird stündlich gelöscht. Eine eigene Regel für ein Postfach ersetzt die Standardregel.",
+    "addRule": "Regel hinzufügen",
+    "noRules": "Keine Regeln: Mail bleibt, bis jemand sie löscht.",
+    "everyMailbox": "Alle Postfächer",
+    "keepFor_one": "{{count}} Tag aufbewahren",
+    "keepFor_other": "{{count}} Tage aufbewahren",
+    "confirmRemoveRule": "Diese Regel entfernen? Mail dort bleibt dann erhalten (oder folgt der Standardregel).",
+    "appliesTo": "Gilt für",
+    "days": "Mail aufbewahren für (Tage)",
+    "daysHint": "Von 1 bis 36.500 Tagen.",
+    "ruleWarning": "Ältere Mail wird endgültig gelöscht, außer in Postfächern mit rechtlicher Sperre.",
+    "holdsTitle": "Rechtliche Sperren",
+    "holdsDescription": "Solange eine Sperre aktiv ist, überspringt die Aufbewahrung das Postfach und dort Gelöschtes wird nicht vernichtet; du kannst es jederzeit exportieren.",
+    "addHold": "Sperre hinzufügen",
+    "noHolds": "Keine Sperren.",
+    "released": "Aufgehoben",
+    "active": "Gesperrt",
+    "since": "seit {{date}}",
+    "preserved_one": "{{count}} gelöschte Nachricht aufbewahrt",
+    "preserved_other": "{{count}} gelöschte Nachrichten aufbewahrt",
+    "export": "Exportieren",
+    "confirmRelease": "Sperre {{name}} aufheben? Gelöschte Mail, die sie aufbewahrt hat und keine andere Sperre abdeckt, wird vernichtet.",
+    "release": "Aufheben",
+    "holdName": "Name",
+    "holdNameHint": "Zum Beispiel das Verfahren oder Aktenzeichen.",
+    "holdScope": "Postfach",
+    "holdExplain": "Der Export ist eine mbox-Datei mit der aktuellen Mail im Postfach und allem, was während der Sperre gelöscht wurde.",
+    "startHold": "Sperre starten"
+  },
+  "policies": {
+    "title": "Sicherheitsrichtlinien",
+    "description": "Regeln dafür, wie sich alle im Arbeitsbereich anmelden, teilen und senden.",
+    "signInTitle": "Anmeldung",
+    "require2fa": "Zwei-Faktor-Anmeldung erzwingen",
+    "require2faHint": "Alle müssen einen Codegenerator einschalten oder einen Passkey hinzufügen, bevor sie den Arbeitsbereich nutzen können. Wer sich über deinen Identitätsanbieter anmeldet, hat das dort.",
+    "sharingTitle": "Teilen",
+    "externalLinks": "Öffentliche Links zu Dateien erlauben",
+    "externalLinksHint": "Wenn aus, können keine Links erstellt werden und bestehende öffnen sich nicht mehr. Teilen mit Personen im Arbeitsbereich funktioniert weiterhin.",
+    "delegation": "Postfachdelegierung erlauben",
+    "delegationHint": "Personen können anderen erlauben, ihr Postfach zu lesen oder daraus zu lesen und zu senden.",
+    "dlpTitle": "Regeln für ausgehende Mail",
+    "dlpDescription": "Halte Nachrichten mit vertraulichen Informationen auf. Der Absender sieht, welche Regel sie gestoppt hat; das Protokoll vermerkt es ohne den Inhalt.",
+    "addRule": "Regel hinzufügen",
+    "noRules": "Keine Regeln.",
+    "ruleName": "Name",
+    "detector": "Sucht nach",
+    "detectors": {
+      "credit_card": "Kartennummern",
+      "cn_id": "Chinesische Ausweisnummern",
+      "us_ssn": "US-Sozialversicherungsnummern",
+      "keyword": "Wörter",
+      "regex": "Ein Muster"
+    },
+    "scope": "In",
+    "scopes": {
+      "external": "Mail, die den Arbeitsbereich verlässt",
+      "all": "Alle Mail"
+    },
+    "keywords": "Wörter",
+    "keywordsHint": "Durch Kommas trennen; Groß- und Kleinschreibung wird ignoriert.",
+    "regex": "Muster",
+    "regexHint": "Ein regulärer Ausdruck (RE2-Syntax).",
+    "saved": "Gespeichert."
+  },
+  "delegation": {
+    "title": "Postfachdelegierung",
+    "description": "Lass eine Kollegin oder einen Kollegen, etwa eine Assistenz, deine Mail lesen oder in deinem Namen senden.",
+    "none": "Niemand sonst kann dein Postfach öffnen.",
+    "person": "Person",
+    "permission": "Zugriff",
+    "permissions": {
+      "read": "Kann lesen",
+      "write": "Kann lesen und senden"
+    },
+    "add": "Hinzufügen",
+    "senderNote": "Mail, die eine Vertretung von deiner Adresse sendet, nennt sie als Absender."
+  },
+  "twoFactorGate": {
+    "title": "Zwei-Faktor-Anmeldung einrichten",
+    "subtitle": "Dein Arbeitsbereich verlangt sie für {{email}}.",
+    "why": "Schalte einen Codegenerator ein oder füge einen Passkey hinzu und fahre dann fort.",
+    "continue": "Weiter",
+    "signOut": "Abmelden"
   }
 }

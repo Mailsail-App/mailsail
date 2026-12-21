@@ -276,6 +276,18 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, p *prepared) ([]uuid.UUID
 		if r.Report != "" {
 			continue // a report address: read as reports, not filed
 		}
+		if r.GroupID != uuid.Nil {
+			members, err := s.groupMailboxes(ctx, tx, p, r.GroupID)
+			if err != nil {
+				return nil, err
+			}
+			for _, mb := range members {
+				if !slices.Contains(mailboxes, mb) {
+					mailboxes = append(mailboxes, mb)
+				}
+			}
+			continue
+		}
 		if !slices.Contains(mailboxes, r.MailboxID) {
 			mailboxes = append(mailboxes, r.MailboxID)
 		}

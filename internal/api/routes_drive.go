@@ -74,6 +74,31 @@ func (a *app) driveRoutes() []Route {
 				}
 				return d.List(r.Context(), id, parent)
 			}},
+		{Method: "GET", Path: "/drive/shared", Summary: "Files and folders others shared with you or a group of yours, newest first", Access: Authenticated, Response: []drive.Item{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				return d.SharedWithMe(r.Context(), id)
+			}},
+		{Method: "GET", Path: "/drive/items/{id}/access", Summary: "Who in the workspace an item is shared with (its owner and editors)", Access: Authenticated, Response: []drive.Grant{},
+			Handle: withID(func(r *http.Request, id *auth.Identity, itemID uuid.UUID) (any, error) {
+				return d.Access(r.Context(), id, itemID)
+			})},
+		{Method: "POST", Path: "/drive/items/{id}/access", Summary: "Share an item and what it holds with a person or a group, for viewing or editing; again to change the role", Access: Authenticated,
+			Request: drive.GrantInput{}, Response: drive.Grant{},
+			Handle: withID(func(r *http.Request, id *auth.Identity, itemID uuid.UUID) (any, error) {
+				var in drive.GrantInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return d.ShareWith(r.Context(), id, itemID, in, a.meta(r))
+			})},
+		{Method: "DELETE", Path: "/drive/items/{id}/access/{grant}", Summary: "Stop sharing an item with a person or group (or leave something shared with you)", Access: Authenticated,
+			Handle: withID(func(r *http.Request, id *auth.Identity, itemID uuid.UUID) (any, error) {
+				grantID, err := pathID(r, "grant")
+				if err != nil {
+					return nil, err
+				}
+				return nil, d.Unshare(r.Context(), id, itemID, grantID, a.meta(r))
+			})},
 		{Method: "GET", Path: "/drive/items/{id}", Summary: "One file or folder", Access: Authenticated, Response: drive.Item{},
 			Handle: withID(func(r *http.Request, id *auth.Identity, itemID uuid.UUID) (any, error) {
 				return d.Get(r.Context(), id, itemID)

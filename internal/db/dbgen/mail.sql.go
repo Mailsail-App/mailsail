@@ -230,7 +230,7 @@ func (q *Queries) GetFolder(ctx context.Context, id uuid.UUID) (Folder, error) {
 }
 
 const getMessage = `-- name: GetMessage :one
-SELECT id, tenant_id, mailbox_id, folder_id, thread_id, delivery_id, message_id_hdr, in_reply_to, references_hdr, from_addr, from_name, to_addrs, cc_addrs, reply_to, subject, preview, size, has_attachment, keywords, sent_at, received_at, raw_blob_id, spf, dkim, dmarc, dmarc_policy, spam_score, auth_details, search_tsv, created_at, bcc_addrs, sent_at_offset FROM messages WHERE id = $1
+SELECT id, tenant_id, mailbox_id, folder_id, thread_id, delivery_id, message_id_hdr, in_reply_to, references_hdr, from_addr, from_name, to_addrs, cc_addrs, reply_to, subject, preview, size, has_attachment, keywords, sent_at, received_at, raw_blob_id, spf, dkim, dmarc, dmarc_policy, spam_score, auth_details, search_tsv, created_at, bcc_addrs, sent_at_offset, uid, modseq FROM messages WHERE id = $1
 `
 
 func (q *Queries) GetMessage(ctx context.Context, id uuid.UUID) (Message, error) {
@@ -269,8 +269,41 @@ func (q *Queries) GetMessage(ctx context.Context, id uuid.UUID) (Message, error)
 		&i.CreatedAt,
 		&i.BccAddrs,
 		&i.SentAtOffset,
+		&i.Uid,
+		&i.Modseq,
 	)
 	return i, err
+}
+
+const groupSenderMailbox = `-- name: GroupSenderMailbox :one
+SELECT mm.mailbox_id FROM groups g
+JOIN group_members gm ON gm.group_id = g.id
+JOIN mailbox_members mm ON mm.user_id = gm.user_id AND mm.permission = 'owner'
+JOIN mailboxes m ON m.id = mm.mailbox_id AND m.type = 'personal'
+WHERE g.domain_id = $1 AND g.address = $2::text AND g.members_send
+  AND gm.user_id = $3 AND ($4::uuid IS NULL OR mm.mailbox_id = $4::uuid)
+ORDER BY m.created_at LIMIT 1
+`
+
+type GroupSenderMailboxParams struct {
+	DomainID  *uuid.UUID
+	Address   string
+	UserID    uuid.UUID
+	MailboxID *uuid.UUID
+}
+
+// The personal mailbox of a member of the group with this address, when the
+// group lets members send as it: mail sent as the group is filed there.
+func (q *Queries) GroupSenderMailbox(ctx context.Context, arg GroupSenderMailboxParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, groupSenderMailbox,
+		arg.DomainID,
+		arg.Address,
+		arg.UserID,
+		arg.MailboxID,
+	)
+	var mailbox_id uuid.UUID
+	err := row.Scan(&mailbox_id)
+	return mailbox_id, err
 }
 
 const insertAttachment = `-- name: InsertAttachment :exec
@@ -748,6 +781,23 @@ func (q *Queries) ResolveDomain(ctx context.Context, name string) (ResolveDomain
 		&i.AliasOf,
 	)
 	return i, err
+}
+
+const resolveGroup = `-- name: ResolveGroup :one
+SELECT id FROM groups WHERE domain_id = $1 AND address = $2
+`
+
+type ResolveGroupParams struct {
+	DomainID *uuid.UUID
+	Address  *string
+}
+
+// System scope. A group's address; mailboxes and aliases come first.
+func (q *Queries) ResolveGroup(ctx context.Context, arg ResolveGroupParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, resolveGroup, arg.DomainID, arg.Address)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const resolveSender = `-- name: ResolveSender :one

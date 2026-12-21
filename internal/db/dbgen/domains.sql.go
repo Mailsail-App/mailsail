@@ -23,14 +23,15 @@ func (q *Queries) CountDomainAliasesOf(ctx context.Context, aliasOf *uuid.UUID) 
 }
 
 const countDomainMailboxes = `-- name: CountDomainMailboxes :one
-SELECT count(*) FROM mailboxes WHERE domain_id = $1
+SELECT ((SELECT count(*) FROM mailboxes m WHERE m.domain_id = $1) + (SELECT count(*) FROM groups g WHERE g.domain_id = $1))::bigint AS n
 `
 
+// Mailboxes and groups with an address on the domain.
 func (q *Queries) CountDomainMailboxes(ctx context.Context, domainID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, countDomainMailboxes, domainID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var n int64
+	err := row.Scan(&n)
+	return n, err
 }
 
 const createDomain = `-- name: CreateDomain :one

@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/mail/rules"
 	"github.com/mailsail-app/mailsail/internal/mail/subscriptions"
+	"github.com/mailsail-app/mailsail/internal/policy"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 )
 
@@ -86,6 +88,12 @@ func (a *app) handler(rt Route) http.HandlerFunc {
 				a.writeError(w, r, auth.ErrWorkspaceReadOnly)
 				return
 			}
+			if a.d.Policy != nil && !allowedWithoutSecondFactor(rt) {
+				if err := a.d.Policy.SecondFactor(r.Context(), id); err != nil {
+					a.writeError(w, r, err)
+					return
+				}
+			}
 		}
 		res, err := rt.Handle(w, r, id)
 		if err != nil {
@@ -101,6 +109,19 @@ func (a *app) handler(rt Route) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, res)
 	}
+}
+
+// allowedWithoutSecondFactor reports whether rt may run for someone who
+// must still set up two-step sign-in: signing in and out, setting it up, and
+// reading (not changing) their account's settings.
+func allowedWithoutSecondFactor(rt Route) bool {
+	switch {
+	case strings.HasPrefix(rt.Path, "/auth/"), strings.HasPrefix(rt.Path, "/account/totp/"),
+		strings.HasPrefix(rt.Path, "/account/passkeys"), rt.Path == "/account/password",
+		rt.Method == http.MethodGet && strings.HasPrefix(rt.Path, "/account/"):
+		return true
+	}
+	return rt.Access == Device && rt.Method == http.MethodDelete && rt.Path == "/device"
 }
 
 // allowedWhileReadOnly reports whether rt may run in a read-only workspace.
@@ -149,6 +170,10 @@ type (
 		// SignupURL is where new workspaces are created on a hosted install
 		// (https://<hosted domain>/signup); empty otherwise.
 		SignupURL string `json:"signup_url,omitempty"`
+		// TwoFactorRequired is true while the workspace requires two-step
+		// sign-in and the user has not set it up: until they do, the API
+		// answers two_factor_required to everything but setting it up.
+		TwoFactorRequired bool `json:"two_factor_required,omitempty"`
 	}
 	loginRequest struct {
 		Email    string `json:"email"`
@@ -227,6 +252,14 @@ func (a *app) session(r *http.Request, id *auth.Identity) (*sessionView, error) 
 	if id != nil {
 		v.User = &userView{ID: id.UserID, Email: id.Email, DisplayName: id.DisplayName, Role: id.Role, TOTPEnabled: id.TOTPEnabled}
 		v.Workspace = &workspaceView{Name: id.TenantName, ReadOnly: id.WorkspaceReadOnly, Hosted: a.d.Tenants.IsHosted()}
+		if a.d.Policy != nil {
+			err := a.d.Policy.SecondFactor(r.Context(), id)
+			if errors.Is(err, policy.ErrSecondFactor) {
+				v.TwoFactorRequired = true
+			} else if err != nil {
+				return nil, err
+			}
+		}
 	}
 	return v, nil
 }
@@ -281,6 +314,18 @@ func (a *app) routes() []Route {
 	}
 	if a.d.Push != nil {
 		list = append(list, a.webPushRoutes()...)
+	}
+	if a.d.Directory != nil {
+		list = append(list, a.groupRoutes()...)
+	}
+	if a.d.SSO != nil {
+		list = append(list, a.ssoRoutes()...)
+	}
+	if a.d.Vault != nil {
+		list = append(list, a.vaultRoutes()...)
+	}
+	if a.d.Policy != nil {
+		list = append(list, a.policyRoutes()...)
 	}
 	return list
 }

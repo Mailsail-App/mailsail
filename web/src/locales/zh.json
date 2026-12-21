@@ -89,12 +89,14 @@
     "addSubtitle": "登录另一个账号。之后可在账号菜单里切换。",
     "cancel": "取消",
     "chooseTitle": "选择账号",
-    "chooseHint": "或在下方登录其他账号。"
+    "chooseHint": "或在下方登录其他账号。",
+    "sso": "使用单点登录"
   },
   "admin": {
     "groups": {
       "email": "邮件",
-      "administration": "管理"
+      "administration": "管理",
+      "security": "安全与合规"
     },
     "nav": {
       "members": "成员",
@@ -106,7 +108,11 @@
       "workspace": "工作区",
       "backups": "备份",
       "webhooks": "Webhook",
-      "ai": "AI 助手"
+      "ai": "AI 助手",
+      "groups": "群组",
+      "security": "安全策略",
+      "sso": "单点登录",
+      "compliance": "保留与保全"
     }
   },
   "members": {
@@ -135,7 +141,10 @@
     "deleteTitle": "删除此成员？",
     "deleteBody": "{{email}} 将被退出登录且无法再登录。此操作无法撤销。",
     "search": "搜索成员…",
-    "count_other": "{{count}} 位成员"
+    "count_other": "{{count}} 位成员",
+    "signOut": "退出所有设备",
+    "signOutConfirm": "让 {{email}} 在所有浏览器、手机和桌面应用上退出登录？",
+    "signedOut": "已在所有设备上退出登录。"
   },
   "domains": {
     "title": "域名",
@@ -885,7 +894,36 @@
     "hosted_domain": "工作区的免费地址不能设为其他域名的别名。",
     "label_exists": "已经有同名的标签。",
     "invalid_color": "请选择一种标签颜色。",
-    "too_many_labels": "一个邮箱最多可以有 500 个标签。"
+    "too_many_labels": "一个邮箱最多可以有 500 个标签。",
+    "blocked_by_policy": "此邮件因工作区规则“{{detail}}”未能发送。",
+    "delegate_self": "你已经可以访问自己的邮箱。",
+    "delegation_off": "你的工作区不允许邮箱委派。",
+    "hold_released": "此保全已被解除。",
+    "invalid_client_id": "请输入客户端 ID。",
+    "invalid_client_secret": "客户端密钥太长。",
+    "invalid_days": "邮件保留天数须在 1 到 36,500 天之间。",
+    "invalid_description": "描述太长。",
+    "invalid_grantee": "请选择用户或群组。",
+    "invalid_issuer": "请输入颁发者的 https 地址。",
+    "invalid_rule": "规则无效：{{detail}}",
+    "invalid_who_can_post": "请选择谁可以向群组发送邮件。",
+    "links_off": "你的工作区不允许通过公开链接共享文件。",
+    "owner_has_access": "所有者已有访问权限。",
+    "set_up_two_factor_first": "请先为你自己的账号开启两步验证。",
+    "sso_discovery_failed": "无法读取颁发者的 OpenID 配置，请检查颁发者地址。",
+    "sso_failed": "通过身份提供商登录未成功，请重试。",
+    "sso_no_account": "你的身份提供商确认的地址在这里没有账号。请联系管理员添加你。",
+    "sso_not_configured": "此地址未设置单点登录。",
+    "sso_not_set_up": "请先设置单点登录。",
+    "sso_required": "你的工作区正在通过其身份提供商为你登录…",
+    "sso_expired": "登录耗时过长，请重试。",
+    "sso_refused": "你的身份提供商未让你登录。",
+    "too_many_grants": "此项目共享的用户和群组数已达上限。",
+    "too_many_members": "此群组的成员数已达上限。",
+    "two_factor_required": "你的工作区要求开启两步验证。请在“密码与两步验证”中开启。",
+    "unknown_mailbox": "该邮箱不在此工作区中。",
+    "unknown_person": "此工作区中没有人使用该地址登录。",
+    "view_only": "你只能查看此内容。"
   },
   "mail": {
     "folders": "文件夹",
@@ -1507,7 +1545,23 @@
     "withPassword": "有密码",
     "expired": "已过期",
     "expires": "{{date}} 过期",
-    "turnOff": "停用"
+    "turnOff": "停用",
+    "sharedWithMe": "与我共享",
+    "sharedEmpty": "还没有人与你共享内容。",
+    "sharedWithCount_other": "{{count}} 人",
+    "ownedBy": "所有者：{{name}}",
+    "publicLink": "公开链接",
+    "people": "用户和群组",
+    "changeRole": "更改权限",
+    "roles": {
+      "viewer": "可查看",
+      "editor": "可编辑"
+    },
+    "stopSharing": "停止共享",
+    "shareWith": "共享给",
+    "groupOption": "{{name}}（群组）",
+    "role": "权限",
+    "shareButton": "共享"
   },
   "share": {
     "title": "与你共享",
@@ -1887,5 +1941,160 @@
       "input": "输入 token",
       "output": "输出 token"
     }
+  },
+  "team": {
+    "choosePerson": "选择…"
+  },
+  "groups": {
+    "title": "群组",
+    "description": "设置了地址的群组就是邮件列表：发到该地址的邮件会送达每位成员。任何群组都可以被授予文件访问权限。",
+    "add": "添加群组",
+    "edit": "编辑群组",
+    "empty": "还没有群组。",
+    "noAddress": "无地址",
+    "memberCount_other": "{{count}} 位成员",
+    "post": {
+      "anyone": "任何人都可以发送",
+      "workspace": "工作区内的人可以发送",
+      "members": "仅成员可以发送"
+    },
+    "members": "成员",
+    "confirmDelete": "删除群组 {{name}}？发到其地址的邮件将不再投递。",
+    "name": "名称",
+    "descriptionLabel": "描述",
+    "address": "地址",
+    "addressHint": "可选。你的某个域名下的地址，例如 sales@example.com。",
+    "whoCanPost": "谁可以向其发送",
+    "membersSend": "成员可以以群组身份发送",
+    "membersSendHint": "成员可以在邮件中选择群组地址作为发件人。",
+    "membersOf": "{{name}} 的成员",
+    "noMembers": "此群组还没有成员。",
+    "role": "角色",
+    "roles": {
+      "member": "成员",
+      "manager": "管理者"
+    },
+    "addMember": "添加成员"
+  },
+  "sso": {
+    "title": "单点登录",
+    "description": "让大家通过 OpenID Connect 用你的身份提供商（Okta、Microsoft Entra ID、Google、Keycloak…）登录，并用 SCIM 同步账号和群组。",
+    "provider": "身份提供商",
+    "on": "已开启",
+    "off": "已关闭",
+    "required": "强制",
+    "issuer": "颁发者",
+    "issuerHint": "提供商的颁发者地址，系统会从这里读取其 OpenID 配置。",
+    "clientId": "客户端 ID",
+    "clientSecret": "客户端密钥",
+    "secretKeep": "留空则保留已保存的密钥。",
+    "secretHint": "公共客户端请留空。",
+    "newPeople": "新用户",
+    "autoCreateOn": "首次登录时添加",
+    "autoCreateOff": "需先添加",
+    "autoCreate": "在首次登录时添加用户",
+    "autoCreateHint": "提供商登录的用户如果使用你的已验证域名下的地址，会获得账号和邮箱。",
+    "enforce": "强制使用单点登录",
+    "enforceHint": "成员不能再使用密码或通行密钥登录。所有者保留原有方式，以便在提供商故障时仍能登录。",
+    "none": "未设置。用户使用密码登录。",
+    "redirectHint": "请在你的提供商处登记此重定向地址：",
+    "confirmRemove": "关闭单点登录和自动配置？用户将重新使用密码登录。",
+    "change": "修改",
+    "setUp": "设置",
+    "scimTitle": "自动配置（SCIM）",
+    "scimDescription": "把此地址和令牌提供给你的提供商，它就能在这里创建、更新、停用和删除账号与群组。",
+    "tokenHint": "末尾为 {{hint}} 的令牌",
+    "confirmRevoke": "撤销此令牌？你的提供商将无法再修改这里的账号。",
+    "revoke": "撤销",
+    "newToken": "新令牌",
+    "makeToken": "生成令牌",
+    "tokenTitle": "自动配置令牌",
+    "tokenOnce": "请现在复制，之后不会再显示。新令牌会替换旧令牌。"
+  },
+  "compliance": {
+    "title": "保留与法律保全",
+    "description": "在设定时间后删除邮件，或因法律事务保留邮箱中的全部邮件（包括已删除的邮件）。",
+    "retentionTitle": "保留",
+    "retentionDescription": "超过保留期的邮件每小时删除一次。邮箱自己的规则会取代默认规则。",
+    "addRule": "添加规则",
+    "noRules": "没有规则：邮件会一直保留，直到用户删除。",
+    "everyMailbox": "所有邮箱",
+    "keepFor_other": "保留 {{count}} 天",
+    "confirmRemoveRule": "移除此规则？之后那里的邮件将被保留（或遵循默认规则）。",
+    "appliesTo": "适用于",
+    "days": "邮件保留天数",
+    "daysHint": "1 到 36,500 天。",
+    "ruleWarning": "超过此期限的邮件将被永久删除，处于法律保全中的邮箱除外。",
+    "holdsTitle": "法律保全",
+    "holdsDescription": "保全期间，保留规则会跳过该邮箱，其中删除的内容也不会被销毁；可随时导出。",
+    "addHold": "添加保全",
+    "noHolds": "没有保全。",
+    "released": "已解除",
+    "active": "保全中",
+    "since": "自 {{date}} 起",
+    "preserved_other": "已保留 {{count}} 封已删除邮件",
+    "export": "导出",
+    "confirmRelease": "解除保全 {{name}}？其保留的、且不受其他保全覆盖的已删除邮件将被销毁。",
+    "release": "解除",
+    "holdName": "名称",
+    "holdNameHint": "例如事务名称或案件编号。",
+    "holdScope": "邮箱",
+    "holdExplain": "导出文件为 mbox 格式，包含邮箱中现有的邮件以及保全期间删除的所有邮件。",
+    "startHold": "开始保全"
+  },
+  "policies": {
+    "title": "安全策略",
+    "description": "规定工作区内所有人如何登录、共享和发送邮件。",
+    "signInTitle": "登录",
+    "require2fa": "强制两步验证",
+    "require2faHint": "每个人都必须开启验证码生成器或添加通行密钥后才能使用工作区。通过你的身份提供商登录的用户在提供商处设置。",
+    "sharingTitle": "共享",
+    "externalLinks": "允许文件公开链接",
+    "externalLinksHint": "关闭后无法生成链接，现有链接也无法打开。与工作区内的人共享不受影响。",
+    "delegation": "允许邮箱委派",
+    "delegationHint": "用户可以让他人读取其邮箱，或读取并从其邮箱发信。",
+    "dlpTitle": "外发邮件规则",
+    "dlpDescription": "拦截含有敏感信息的邮件。发件人会看到是哪条规则拦截了邮件；审计日志会记录此事，但不含内容。",
+    "addRule": "添加规则",
+    "noRules": "没有规则。",
+    "ruleName": "名称",
+    "detector": "检测内容",
+    "detectors": {
+      "credit_card": "银行卡号",
+      "cn_id": "中国身份证号",
+      "us_ssn": "美国社会安全号",
+      "keyword": "关键词",
+      "regex": "模式"
+    },
+    "scope": "范围",
+    "scopes": {
+      "external": "发往工作区外的邮件",
+      "all": "所有邮件"
+    },
+    "keywords": "关键词",
+    "keywordsHint": "用逗号分隔，不区分大小写。",
+    "regex": "模式",
+    "regexHint": "正则表达式（RE2 语法）。",
+    "saved": "已保存。"
+  },
+  "delegation": {
+    "title": "邮箱委派",
+    "description": "让同事（例如助理）读取你的邮件或代你发送邮件。",
+    "none": "没有其他人可以打开你的邮箱。",
+    "person": "用户",
+    "permission": "权限",
+    "permissions": {
+      "read": "可读取",
+      "write": "可读取和发送"
+    },
+    "add": "添加",
+    "senderNote": "受托人用你的地址发送的邮件会将其显示为发件人。"
+  },
+  "twoFactorGate": {
+    "title": "设置两步验证",
+    "subtitle": "你的工作区要求 {{email}} 开启两步验证。",
+    "why": "请开启验证码生成器或添加通行密钥，然后继续。",
+    "continue": "继续",
+    "signOut": "退出登录"
   }
 }

@@ -68,6 +68,8 @@ export interface Session {
   passkeys: boolean;
   /** Where new workspaces are created, on a hosted install. */
   signup_url?: string;
+  /** The workspace requires two-step sign-in and the user has not set it up yet. */
+  two_factor_required?: boolean;
 }
 
 /** An account signed in on this browser, which it can switch to. */

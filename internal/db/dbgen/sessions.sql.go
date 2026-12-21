@@ -13,8 +13,8 @@ import (
 )
 
 const createSession = `-- name: CreateSession :exec
-INSERT INTO sessions (id, tenant_id, user_id, token_hash, expires_at, ip, user_agent)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO sessions (id, tenant_id, user_id, token_hash, expires_at, ip, user_agent, method)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type CreateSessionParams struct {
@@ -25,6 +25,7 @@ type CreateSessionParams struct {
 	ExpiresAt time.Time
 	Ip        string
 	UserAgent string
+	Method    string
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
@@ -36,6 +37,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.ExpiresAt,
 		arg.Ip,
 		arg.UserAgent,
+		arg.Method,
 	)
 	return err
 }
@@ -85,7 +87,7 @@ func (q *Queries) DeleteUserSessionsExcept(ctx context.Context, arg DeleteUserSe
 }
 
 const getSessionByTokenHash = `-- name: GetSessionByTokenHash :one
-SELECT id, tenant_id, user_id, token_hash, expires_at, ip, user_agent, created_at, last_seen_at FROM sessions WHERE token_hash = $1 AND expires_at > now()
+SELECT id, tenant_id, user_id, token_hash, expires_at, ip, user_agent, created_at, last_seen_at, method FROM sessions WHERE token_hash = $1 AND expires_at > now()
 `
 
 func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (Session, error) {
@@ -101,6 +103,7 @@ func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (
 		&i.UserAgent,
 		&i.CreatedAt,
 		&i.LastSeenAt,
+		&i.Method,
 	)
 	return i, err
 }

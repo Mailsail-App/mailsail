@@ -228,6 +228,9 @@ func (s *Service) finishPasskeyLogin(ctx context.Context, state, response []byte
 		// The signature counter went backwards: the passkey may have been copied.
 		return "", ErrInvalidCredentials
 	}
+	if err := s.mustUseSSO(ctx, user); err != nil {
+		return "", err
+	}
 	if user.Status != "active" {
 		return "", ErrSuspended
 	}

@@ -364,6 +364,17 @@ type DriveFilePart struct {
 	Size       int64
 }
 
+type DriveGrant struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	ItemID    uuid.UUID
+	UserID    *uuid.UUID
+	GroupID   *uuid.UUID
+	Role      string
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+}
+
 type DriveItem struct {
 	ID          uuid.UUID
 	TenantID    uuid.UUID
@@ -449,6 +460,41 @@ type FolderThread struct {
 	Unread   int32
 }
 
+type Group struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	DomainID    *uuid.UUID
+	Address     *string
+	WhoCanPost  string
+	MembersSend bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	ExternalID  *string
+}
+
+type GroupMember struct {
+	GroupID   uuid.UUID
+	UserID    uuid.UUID
+	TenantID  uuid.UUID
+	Role      string
+	CreatedAt time.Time
+}
+
+type HeldMessage struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	MailboxID      uuid.UUID
+	MailboxAddress string
+	RawBlobID      uuid.UUID
+	Subject        string
+	FromAddr       string
+	Size           int64
+	ReceivedAt     time.Time
+	DeletedAt      time.Time
+}
+
 type IdentitySetting struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID
@@ -459,6 +505,14 @@ type IdentitySetting struct {
 	TextSignature string
 	HtmlSignature string
 	UpdatedAt     time.Time
+}
+
+type ImapFolderUid struct {
+	FolderID    uuid.UUID
+	TenantID    uuid.UUID
+	UidNext     int64
+	ModseqNext  int64
+	Uidvalidity int64
 }
 
 type InboundDelivery struct {
@@ -508,6 +562,18 @@ type JmapUpload struct {
 	TenantID  uuid.UUID
 	Type      string
 	CreatedAt time.Time
+}
+
+type LegalHold struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	Name           string
+	MailboxID      *uuid.UUID
+	MailboxAddress string
+	CreatedBy      *uuid.UUID
+	CreatedAt      time.Time
+	ReleasedAt     *time.Time
+	ReleasedBy     *uuid.UUID
 }
 
 type MailImport struct {
@@ -674,6 +740,8 @@ type Message struct {
 	CreatedAt     time.Time
 	BccAddrs      []byte
 	SentAtOffset  *int16
+	Uid           int64
+	Modseq        int64
 }
 
 type OauthClient struct {
@@ -773,6 +841,25 @@ type RecoveryToken struct {
 	CreatedAt time.Time
 }
 
+type RetentionRule struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	MailboxID *uuid.UUID
+	Days      int32
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type SecurityPolicy struct {
+	TenantID      uuid.UUID
+	Require2fa    bool
+	ExternalLinks bool
+	Delegation    bool
+	DlpRules      []byte
+	UpdatedAt     time.Time
+}
+
 type SenderProvider struct {
 	ID        uuid.UUID
 	TenantID  uuid.UUID
@@ -787,6 +874,21 @@ type SenderProvider struct {
 	Platform  bool
 }
 
+type SenderSorting struct {
+	MailboxID  uuid.UUID
+	TenantID   uuid.UUID
+	Address    string
+	Promotions bool
+	UpdatedAt  time.Time
+}
+
+type SentRecipient struct {
+	MailboxID  uuid.UUID
+	TenantID   uuid.UUID
+	Address    string
+	LastSentAt time.Time
+}
+
 type Session struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID
@@ -797,6 +899,7 @@ type Session struct {
 	UserAgent  string
 	CreatedAt  time.Time
 	LastSeenAt time.Time
+	Method     string
 }
 
 type SignInLink struct {
@@ -814,6 +917,19 @@ type Snooze struct {
 	MailboxID uuid.UUID
 	Until     time.Time
 	CreatedAt time.Time
+}
+
+type SsoSetting struct {
+	TenantID           uuid.UUID
+	Issuer             string
+	ClientID           string
+	ClientSecretSealed []byte
+	Enforced           bool
+	AutoCreate         bool
+	ScimTokenHash      []byte
+	ScimTokenHint      string
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 type Suppression struct {
@@ -885,6 +1001,7 @@ type User struct {
 	Preferences             []byte
 	RecoveryEmail           *string
 	RecoveryEmailVerifiedAt *time.Time
+	ExternalID              *string
 }
 
 type VacationReply struct {

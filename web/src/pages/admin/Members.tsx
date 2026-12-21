@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
+import { LogOut, Pencil, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Input } from "@/components/ui/input";
 import { api, errorText, type Member, type Role, type User } from "../../api";
+import { useConfirm } from "../../confirm";
 import { sessionKey } from "../../session";
 import { Avatar } from "../../mail/MessageList";
 import { Alert, Button, Card, Chip, cx, Empty, IconButton, inputClass, Loading, Modal, PageHeader, Select, SelectField, TextField, useDateFormat } from "../../ui";
@@ -31,6 +32,8 @@ export function Members({ me, minLength }: { me: User; minLength: number }) {
     onSuccess: () => setRemoving(null),
     onSettled: refresh,
   });
+  const confirm = useConfirm();
+  const signOut = useMutation({ mutationFn: (id: string) => api("POST", `/admin/members/${id}/sign-out`) });
   // Only owners may touch owners; nobody edits their own role or status here.
   const canEdit = (m: Member) => m.id !== me.id && (me.role === "owner" || m.role !== "owner");
   const canEditDetails = (m: Member) => me.role === "owner" || m.role !== "owner";
@@ -50,6 +53,16 @@ export function Members({ me, minLength }: { me: User; minLength: number }) {
           </Button>
         }
       />
+      {signOut.isError && (
+        <div className="mb-4">
+          <Alert>{errorText(t, signOut.error)}</Alert>
+        </div>
+      )}
+      {signOut.isSuccess && (
+        <div className="mb-4">
+          <Alert tone="success">{t("members.signedOut")}</Alert>
+        </div>
+      )}
       {update.isError && (
         <div className="mb-4">
           <Alert>{errorText(t, update.error)}</Alert>
@@ -151,6 +164,15 @@ export function Members({ me, minLength }: { me: User; minLength: number }) {
                             <Button variant="secondary" size="sm" onClick={() => update.mutate({ id: m.id, status: m.status === "active" ? "suspended" : "active" })}>
                               {m.status === "active" ? t("members.suspend") : t("members.activate")}
                             </Button>
+                          )}
+                          {canEdit(m) && (
+                            <IconButton
+                              aria-label={`${t("members.signOut")} ${m.email}`}
+                              title={t("members.signOut")}
+                              onClick={() => void confirm(t("members.signOutConfirm", { email: m.email }), { action: t("members.signOut") }).then((ok) => ok && signOut.mutate(m.id))}
+                            >
+                              <LogOut className="size-4" aria-hidden="true" />
+                            </IconButton>
                           )}
                           {canEditDetails(m) && (
                             <IconButton aria-label={`${t("common.edit")} ${m.email}`} title={t("common.edit")} onClick={() => setEditing(m)}>

@@ -22,6 +22,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/tenant"
+	"github.com/mailsail-app/mailsail/internal/vault"
 	"github.com/mailsail-app/mailsail/internal/webhook"
 )
 
@@ -60,6 +61,13 @@ type world struct {
 	webhook, hookDelivery string
 	// A shared mail template.
 	template string
+	// A group with the member in it.
+	group string
+	// The folder shared with the member.
+	grant string
+	// A retention rule and a legal hold on the mailbox.
+	retention string
+	hold      string
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
@@ -253,6 +261,30 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	var hd webhook.Delivery
 	owner.post("/admin/webhooks/"+w.webhook+"/test", nil).want(200).decode(&hd)
 	w.hookDelivery = hd.ID.String()
+	var g directory.GroupView
+	owner.post("/admin/groups", map[string]any{"name": "Group of " + domainName, "address": "list@" + domainName}).want(200).decode(&g)
+	w.group = g.ID.String()
+	owner.do("PUT", "/groups/"+w.group+"/members/"+w.member.ID.String(), map[string]string{"role": "manager"}).want(204)
+	var grant drive.Grant
+	owner.post("/drive/items/"+w.folder+"/access", map[string]any{"user_id": w.member.ID, "role": "editor"}).want(200).decode(&grant)
+	w.grant = grant.ID.String()
+	// Single sign-on, set up directly: the provider is not reachable here.
+	if _, err := e.store.Pool().Exec(context.Background(), `INSERT INTO sso_settings (tenant_id, issuer, client_id, scim_token_hash, scim_token_hint)
+		VALUES ($1, 'https://idp.'||$2, 'mailsail', sha256(convert_to($2, 'UTF8')), 'abcd')`, tenantID, domainName); err != nil {
+		e.t.Fatal(err)
+	}
+	owner.do("PUT", "/admin/security", map[string]any{"external_links": true, "delegation": true,
+		"dlp_rules": []map[string]any{{"name": "Cards", "detector": "credit_card"}}}).want(200)
+	var keep vault.Rule
+	owner.do("PUT", "/admin/retention", map[string]any{"days": 3650, "mailbox_id": w.mailbox.ID}).want(200).decode(&keep)
+	w.retention = keep.ID.String()
+	var hold vault.Hold
+	owner.post("/admin/legal-holds", map[string]any{"name": "Hold " + domainName, "mailbox_id": w.mailbox.ID}).want(200).decode(&hold)
+	w.hold = hold.ID.String()
+	if _, err := e.store.Pool().Exec(context.Background(), `INSERT INTO held_messages (id, tenant_id, mailbox_id, raw_blob_id, received_at)
+		VALUES ($1, $2, $3, $4, now())`, uuid.New(), tenantID, w.mailbox.ID, uuid.New()); err != nil {
+		e.t.Fatal(err)
+	}
 	return w
 }
 
@@ -294,7 +326,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		case strings.HasPrefix(path, "/admin/relays"):
 			return map[string]string{"id": b.relay.ID.String()}
 		case strings.HasPrefix(path, "/mail/mailboxes"):
-			return map[string]string{"id": b.mailbox.ID.String(), "rule": b.rule, "label": b.label, "entry": b.blockedS, "sub": b.sub}
+			return map[string]string{"id": b.mailbox.ID.String(), "rule": b.rule, "label": b.label, "entry": b.blockedS, "sub": b.sub, "user_id": b.member.ID.String()}
 		case strings.HasPrefix(path, "/mail/messages"):
 			return map[string]string{"id": b.sent.MessageID.String()}
 		case strings.HasPrefix(path, "/calendars"):
@@ -304,7 +336,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		case strings.HasPrefix(path, "/mail/imports"):
 			return map[string]string{"id": b.imp, "n": "0"}
 		case strings.HasPrefix(path, "/drive/items"), strings.HasPrefix(path, "/drive/trash"):
-			return map[string]string{"id": b.file}
+			return map[string]string{"id": b.file, "grant": b.grant}
 		case strings.HasPrefix(path, "/drive/uploads"):
 			return map[string]string{"id": b.upload, "n": "0"}
 		case strings.HasPrefix(path, "/drive/shares"):
@@ -331,6 +363,12 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"page": "no-such-page", "type": "intro", "token": "no-such-booking-token-0123456789abcdef"}
 		case strings.HasPrefix(path, "/admin/webhooks"):
 			return map[string]string{"id": b.webhook, "delivery": b.hookDelivery}
+		case strings.HasPrefix(path, "/admin/retention"):
+			return map[string]string{"id": b.retention}
+		case strings.HasPrefix(path, "/admin/legal-holds"):
+			return map[string]string{"id": b.hold}
+		case strings.HasPrefix(path, "/admin/groups"), strings.HasPrefix(path, "/groups"):
+			return map[string]string{"id": b.group, "user_id": b.member.ID.String()}
 		}
 		return nil
 	}
@@ -366,6 +404,10 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		"POST /public/bookings/{token}/reschedule":                  map[string]any{"start": "2025-01-01T10:00:00Z"},
 		"PATCH /admin/webhooks/{id}":                                map[string]any{"description": "pwned"},
 		"PUT /mail/templates/{id}":                                  map[string]any{"name": "pwned"},
+		"PUT /admin/groups/{id}":                                    map[string]any{"name": "pwned"},
+		"PUT /groups/{id}/members/{user_id}":                        map[string]any{"role": "manager"},
+		"POST /mail/mailboxes/{id}/delegates":                       map[string]any{"email": "owner@northquay.co", "permission": "read"},
+		"POST /drive/items/{id}/access":                             map[string]any{"email": "owner@northquay.co", "role": "editor"},
 	}
 	tried := 0
 	for _, rt := range e.routes {
@@ -407,9 +449,9 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 
 	// Lists contain nothing of B's.
 	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
-		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/mail/mailboxes/" + a.mailbox.ID.String() + "/subscriptions", "/mail/mailboxes/" + a.mailbox.ID.String() + "/rule-events", "/admin/ai", "/admin/ai/usage", "/ai/status", "/booking", "/booking/bookings", "/admin/webhooks", "/mail/templates"} {
+		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/mail/mailboxes/" + a.mailbox.ID.String() + "/subscriptions", "/mail/mailboxes/" + a.mailbox.ID.String() + "/rule-events", "/admin/ai", "/admin/ai/usage", "/ai/status", "/booking", "/booking/bookings", "/admin/webhooks", "/mail/templates", "/groups", "/people", "/drive/shared", "/admin/retention", "/admin/legal-holds", "/admin/sso", "/admin/security"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.label, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.sub, b.webhook, b.hookDelivery, b.template} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.label, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.sub, b.webhook, b.hookDelivery, b.template, b.group, b.grant} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}

@@ -89,12 +89,14 @@
     "addSubtitle": "Inicia sesión en otra cuenta. Puedes cambiar de cuenta desde el menú de la cuenta.",
     "cancel": "Cancelar",
     "chooseTitle": "Elige una cuenta",
-    "chooseHint": "O inicia sesión en otra cuenta más abajo."
+    "chooseHint": "O inicia sesión en otra cuenta más abajo.",
+    "sso": "Usar el inicio de sesión único"
   },
   "admin": {
     "groups": {
       "email": "Correo",
-      "administration": "Administración"
+      "administration": "Administración",
+      "security": "Seguridad y cumplimiento"
     },
     "nav": {
       "members": "Miembros",
@@ -106,7 +108,11 @@
       "workspace": "Espacio de trabajo",
       "backups": "Copias de seguridad",
       "webhooks": "Webhooks",
-      "ai": "Asistente de IA"
+      "ai": "Asistente de IA",
+      "groups": "Grupos",
+      "security": "Políticas de seguridad",
+      "sso": "Inicio de sesión único",
+      "compliance": "Retención y bloqueos"
     }
   },
   "members": {
@@ -137,7 +143,10 @@
     "search": "Buscar miembros…",
     "count_one": "{{count}} miembro",
     "count_many": "{{count}} de miembros",
-    "count_other": "{{count}} miembros"
+    "count_other": "{{count}} miembros",
+    "signOut": "Cerrar sesión en todas partes",
+    "signOutConfirm": "¿Cerrar la sesión de {{email}} en todos los navegadores, teléfonos y aplicaciones de escritorio?",
+    "signedOut": "Sesión cerrada en todas partes."
   },
   "domains": {
     "title": "Dominios",
@@ -907,7 +916,36 @@
     "hosted_domain": "La dirección gratuita del espacio de trabajo no puede ser alias de otro dominio.",
     "label_exists": "Ya hay una etiqueta con este nombre.",
     "invalid_color": "Elige uno de los colores de etiqueta.",
-    "too_many_labels": "Un buzón puede tener como máximo 500 etiquetas."
+    "too_many_labels": "Un buzón puede tener como máximo 500 etiquetas.",
+    "blocked_by_policy": "Este mensaje no se envió por la regla «{{detail}}» de tu espacio de trabajo.",
+    "delegate_self": "Ya tienes acceso a tu propio buzón.",
+    "delegation_off": "Tu espacio de trabajo no permite la delegación de buzones.",
+    "hold_released": "Este bloqueo ya se levantó.",
+    "invalid_client_id": "Introduce el ID de cliente.",
+    "invalid_client_secret": "El secreto de cliente es demasiado largo.",
+    "invalid_days": "Conserva el correo entre 1 y 36.500 días.",
+    "invalid_description": "La descripción es demasiado larga.",
+    "invalid_grantee": "Elige una persona o un grupo.",
+    "invalid_issuer": "Introduce la dirección https del emisor.",
+    "invalid_rule": "Una regla no es válida: {{detail}}",
+    "invalid_who_can_post": "Elige quién puede escribir al grupo.",
+    "links_off": "Tu espacio de trabajo no permite compartir archivos mediante enlaces públicos.",
+    "owner_has_access": "El propietario ya tiene acceso.",
+    "set_up_two_factor_first": "Activa primero la verificación en dos pasos en tu propia cuenta.",
+    "sso_discovery_failed": "No se pudo leer la configuración OpenID del emisor. Comprueba la dirección del emisor.",
+    "sso_failed": "No se pudo iniciar sesión con tu proveedor de identidad. Vuelve a intentarlo.",
+    "sso_no_account": "Tu proveedor de identidad avaló una dirección que no tiene cuenta aquí. Pide a un administrador que te añada.",
+    "sso_not_configured": "El inicio de sesión único no está configurado para esta dirección.",
+    "sso_not_set_up": "Configura primero el inicio de sesión único.",
+    "sso_required": "Tu espacio de trabajo inicia tu sesión a través de su proveedor de identidad…",
+    "sso_expired": "El inicio de sesión tardó demasiado. Vuelve a intentarlo.",
+    "sso_refused": "Tu proveedor de identidad no inició tu sesión.",
+    "too_many_grants": "Este elemento ya está compartido con el máximo de personas y grupos.",
+    "too_many_members": "Este grupo ya tiene el máximo de miembros.",
+    "two_factor_required": "Tu espacio de trabajo exige la verificación en dos pasos. Actívala en «Contraseña y 2FA».",
+    "unknown_mailbox": "Ese buzón no pertenece a este espacio de trabajo.",
+    "unknown_person": "Nadie en este espacio de trabajo inicia sesión con esa dirección.",
+    "view_only": "Solo puedes ver esto."
   },
   "mail": {
     "folders": "Carpetas",
@@ -1555,7 +1593,25 @@
     "withPassword": "contraseña",
     "expired": "caducado",
     "expires": "caduca el {{date}}",
-    "turnOff": "Desactivar"
+    "turnOff": "Desactivar",
+    "sharedWithMe": "Compartido conmigo",
+    "sharedEmpty": "Todavía no se ha compartido nada contigo.",
+    "sharedWithCount_one": "{{count}} persona",
+    "sharedWithCount_other": "{{count}} personas",
+    "ownedBy": "Propiedad de {{name}}",
+    "publicLink": "Enlace público",
+    "people": "Personas y grupos",
+    "changeRole": "Cambiar acceso",
+    "roles": {
+      "viewer": "Puede ver",
+      "editor": "Puede editar"
+    },
+    "stopSharing": "Dejar de compartir",
+    "shareWith": "Compartir con",
+    "groupOption": "{{name}} (grupo)",
+    "role": "Acceso",
+    "shareButton": "Compartir",
+    "sharedWithCount_many": "{{count}} de personas"
   },
   "share": {
     "title": "Compartido contigo",
@@ -1945,5 +2001,166 @@
       "input": "Tokens de entrada",
       "output": "Tokens de salida"
     }
+  },
+  "team": {
+    "choosePerson": "Elegir…"
+  },
+  "groups": {
+    "title": "Grupos",
+    "description": "Un grupo con dirección es una lista de distribución: el correo enviado a ella llega a todos los miembros. A cualquier grupo se le puede dar acceso a archivos.",
+    "add": "Añadir grupo",
+    "edit": "Editar grupo",
+    "empty": "Todavía no hay grupos.",
+    "noAddress": "Sin dirección",
+    "memberCount_one": "{{count}} miembro",
+    "memberCount_other": "{{count}} miembros",
+    "post": {
+      "anyone": "Cualquiera puede escribir",
+      "workspace": "Las personas del espacio de trabajo pueden escribir",
+      "members": "Solo los miembros pueden escribir"
+    },
+    "members": "Miembros",
+    "confirmDelete": "¿Eliminar el grupo {{name}}? El correo enviado a su dirección dejará de entregarse.",
+    "name": "Nombre",
+    "descriptionLabel": "Descripción",
+    "address": "Dirección",
+    "addressHint": "Opcional. Una dirección en uno de tus dominios, como sales@example.com.",
+    "whoCanPost": "Quién puede escribirle",
+    "membersSend": "Los miembros pueden enviar como el grupo",
+    "membersSendHint": "Los miembros pueden elegir la dirección del grupo como remitente en su correo.",
+    "membersOf": "Miembros de {{name}}",
+    "noMembers": "Todavía no hay nadie en este grupo.",
+    "role": "Rol",
+    "roles": {
+      "member": "Miembro",
+      "manager": "Gestor"
+    },
+    "addMember": "Añadir miembro",
+    "memberCount_many": "{{count}} de miembros"
+  },
+  "sso": {
+    "title": "Inicio de sesión único",
+    "description": "Permite que las personas inicien sesión con tu proveedor de identidad (Okta, Microsoft Entra ID, Google, Keycloak…) mediante OpenID Connect y mantén sincronizadas las cuentas y los grupos con SCIM.",
+    "provider": "Proveedor de identidad",
+    "on": "Activado",
+    "off": "Desactivado",
+    "required": "Obligatorio",
+    "issuer": "Emisor",
+    "issuerHint": "La dirección del emisor del proveedor; de ahí se lee su configuración OpenID.",
+    "clientId": "ID de cliente",
+    "clientSecret": "Secreto de cliente",
+    "secretKeep": "Déjalo vacío para conservar el secreto guardado.",
+    "secretHint": "Déjalo vacío para un cliente público.",
+    "newPeople": "Personas nuevas",
+    "autoCreateOn": "Se añaden al iniciar sesión por primera vez",
+    "autoCreateOff": "Deben añadirse antes",
+    "autoCreate": "Añadir a las personas cuando inicien sesión por primera vez",
+    "autoCreateHint": "Quien inicie sesión a través del proveedor con una dirección de uno de tus dominios verificados obtiene una cuenta y un buzón.",
+    "enforce": "Exigir inicio de sesión único",
+    "enforceHint": "Los miembros ya no pueden iniciar sesión con contraseña ni llave de acceso. Los propietarios conservan las suyas, como vía de entrada si el proveedor falla.",
+    "none": "Sin configurar. Las personas inician sesión con su contraseña.",
+    "redirectHint": "Registra esta dirección de redirección en tu proveedor:",
+    "confirmRemove": "¿Desactivar el inicio de sesión único y el aprovisionamiento? Las personas volverán a iniciar sesión con sus contraseñas.",
+    "change": "Cambiar",
+    "setUp": "Configurar",
+    "scimTitle": "Aprovisionamiento (SCIM)",
+    "scimDescription": "Da a tu proveedor esta dirección y un token, y creará, actualizará, suspenderá y eliminará aquí cuentas y grupos.",
+    "tokenHint": "Token que termina en {{hint}}",
+    "confirmRevoke": "¿Revocar el token? Tu proveedor ya no podrá cambiar cuentas aquí.",
+    "revoke": "Revocar",
+    "newToken": "Nuevo token",
+    "makeToken": "Crear un token",
+    "tokenTitle": "Token de aprovisionamiento",
+    "tokenOnce": "Cópialo ahora: no se volverá a mostrar. Un token nuevo sustituye al anterior."
+  },
+  "compliance": {
+    "title": "Retención y bloqueos legales",
+    "description": "Elimina el correo pasado un tiempo, o conserva todo lo de un buzón, incluido el correo eliminado, para un asunto legal.",
+    "retentionTitle": "Retención",
+    "retentionDescription": "El correo más antiguo que el periodo se elimina cada hora. La regla propia de un buzón sustituye a la predeterminada.",
+    "addRule": "Añadir regla",
+    "noRules": "No hay reglas: el correo se conserva hasta que alguien lo elimine.",
+    "everyMailbox": "Todos los buzones",
+    "keepFor_one": "Conservar {{count}} día",
+    "keepFor_other": "Conservar {{count}} días",
+    "confirmRemoveRule": "¿Quitar esta regla? El correo afectado se conservará (o seguirá la regla predeterminada).",
+    "appliesTo": "Se aplica a",
+    "days": "Conservar el correo durante (días)",
+    "daysHint": "De 1 a 36.500 días.",
+    "ruleWarning": "El correo más antiguo se elimina definitivamente, salvo en los buzones con bloqueo legal.",
+    "holdsTitle": "Bloqueos legales",
+    "holdsDescription": "Mientras un bloqueo está activo, la retención omite el buzón y nada de lo que se elimine en él se destruye; puedes exportarlo en cualquier momento.",
+    "addHold": "Añadir bloqueo",
+    "noHolds": "No hay bloqueos.",
+    "released": "Levantado",
+    "active": "Bloqueado",
+    "since": "desde el {{date}}",
+    "preserved_one": "{{count}} mensaje eliminado conservado",
+    "preserved_other": "{{count}} mensajes eliminados conservados",
+    "export": "Exportar",
+    "confirmRelease": "¿Levantar el bloqueo {{name}}? El correo eliminado que conservaba, y que ningún otro bloqueo cubre, se destruirá.",
+    "release": "Levantar",
+    "holdName": "Nombre",
+    "holdNameHint": "Por ejemplo, el asunto o el número de expediente.",
+    "holdScope": "Buzón",
+    "holdExplain": "La exportación es un archivo mbox con el correo actual del buzón y todo lo eliminado mientras dure el bloqueo.",
+    "startHold": "Iniciar bloqueo",
+    "keepFor_many": "Conservar {{count}} de días",
+    "preserved_many": "{{count}} de mensajes eliminados conservados"
+  },
+  "policies": {
+    "title": "Políticas de seguridad",
+    "description": "Reglas sobre cómo inician sesión, comparten y envían todas las personas del espacio de trabajo.",
+    "signInTitle": "Inicio de sesión",
+    "require2fa": "Exigir verificación en dos pasos",
+    "require2faHint": "Todos deben activar un generador de códigos o añadir una llave de acceso antes de usar el espacio de trabajo. Quienes inician sesión con tu proveedor de identidad la tienen allí.",
+    "sharingTitle": "Compartir",
+    "externalLinks": "Permitir enlaces públicos a archivos",
+    "externalLinksHint": "Si está desactivado, no se pueden crear enlaces y los existentes dejan de abrirse. Compartir con personas del espacio de trabajo sigue funcionando.",
+    "delegation": "Permitir la delegación de buzones",
+    "delegationHint": "Las personas pueden dejar que otras lean su buzón, o lo lean y envíen desde él.",
+    "dlpTitle": "Reglas de correo saliente",
+    "dlpDescription": "Detén los mensajes que contengan información confidencial. El remitente ve qué regla lo detuvo; el registro de auditoría lo anota sin el contenido.",
+    "addRule": "Añadir regla",
+    "noRules": "No hay reglas.",
+    "ruleName": "Nombre",
+    "detector": "Busca",
+    "detectors": {
+      "credit_card": "Números de tarjeta",
+      "cn_id": "Números de identidad chinos",
+      "us_ssn": "Números de la seguridad social de EE. UU.",
+      "keyword": "Palabras",
+      "regex": "Un patrón"
+    },
+    "scope": "En",
+    "scopes": {
+      "external": "Correo que sale del espacio de trabajo",
+      "all": "Todo el correo"
+    },
+    "keywords": "Palabras",
+    "keywordsHint": "Sepáralas con comas; no se distingue entre mayúsculas y minúsculas.",
+    "regex": "Patrón",
+    "regexHint": "Una expresión regular (sintaxis RE2).",
+    "saved": "Guardado."
+  },
+  "delegation": {
+    "title": "Delegación del buzón",
+    "description": "Permite que un compañero, como un asistente, lea tu correo o lo envíe en tu nombre.",
+    "none": "Nadie más puede abrir tu buzón.",
+    "person": "Persona",
+    "permission": "Acceso",
+    "permissions": {
+      "read": "Puede leer",
+      "write": "Puede leer y enviar"
+    },
+    "add": "Añadir",
+    "senderNote": "El correo que un delegado envía desde tu dirección lo muestra a él como remitente."
+  },
+  "twoFactorGate": {
+    "title": "Configura la verificación en dos pasos",
+    "subtitle": "Tu espacio de trabajo la exige para {{email}}.",
+    "why": "Activa un generador de códigos o añade una llave de acceso y luego continúa.",
+    "continue": "Continuar",
+    "signOut": "Cerrar sesión"
   }
 }

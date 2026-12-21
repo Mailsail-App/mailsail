@@ -30,8 +30,9 @@ const (
 
 // Service manages mailboxes and aliases.
 type Service struct {
-	store  *db.Store
-	events events.Sink
+	store      *db.Store
+	events     events.Sink
+	delegation DelegationAllowed
 }
 
 // SetEvents reports created and deleted mailboxes (webhooks).
@@ -423,4 +424,45 @@ func (s *Service) DeleteAlias(ctx context.Context, id *auth.Identity, aliasID uu
 			TenantID: id.TenantID, ActorID: &id.UserID, Action: audit.AliasDelete, Target: aliasID.String(), IP: m.IP,
 		})
 	})
+}
+
+// ProvisionPersonalMailbox gives a user provisioned by the identity
+// provider a personal mailbox at address, when the address is on one of
+// the workspace's verified domains and free. It reports whether it made
+// one; an address it cannot have is not an error.
+func ProvisionPersonalMailbox(ctx context.Context, q *dbgen.Queries, tenantID, userID uuid.UUID, address, displayName string) (bool, error) {
+	local, domainName, err := splitAddress(address, false)
+	if err != nil {
+		return false, nil
+	}
+	domains, err := q.ListDomains(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, d := range domains {
+		if d.Name != domainName || d.VerifiedAt == nil {
+			continue
+		}
+		d, err := q.GetDomainForUpdate(ctx, d.ID)
+		if err != nil {
+			return false, err
+		}
+		full := local + "@" + d.Name
+		taken, err := q.AddressTaken(ctx, dbgen.AddressTakenParams{DomainID: d.ID, Address: full})
+		if err != nil || taken {
+			return false, err
+		}
+		box, err := q.CreateMailbox(ctx, dbgen.CreateMailboxParams{
+			ID: uuid.Must(uuid.NewV7()), TenantID: tenantID, DomainID: d.ID, Address: full,
+			DisplayName: strings.TrimSpace(displayName), Type: TypePersonal,
+		})
+		if err != nil {
+			return false, err
+		}
+		if err := folders.Ensure(ctx, q, tenantID, box.ID); err != nil {
+			return false, err
+		}
+		return true, q.UpsertMailboxMember(ctx, dbgen.UpsertMailboxMemberParams{MailboxID: box.ID, UserID: userID, TenantID: tenantID, Permission: PermOwner})
+	}
+	return false, nil
 }

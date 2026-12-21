@@ -17,6 +17,7 @@ import {
   Share2,
   Trash2,
   Upload,
+  Users,
   X,
 } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -30,6 +31,7 @@ import { api, ApiError, errorText } from "../api";
 import { useConfirm } from "../confirm";
 import { TopSearch, useShell } from "../layout";
 import { Alert, Button, CopyButton, cx, Empty, IconButton, Loading, Modal, TextField, useDateFormat } from "../ui";
+import { PeopleAccess } from "./PeopleAccess";
 import { downloadUrl, driveKey, formatSize, shareLink, uploadFile, type DriveItem, type Listing, type Share, type Usage } from "./api";
 
 function FileIcon({ item }: { item: DriveItem }) {
@@ -56,22 +58,23 @@ interface Transfer {
   error?: string;
 }
 
-export function DrivePage({ trash = false }: { trash?: boolean }) {
+export function DrivePage({ trash = false, shared = false }: { trash?: boolean; shared?: boolean }) {
   const { t, i18n } = useTranslation();
   const confirm = useConfirm();
   const { navOpen } = useShell();
   const { folderId } = useParams();
-  const parent = trash ? null : (folderId ?? null);
+  const parent = trash || shared ? null : (folderId ?? null);
   const client = useQueryClient();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const q = query.trim();
   const listing = useQuery({
     queryKey: [...driveKey, "list", parent],
-    enabled: !trash && !q,
+    enabled: !trash && !shared && !q,
     queryFn: () => api<Listing>("GET", parent ? `/drive/items?parent=${parent}` : "/drive/items"),
   });
   const trashList = useQuery({ queryKey: [...driveKey, "trash"], enabled: trash, queryFn: () => api<DriveItem[]>("GET", "/drive/trash") });
+  const sharedList = useQuery({ queryKey: [...driveKey, "shared"], enabled: shared && !q, queryFn: () => api<DriveItem[]>("GET", "/drive/shared") });
   const found = useQuery({ queryKey: [...driveKey, "search", q], enabled: !!q, queryFn: () => api<DriveItem[]>("GET", `/drive/search?q=${encodeURIComponent(q)}`) });
   const usage = useQuery({ queryKey: [...driveKey, "usage"], queryFn: () => api<Usage>("GET", "/drive/usage") });
   const [error, setError] = useState<string | null>(null);
@@ -103,8 +106,10 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
     }
   };
 
-  const items = trash ? trashList.data : q ? found.data : listing.data?.items;
-  const pending = trash ? trashList.isPending : q ? found.isPending : listing.isPending;
+  const items = trash ? trashList.data : q ? found.data : shared ? sharedList.data : listing.data?.items;
+  const pending = trash ? trashList.isPending : q ? found.isPending : shared ? sharedList.isPending : listing.isPending;
+  // Someone else's folder: only its editors add to it.
+  const readOnly = shared || listing.data?.folder?.role === "viewer";
   const date = useDateFormat();
   const lang = i18n.resolvedLanguage;
   const notFound = listing.error instanceof ApiError && listing.error.status === 404;
@@ -133,7 +138,7 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
       )}
       {navOpen ? (
         <aside className="flex w-[240px] shrink-0 flex-col pb-4 pr-3 pt-1" aria-label={t("drive.title")}>
-          {!trash && (
+          {!trash && !readOnly && (
             <div className="mb-3 flex items-center gap-2 pl-3">
               <button
                 type="button"
@@ -164,6 +169,9 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
             <SideLink to="/drive" end icon={<HardDrive className="size-[17px] shrink-0" aria-hidden="true" />}>
               {t("drive.myDrive")}
             </SideLink>
+            <SideLink to="/drive/shared" icon={<Users className="size-[17px] shrink-0" aria-hidden="true" />}>
+              {t("drive.sharedWithMe")}
+            </SideLink>
             <SideLink to="/drive/trash" icon={<Trash2 className="size-[17px] shrink-0" aria-hidden="true" />}>
               {t("drive.trash")}
             </SideLink>
@@ -189,7 +197,7 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
         </aside>
       ) : (
         <aside className="flex w-16 shrink-0 flex-col items-center gap-1 pb-3 pt-1" aria-label={t("drive.title")}>
-          {!trash && (
+          {!trash && !readOnly && (
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -215,6 +223,13 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
             <HardDrive className="size-[17px]" aria-hidden="true" />
           </NavLink>
           <NavLink
+            to="/drive/shared"
+            aria-label={t("drive.sharedWithMe")}
+            className={({ isActive }) => cx("flex size-10 items-center justify-center rounded-full transition-colors", isActive ? "bg-sail-soft text-sail-deep" : "text-text2 hover:bg-canvas-hover hover:text-ink")}
+          >
+            <Users className="size-[17px]" aria-hidden="true" />
+          </NavLink>
+          <NavLink
             to="/drive/trash"
             aria-label={t("drive.trash")}
             className={({ isActive }) => cx("flex size-10 items-center justify-center rounded-full transition-colors", isActive ? "bg-sail-soft text-sail-deep" : "text-text2 hover:bg-canvas-hover hover:text-ink")}
@@ -228,6 +243,8 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
           <nav aria-label={t("drive.path")} className="flex min-w-0 flex-1 items-center gap-1.5 text-lg font-semibold tracking-tight text-ink">
             {trash ? (
               <span>{t("drive.trash")}</span>
+            ) : shared && !q ? (
+              <span>{t("drive.sharedWithMe")}</span>
             ) : q ? (
               <span>{t("drive.results", { query: q })}</span>
             ) : (
@@ -290,7 +307,7 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
           ) : pending ? (
             <Loading />
           ) : !items?.length ? (
-            <Empty>{trash ? t("drive.trashEmpty") : q ? t("drive.noMatches") : t("drive.empty")}</Empty>
+            <Empty>{trash ? t("drive.trashEmpty") : q ? t("drive.noMatches") : shared ? t("drive.sharedEmpty") : t("drive.empty")}</Empty>
           ) : (
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-text2">
@@ -321,6 +338,10 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
                           <span className="truncate font-medium text-ink">{it.name}</span>
                         )}
                         {it.shared && <span className="shrink-0 rounded-full bg-sail-tint px-2 py-0.5 text-[11px] font-medium text-sail-deep">{t("drive.shared")}</span>}
+                        {it.shared_with > 0 && (
+                          <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-text2">{t("drive.sharedWithCount", { count: it.shared_with })}</span>
+                        )}
+                        {it.owner && <span className="hidden shrink-0 truncate text-xs text-text2 sm:inline">{t("drive.ownedBy", { name: it.owner.display_name || it.owner.email })}</span>}
                       </span>
                     </td>
                     <td className="py-2.5 text-xs tabular-nums text-text2">{date(trash ? it.trashed_at : it.updated_at)}</td>
@@ -352,7 +373,7 @@ export function DrivePage({ trash = false }: { trash?: boolean }) {
                               <TooltipContent>{t("drive.deleteForever")}</TooltipContent>
                             </Tooltip>
                           </>
-                        ) : (
+                        ) : it.role === "viewer" ? null : (
                           <>
                             <Tooltip>
                               <TooltipTrigger
@@ -536,7 +557,7 @@ function ShareDialog({ item, onClose, changed }: { item: DriveItem; onClose: () 
   const { t } = useTranslation();
   const client = useQueryClient();
   const date = useDateFormat();
-  const shares = useQuery({ queryKey: [...driveKey, "shares", item.id], queryFn: () => api<Share[]>("GET", `/drive/items/${item.id}/shares`) });
+  const shares = useQuery({ queryKey: [...driveKey, "shares", item.id], enabled: item.role === "owner", queryFn: () => api<Share[]>("GET", `/drive/items/${item.id}/shares`) });
   const [password, setPassword] = useState("");
   const [expires, setExpires] = useState("");
   const [made, setMade] = useState<string | null>(null);
@@ -564,7 +585,8 @@ function ShareDialog({ item, onClose, changed }: { item: DriveItem; onClose: () 
   return (
     <Modal title={t("drive.shareTitle", { name: item.name })} onClose={onClose}>
       <div className="flex flex-col gap-4">
-        {made ? (
+        <PeopleAccess item={item} changed={changed} />
+        {item.role !== "owner" ? null : made ? (
           <div className="flex flex-col gap-2">
             <Alert tone="success">{t("drive.linkMade")}</Alert>
             <div className="flex items-center gap-2">
@@ -573,7 +595,8 @@ function ShareDialog({ item, onClose, changed }: { item: DriveItem; onClose: () 
             </div>
           </div>
         ) : (
-          <form className="flex flex-col gap-3" onSubmit={submit}>
+          <form className="flex flex-col gap-3 border-t border-line-subtle pt-4" onSubmit={submit}>
+            <h3 className="text-sm font-semibold">{t("drive.publicLink")}</h3>
             <TextField label={t("drive.linkPassword")} hint={t("drive.linkPasswordHint")} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             <TextField label={t("drive.linkExpires")} hint={t("drive.linkExpiresHint")} type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
             {create.isError && <Alert>{errorText(t, create.error)}</Alert>}
@@ -584,7 +607,7 @@ function ShareDialog({ item, onClose, changed }: { item: DriveItem; onClose: () 
             </div>
           </form>
         )}
-        {!!shares.data?.length && (
+        {item.role === "owner" && !!shares.data?.length && (
           <div>
             <h3 className="mb-2 text-sm font-semibold">{t("drive.links")}</h3>
             <ul className="divide-y divide-line-subtle rounded-xl border border-line">

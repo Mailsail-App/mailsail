@@ -66,6 +66,8 @@ type Service struct {
 	multiTenant bool
 	receiveOnly string // parent of domains that cannot send
 	abuse       Abuse
+	// contentCheck runs before each message is sent; nil checks nothing.
+	contentCheck ContentCheck
 	// system, when set, sends Mailsail's own messages from systemFrom
 	// instead of through each workspace's relay.
 	system     provider.Sender
@@ -75,6 +77,22 @@ type Service struct {
 
 // SetEvents reports sent and bounced messages (webhooks).
 func (s *Service) SetEvents(sink events.Sink) { s.events = sink }
+
+// Outgoing is a message about to be sent, for a content check.
+type Outgoing struct {
+	UserID     uuid.UUID
+	Recipients []string
+	Subject    string
+	Text       string
+	Names      []string
+}
+
+// ContentCheck refuses a message whose content the workspace does not
+// allow out (an error stops the send).
+type ContentCheck func(ctx context.Context, tenantID uuid.UUID, m Outgoing) error
+
+// SetContentCheck checks every message before it is sent.
+func (s *Service) SetContentCheck(f ContentCheck) { s.contentCheck = f }
 
 // SetSystemSender sends Mailsail's own messages, such as password reset
 // links, through one account from one address, for every workspace.
@@ -248,6 +266,7 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 		prov      dbgen.SenderProvider
 		parent    *dbgen.Message
 		removed   []Removed
+		delegate  bool
 	)
 	err = s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
 		var err error
@@ -259,6 +278,11 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 			return err
 		}
 		mb, err := q.ResolveSender(ctx, dbgen.ResolveSenderParams{DomainID: dom.ID, Address: from.Address})
+		if errors.Is(err, pgx.ErrNoRows) {
+			// A group that lets its members send as it: the message is
+			// filed in the sender's own mailbox.
+			mb, err = q.GroupSenderMailbox(ctx, dbgen.GroupSenderMailboxParams{DomainID: &dom.ID, Address: from.Address, UserID: id.UserID})
+		}
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errSenderNotAllowed
 		}
@@ -273,6 +297,9 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 			return err
 		}
 		mailboxID = mb
+		if delegate, err = sentByDelegate(ctx, q, mb, perm); err != nil {
+			return err
+		}
 		if err := s.senderReady(dom); err != nil {
 			return err
 		}
@@ -318,9 +345,25 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 		return res, apperr.Invalid("all_recipients_suppressed", "Every recipient is on the suppression list, so nothing was sent. An admin can review the list under Admin → Suppressions.")
 	}
 
+	if s.contentCheck != nil {
+		out := Outgoing{UserID: id.UserID, Subject: in.Subject, Text: in.Text + "\n" + in.HTML}
+		for _, r := range rcpts {
+			out.Recipients = append(out.Recipients, r.addr.Address)
+		}
+		for _, a := range in.Attachments {
+			out.Names = append(out.Names, a.Filename)
+		}
+		if err := s.contentCheck(ctx, id.TenantID, out); err != nil {
+			return res, err
+		}
+	}
+
 	// Build the message.
 	d := draft{From: from, Subject: in.Subject, Text: in.Text, HTML: in.HTML, Date: s.now(),
 		MessageID: uuid.Must(uuid.NewV7()).String() + "@" + dom.Name, Attachments: in.Attachments}
+	if delegate {
+		d.Extra = append(d.Extra, [2]string{"Sender", delegateSender(id)})
+	}
 	var envelope []string
 	for _, r := range rcpts {
 		envelope = append(envelope, r.addr.Address)
@@ -429,3 +472,22 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 
 var errSenderNotAllowed = apperr.New(http.StatusForbidden, "sender_not_allowed",
 	"You can only send from addresses of mailboxes you can send from.")
+
+// sentByDelegate reports whether someone other than its owner is sending
+// from a personal mailbox: a delegate, who sends on the owner's behalf.
+func sentByDelegate(ctx context.Context, q *dbgen.Queries, mailboxID uuid.UUID, perm string) (bool, error) {
+	if perm == "owner" {
+		return false, nil
+	}
+	mb, err := q.GetMailbox(ctx, mailboxID)
+	if err != nil {
+		return false, err
+	}
+	return mb.Type == "personal", nil
+}
+
+// delegateSender is the Sender field naming a delegate (RFC 5322 §3.6.2),
+// so recipients see who sent on the owner's behalf.
+func delegateSender(id *auth.Identity) string {
+	return (&mail.Address{Name: id.DisplayName, Address: id.Email}).String()
+}

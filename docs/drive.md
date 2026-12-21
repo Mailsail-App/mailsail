@@ -19,6 +19,21 @@ set.
 Attachments in mail can be saved to the drive with **Save** next to each
 attachment; the copy goes to the top of the drive.
 
+## Sharing with people and groups
+
+**Share → People** shares a file or folder with someone in the workspace,
+or with a [group](groups.md), as a *viewer* or an *editor*. Sharing a
+folder shares everything in it, including files added later.
+
+- Viewers can open and download.
+- Editors can also upload, rename, move and delete inside it.
+- Only the owner can share an item with more people or make links to it.
+
+Sharing is limited to 200 people and groups per item. What others share
+with you is listed under **Shared with me**, newest first; leave an item
+there to remove it from the list. Taking someone off removes their access
+right away.
+
 ## Sharing by link
 
 **Share** makes a link that opens a file, or a folder and everything in it,
@@ -30,6 +45,10 @@ passwords from one address lock that link for 15 minutes for that address.
 Files open as downloads. Only images, PDF, plain text, MP4 and MP3 can be
 shown in the browser, and nothing a file contains runs on your server's
 origin.
+
+Admins can turn links off for the whole workspace under **Admin →
+Security** ([security policies](security-policies.md)). New links are then
+refused, and existing links answer 404 until links are allowed again.
 
 ## Trash
 

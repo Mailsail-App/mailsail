@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import { api, ApiError, errorText, switchAccount, type Session, type SignedInAccount } from "../api";
 import { passkeysSupported, signInWithPasskey } from "../passkey";
@@ -35,9 +35,18 @@ export function SignIn({ onDone }: { onDone?: () => void } = {}) {
     onSuccess: finish,
     onError: (err) => {
       if (err instanceof ApiError && err.code === "totp_required") setNeedsCode(true);
+      // The workspace signs people in through its identity provider.
+      if (err instanceof ApiError && err.code === "sso_required") sso.mutate();
     },
   });
   const passkey = useMutation({ mutationFn: signInWithPasskey, onSuccess: finish });
+  // Single sign-on leaves for the workspace's identity provider, which
+  // sends the browser back signed in (or here with ?sso_error=).
+  const sso = useMutation({
+    mutationFn: () => api<{ url: string }>("POST", "/auth/sso/start", { email }),
+    onSuccess: (r) => window.location.assign(r.url),
+  });
+  const ssoError = new URLSearchParams(useLocation().search).get("sso_error");
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -104,10 +113,27 @@ export function SignIn({ onDone }: { onDone?: () => void } = {}) {
             className="font-mono tracking-[0.3em]"
           />
         )}
-        {login.isError && !askingForCode && <Alert>{errorText(t, login.error)}</Alert>}
+        {ssoError && !login.isError && !sso.isError && <Alert>{t(`errors.${ssoError}`, { defaultValue: t("errors.sso_failed") })}</Alert>}
+        {login.isError && !askingForCode && <Alert tone={login.error instanceof ApiError && login.error.code === "sso_required" ? "info" : "danger"}>{errorText(t, login.error)}</Alert>}
+        {sso.isError && <Alert>{errorText(t, sso.error)}</Alert>}
         {askingForCode && <Alert tone="info">{t("errors.totp_required")}</Alert>}
         <Button type="submit" size="lg" busy={login.isPending}>
           {t("signIn.submit")}
+        </Button>
+        <Button
+          variant="ghost"
+          size="lg"
+          busy={sso.isPending}
+          onClick={() => {
+            if (!email.trim()) {
+              document.querySelector<HTMLInputElement>("input[type=email]")?.reportValidity();
+              return;
+            }
+            login.reset();
+            sso.mutate();
+          }}
+        >
+          {t("signIn.sso")}
         </Button>
       </form>
 

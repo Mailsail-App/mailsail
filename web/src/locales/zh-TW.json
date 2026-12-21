@@ -89,12 +89,14 @@
     "addSubtitle": "登入另一個帳號。之後可以在帳號選單中切換帳號。",
     "cancel": "取消",
     "chooseTitle": "選擇帳號",
-    "chooseHint": "或在下方登入其他帳號。"
+    "chooseHint": "或在下方登入其他帳號。",
+    "sso": "使用單一登入"
   },
   "admin": {
     "groups": {
       "email": "電子郵件",
-      "administration": "管理"
+      "administration": "管理",
+      "security": "安全性與法規遵循"
     },
     "nav": {
       "members": "成員",
@@ -106,7 +108,11 @@
       "workspace": "工作區",
       "backups": "備份",
       "webhooks": "Webhook",
-      "ai": "AI 助理"
+      "ai": "AI 助理",
+      "groups": "群組",
+      "security": "安全性政策",
+      "sso": "單一登入",
+      "compliance": "保留與保存"
     }
   },
   "members": {
@@ -135,7 +141,10 @@
     "deleteTitle": "要刪除此成員嗎？",
     "deleteBody": "{{email}} 將被登出且無法再登入。此動作無法復原。",
     "search": "搜尋成員…",
-    "count_other": "{{count}} 位成員"
+    "count_other": "{{count}} 位成員",
+    "signOut": "從所有裝置登出",
+    "signOutConfirm": "要將 {{email}} 從所有瀏覽器、手機和桌面應用程式登出嗎？",
+    "signedOut": "已從所有裝置登出。"
   },
   "domains": {
     "title": "網域",
@@ -885,7 +894,36 @@
     "hosted_domain": "工作區的免費地址不能設為其他網域的別名。",
     "label_exists": "已經有同名的標籤。",
     "invalid_color": "請選擇一種標籤顏色。",
-    "too_many_labels": "一個信箱最多可以有 500 個標籤。"
+    "too_many_labels": "一個信箱最多可以有 500 個標籤。",
+    "blocked_by_policy": "此郵件因工作區規則「{{detail}}」而未寄出。",
+    "delegate_self": "你已經可以存取自己的信箱。",
+    "delegation_off": "你的工作區不允許信箱委派。",
+    "hold_released": "此保存已經解除。",
+    "invalid_client_id": "請輸入用戶端 ID。",
+    "invalid_client_secret": "用戶端密鑰太長。",
+    "invalid_days": "郵件保留天數須介於 1 到 36,500 天。",
+    "invalid_description": "說明太長。",
+    "invalid_grantee": "請選擇使用者或群組。",
+    "invalid_issuer": "請輸入簽發者的 https 地址。",
+    "invalid_rule": "規則無效：{{detail}}",
+    "invalid_who_can_post": "請選擇誰可以寄信給此群組。",
+    "links_off": "你的工作區不允許透過公開連結共用檔案。",
+    "owner_has_access": "擁有者已有存取權限。",
+    "set_up_two_factor_first": "請先為你自己的帳號開啟兩步驟驗證。",
+    "sso_discovery_failed": "無法讀取簽發者的 OpenID 設定，請檢查簽發者地址。",
+    "sso_failed": "透過身分識別提供者登入失敗，請再試一次。",
+    "sso_no_account": "你的身分識別提供者所確認的地址在這裡沒有帳號。請聯絡管理員將你加入。",
+    "sso_not_configured": "此地址尚未設定單一登入。",
+    "sso_not_set_up": "請先設定單一登入。",
+    "sso_required": "你的工作區正透過其身分識別提供者為你登入…",
+    "sso_expired": "登入花費的時間太長，請再試一次。",
+    "sso_refused": "你的身分識別提供者未讓你登入。",
+    "too_many_grants": "此項目共用的使用者和群組數量已達上限。",
+    "too_many_members": "此群組的成員數量已達上限。",
+    "two_factor_required": "你的工作區要求使用兩步驟驗證。請在「密碼與兩步驟驗證」中開啟。",
+    "unknown_mailbox": "該信箱不在此工作區中。",
+    "unknown_person": "此工作區中沒有人使用該地址登入。",
+    "view_only": "你只能檢視此內容。"
   },
   "mail": {
     "folders": "資料夾",
@@ -1507,7 +1545,23 @@
     "withPassword": "有密碼",
     "expired": "已過期",
     "expires": "{{date}} 到期",
-    "turnOff": "停用"
+    "turnOff": "停用",
+    "sharedWithMe": "與我共用",
+    "sharedEmpty": "還沒有人與你共用任何內容。",
+    "sharedWithCount_other": "{{count}} 人",
+    "ownedBy": "擁有者：{{name}}",
+    "publicLink": "公開連結",
+    "people": "使用者和群組",
+    "changeRole": "變更權限",
+    "roles": {
+      "viewer": "可檢視",
+      "editor": "可編輯"
+    },
+    "stopSharing": "停止共用",
+    "shareWith": "共用對象",
+    "groupOption": "{{name}}（群組）",
+    "role": "權限",
+    "shareButton": "共用"
   },
   "share": {
     "title": "與你共用",
@@ -1887,5 +1941,160 @@
       "input": "輸入 token",
       "output": "輸出 token"
     }
+  },
+  "team": {
+    "choosePerson": "選擇…"
+  },
+  "groups": {
+    "title": "群組",
+    "description": "設定了地址的群組就是郵寄清單：寄到該地址的郵件會送達每位成員。任何群組都可以獲得檔案存取權限。",
+    "add": "新增群組",
+    "edit": "編輯群組",
+    "empty": "還沒有群組。",
+    "noAddress": "無地址",
+    "memberCount_other": "{{count}} 位成員",
+    "post": {
+      "anyone": "任何人都可以寄送",
+      "workspace": "工作區內的人員可以寄送",
+      "members": "僅限成員寄送"
+    },
+    "members": "成員",
+    "confirmDelete": "要刪除群組 {{name}} 嗎？寄到其地址的郵件將不再送達。",
+    "name": "名稱",
+    "descriptionLabel": "說明",
+    "address": "地址",
+    "addressHint": "選填。你的某個網域上的地址，例如 sales@example.com。",
+    "whoCanPost": "誰可以寄信給此群組",
+    "membersSend": "成員可以用群組身分寄信",
+    "membersSendHint": "成員可以在郵件中選擇群組地址作為寄件者。",
+    "membersOf": "{{name}} 的成員",
+    "noMembers": "此群組還沒有任何成員。",
+    "role": "角色",
+    "roles": {
+      "member": "成員",
+      "manager": "管理者"
+    },
+    "addMember": "新增成員"
+  },
+  "sso": {
+    "title": "單一登入",
+    "description": "讓使用者透過 OpenID Connect 以你的身分識別提供者（Okta、Microsoft Entra ID、Google、Keycloak…）登入，並使用 SCIM 同步帳號和群組。",
+    "provider": "身分識別提供者",
+    "on": "已開啟",
+    "off": "已關閉",
+    "required": "強制",
+    "issuer": "簽發者",
+    "issuerHint": "提供者的簽發者地址，系統會從此處讀取其 OpenID 設定。",
+    "clientId": "用戶端 ID",
+    "clientSecret": "用戶端密鑰",
+    "secretKeep": "留空即保留已儲存的密鑰。",
+    "secretHint": "公開用戶端請留空。",
+    "newPeople": "新使用者",
+    "autoCreateOn": "首次登入時新增",
+    "autoCreateOff": "須先新增",
+    "autoCreate": "在使用者首次登入時新增",
+    "autoCreateHint": "透過提供者登入的使用者若使用你已驗證網域上的地址，會取得帳號和信箱。",
+    "enforce": "強制使用單一登入",
+    "enforceHint": "成員將無法再使用密碼或通行密鑰登入。擁有者會保留原本的方式，以便在提供者故障時仍能登入。",
+    "none": "尚未設定。使用者以密碼登入。",
+    "redirectHint": "請在你的提供者處登錄此重新導向地址：",
+    "confirmRemove": "要關閉單一登入和佈建嗎？使用者將改回以密碼登入。",
+    "change": "變更",
+    "setUp": "設定",
+    "scimTitle": "佈建（SCIM）",
+    "scimDescription": "將此地址和權杖提供給你的提供者，它就能在這裡建立、更新、停權和刪除帳號與群組。",
+    "tokenHint": "結尾為 {{hint}} 的權杖",
+    "confirmRevoke": "要撤銷此權杖嗎？你的提供者將無法再變更這裡的帳號。",
+    "revoke": "撤銷",
+    "newToken": "新權杖",
+    "makeToken": "建立權杖",
+    "tokenTitle": "佈建權杖",
+    "tokenOnce": "請立即複製：此權杖不會再次顯示。新權杖會取代舊權杖。"
+  },
+  "compliance": {
+    "title": "保留與法律保存",
+    "description": "在設定的時間後刪除郵件，或因法律事務保留信箱中的所有郵件（包括已刪除的郵件）。",
+    "retentionTitle": "保留",
+    "retentionDescription": "超過保留期限的郵件每小時刪除一次。信箱本身的規則會取代預設規則。",
+    "addRule": "新增規則",
+    "noRules": "沒有規則：郵件會一直保留，直到使用者刪除。",
+    "everyMailbox": "所有信箱",
+    "keepFor_other": "保留 {{count}} 天",
+    "confirmRemoveRule": "要移除此規則嗎？之後該處的郵件將會保留（或依循預設規則）。",
+    "appliesTo": "套用至",
+    "days": "郵件保留天數",
+    "daysHint": "1 到 36,500 天。",
+    "ruleWarning": "超過此期限的郵件將被永久刪除，處於法律保存中的信箱除外。",
+    "holdsTitle": "法律保存",
+    "holdsDescription": "保存期間，保留規則會略過該信箱，其中刪除的內容也不會被銷毀；可隨時匯出。",
+    "addHold": "新增保存",
+    "noHolds": "沒有保存。",
+    "released": "已解除",
+    "active": "保存中",
+    "since": "自 {{date}} 起",
+    "preserved_other": "已保留 {{count}} 封已刪除郵件",
+    "export": "匯出",
+    "confirmRelease": "要解除保存 {{name}} 嗎？它所保留且不受其他保存涵蓋的已刪除郵件將被銷毀。",
+    "release": "解除",
+    "holdName": "名稱",
+    "holdNameHint": "例如事務名稱或案件編號。",
+    "holdScope": "信箱",
+    "holdExplain": "匯出的檔案為 mbox 格式，包含信箱中目前的郵件，以及保存期間刪除的所有郵件。",
+    "startHold": "開始保存"
+  },
+  "policies": {
+    "title": "安全性政策",
+    "description": "規範工作區內所有人如何登入、共用和寄信。",
+    "signInTitle": "登入",
+    "require2fa": "強制使用兩步驟驗證",
+    "require2faHint": "每個人都必須開啟驗證碼產生器或新增通行密鑰，才能使用工作區。透過你的身分識別提供者登入的使用者則在提供者處設定。",
+    "sharingTitle": "共用",
+    "externalLinks": "允許檔案的公開連結",
+    "externalLinksHint": "關閉後將無法建立連結，現有連結也會無法開啟。與工作區內的人員共用不受影響。",
+    "delegation": "允許信箱委派",
+    "delegationHint": "使用者可以讓他人讀取其信箱，或讀取並從其信箱寄信。",
+    "dlpTitle": "外寄郵件規則",
+    "dlpDescription": "攔截含有敏感資訊的郵件。寄件者會看到是哪條規則攔截了郵件；稽核記錄會記下此事，但不含內容。",
+    "addRule": "新增規則",
+    "noRules": "沒有規則。",
+    "ruleName": "名稱",
+    "detector": "偵測內容",
+    "detectors": {
+      "credit_card": "信用卡號碼",
+      "cn_id": "中國身分證號碼",
+      "us_ssn": "美國社會安全號碼",
+      "keyword": "關鍵字",
+      "regex": "模式"
+    },
+    "scope": "範圍",
+    "scopes": {
+      "external": "寄往工作區外的郵件",
+      "all": "所有郵件"
+    },
+    "keywords": "關鍵字",
+    "keywordsHint": "以逗號分隔，不區分大小寫。",
+    "regex": "模式",
+    "regexHint": "規則運算式（RE2 語法）。",
+    "saved": "已儲存。"
+  },
+  "delegation": {
+    "title": "信箱委派",
+    "description": "讓同事（例如助理）讀取你的郵件或代表你寄信。",
+    "none": "沒有其他人可以開啟你的信箱。",
+    "person": "使用者",
+    "permission": "權限",
+    "permissions": {
+      "read": "可讀取",
+      "write": "可讀取和寄送"
+    },
+    "add": "新增",
+    "senderNote": "受委派者以你的地址寄出的郵件會將其列為寄件者。"
+  },
+  "twoFactorGate": {
+    "title": "設定兩步驟驗證",
+    "subtitle": "你的工作區要求 {{email}} 使用兩步驟驗證。",
+    "why": "請開啟驗證碼產生器或新增通行密鑰，然後繼續。",
+    "continue": "繼續",
+    "signOut": "登出"
   }
 }

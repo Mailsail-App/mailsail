@@ -8,6 +8,12 @@ export interface DriveItem {
   size: number;
   content_type: string;
   shared: boolean;
+  /** How many people and groups in the workspace the item is shared with. */
+  shared_with: number;
+  /** The caller's access: owner, editor or viewer. */
+  role: "owner" | "editor" | "viewer";
+  /** Set for someone else's item. */
+  owner?: { id: string; email: string; display_name: string };
   trashed_at?: string;
   created_at: string;
   updated_at: string;

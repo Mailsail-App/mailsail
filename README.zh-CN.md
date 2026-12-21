@@ -40,7 +40,9 @@
 **邮件之外**
 - 日历：邀请、共享日历、提醒；通讯录。两者都能与任何 CalDAV / CardDAV
   客户端同步。
-- 网盘：文件分享链接和回收站。
+- 网盘：文件和文件夹可以分享给同事或群组（可查看或可编辑），有“与我共享”
+  视图，也支持分享链接和回收站。
+- 群组，可兼作邮件列表；邮箱委托，代发的邮件带 `Sender:` 标明实际发信人。
 
 **客户端**
 - 快速的网页版，支持 12 种语言；即使没有打开标签页也能收到新邮件通知（Web Push，
@@ -55,7 +57,11 @@
 
 **管理**
 - 工作区、成员、带 DNS 检查的域名、邮箱和别名。
-- 登录方式：密码、两步验证码、通行密钥（passkey）和应用专用密码。
+- 登录方式：密码、两步验证码、通行密钥（passkey）和应用专用密码；也可以通过
+  任何 OpenID Connect 身份提供商单点登录，并用 SCIM 2.0 同步成员和群组。
+- 安全策略：强制两步验证、全工作区开关分享链接和邮箱委托、拦截外发邮件中的
+  银行卡号和身份证号等内容规则、一键让成员在所有设备上退出登录。
+- 邮件保留规则和法律保全（legal hold），可将保全的邮件导出为 mbox。
 - 内置备份与恢复、工作区导出、审计日志、Prometheus 指标和链路追踪。
 - 单个 Go 二进制加 PostgreSQL。百万封邮件的邮箱，列表 6 毫秒、搜索不到
   300 毫秒；空闲时内存约 60 MB（[测试数据](docs/performance.md)）。
@@ -102,7 +108,8 @@ PostgreSQL 数据库、一个主密钥，部署后还有几步设置。
 | --- | --- |
 | 运行 | [自托管](docs/self-hosting.md) · [配置项](docs/configuration.md) · [故障排查](docs/troubleshooting.md) · [性能](docs/performance.md) |
 | 平台 | [Zenavo](docs/zenavo.md) · [Cloudflare](docs/cloudflare.md) · [Kubernetes](deploy/helm/mailsail/README.md) |
-| 使用 | [导入邮件](docs/importing.md) · [日历和通讯录](docs/calendars.md) · [网盘](docs/drive.md) · [手机和 Mac 应用](docs/mobile.md) · [邮件客户端（IMAP 和 SMTP）](docs/imap.md) · [Webhook](docs/webhooks.md) |
+| 使用 | [导入邮件](docs/importing.md) · [日历和通讯录](docs/calendars.md) · [网盘](docs/drive.md) · [群组和委托](docs/groups.md) · [手机和 Mac 应用](docs/mobile.md) · [邮件客户端（IMAP 和 SMTP）](docs/imap.md) · [Webhook](docs/webhooks.md) |
+| 管理 | [单点登录和 SCIM](docs/sso.md) · [安全策略](docs/security-policies.md) · [保留和法律保全](docs/compliance.md) |
 | 二次开发 | [JMAP：给客户端和脚本](docs/jmap.md) · [托管服务与控制面 API](docs/hosting.md) |
 
 ## 开发
