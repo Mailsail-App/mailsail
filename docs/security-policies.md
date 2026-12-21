@@ -6,9 +6,9 @@ audit log as `policy.change`.
 ## Require two-step sign-in
 
 When this is on, everyone must set up a second factor before they can use
-the web client and the REST API. A second factor is an authenticator app (TOTP) or a passkey.
-Signing in through [single sign-on](sso.md) also counts, because the
-identity provider is then responsible for it.
+the workspace in any way. A second factor is an authenticator app (TOTP) or
+a passkey. Signing in to the web client through [single sign-on](sso.md)
+also counts, because the identity provider is then responsible for it.
 
 Someone without a second factor can still sign in, but every page is
 replaced by a prompt to set one up. The API answers `403
@@ -16,10 +16,34 @@ two_factor_required` to everything except signing in and out, reading
 their own account, setting up two-step codes, passkeys or a password, and
 unpairing a device.
 
-The check covers the web client's pages and the REST API (`/api/v1`) only.
-JMAP, IMAP and SMTP, CalDAV and CardDAV, and MCP do not check it, so
-existing app passwords, API keys and connected apps keep working for
-someone without a second factor.
+Every other way in refuses them too, with a message telling them to turn
+on two-step sign-in in the web app:
+
+| Way in | Answer |
+| --- | --- |
+| IMAP | `NO [AUTHORIZATIONFAILED]` |
+| SMTP submission | `535 5.7.8` |
+| JMAP (app password, API key, phone app, or the web session) | `403` |
+| CalDAV and CardDAV | `403` |
+| MCP (API keys and connected apps) | `403` |
+| Phone and Mac apps | They cannot sign in (`403 two_factor_required`); one already signed in can still sign out |
+
+Their app passwords, API keys, connected apps and paired devices are not
+deleted: once they set up a second factor, everything works again without
+changes. A right app password refused this way does not count as a failed
+attempt. IMAP connections that are already open keep going until the app
+reconnects.
+
+An app password or API key does not record how its owner signed in. So an
+identity provider's two-step sign-in counts for them only where the
+workspace **requires** single sign-on, and even then not for owners, who
+keep their password. Where single sign-on is only offered, someone who
+signs in through it but has no authenticator app or passkey in Mailsail
+can use the web client, but not mail apps, scripts, MCP or the phone apps.
+
+Turning this on in a workspace where some members have no second factor
+cuts off their mail apps, phone apps, scripts and AI tools until they set
+one up, so tell them first.
 
 You can only turn this on while your own session has a second factor (an
 authenticator app, a passkey, or a sign-in through single sign-on), so an

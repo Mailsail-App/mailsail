@@ -89,6 +89,14 @@ needs sending set up, or `MAILSAIL_SYSTEM_MAIL_*` (see
 another owner or admin to remove and re-add the account, or restore from a
 backup.
 
+## Mail apps, phone apps or scripts say two-step sign-in is required
+
+The workspace requires two-step sign-in and this person has no
+authenticator app or passkey yet. They turn one on under **Settings →
+Password & 2FA** in the web app; their app passwords, keys and devices then
+work again as they were (see
+[security-policies.md](security-policies.md#require-two-step-sign-in)).
+
 ## Single sign-on or SCIM fails behind a reverse proxy
 
 - Sign-in comes back as expired: `MAILSAIL_PUBLIC_URL` must be the address

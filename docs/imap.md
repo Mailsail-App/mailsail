@@ -33,9 +33,11 @@ on port 465 (implicit TLS) or 587 (STARTTLS).
    | Password | the app password, not your Mailsail password | the same app password |
    | Authentication | normal password | normal password (PLAIN or LOGIN) |
 
-Your account password does not work over IMAP or SMTP, and two-step verification
-does not get in the way: each app has its own password, which you can
-revoke at any time under **App passwords**.
+Your account password does not work over IMAP or SMTP, and you never type
+a two-step code in a mail app: each app has its own password, which you can
+revoke at any time under **App passwords**. If your workspace requires
+two-step sign-in ([security policies](security-policies.md)) and you have
+not set it up, mail apps are refused until you do.
 
 ## Automatic setup
 
