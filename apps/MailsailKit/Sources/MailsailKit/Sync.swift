@@ -177,6 +177,21 @@ public actor Sync {
                     total: q["total"]?.int ?? 0, state: g["state"]?.string)
     }
 
+    /// Downloads one message, without syncing the rest: for a tapped
+    /// notification. False when the server does not have it.
+    public func fetchEmail(_ id: String, account: String) async throws -> Bool {
+        let s = try await currentSession()
+        let g = try await withAvatarFallback {
+            try client.result(try await client.call(s, [Invocation("Email/get", [
+                "accountId": .string(account), "ids": [.string(id)], "properties": summaryProps,
+            ], id: "g")]), "g")
+        }
+        guard let e = g["list"]?.array?.first else { return false }
+        let found = try Self.email(e, account: account)
+        try await store.db.write { db in try self.store.save(db, [found]) }
+        return true
+    }
+
     /// Downloads bodies of recent mail that has none yet.
     public func fetchBodies(account: String) async throws {
         let since = Date().addingTimeInterval(-Self.offlineWindow)

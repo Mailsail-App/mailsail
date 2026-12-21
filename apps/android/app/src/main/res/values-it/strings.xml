@@ -156,4 +156,7 @@
     <string name="remove_quote">Rimuovi testo citato</string>
     <string name="me">io</string>
     <string name="no_app">Nessuna app su questo dispositivo può aprire questo file.</string>
+    <string name="try_again">Riprova</string>
+    <string name="open_gone">Questo messaggio non è più nella tua casella.</string>
+    <string name="open_failed">Impossibile caricare il messaggio. Controlla la connessione.</string>
 </resources>

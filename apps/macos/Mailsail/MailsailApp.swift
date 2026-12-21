@@ -74,6 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
     @Published var pendingPairing: PairingLink?
     /// An email to open, from a clicked notification.
     @Published var openEmail: String?
+    /// The same mail while it is downloaded.
+    @Published var opening: OpeningMail?
     /// Presents the "Add another account" sheet in the main window.
     @Published var addingAccount = false
 
@@ -198,11 +200,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
             await model.refresh()
             return
         }
-        // Switch to the account the mail is for (syncing it first when the
-        // mail is not here yet); that account's view then opens it.
+        open(OpeningMail(emailId: id, mailbox: info["accountId"] as? String))
+    }
+
+    /// Shows the mail of a tapped notification: its screen at once, loading,
+    /// then the mail when it is here.
+    func open(_ mail: OpeningMail) {
+        openEmail = nil
+        // Mail already on this device opens without a loading screen.
+        opening = model.owner(ofEmail: mail.emailId, mailbox: nil) == nil ? mail : nil
+        let waits = opening != nil
         Task {
-            await model.prepareToOpen(email: id, mailbox: info["accountId"] as? String)
-            openEmail = id
+            let result = await model.prepareToOpen(email: mail.emailId, mailbox: mail.mailbox)
+            // Closed, or another notification was tapped meanwhile.
+            if waits && opening?.id != mail.id { return }
+            if result == .ready {
+                openEmail = mail.emailId
+            } else {
+                opening?.failure = result
+            }
+            await model.refreshAll()
         }
     }
 }

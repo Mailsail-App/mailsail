@@ -215,20 +215,44 @@ class AccountModel(
         return ordered.firstOrNull { it.mail.mailboxCount(mailbox) > 0 }
     }
 
+    /** Whether a tapped notification's mail can be shown. */
+    enum class OpenResult { READY, NOT_FOUND, UNREACHABLE }
+
     /**
-     * Gets ready to open a tapped notification's mail: syncs the account
-     * it belongs to when the mail is not on the device yet, and shows that
-     * account. Without a known owner, syncs every account.
+     * Gets ready to open a tapped notification's mail: downloads it alone
+     * when it is not on the device yet, as a whole sync can take long, and
+     * shows the account it belongs to.
      */
-    suspend fun prepareToOpen(emailId: String, mailbox: String?) {
+    suspend fun prepareToOpen(emailId: String, mailbox: String?): OpenResult {
         val owner = owner(emailId, mailbox)
-        if (owner == null) {
-            refreshAll()
-            owner(emailId, null)?.let { if (it.id != account.value?.id) selectAccount(it.id) }
-            return
+        if (owner != null && owner.mail.emailNow(emailId) != null) {
+            if (owner.id != account.value?.id) selectAccount(owner.id)
+            return OpenResult.READY
         }
-        if (owner.mail.emailNow(emailId) == null) refresh(owner)
-        if (owner.id != account.value?.id) selectAccount(owner.id)
+        var result = OpenResult.NOT_FOUND
+        // A connection kept from before the device slept can hang: try again soon.
+        for (seconds in listOf(8, 15)) {
+            result = OpenResult.NOT_FOUND
+            for (a in owner?.let(::listOf) ?: accounts.value) {
+                try {
+                    val found = kotlinx.coroutines.withTimeoutOrNull(seconds * 1000L) {
+                        (if (mailbox.isNullOrEmpty()) a.sync.accounts() else listOf(mailbox)).any { a.sync.fetchEmail(emailId, it) }
+                    }
+                    if (found == true) {
+                        if (a.id != account.value?.id) selectAccount(a.id)
+                        return OpenResult.READY
+                    }
+                    if (found == null) result = OpenResult.UNREACHABLE
+                } catch (_: JmapError) {
+                    // Not a mailbox of this account.
+                } catch (e: Throwable) {
+                    if (e is IOException) result = OpenResult.UNREACHABLE
+                    handle(e, a)
+                }
+            }
+            if (result == OpenResult.NOT_FOUND) break
+        }
+        return result
     }
 
     // Signing in

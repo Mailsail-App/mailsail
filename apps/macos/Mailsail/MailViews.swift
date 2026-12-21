@@ -244,6 +244,12 @@ struct MailView: View {
             selectedMailboxLabel = nil
             searchText = ""
         }
+        .overlay {
+            if let opening = delegate.opening {
+                OpeningMailView(opening: opening, retry: { delegate.open(OpeningMail(emailId: opening.emailId, mailbox: opening.mailbox)) },
+                                close: { delegate.opening = nil })
+            }
+        }
         .onReceive(delegate.$openEmail) { id in
             guard let id else { return }
             if let e = try? account.store.email(id) {
@@ -251,11 +257,13 @@ struct MailView: View {
                 selectedLoginAccountID = account.id
                 emailID = e.id
                 delegate.openEmail = nil
+                delegate.opening = nil
             } else if let owner = model.accounts.first(where: { (try? $0.store.email(id)) != nil }) {
                 model.selectAccount(owner.id)
             } else {
                 // Not on this Mac (yet): show the account's mail rather than open it later by surprise.
                 delegate.openEmail = nil
+                delegate.opening = nil
             }
         }
     }
