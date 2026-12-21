@@ -1,6 +1,6 @@
 # Retention and legal holds
 
-Both are under **Admin → Compliance**. Only admins can see or change them,
+Both are under **Admin → Retention & holds**. Only admins can see or change them,
 and every change is in the audit log.
 
 ## Retention
@@ -13,7 +13,7 @@ A retention rule deletes mail once it is older than a number of days
 - A rule for one mailbox replaces the default for that mailbox.
 - With no rule at all, mail is kept until people delete it.
 
-Retention runs every hour, in batches, and deletes mail the same way a
+Retention runs every hour for active workspaces, in batches, and deletes mail the same way a
 person deleting it for good would: from every folder, with its stored
 content. Each run that deletes something is recorded as
 `retention.applied`, with the number of messages and no content.
@@ -34,6 +34,9 @@ While a hold is on:
   stored content. This happens in the database itself (a trigger on
   deletion), so every way of deleting mail is covered: the web client,
   mail apps over IMAP or JMAP, rules, the trash, and retention.
+- Deleting the mailbox itself, or its owner, is covered too: the held
+  copies stay after the mailbox is gone, and the hold keeps them until it
+  is released.
 
 **Export** downloads the mail a hold covers as one `.mbox` file
 (mboxrd). It includes both what is in the mailboxes now and what was

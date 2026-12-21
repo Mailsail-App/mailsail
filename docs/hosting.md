@@ -24,7 +24,7 @@ the server: workspaces refer to it, and never see it or its credentials.
 | `MAILSAIL_PLATFORM_SES_REGION` | `platform_ses.region` | The region, such as `us-east-1`. Unset turns the platform relay off |
 | `MAILSAIL_PLATFORM_SES_ACCESS_KEY_ID` | `platform_ses.access_key_id` | Access key of an IAM user with the permissions in [self-hosting.md](self-hosting.md), including those that register domains |
 | `MAILSAIL_PLATFORM_SES_SECRET_ACCESS_KEY` / `…_FILE` | `platform_ses.secret_access_key` / `…_file` | Its secret |
-| `MAILSAIL_PLATFORM_SES_CONFIGURATION_SET` | `platform_ses.configuration_set` | Configuration set whose events go to the topic below |
+| `MAILSAIL_PLATFORM_SES_CONFIGURATION_SET` | `platform_ses.configuration_set` | Configuration set whose events go to the topic below. Set it together with the topic, or neither |
 | `MAILSAIL_PLATFORM_SES_EVENTS_TOPIC_ARN` | `platform_ses.events_topic_arn` | SNS topic for Bounce, Complaint, Delivery and DeliveryDelay events. Without it bounces and complaints are not recorded, and sending is not paused for them |
 
 At start, every workspace on a free subdomain gets the relay, as its

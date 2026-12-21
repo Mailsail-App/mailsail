@@ -10,7 +10,7 @@ Two ways to use Cloudflare:
   a PaaS, or a server whose port 25 is blocked) and a small Email Worker
   hands it the mail Cloudflare receives.
 
-Either way, mail goes out through a relay (Amazon SES, Resend or Postmark):
+Either way, mail goes out through a relay (an SMTP relay, Amazon SES, Resend or Postmark):
 add one under **Admin → Relays** after signing in.
 
 ## Everything on Cloudflare

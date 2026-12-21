@@ -11,15 +11,18 @@ on port 465 (implicit TLS) or 587 (STARTTLS).
 
 ## Setting up a mail app
 
-1. In Mailsail, open **Account → Security → App passwords** and create
-   one for the app (for example "Thunderbird on my laptop").
+1. In Mailsail on the web, open **Settings** (the gear button) →
+   **Devices & apps** → **App passwords** and create one for the app (for
+   example "Thunderbird on my laptop").
 2. In the mail app, add an account with your email address and the app
    password. Thunderbird, Outlook, Apple Mail and most others find the
    settings by themselves (see [Automatic setup](#automatic-setup)).
    On iPhone, iPad or Mac you can instead download a profile from
-   **Account → Security → Mail apps**, install it and enter the app
-   password when Mail asks.
-3. If the app asks for the settings, they are on the same page, and are:
+   **Settings → Mail apps**, install it and enter the app password when
+   Mail asks. (**Mail apps** is shown once your administrator has turned
+   IMAP on.)
+3. If the app asks for the settings, **Settings → Mail apps** lists them,
+   and they are:
 
    | Setting | Incoming (IMAP) | Outgoing (SMTP) |
    | --- | --- | --- |
@@ -29,9 +32,11 @@ on port 465 (implicit TLS) or 587 (STARTTLS).
    | Password | the app password, not your Mailsail password | the same app password |
    | Authentication | normal password | normal password (PLAIN or LOGIN) |
 
-Your account password does not work over IMAP or SMTP, and two-step verification
-does not get in the way: each app has its own password, which you can
-revoke at any time under **App passwords**.
+Your account password does not work over IMAP or SMTP, and you never type
+a two-step code in a mail app: each app has its own password, which you can
+revoke at any time under **App passwords**. If your workspace requires
+two-step sign-in ([security policies](security-policies.md)) and you have
+not set it up, mail apps are refused until you do.
 
 ## Automatic setup
 
@@ -44,7 +49,7 @@ answers in each, for the verified domains on the server:
 - **Apple Mail** and others read the DNS SRV records `_imaps._tcp`,
   `_submissions._tcp` and `_submission._tcp` (RFC 6186 and 8314).
 - **iPhone, iPad and Mac** can install a configuration profile from
-  **Account → Security → Mail apps**. It holds the server, port and user
+  **Settings → Mail apps**. It holds the server, port and user
   name, never a password.
 
 The domain's page in the admin settings lists these records under
@@ -84,8 +89,9 @@ signing and sending limits as one sent from the web app, and is filed in
 the Sent folder of the mailbox it comes from:
 
 - The **From** address must be one you can send as in Mailsail: your
-  own mailbox, its aliases, or a shared mailbox you may send from. Any
-  other From is refused (`550 You cannot send as …`).
+  own mailbox, its aliases (domain aliases included), a shared or
+  delegated mailbox you may send from, or a [group](groups.md) whose
+  members may send as it. Any other From is refused (`550 You cannot send as …`).
 - **Bcc** recipients get the message but never see the Bcc header, and
   nor does anyone else.
 - A message without a `Date` or `Message-ID` gets one.

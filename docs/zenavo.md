@@ -38,8 +38,8 @@ Email Worker with the same `MAILSAIL_INBOUND_HTTP_SECRET` as described in
 [cloudflare.md](cloudflare.md#mail-for-a-mailsail-running-elsewhere).
 Alternatively, receive through Amazon SES or Resend (**Admin → Relays**).
 
-**Sending mail** goes through a relay as usual: add Amazon SES, Resend or
-Postmark under **Admin → Relays**.
+**Sending mail** goes through a relay as usual: add an SMTP relay, Amazon
+SES, Resend or Postmark under **Admin → Relays**.
 
 **Upgrading.** Change the image tag in the service's settings; migrations run
 when the new version starts. Take a backup first
