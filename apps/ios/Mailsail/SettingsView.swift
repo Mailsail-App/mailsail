@@ -9,6 +9,11 @@ struct SettingsView: View {
     @Environment(\.dismiss) var dismiss
     @State var confirmSignOut = false
     @State var confirmSignOutAll = false
+    /// Bytes of mail stored on the device; nil until measured.
+    @State var cacheSize: Int64?
+    @State var confirmClear = false
+    @State var clearing = false
+    @State var clearError: String?
 
     private var hasOtherAccounts: Bool { model.accounts.count > 1 }
 
@@ -51,6 +56,22 @@ struct SettingsView: View {
 
                 Section {
                     LabeledContent("Waiting to send", value: model.outboxCount, format: .number)
+                    LabeledContent("Stored on this device") {
+                        if let cacheSize, !clearing {
+                            Text(cacheSize, format: .byteCount(style: .file))
+                        } else {
+                            ProgressView()
+                        }
+                    }
+                    .accessibilityIdentifier("cacheSize")
+                    Button("Clear cache", role: .destructive) { confirmClear = true }
+                        .disabled(clearing)
+                        .accessibilityIdentifier("clearCache")
+                    if let clearError {
+                        Text(clearError).font(.footnote).foregroundStyle(.red)
+                    }
+                } header: {
+                    Text("Storage")
                 } footer: {
                     Text("Mail from the last 30 days is kept on this device, encrypted, so you can read it offline.")
                 }
@@ -71,6 +92,13 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .task { cacheSize = model.cacheSize() }
+            .confirmationDialog("Clear cache?", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Clear cache", role: .destructive) { Task { await clearCache() } }
+                    .accessibilityIdentifier("confirmClearCache")
+            } message: {
+                Text("Mail stored on this device for every account will be erased, then recent mail downloads again. Messages waiting to be sent are kept.")
+            }
             .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 // Only this account; the next one becomes active.
                 Button("Sign out", role: .destructive) { Task { await model.signOut(account) } }
@@ -89,6 +117,18 @@ struct SettingsView: View {
                 Text("Mail stored on this device for every account will be erased. Your accounts and mail stay on the server.")
             }
         }
+    }
+
+    func clearCache() async {
+        clearing = true
+        clearError = nil
+        do {
+            try await model.clearCache()
+        } catch {
+            clearError = error.localizedDescription
+        }
+        cacheSize = model.cacheSize()
+        clearing = false
     }
 
     static var biometryName: String {

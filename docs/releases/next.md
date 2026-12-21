@@ -10,3 +10,4 @@ docs/releases/README.md.
 - [ios] A reply quotes the message replied to under an "On …, … wrote:" line, goes to its Reply-To address when it has one, and there is a Reply all button.
 - [ios, mac] Replies join the conversation in the recipient's mail app: they carry In-Reply-To and References.
 - [ios, mac] Mail older than the 30 days kept offline shows its body when opened, and can be quoted in a reply.
+- [ios] Settings → Storage shows how much mail is stored on the device and can clear it; recent mail then downloads again, and messages waiting to be sent are kept.

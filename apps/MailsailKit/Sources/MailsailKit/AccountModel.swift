@@ -375,6 +375,32 @@ public final class AccountModel {
         }
     }
 
+    // MARK: Cache
+
+    /// The space mail stored on this device takes, for every account, with
+    /// what the system keeps of the app's downloads.
+    public func cacheSize() -> Int64 {
+        accounts.reduce(Int64(URLCache.shared.currentDiskUsage)) { $0 + $1.store.diskSize() }
+    }
+
+    /// Erases the mail stored on this device for every account, then
+    /// downloads recent mail again. Messages waiting to be sent are kept.
+    public func clearCache() async throws {
+        // A background download would put mail back while it is erased.
+        for (id, task) in backfillTasks {
+            task.cancel()
+            await task.value
+            backfillTasks[id] = nil
+        }
+        backfilling = false
+        for acct in accounts {
+            try acct.store.clearMail()
+            acct.avatars.clear()
+        }
+        URLCache.shared.removeAllCachedResponses()
+        await refreshAll()
+    }
+
     /// Refreshes all signed-in accounts.
     public func refreshAll() async {
         for acct in accounts {

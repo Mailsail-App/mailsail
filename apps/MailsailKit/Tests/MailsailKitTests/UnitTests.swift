@@ -277,3 +277,34 @@ import Testing
         #expect(try store.outbox().first { $0.id == item.id }?.replyEmailId == "1")
     }
 }
+
+@Suite struct CacheTests {
+    @Test func clearingKeepsWhatCannotBeDownloadedAgain() throws {
+        let store = try Store(url: FileManager.default.temporaryDirectory.appending(path: "mailsail-\(UUID().uuidString)/mail.sqlite"),
+                              key: Data(repeating: 3, count: 32))
+        let big = String(repeating: "Long message body. ", count: 20_000)
+        try store.db.write { db in
+            try Mailbox(id: "inbox", accountId: "a", name: "Inbox", role: "inbox", parentId: nil, sortOrder: 0, totalEmails: 50, unreadEmails: 1).save(db)
+            try store.save(db, (0..<50).map { i in
+                Email(id: "m\(i)", accountId: "a", threadId: "t\(i)", receivedAt: Date(), fromName: nil, fromEmail: "pat@example.org", to: [], cc: [],
+                      subject: "Subject \(i)", preview: "", hasAttachment: false, isUnread: false, isFlagged: false, mailboxIds: ["inbox"],
+                      bodyText: big, bodyHTML: nil)
+            })
+            try store.setState(db, "email:a", "s1")
+            try store.setState(db, "backfilled:a", "1")
+            try store.setState(db, "identity:a", "id1")
+        }
+        let item = try store.enqueue(account: "a", to: [Address(email: "pat@example.org")], subject: "Later", body: "Not sent yet.")
+        let before = store.diskSize()
+
+        try store.clearMail()
+
+        #expect(try store.emailCount() == 0)
+        #expect(try store.outbox().map(\.id) == [item.id])
+        #expect(try store.state("email:a") == nil)
+        #expect(try store.state("backfilled:a") == nil)
+        #expect(try store.state("identity:a") == "id1")
+        #expect(try store.mailboxes(account: "a").map(\.id) == ["inbox"])
+        #expect(store.diskSize() < before / 2)
+    }
+}

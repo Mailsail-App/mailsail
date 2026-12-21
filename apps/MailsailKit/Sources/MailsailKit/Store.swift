@@ -320,6 +320,33 @@ public final class Store: Sendable {
         try db.read { try Email.fetchCount($0) }
     }
 
+    // MARK: Cache
+
+    /// The bytes the store takes on disk, its write-ahead log included.
+    public func diskSize() -> Int64 {
+        ["", "-wal", "-shm"].reduce(into: Int64(0)) { total, suffix in
+            let path = url.path + suffix
+            if let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? NSNumber {
+                total += size.int64Value
+            }
+        }
+    }
+
+    /// Erases the stored mail and gives the space back, so the next sync
+    /// starts over. Messages waiting to be sent, mailboxes, labels and who
+    /// the person sends as stay.
+    public func clearMail() throws {
+        try db.write { db in
+            try db.execute(sql: "DELETE FROM emailMailbox")
+            try db.execute(sql: "DELETE FROM email")
+            try db.execute(sql: "DELETE FROM syncState WHERE key LIKE 'email:%' OR key LIKE 'backfilled:%'")
+        }
+        try db.writeWithoutTransaction { db in
+            try db.execute(sql: "VACUUM")
+            try db.execute(sql: "PRAGMA wal_checkpoint(TRUNCATE)")
+        }
+    }
+
     // MARK: Outbox
 
     @discardableResult
