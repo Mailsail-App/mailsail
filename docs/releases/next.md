@@ -15,9 +15,7 @@ docs/releases/README.md.
 - [mac] Settings shows how much mail is stored on the Mac and can clear it; recent mail then downloads again, and messages waiting to be sent are kept.
 - Free/busy: the event dialog shows when guests and rooms are busy on the event's day, and Find a time moves the event to the next time that suits everyone. Only times are shown, never what the events are.
 - Meeting rooms: admins add rooms under Admin → Rooms. Inviting a room's address books it; it accepts when free and declines when taken, and nothing is emailed to it.
-- When a reply goes out, the message it answers is marked as answered, in every app and over IMAP.
-- [mac] Opening a message shows its whole conversation, your replies included, without going to Sent. Earlier messages fold to one line; a click opens them. Replied messages show an arrow in the list.
-- [mac, ios] Replies from the apps join the conversation of the message they answer.
 - [ios] The message screen is restyled: the subject on a tinted background with a blue folder chip, the message on a rounded card, Reply and ⋯ beside the sender, Archive with Trash, Mark as unread and Labels at the top, and Reply / Reply all / Forward as floating buttons (Liquid Glass on iOS 26).
 - [mac] The reader shows the conversation on a rounded card over a tinted background, with filled Reply, Reply All and Forward buttons.
-- Web: the reader is restyled to match the apps: the subject on a tinted background with a blue folder chip and a star, the actions in one rounded bar, the conversation on a rounded card, and Reply, Reply all and Forward as filled buttons that stay at the bottom while you scroll.
+- The web client's reader is restyled to match the apps: the subject on a tinted background with a blue folder chip and a star, the actions in one rounded bar, the conversation on a rounded card, and Reply, Reply all and Forward as filled buttons that stay at the bottom while you scroll.
+- [ios] Replies from the apps join the conversation of the message they answer.
