@@ -128,6 +128,7 @@ import app.mailsail.android.core.Account
 import app.mailsail.android.core.AccountModel
 import app.mailsail.android.core.Address
 import app.mailsail.android.core.Email
+import app.mailsail.android.core.inboxUnread
 import app.mailsail.android.core.Label
 import app.mailsail.android.core.Mailbox
 import app.mailsail.android.core.mailAccounts
@@ -634,6 +635,19 @@ fun GmailHomeScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                }
+                                // Its inbox's unread count, so there is no need to switch to see.
+                                val unread by remember(other.id) { other.inboxUnread() }.collectAsState(initial = 0)
+                                if (unread > 0) {
+                                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                                        Text(
+                                            text = "$unread",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
                                 }
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

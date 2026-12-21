@@ -832,10 +832,22 @@ private struct AccountPopover: View {
                                         .lineLimit(1)
                                 }
                                 Spacer(minLength: 4)
-                                Text(acct.server.host() ?? "")
-                                    .font(.system(size: 10.5))
-                                    .foregroundStyle(GmailPalette.secondaryText.opacity(0.8))
-                                    .lineLimit(1)
+                                AccountUnreadCount(account: acct) { unread in
+                                    if unread > 0 {
+                                        Text(unread, format: .number)
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(GmailPalette.activePillText)
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 2)
+                                            .background(GmailPalette.activePill, in: Capsule())
+                                            .accessibilityLabel(Text("\(unread) unread"))
+                                    } else {
+                                        Text(acct.server.host() ?? "")
+                                            .font(.system(size: 10.5))
+                                            .foregroundStyle(GmailPalette.secondaryText.opacity(0.8))
+                                            .lineLimit(1)
+                                    }
+                                }
                             }
                             .padding(.horizontal, 8)
                             .padding(.vertical, 6)
