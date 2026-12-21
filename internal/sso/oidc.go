@@ -165,16 +165,20 @@ func (k jwk) public() (any, error) {
 		default:
 			return nil, errors.New("unknown curve")
 		}
-		x, err := b64int(k.X)
-		if err != nil {
-			return nil, err
+		// JWK coordinates are big-endian and as long as the curve's field.
+		size := (c.Params().BitSize + 7) / 8
+		point := make([]byte, 1, 1+2*size)
+		point[0] = 4 // uncompressed
+		for _, v := range []string{k.X, k.Y} {
+			b, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(v, "="))
+			if err != nil || len(b) == 0 || len(b) > size {
+				return nil, errors.New("bad coordinate")
+			}
+			point = append(point, make([]byte, size-len(b))...)
+			point = append(point, b...)
 		}
-		y, err := b64int(k.Y)
+		pub, err := ecdsa.ParseUncompressedPublicKey(c, point)
 		if err != nil {
-			return nil, err
-		}
-		pub := &ecdsa.PublicKey{Curve: c, X: x, Y: y}
-		if !c.IsOnCurve(x, y) { //nolint:staticcheck // the key comes from JSON, not crypto/ecdh
 			return nil, errors.New("point not on curve")
 		}
 		return pub, nil
