@@ -48,6 +48,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/obs"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/recovery"
+	"github.com/mailsail-app/mailsail/internal/sso"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/version"
 	"github.com/mailsail-app/mailsail/internal/webhook"
@@ -120,6 +121,8 @@ type Deps struct {
 	Webhooks *webhook.Service
 	// Templates keeps saved message templates.
 	Templates *templates.Service
+	// SSO is single sign-on and SCIM provisioning; nil turns them off.
+	SSO *sso.Service
 	// MailApps is how mail apps reach this server (IMAP, SMTP
 	// submission); autoconfiguration is served while it is Enabled.
 	MailApps mailapps.Settings
@@ -192,6 +195,9 @@ func NewRouter(d Deps) http.Handler {
 			api.Get("/openapi.json", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, spec) })
 			api.Get(strings.TrimPrefix(domain.CloudflareCallbackPath, "/api/v1"), a.cloudflareCallback)
 			api.Get(strings.TrimPrefix(control.SignInLinkPath, "/api/v1"), a.signInLink)
+			if d.SSO != nil {
+				api.Get(strings.TrimPrefix(SSOCallbackPath, "/api/v1"), a.ssoCallback)
+			}
 		})
 		// The apps' API: device keys only, so no cookie and no origin check.
 		mobile := a.mobileRoutes()
@@ -222,6 +228,9 @@ func NewRouter(d Deps) http.Handler {
 			ClientIP:      func(req *http.Request) string { return clientIP(req, d.TrustedProxies) },
 			WorkspaceHost: func(host string) bool { return d.Tenants != nil && d.Tenants.IsWorkspaceHost(host) },
 		})
+	}
+	if d.SSO != nil {
+		r.Mount("/scim/v2", d.SSO.SCIMHandler(func(req *http.Request) string { return clientIP(req, d.TrustedProxies) }))
 	}
 	if d.MCP != nil {
 		// API keys and OAuth tokens (Bearer), so no cookie and no

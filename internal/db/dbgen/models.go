@@ -364,6 +364,17 @@ type DriveFilePart struct {
 	Size       int64
 }
 
+type DriveGrant struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	ItemID    uuid.UUID
+	UserID    *uuid.UUID
+	GroupID   *uuid.UUID
+	Role      string
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+}
+
 type DriveItem struct {
 	ID          uuid.UUID
 	TenantID    uuid.UUID
@@ -460,6 +471,7 @@ type Group struct {
 	MembersSend bool
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	ExternalID  *string
 }
 
 type GroupMember struct {
@@ -862,6 +874,19 @@ type Snooze struct {
 	CreatedAt time.Time
 }
 
+type SsoSetting struct {
+	TenantID           uuid.UUID
+	Issuer             string
+	ClientID           string
+	ClientSecretSealed []byte
+	Enforced           bool
+	AutoCreate         bool
+	ScimTokenHash      []byte
+	ScimTokenHint      string
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
 type Suppression struct {
 	TenantID  uuid.UUID
 	Address   string
@@ -931,6 +956,7 @@ type User struct {
 	Preferences             []byte
 	RecoveryEmail           *string
 	RecoveryEmailVerifiedAt *time.Time
+	ExternalID              *string
 }
 
 type VacationReply struct {

@@ -22,7 +22,7 @@ func TestMailboxDelegation(t *testing.T) {
 	ana.post(box, map[string]any{"email": "ana@northquay.co", "permission": "write"}).wantError(404, "not_found")
 	var shared directory.MailboxView
 	owner.post("/admin/mailboxes", map[string]any{"address": "team@northquay.co", "type": "shared"}).want(200).decode(&shared)
-	owner.get("/mail/mailboxes/" + shared.ID.String() + "/delegates").wantError(404, "not_found")
+	owner.get("/mail/mailboxes/"+shared.ID.String()+"/delegates").wantError(404, "not_found")
 
 	owner.post(box, map[string]any{"email": "ana@northquay.co", "permission": "owner"}).wantError(400, "invalid_permission")
 	owner.post(box, map[string]any{"email": "nobody@northquay.co", "permission": "read"}).wantError(400, "unknown_person")

@@ -59,6 +59,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/queue"
 	"github.com/mailsail-app/mailsail/internal/recovery"
 	"github.com/mailsail-app/mailsail/internal/secretbox"
+	"github.com/mailsail-app/mailsail/internal/sso"
 	"github.com/mailsail-app/mailsail/internal/storage"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/testutil"
@@ -96,6 +97,7 @@ type env struct {
 	control  *control.Service
 	recovery *recovery.Service
 	booking  *booking.Service
+	sso      *sso.Service
 	webhooks *webhook.Service
 	exports  *export.Service
 	snoozes  *snooze.Service
@@ -299,6 +301,12 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	deps.MCP = mcp.New(mcp.Options{Auth: e.auth, Tools: toolbox, Logger: logger, PublicURL: publicURL, ClientIP: deps.ClientIP, WorkspaceHost: e.tenants.IsWorkspaceHost})
 	e.booking = booking.New(e.store, e.cals, e.sender, e.tenants, origin, []byte("booking-form-test-key"), logger)
 	deps.Booking = e.booking
+	e.sso = sso.New(e.store, box, e.auth, publicURL, logger)
+	e.sso.SetDirectory(dir)
+	e.sso.SetEvents(e.webhooks)
+	e.sso.SetClock(e.clock)
+	e.auth.SetSSOPolicy(e.sso.Required)
+	deps.SSO = e.sso
 	deps.Control = control.NewHandler(e.control, testControlKey, deps.ClientIP)
 	e.deps = deps
 	e.routes = (&app{d: deps}).routes()

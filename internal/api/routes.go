@@ -285,6 +285,9 @@ func (a *app) routes() []Route {
 	if a.d.Directory != nil {
 		list = append(list, a.groupRoutes()...)
 	}
+	if a.d.SSO != nil {
+		list = append(list, a.ssoRoutes()...)
+	}
 	return list
 }
 

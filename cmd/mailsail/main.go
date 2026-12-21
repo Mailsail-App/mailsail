@@ -66,6 +66,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/queue"
 	"github.com/mailsail-app/mailsail/internal/recovery"
 	"github.com/mailsail-app/mailsail/internal/secretbox"
+	"github.com/mailsail-app/mailsail/internal/sso"
 	"github.com/mailsail-app/mailsail/internal/storage"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/version"
@@ -427,6 +428,13 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	if cfg.MultiTenant {
 		deps.AI.SetMultiTenant()
 	}
+	deps.SSO = sso.New(dbStore, box, authSvc, cfg.PublicURL, logger)
+	deps.SSO.SetDirectory(mailboxes)
+	deps.SSO.SetEvents(hooks)
+	if cfg.MultiTenant {
+		deps.SSO.SetMultiTenant()
+	}
+	authSvc.SetSSOPolicy(deps.SSO.Required)
 	deps.MCP = mcp.New(mcp.Options{Auth: authSvc, Tools: toolbox, Logger: logger, PublicURL: cfg.PublicURL, ClientIP: deps.ClientIP, WorkspaceHost: tenants.IsWorkspaceHost})
 	if web, ok := webui.FS(); ok {
 		deps.Web = web

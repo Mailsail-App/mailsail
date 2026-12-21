@@ -264,6 +264,11 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 	var grant drive.Grant
 	owner.post("/drive/items/"+w.folder+"/access", map[string]any{"user_id": w.member.ID, "role": "editor"}).want(200).decode(&grant)
 	w.grant = grant.ID.String()
+	// Single sign-on, set up directly: the provider is not reachable here.
+	if _, err := e.store.Pool().Exec(context.Background(), `INSERT INTO sso_settings (tenant_id, issuer, client_id, scim_token_hash, scim_token_hint)
+		VALUES ($1, 'https://idp.'||$2, 'mailsail', sha256(convert_to($2, 'UTF8')), 'abcd')`, tenantID, domainName); err != nil {
+		e.t.Fatal(err)
+	}
 	return w
 }
 

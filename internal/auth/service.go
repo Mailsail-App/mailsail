@@ -181,6 +181,54 @@ type Service struct {
 	// dummyHash is verified when the email is unknown, so that response
 	// time does not reveal whether an account exists.
 	dummyHash string
+	// ssoRequired tells whether a workspace signs its people in only
+	// through its identity provider; nil means never.
+	ssoRequired func(ctx context.Context, tenantID uuid.UUID) (bool, error)
+}
+
+// ErrSSORequired refuses a password or passkey where the workspace signs
+// people in through its identity provider.
+var ErrSSORequired = apperr.New(http.StatusForbidden, "sso_required", "Your workspace signs you in through its identity provider. Use single sign-on.")
+
+// SetSSOPolicy makes password and passkey sign-in refuse everyone but
+// owners in workspaces that require single sign-on.
+func (s *Service) SetSSOPolicy(f func(ctx context.Context, tenantID uuid.UUID) (bool, error)) {
+	s.ssoRequired = f
+}
+
+// mustUseSSO reports ErrSSORequired for a user whose workspace requires
+// single sign-on. Owners keep their password, so a broken identity
+// provider cannot lock a workspace out.
+func (s *Service) mustUseSSO(ctx context.Context, user dbgen.User) error {
+	if s.ssoRequired == nil || user.Role == RoleOwner {
+		return nil
+	}
+	required, err := s.ssoRequired(ctx, user.TenantID)
+	if err != nil {
+		return err
+	}
+	if required {
+		return ErrSSORequired
+	}
+	return nil
+}
+
+// SignInSSO starts a session for a user their workspace's identity
+// provider vouched for.
+func (s *Service) SignInSSO(ctx context.Context, tenantID, userID uuid.UUID, m Meta) (string, error) {
+	var token string
+	err := s.store.Tenant(ctx, tenantID, func(q *dbgen.Queries) error {
+		u, err := q.GetUser(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if u.Status != "active" {
+			return ErrSuspended
+		}
+		token, err = s.createSession(ctx, q, tenantID, userID, m, "sso")
+		return err
+	})
+	return token, err
 }
 
 // New creates the service. publicURL is the address users open in their
@@ -259,6 +307,9 @@ func (s *Service) checkLogin(ctx context.Context, email, password, code string, 
 		return dbgen.User{}, 0, err
 	}
 
+	if err := s.mustUseSSO(ctx, user); err != nil {
+		return dbgen.User{}, 0, err
+	}
 	ok, err := VerifyPassword(user.PasswordHash, password)
 	if err != nil {
 		return dbgen.User{}, 0, err

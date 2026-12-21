@@ -83,6 +83,10 @@ const (
 	DriveUnshare      = "drive.unshare"
 	MailboxDelegate   = "mailbox.delegate"
 	MailboxUndelegate = "mailbox.undelegate"
+	SSOChange         = "sso.change"
+	SSORemove         = "sso.remove"
+	SCIMToken         = "sso.scim_token"
+	SCIMTokenRevoke   = "sso.scim_token_revoke"
 )
 
 // Entry is one audit record. Detail must never hold secrets.

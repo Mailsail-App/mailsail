@@ -89,7 +89,7 @@ func (q *Queries) CreateRecoveryToken(ctx context.Context, arg CreateRecoveryTok
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, tenant_id, email, display_name, role, password_hash)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at
+RETURNING id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at, external_id
 `
 
 type CreateUserParams struct {
@@ -127,6 +127,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Preferences,
 		&i.RecoveryEmail,
 		&i.RecoveryEmailVerifiedAt,
+		&i.ExternalID,
 	)
 	return i, err
 }
@@ -201,7 +202,7 @@ func (q *Queries) GetRecoveryTokenForUpdate(ctx context.Context, tokenHash []byt
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at FROM users WHERE id = $1
+SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at, external_id FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -223,12 +224,13 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Preferences,
 		&i.RecoveryEmail,
 		&i.RecoveryEmailVerifiedAt,
+		&i.ExternalID,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at FROM users WHERE email = $1
+SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at, external_id FROM users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -250,12 +252,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Preferences,
 		&i.RecoveryEmail,
 		&i.RecoveryEmailVerifiedAt,
+		&i.ExternalID,
 	)
 	return i, err
 }
 
 const getUserForUpdate = `-- name: GetUserForUpdate :one
-SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at FROM users WHERE id = $1 FOR UPDATE
+SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at, external_id FROM users WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetUserForUpdate(ctx context.Context, id uuid.UUID) (User, error) {
@@ -277,12 +280,13 @@ func (q *Queries) GetUserForUpdate(ctx context.Context, id uuid.UUID) (User, err
 		&i.Preferences,
 		&i.RecoveryEmail,
 		&i.RecoveryEmailVerifiedAt,
+		&i.ExternalID,
 	)
 	return i, err
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at FROM users ORDER BY created_at, id
+SELECT id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at, external_id FROM users ORDER BY created_at, id
 `
 
 func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
@@ -310,6 +314,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.Preferences,
 			&i.RecoveryEmail,
 			&i.RecoveryEmailVerifiedAt,
+			&i.ExternalID,
 		); err != nil {
 			return nil, err
 		}
@@ -423,7 +428,7 @@ func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPassword
 const updateUserProfile = `-- name: UpdateUserProfile :one
 UPDATE users SET display_name = $2, role = $3, status = $4, email = $5, updated_at = now()
 WHERE id = $1
-RETURNING id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at
+RETURNING id, tenant_id, email, display_name, role, password_hash, totp_secret_enc, totp_enabled_at, totp_last_counter, status, created_at, updated_at, preferences, recovery_email, recovery_email_verified_at, external_id
 `
 
 type UpdateUserProfileParams struct {
@@ -459,6 +464,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.Preferences,
 		&i.RecoveryEmail,
 		&i.RecoveryEmailVerifiedAt,
+		&i.ExternalID,
 	)
 	return i, err
 }
