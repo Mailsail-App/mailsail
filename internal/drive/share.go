@@ -229,8 +229,11 @@ func (s *Service) CreateShare(ctx context.Context, id *auth.Identity, itemID uui
 	token := base64.RawURLEncoding.EncodeToString(raw)
 	var out ShareCreated
 	err := s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
-		if _, err := live(ctx, tx, id, itemID); err != nil {
+		if _, err := owned(ctx, tx, id, itemID); err != nil {
 			return err
+		}
+		if trashed, err := inTrash(ctx, tx, itemID); err != nil || trashed {
+			return errors.Join(err, apperr.ErrNotFound)
 		}
 		shareID := uuid.Must(uuid.NewV7())
 		if _, err := tx.Exec(ctx, `
@@ -254,7 +257,7 @@ func (s *Service) CreateShare(ctx context.Context, id *auth.Identity, itemID uui
 func (s *Service) Shares(ctx context.Context, id *auth.Identity, itemID uuid.UUID) ([]Share, error) {
 	var out []Share
 	err := s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
-		if _, err := get(ctx, tx, id, itemID); err != nil {
+		if _, err := owned(ctx, tx, id, itemID); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT `+shareColumns+` FROM drive_shares WHERE item_id = $1 ORDER BY created_at`, itemID)

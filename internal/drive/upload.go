@@ -69,7 +69,7 @@ func (s *Service) StartUpload(ctx context.Context, id *auth.Identity, in UploadI
 	}
 	var u Upload
 	err = s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
-		if err := folder(ctx, tx, id, in.ParentID); err != nil {
+		if _, err := folder(ctx, tx, id, in.ParentID); err != nil {
 			return err
 		}
 		if err := s.reserve(ctx, tx, id.TenantID, in.Size); err != nil {
@@ -151,14 +151,15 @@ func (s *Service) FinishUpload(ctx context.Context, id *auth.Identity, uploadID 
 		if u.Uploaded != u.Size || u.NextPart != u.Parts {
 			return apperr.Conflict("upload_incomplete", "Part %d has not been uploaded yet.", u.NextPart)
 		}
-		if err := folder(ctx, tx, id, u.ParentID); err != nil {
+		owner, err := folder(ctx, tx, id, u.ParentID)
+		if err != nil {
 			return err
 		}
 		itemID := uuid.Must(uuid.NewV7())
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO drive_items (id, tenant_id, owner_id, parent_id, kind, name, size, content_type)
 			VALUES ($1, $2, $3, $4, 'file', $5, $6, $7)`,
-			itemID, id.TenantID, id.UserID, u.ParentID, u.Name, u.Size, u.ContentType); err != nil {
+			itemID, id.TenantID, owner, u.ParentID, u.Name, u.Size, u.ContentType); err != nil {
 			return nameErr(err)
 		}
 		if _, err := tx.Exec(ctx, `
@@ -237,7 +238,7 @@ func (s *Service) SaveAttachment(ctx context.Context, id *auth.Identity, from At
 	key := partKey(id.TenantID, itemID, 0)
 	// Check the folder and the quota before copying.
 	if err := s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
-		if err := folder(ctx, tx, id, in.ParentID); err != nil {
+		if _, err := folder(ctx, tx, id, in.ParentID); err != nil {
 			return err
 		}
 		return s.reserve(ctx, tx, id.TenantID, size)
@@ -249,7 +250,8 @@ func (s *Service) SaveAttachment(ctx context.Context, id *auth.Identity, from At
 	}
 	var v Item
 	err = s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
-		if err := folder(ctx, tx, id, in.ParentID); err != nil {
+		owner, err := folder(ctx, tx, id, in.ParentID)
+		if err != nil {
 			return err
 		}
 		if err := s.reserve(ctx, tx, id.TenantID, size); err != nil {
@@ -258,7 +260,7 @@ func (s *Service) SaveAttachment(ctx context.Context, id *auth.Identity, from At
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO drive_items (id, tenant_id, owner_id, parent_id, kind, name, size, content_type)
 			VALUES ($1, $2, $3, $4, 'file', $5, $6, $7)`,
-			itemID, id.TenantID, id.UserID, in.ParentID, name, size, contentType(ctype, name)); err != nil {
+			itemID, id.TenantID, owner, in.ParentID, name, size, contentType(ctype, name)); err != nil {
 			return nameErr(err)
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO drive_file_parts (item_id, n, tenant_id, storage_key, size) VALUES ($1, 0, $2, $3, $4)`,

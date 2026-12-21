@@ -79,6 +79,8 @@ const (
 	GroupMemberSet    = "group.member_set"
 	GroupMemberDel    = "group.member_remove"
 	GroupPostRefused  = "group.post_refused"
+	DriveShare        = "drive.share"
+	DriveUnshare      = "drive.unshare"
 )
 
 // Entry is one audit record. Detail must never hold secrets.
