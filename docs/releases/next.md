@@ -13,5 +13,5 @@ docs/releases/README.md.
 - [ios] Settings → Storage shows how much mail is stored on the device and can clear it; recent mail then downloads again, and messages waiting to be sent are kept.
 - [ios] The message screen is restyled: the subject on a tinted background with a blue folder chip, the message on a rounded card, Reply and ⋯ beside the sender, Archive with Trash, Mark as unread and Labels at the top, and Reply / Reply all / Forward as floating buttons (Liquid Glass on iOS 26).
 - [ios] Replies from the apps join the conversation of the message they answer.
-- [ios, mac, android] The account switcher shows how much unread mail each other signed-in account has in its inbox, so there is no need to switch to see.
+- [ios, android] The account switcher shows how much unread mail each other signed-in account has in its inbox, so there is no need to switch to see.
 - [ios, android] Swiping a message left archives it by default (it used to move it to Trash), and swiping right marks it read or unread. Settings › Swipe actions sets what each direction does: archive, trash, read or unread, star, or nothing.
