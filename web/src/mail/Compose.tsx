@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Alert, Button, cx, IconButton, Select } from "../ui";
-import { emptyDraft, toEmail, type Draft } from "./compose-model";
+import { emptyDraft, swapSignature, toEmail, type Draft } from "./compose-model";
 import { defaultPreferences, invalidateAccount, rolesOf, useAccounts, useAllIdentities, useIdentities, useMailboxes, usePreferences } from "./hooks";
 import { call, checkSet, JmapError, parseAddresses, request, result, upload, type Identity } from "./jmap";
 import { TimePicker, useZone } from "./Later";
@@ -388,7 +388,14 @@ function ComposeWindow({
                   value={`${d.accountId}|${identity?.id ?? ""}`}
                   onChange={(e) => {
                     const [acct, ident] = e.target.value.split("|");
-                    update({ accountId: acct!, identityId: ident!, draftId: acct === d.accountId ? d.draftId : null, attachments: acct === d.accountId ? d.attachments : [] });
+                    const next = allIdentities.find((x) => x.accountId === acct && x.identity.id === ident)?.identity;
+                    update({
+                      accountId: acct!,
+                      identityId: ident!,
+                      body: swapSignature(d.body, identity, next),
+                      draftId: acct === d.accountId ? d.draftId : null,
+                      attachments: acct === d.accountId ? d.attachments : [],
+                    });
                   }}
                 >
                   {allIdentities.map(({ accountId: acctId, identity: ident }) => (

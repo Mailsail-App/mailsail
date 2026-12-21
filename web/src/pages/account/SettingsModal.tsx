@@ -1,4 +1,4 @@
-import { Ban, CalendarClock, CalendarPlus, KeyRound, LayoutTemplate, MailMinus, Route, ShieldCheck, SlidersHorizontal, Smartphone, Upload, X, type LucideIcon } from "lucide-react";
+import { Ban, CalendarClock, CalendarPlus, KeyRound, LayoutTemplate, MailMinus, PenLine, Route, ShieldCheck, SlidersHorizontal, Smartphone, Upload, X, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -8,11 +8,12 @@ import { cx, IconButton } from "../../ui";
 import { Imports } from "./Import";
 import { ApiKeys, AppPasswords, ConnectedApps, Devices, Passkeys, Password, RecoveryEmail, TwoStep } from "./Security";
 import { AutoReply, Blocked, General, Rules, Subscriptions } from "./Settings";
+import { Signature } from "./Signature";
 import { Templates } from "./Templates";
 
-export type SettingsTab = "general" | "auto-reply" | "rules" | "templates" | "subscriptions" | "blocked" | "import" | "booking" | "security" | "devices" | "api-keys";
+export type SettingsTab = "general" | "signature" | "auto-reply" | "rules" | "templates" | "subscriptions" | "blocked" | "import" | "booking" | "security" | "devices" | "api-keys";
 
-const validTabs = new Set<SettingsTab>(["general", "auto-reply", "rules", "templates", "subscriptions", "blocked", "import", "booking", "security", "devices", "api-keys"]);
+const validTabs = new Set<SettingsTab>(["general", "signature", "auto-reply", "rules", "templates", "subscriptions", "blocked", "import", "booking", "security", "devices", "api-keys"]);
 
 export function parseSettingsTab(raw: string | null): SettingsTab | null {
   if (raw === null) return null;
@@ -29,6 +30,7 @@ const navGroups: NavGroup[] = [
     labelKey: "settings.groups.mail",
     items: [
       { id: "general", labelKey: "settings.general.title", Icon: SlidersHorizontal },
+      { id: "signature", labelKey: "settings.signature.title", Icon: PenLine },
       { id: "auto-reply", labelKey: "settings.autoReply.title", Icon: CalendarClock },
       { id: "rules", labelKey: "settings.rules.title", Icon: Route },
       { id: "subscriptions", labelKey: "settings.subscriptions.title", Icon: MailMinus },
@@ -115,6 +117,7 @@ export function SettingsModal({
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 pt-4 md:px-7 md:pt-1">
               <div className="mx-auto flex max-w-2xl flex-col gap-4">
                 {active === "general" && <General />}
+                {active === "signature" && <Signature />}
                 {active === "auto-reply" && <AutoReply />}
                 {active === "rules" && <Rules />}
                 {active === "subscriptions" && <Subscriptions />}

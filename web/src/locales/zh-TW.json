@@ -1163,6 +1163,17 @@
       "notificationsBlocked": "瀏覽器設定中已封鎖此網站的通知。",
       "notificationsUnsupported": "此瀏覽器無法顯示 Mailsail 的通知。在 iPhone 和 iPad 上，請先將 Mailsail 加入主畫面。"
     },
+    "signature": {
+      "title": "簽名",
+      "description": "會加在新郵件、回覆和轉寄裡。你用來寄信的每個地址都可以有自己的簽名。",
+      "address": "地址",
+      "text": "簽名",
+      "placeholder": "你的名字\n職稱 · 公司",
+      "hint": "純文字。簽名上方會加一行「-- 」，方便郵件用戶端辨識。寫信時切換寄件地址，簽名會換成那個地址的。",
+      "none": "你還沒有可以寄信的地址。",
+      "tooLong": "簽名太長了，請控制在 64 KB 以內。",
+      "failed": "簽名無法儲存。"
+    },
     "autoReply": {
       "title": "自動回覆",
       "description": "在你不在時自動回覆來信。每位寄件者每四天最多只會收到一次。",

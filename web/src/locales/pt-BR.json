@@ -1197,6 +1197,17 @@
       "notificationsBlocked": "As notificações deste site estão bloqueadas nas configurações do navegador.",
       "notificationsUnsupported": "Este navegador não consegue mostrar notificações do Mailsail. No iPhone e no iPad, adicione o Mailsail à Tela de Início primeiro."
     },
+    "signature": {
+      "title": "Assinatura",
+      "description": "Adicionada a novas mensagens, respostas e encaminhamentos. Cada endereço de envio pode ter a sua.",
+      "address": "Endereço",
+      "text": "Assinatura",
+      "placeholder": "Seu nome\nSeu cargo · Empresa",
+      "hint": "Texto simples. Uma linha “-- ” vai acima dela para que os apps de e-mail a reconheçam. Se você trocar o endereço do remetente enquanto escreve, a assinatura dele substitui a anterior.",
+      "none": "Você não tem nenhum endereço para enviar.",
+      "tooLong": "A assinatura é longa demais. Ela precisa ter menos de 64 KB.",
+      "failed": "Não foi possível salvar a assinatura."
+    },
     "autoReply": {
       "title": "Resposta automática",
       "description": "Responde aos e-mails recebidos enquanto você está ausente. Cada remetente a recebe no máximo uma vez a cada quatro dias.",
