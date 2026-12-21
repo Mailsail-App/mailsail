@@ -101,7 +101,7 @@ var (
 	// ErrSecondFactor is returned while someone must set up two-step
 	// sign-in before doing anything else.
 	ErrSecondFactor = apperr.New(http.StatusForbidden, "two_factor_required",
-		"Your workspace requires two-step sign-in. Turn it on, or add a passkey, under Settings → Security.")
+		"Your workspace requires two-step sign-in. Turn it on, or add a passkey, under Settings → Password & 2FA.")
 	// ErrLinksOff is returned for public links where they are not allowed.
 	ErrLinksOff = apperr.New(http.StatusForbidden, "links_off", "Your workspace does not allow sharing files by public link.")
 )
@@ -312,7 +312,7 @@ func (s *Service) CheckOutgoing(ctx context.Context, tenantID uuid.UUID, msg Out
 			return err
 		}
 		return apperr.New(http.StatusUnprocessableEntity, "blocked_by_policy",
-			"This message was not sent: it matches your workspace's rule “%s”.", r.Name)
+			"This message was not sent because of your workspace's rule: %s", r.Name)
 	}
 	return nil
 }
