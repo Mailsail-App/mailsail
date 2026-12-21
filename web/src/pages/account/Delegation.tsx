@@ -9,11 +9,16 @@ import { PersonPicker } from "../../team/PersonPicker";
 import { Alert, Button, Card, IconButton, SelectField } from "../../ui";
 import { personLabel, type Delegate } from "../../workspace";
 
+/** The mailboxes of your own that you can share with delegates. */
+export function useOwnMailboxes() {
+  const { accounts } = useAccounts();
+  return accounts.filter((a) => a.isPersonal && !a.isReadOnly);
+}
+
 /** People who may read, or read and send from, your own mailbox. */
 export function Delegation() {
   const { t } = useTranslation();
-  const { accounts } = useAccounts();
-  const own = accounts.filter((a) => a.isPersonal && !a.isReadOnly);
+  const own = useOwnMailboxes();
   const [chosen, setChosen] = useState("");
   const accountId = chosen || own[0]?.id || "";
   if (!accountId) return null;

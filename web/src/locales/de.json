@@ -1150,8 +1150,10 @@
       "calendar": "Kalender"
     },
     "nav": {
+      "delegation": "Delegierung",
       "security": "Passwort & 2FA",
       "devices": "Geräte & Apps",
+      "mailApps": "Mail-Apps",
       "apiKeys": "API-Schlüssel"
     },
     "mailbox": "Postfach",
