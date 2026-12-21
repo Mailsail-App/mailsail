@@ -248,6 +248,7 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 		prov      dbgen.SenderProvider
 		parent    *dbgen.Message
 		removed   []Removed
+		delegate  bool
 	)
 	err = s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
 		var err error
@@ -278,6 +279,9 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 			return err
 		}
 		mailboxID = mb
+		if delegate, err = sentByDelegate(ctx, q, mb, perm); err != nil {
+			return err
+		}
 		if err := s.senderReady(dom); err != nil {
 			return err
 		}
@@ -326,6 +330,9 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 	// Build the message.
 	d := draft{From: from, Subject: in.Subject, Text: in.Text, HTML: in.HTML, Date: s.now(),
 		MessageID: uuid.Must(uuid.NewV7()).String() + "@" + dom.Name, Attachments: in.Attachments}
+	if delegate {
+		d.Extra = append(d.Extra, [2]string{"Sender", delegateSender(id)})
+	}
 	var envelope []string
 	for _, r := range rcpts {
 		envelope = append(envelope, r.addr.Address)
@@ -434,3 +441,22 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 
 var errSenderNotAllowed = apperr.New(http.StatusForbidden, "sender_not_allowed",
 	"You can only send from addresses of mailboxes you can send from.")
+
+// sentByDelegate reports whether someone other than its owner is sending
+// from a personal mailbox: a delegate, who sends on the owner's behalf.
+func sentByDelegate(ctx context.Context, q *dbgen.Queries, mailboxID uuid.UUID, perm string) (bool, error) {
+	if perm == "owner" {
+		return false, nil
+	}
+	mb, err := q.GetMailbox(ctx, mailboxID)
+	if err != nil {
+		return false, err
+	}
+	return mb.Type == "personal", nil
+}
+
+// delegateSender is the Sender field naming a delegate (RFC 5322 §3.6.2),
+// so recipients see who sent on the owner's behalf.
+func delegateSender(id *auth.Identity) string {
+	return (&mail.Address{Name: id.DisplayName, Address: id.Email}).String()
+}

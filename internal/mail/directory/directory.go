@@ -30,8 +30,9 @@ const (
 
 // Service manages mailboxes and aliases.
 type Service struct {
-	store  *db.Store
-	events events.Sink
+	store      *db.Store
+	events     events.Sink
+	delegation DelegationAllowed
 }
 
 // SetEvents reports created and deleted mailboxes (webhooks).

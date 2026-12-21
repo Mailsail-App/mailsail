@@ -305,7 +305,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		case strings.HasPrefix(path, "/admin/relays"):
 			return map[string]string{"id": b.relay.ID.String()}
 		case strings.HasPrefix(path, "/mail/mailboxes"):
-			return map[string]string{"id": b.mailbox.ID.String(), "rule": b.rule, "label": b.label, "entry": b.blockedS, "sub": b.sub}
+			return map[string]string{"id": b.mailbox.ID.String(), "rule": b.rule, "label": b.label, "entry": b.blockedS, "sub": b.sub, "user_id": b.member.ID.String()}
 		case strings.HasPrefix(path, "/mail/messages"):
 			return map[string]string{"id": b.sent.MessageID.String()}
 		case strings.HasPrefix(path, "/calendars"):
@@ -381,6 +381,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		"PUT /mail/templates/{id}":                                  map[string]any{"name": "pwned"},
 		"PUT /admin/groups/{id}":                                    map[string]any{"name": "pwned"},
 		"PUT /groups/{id}/members/{user_id}":                        map[string]any{"role": "manager"},
+		"POST /mail/mailboxes/{id}/delegates":                       map[string]any{"email": "owner@northquay.co", "permission": "read"},
 		"POST /drive/items/{id}/access":                             map[string]any{"email": "owner@northquay.co", "role": "editor"},
 	}
 	tried := 0

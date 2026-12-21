@@ -81,6 +81,8 @@ const (
 	GroupPostRefused  = "group.post_refused"
 	DriveShare        = "drive.share"
 	DriveUnshare      = "drive.unshare"
+	MailboxDelegate   = "mailbox.delegate"
+	MailboxUndelegate = "mailbox.undelegate"
 )
 
 // Entry is one audit record. Detail must never hold secrets.

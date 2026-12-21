@@ -88,6 +88,39 @@ func (a *app) groupRoutes() []Route {
 				}
 				return nil, dir.RemoveGroupMember(r.Context(), id, gid, uid, a.meta(r))
 			}},
+		{Method: "GET", Path: "/mail/mailboxes/{id}/delegates", Summary: "Who may use one of your personal mailboxes", Access: Authenticated, Response: []directory.Delegate{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				return dir.Delegates(r.Context(), id, mb)
+			}},
+		{Method: "POST", Path: "/mail/mailboxes/{id}/delegates", Summary: "Let someone in the workspace read (read) or also organise and send from (write) your personal mailbox; their mail carries a Sender field naming them", Access: Authenticated,
+			Request: directory.DelegateInput{}, Response: directory.Delegate{},
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				var in directory.DelegateInput
+				if err := decode(r, &in); err != nil {
+					return nil, err
+				}
+				return dir.SetDelegate(r.Context(), id, mb, in, a.meta(r))
+			}},
+		{Method: "DELETE", Path: "/mail/mailboxes/{id}/delegates/{user_id}", Summary: "Take a delegate's access away (the owner), or give it up (the delegate)", Access: Authenticated,
+			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
+				mb, err := pathID(r, "id")
+				if err != nil {
+					return nil, err
+				}
+				uid, err := pathID(r, "user_id")
+				if err != nil {
+					return nil, err
+				}
+				return nil, dir.RemoveDelegate(r.Context(), id, mb, uid, a.meta(r))
+			}},
 		{Method: "GET", Path: "/people", Summary: "The workspace's people, for choosing whom to share with", Access: Authenticated, Response: []directory.Person{},
 			Handle: func(_ http.ResponseWriter, r *http.Request, id *auth.Identity) (any, error) {
 				return dir.People(r.Context(), id)

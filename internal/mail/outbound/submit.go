@@ -70,10 +70,11 @@ func (s *Service) Submit(ctx context.Context, id *auth.Identity, in SubmitInput)
 	}
 
 	var (
-		dom  dbgen.Domain
-		prov dbgen.SenderProvider
-		msg  dbgen.Message
-		key  string
+		dom      dbgen.Domain
+		prov     dbgen.SenderProvider
+		msg      dbgen.Message
+		key      string
+		delegate bool
 	)
 	err := s.store.Tenant(ctx, id.TenantID, func(q *dbgen.Queries) error {
 		perm, err := q.MailboxPermission(ctx, dbgen.MailboxPermissionParams{MailboxID: in.MailboxID, UserID: id.UserID})
@@ -81,6 +82,9 @@ func (s *Service) Submit(ctx context.Context, id *auth.Identity, in SubmitInput)
 			return errSenderNotAllowed
 		}
 		if err != nil {
+			return err
+		}
+		if delegate, err = sentByDelegate(ctx, q, in.MailboxID, perm); err != nil {
 			return err
 		}
 		dom, err = q.DomainByName(ctx, fromDomain)
@@ -151,6 +155,12 @@ func (s *Service) Submit(ctx context.Context, id *auth.Identity, in SubmitInput)
 	}
 	if raw, err = withoutHeader(raw, "Bcc"); err != nil {
 		return res, apperr.Invalid("unreadable_message", "This message cannot be sent: its header could not be read.")
+	}
+	if delegate {
+		if raw, err = withoutHeader(raw, "Sender"); err != nil {
+			return res, apperr.Invalid("unreadable_message", "This message cannot be sent: its header could not be read.")
+		}
+		raw = append([]byte("Sender: "+delegateSender(id)+"\r\n"), raw...)
 	}
 	if len(raw) > MaxMessageBytes+(1<<20) {
 		return res, apperr.Invalid("message_too_large", "The message is larger than 25 MB.")
