@@ -160,58 +160,6 @@ struct InvitationCard: View {
     }
 }
 
-/// The bar in place of search while messages are selected.
-struct SelectionBar: View {
-    let count: Int
-    let unread: Bool
-    let inJunk: Bool
-    let canArchive: Bool
-    let cancel: () -> Void
-    let archive: () -> Void
-    let trash: () -> Void
-    let toggleRead: () -> Void
-    let snooze: () -> Void
-    let junk: () -> Void
-    let selectAll: () -> Void
-
-    var body: some View {
-        HStack(spacing: 0) {
-            icon("xmark", "Cancel", id: "selectionCancel", action: cancel)
-            Text(count, format: .number)
-                .font(.headline)
-                .contentTransition(.numericText())
-                .padding(.leading, 4)
-                .accessibilityIdentifier("selectionCount")
-            Spacer(minLength: 0)
-            if canArchive { icon("archivebox", "Move to Archive", id: "selectionArchive", action: archive) }
-            icon("trash", "Move to Trash", id: "selectionTrash", action: trash)
-            icon(unread ? "envelope.open" : "envelope.badge", unread ? "Mark as read" : "Mark as unread", id: "selectionRead", action: toggleRead)
-            Menu {
-                Button(action: snooze) { Label("Snooze", systemImage: "alarm") }
-                Button(action: junk) { Label(inJunk ? "Not junk" : "Mark as junk", systemImage: inJunk ? "tray" : "xmark.bin") }
-                Button(action: selectAll) { Label("Select all", systemImage: "checkmark.circle") }
-            } label: {
-                Image(systemName: "ellipsis").font(.system(size: 18)).frame(width: 44, height: 48).contentShape(Rectangle())
-            }
-            .accessibilityLabel("More")
-        }
-        .foregroundStyle(GmailPalette.drawerActiveInk)
-        .padding(.horizontal, 6)
-        .frame(minHeight: 48)
-        .background(GmailPalette.drawerActive, in: Capsule())
-        .disabled(count == 0)
-    }
-
-    private func icon(_ image: String, _ title: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: image).font(.system(size: 18)).frame(width: 44, height: 48).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(title))
-        .accessibilityIdentifier(id)
-    }
-}
-
 /// What to do with selected rows of a list.
 @MainActor struct Selection {
     var rows: [(account: Account, conversation: Conversation)]
@@ -262,8 +210,16 @@ struct SignatureView: View {
             if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
         }
         .navigationTitle("Signature")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
+        #if os(macOS)
+        .formStyle(.grouped)
+        .frame(width: 440, height: 340)
+        #endif
         .toolbar {
+            #if os(macOS)
+            // A sheet there, with no Back button.
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            #endif
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") { Task { await save() } }.disabled(saving)
             }
@@ -291,5 +247,139 @@ struct SignatureView: View {
         } catch {
             failure = error.localizedDescription
         }
+    }
+}
+
+/// When to send: a few usual times, or any other.
+struct ScheduleSheet: View {
+    var title: LocalizedStringKey
+    var schedule: (Date) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var date = Calendar.current.date(byAdding: .hour, value: 1, to: Date()) ?? Date()
+
+    private struct Choice: Identifiable {
+        var title: LocalizedStringKey
+        var date: Date
+        var id: Date { date }
+    }
+
+    private var choices: [Choice] {
+        let cal = Calendar.current, now = Date()
+        guard let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)) else { return [] }
+        var out: [Choice] = []
+        if let d = cal.date(bySettingHour: 8, minute: 0, second: 0, of: tomorrow) { out.append(Choice(title: "Tomorrow morning", date: d)) }
+        if let d = cal.date(bySettingHour: 13, minute: 0, second: 0, of: tomorrow) { out.append(Choice(title: "Tomorrow afternoon", date: d)) }
+        if let d = cal.nextDate(after: tomorrow, matching: DateComponents(hour: 8, minute: 0, weekday: 2), matchingPolicy: .nextTime),
+           !out.contains(where: { $0.date == d }) {
+            out.append(Choice(title: "Monday morning", date: d))
+        }
+        return out
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ForEach(choices) { c in
+                        Button { pick(c.date) } label: {
+                            HStack {
+                                Text(c.title).foregroundStyle(Color.primary)
+                                Spacer()
+                                Text(c.date, format: .dateTime.weekday().month().day().hour().minute()).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    DatePicker("Date and time", selection: $date, in: Date()...)
+                    Button(title) { pick(date) }
+                        .disabled(date <= Date())
+                }
+            }
+            .navigationTitle(title)
+            .inlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
+                }
+            }
+        }
+        #if os(iOS)
+        .presentationDetents([.medium, .large])
+        #else
+        .formStyle(.grouped)
+        .frame(width: 400, height: 380)
+        #endif
+    }
+
+    private func pick(_ d: Date) {
+        dismiss()
+        schedule(d)
+    }
+}
+
+/// Under search results: waiting for the server, or that it was not asked.
+struct SearchStatus: View {
+    let search: MailSearch
+
+    var body: some View {
+        Group {
+            if search.searching {
+                ProgressView().accessibilityLabel("Searching")
+            } else if search.localOnly {
+                Text("The server could not be reached. Only mail on this device was searched.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .padding(.horizontal, 24)
+    }
+}
+
+extension Conversation {
+    /// Who wrote in it, and "Draft" in red when a reply is being written;
+    /// for a draft of its own, who it is to.
+    func names(mine: Set<String>, ink: Color, red: Color) -> Text {
+        let draft = Text("Draft").foregroundStyle(red)
+        let people = email.isDraft ? (email.to + email.cc).map(\.display) : writers(mine)
+        guard !people.isEmpty else { return email.isDraft ? draft : Text("(no sender)").foregroundStyle(ink) }
+        let all = people.joined(separator: ", ")
+        return hasDraft ? Text(verbatim: all + ", ").foregroundStyle(ink) + draft : Text(verbatim: all).foregroundStyle(ink)
+    }
+
+    /// Full name when there is one, first names when there are more.
+    private func writers(_ mine: Set<String>) -> [String] {
+        guard senders.count > 1 else { return senders.map(\.display) }
+        return senders.map { a in
+            if mine.contains(a.email.lowercased()) { return String(localized: "me") }
+            return a.display.split(separator: " ").first.map(String.init) ?? a.display
+        }
+    }
+}
+
+extension AccountModel.UndoOffer.Kind {
+    /// What was done.
+    var title: String {
+        switch self {
+        case .archived: String(localized: "Archived")
+        case .trashed: String(localized: "Moved to Trash")
+        case .sent: String(localized: "Message sent")
+        case .snoozed: String(localized: "Snoozed")
+        case .junk: String(localized: "Moved to Junk")
+        case .notJunk: String(localized: "Moved to Inbox")
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder func inlineTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
     }
 }

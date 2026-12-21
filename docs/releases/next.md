@@ -28,3 +28,4 @@ docs/releases/README.md.
 - [ios] Snooze, "Mark as junk" and Unsubscribe are in a message's ⋯ menu, and meeting invitations can be answered in the message.
 - [ios] Compose completes recipients from your contacts and mail, and adds your signature. Settings › Signature changes it, on the web too.
 - Mobile API: device keys may also complete recipients (`/contacts/suggest`), list and leave subscriptions (`/mailboxes/{id}/subscriptions`) and answer invitations (`/messages/{id}/invitation`).
+- [mac] The Mac app has the same: conversations in the list with file chips, drafts, undo, server search, attachments that open in place, Snooze, Unsubscribe, meeting answers, recipients that complete, Bcc, Schedule Send and signatures. ⌘-click picks several messages. Replies and forwards keep the original's formatting.

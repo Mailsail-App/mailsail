@@ -54,6 +54,14 @@ struct Draft: Codable, Hashable {
     var forward: String?
     /// A mailto: link clicked in a message.
     var mailto: URL?
+    /// A draft to go on writing: the id of its row in Drafts.
+    var draftEmail: String?
+
+    /// Equal each time for the same draft, so its window comes forward
+    /// instead of opening twice.
+    static func editing(_ row: String, accountId: String, loginAccountId: String) -> Draft {
+        Draft(id: UUID(uuidString: "00000000-0000-0000-0000-000000000000")!, accountId: accountId, loginAccountId: loginAccountId, draftEmail: row)
+    }
 }
 
 @MainActor
@@ -118,6 +126,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
 
     func applicationDidFinishLaunching(_: Notification) {
         UNUserNotificationCenter.current().delegate = self
+        // Attachments opened in the last run.
+        OpenedFiles.clear()
         // The Dock icon's count: unread mail in every account's inbox.
         model.keepUnreadBadge { n in
             NSApp.dockTile.badgeLabel = n > 0 ? String(n) : nil
@@ -273,7 +283,7 @@ struct MailCommands: Commands {
             .keyboardShortcut("l", modifiers: [.command, .shift])
             .disabled(focus?.email == nil)
             Button("Move to Trash") {
-                act { a, e in try await a.sync.trash(e) }
+                act { a, e in try await delegate.model.trash(e, in: a) }
             }
             .keyboardShortcut(.delete, modifiers: .command)
             .disabled(focus?.email == nil)

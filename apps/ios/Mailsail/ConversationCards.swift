@@ -199,24 +199,3 @@ struct MessageCard: View {
         Task { do { try await f() } catch { onError(error) } }
     }
 }
-
-/// Under search results: waiting for the server, or that it was not asked.
-struct SearchStatus: View {
-    let search: MailSearch
-
-    var body: some View {
-        Group {
-            if search.searching {
-                ProgressView().accessibilityLabel("Searching")
-            } else if search.localOnly {
-                Text("The server could not be reached. Only mail on this device was searched.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-        .padding(.horizontal, 24)
-    }
-}
