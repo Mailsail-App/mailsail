@@ -33,3 +33,9 @@ What it creates:
 
 Settings are in [values.yaml](values.yaml); every other `MAILSAIL_*`
 setting goes in `extraEnv` (see [docs/configuration.md](../../../docs/configuration.md)).
+
+The chart exposes only HTTP (8080) and inbound SMTP (2525 in the
+container, 25 outside). It has no ports, Service or certificate mount for
+IMAP and SMTP submission ([docs/imap.md](../../../docs/imap.md)), so
+turning them on through `extraEnv` alone does not make them reachable: add
+the container ports, a Service and a TLS secret yourself.

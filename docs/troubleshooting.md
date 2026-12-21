@@ -1,6 +1,7 @@
 # Troubleshooting
 
-Start with the logs: `docker compose logs app`. Every line is JSON; lines
+Start with the logs: `docker compose logs app`. Every line is JSON (unless
+`MAILSAIL_LOG_FORMAT=text`); lines
 belonging to one request or job share a `trace_id`, which is also returned to
 clients in the `X-Trace-Id` response header.
 
@@ -81,8 +82,19 @@ cannot be activated a second time.
 
 ## Locked out of the only owner account
 
-There is no password-reset email yet. Ask another owner or admin to remove
-and re-add the account, or restore from a backup.
+If the owner added a recovery email (**Settings → Password & 2FA**),
+**Forgot your password?** on the sign-in page sends a reset link there. It
+needs sending set up, or `MAILSAIL_SYSTEM_MAIL_*` (see
+[self-hosting.md](self-hosting.md#forgotten-passwords)). Otherwise ask
+another owner or admin to remove and re-add the account, or restore from a
+backup.
+
+## Single sign-on or SCIM fails behind a reverse proxy
+
+- Sign-in comes back as expired: `MAILSAIL_PUBLIC_URL` must be the address
+  people open, and sign-in must start on that host (see [sso.md](sso.md)).
+- The identity provider's SCIM calls get 404 from the proxy: pass `/scim/`
+  through as well as `/api/`.
 
 ## "bind: address already in use" for port 25
 

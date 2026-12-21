@@ -45,6 +45,10 @@
   editors, a "Shared with me" view, share links and a trash.
 - Groups that double as mailing lists, and mailbox delegation with a
   `Sender:` line naming who wrote.
+- Booking pages where people outside the workspace book time with you.
+- An AI assistant in the web client (Anthropic or any OpenAI-compatible
+  model, with your own key), and an MCP server so Claude, ChatGPT and other
+  AI tools can use your mail and calendar with the access you give them.
 
 **Clients**
 - A fast web client in 12 languages: English, Simplified and Traditional
@@ -114,11 +118,11 @@ need a PostgreSQL database, a master key and a few steps after deploying.
 
 | Topic | |
 | --- | --- |
-| Running it | [Self-hosting](docs/self-hosting.md) · [Configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) · [Performance](docs/performance.md) |
+| Running it | [Self-hosting](docs/self-hosting.md) · [Configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) · [Deliverability reports](docs/deliverability.md) · [Performance](docs/performance.md) · [Releasing](docs/releasing.md) |
 | Platforms | [Zenavo](docs/zenavo.md) · [Cloudflare](docs/cloudflare.md) · [Kubernetes](deploy/helm/mailsail/README.md) |
-| Using it | [Importing mail](docs/importing.md) · [Calendars and contacts](docs/calendars.md) · [Drive](docs/drive.md) · [Groups and delegation](docs/groups.md) · [Phone and Mac apps](docs/mobile.md) · [Mail apps (IMAP and SMTP)](docs/imap.md) · [Webhooks](docs/webhooks.md) |
-| Administering it | [Single sign-on and SCIM](docs/sso.md) · [Security policies](docs/security-policies.md) · [Retention and legal holds](docs/compliance.md) |
-| Building on it | [JMAP for apps and scripts](docs/jmap.md) · [Hosted service and control-plane API](docs/hosting.md) |
+| Using it | [The web client](docs/web-client.md) · [Importing mail](docs/importing.md) · [Calendars and contacts](docs/calendars.md) · [Drive](docs/drive.md) · [Groups and delegation](docs/groups.md) · [Phone and Mac apps](docs/mobile.md) · [Mail apps (IMAP and SMTP)](docs/imap.md) · [Webhooks](docs/webhooks.md) |
+| Administering it | [Admin pages, members, aliases and the audit log](docs/admin.md) · [AI assistant](docs/ai.md) · [Single sign-on and SCIM](docs/sso.md) · [Security policies](docs/security-policies.md) · [Retention and legal holds](docs/compliance.md) |
+| Building on it | [JMAP for apps and scripts](docs/jmap.md) · [MCP for AI tools](docs/mcp.md) · [Hosted service and control-plane API](docs/hosting.md) |
 
 ## Development
 

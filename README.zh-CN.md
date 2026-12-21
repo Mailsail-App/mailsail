@@ -35,7 +35,8 @@
   屏蔽名单和发送限额。
 - SPF、DKIM、DMARC 校验，垃圾邮件过滤，会话视图，收信规则，自动回复，
   以及全文搜索（支持中文和日文）。
-- 从 Gmail（Google Takeout）或任意 IMAP 服务器导入邮件。
+- 从 Google Takeout（邮件、日历、通讯录和网盘）、.mbox、.eml、.ics 和 .vcf
+  文件，或任意 IMAP 服务器导入。
 
 **邮件之外**
 - 日历：邀请、共享日历、提醒；通讯录。两者都能与任何 CalDAV / CardDAV
@@ -43,9 +44,13 @@
 - 网盘：文件和文件夹可以分享给同事或群组（可查看或可编辑），有“与我共享”
   视图，也支持分享链接和回收站。
 - 群组，可兼作邮件列表；邮箱委托，代发的邮件带 `Sender:` 标明实际发信人。
+- 预约页：工作区以外的人可以直接预约你的时间。
+- 网页版内置 AI 助手（Anthropic 或任何兼容 OpenAI 的模型，用你自己的密钥），
+  还有 MCP 服务器，让 Claude、ChatGPT 等 AI 工具在你授权的范围内使用邮件和日历。
 
 **客户端**
-- 快速的网页版，支持 12 种语言；即使没有打开标签页也能收到新邮件通知（Web Push，
+- 快速的网页版，支持 12 种语言：英语、简体中文、繁体中文、日语、韩语、德语、
+  西班牙语、法语、意大利语、巴西葡萄牙语、俄语和土耳其语；即使没有打开标签页也能收到新邮件通知（Web Push，
   内容加密到浏览器）。
 - 原生 iPhone、Android 和 Mac 应用，支持推送通知。推送经过一个不持有你任何
   密钥的中继。下载：[App Store](https://apps.apple.com/app/id6846182663)、
@@ -106,11 +111,11 @@ PostgreSQL 数据库、一个主密钥，部署后还有几步设置。
 
 | 主题 | |
 | --- | --- |
-| 运行 | [自托管](docs/self-hosting.md) · [配置项](docs/configuration.md) · [故障排查](docs/troubleshooting.md) · [性能](docs/performance.md) |
+| 运行 | [自托管](docs/self-hosting.md) · [配置项](docs/configuration.md) · [故障排查](docs/troubleshooting.md) · [投递报告](docs/deliverability.md) · [性能](docs/performance.md) · [发版](docs/releasing.md) |
 | 平台 | [Zenavo](docs/zenavo.md) · [Cloudflare](docs/cloudflare.md) · [Kubernetes](deploy/helm/mailsail/README.md) |
-| 使用 | [导入邮件](docs/importing.md) · [日历和通讯录](docs/calendars.md) · [网盘](docs/drive.md) · [群组和委托](docs/groups.md) · [手机和 Mac 应用](docs/mobile.md) · [邮件客户端（IMAP 和 SMTP）](docs/imap.md) · [Webhook](docs/webhooks.md) |
-| 管理 | [单点登录和 SCIM](docs/sso.md) · [安全策略](docs/security-policies.md) · [保留和法律保全](docs/compliance.md) |
-| 二次开发 | [JMAP：给客户端和脚本](docs/jmap.md) · [托管服务与控制面 API](docs/hosting.md) |
+| 使用 | [网页版](docs/web-client.md) · [导入邮件](docs/importing.md) · [日历和通讯录](docs/calendars.md) · [网盘](docs/drive.md) · [群组和委托](docs/groups.md) · [手机和 Mac 应用](docs/mobile.md) · [邮件客户端（IMAP 和 SMTP）](docs/imap.md) · [Webhook](docs/webhooks.md) |
+| 管理 | [管理页面、成员、别名和审计日志](docs/admin.md) · [AI 助手](docs/ai.md) · [单点登录和 SCIM](docs/sso.md) · [安全策略](docs/security-policies.md) · [保留和法律保全](docs/compliance.md) |
+| 二次开发 | [JMAP：给客户端和脚本](docs/jmap.md) · [MCP：给 AI 工具](docs/mcp.md) · [托管服务与控制面 API](docs/hosting.md) |
 
 ## 开发
 

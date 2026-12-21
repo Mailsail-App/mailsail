@@ -13,14 +13,20 @@ To release X.Y.Z:
    (add the install lines; see an earlier release), start a new empty
    `next.md`, write `X.Y.Z` in `VERSION`, and bump the version in
    `README.md`, `README.zh-CN.md`, `deploy/helm/mailsail/Chart.yaml` and its
-   README, and `docs/zenavo.md`.
+   README, `docs/zenavo.md` and the image tag in
+   `deploy/cloudflare/Dockerfile` (the Deploy to Cloudflare button uses it).
+   The release fails if `docs/releases/vX.Y.Z.md` is missing.
 2. Merge `dev` into `main`. Once CI passes on `main`, the Release workflow
-   tags `vX.Y.Z` and publishes the image (`X.Y.Z`, `X.Y`, `latest`),
-   binaries, the Helm chart and the GitHub release.
+   tags `vX.Y.Z` and publishes the image (`X.Y.Z`, `X.Y`, `latest`), the
+   push relay image `ghcr.io/mailsail-app/pushrelay`, binaries, the Helm
+   chart and the GitHub release.
 
 The same run uploads the Android app to the Play internal testing track
 (apps/android/play/README.md), once its secrets are set; promote it to
 production in Play Console.
+
+The Mac, iOS and Android apps have versions, tags and notes of their own;
+see [releases/README.md](releases/README.md).
 
 A push to `main` whose `VERSION` is already tagged publishes nothing. For a
 security fix, fix it on `main` with a patch version, then merge `main` back

@@ -11,15 +11,19 @@ on port 465 (implicit TLS) or 587 (STARTTLS).
 
 ## Setting up a mail app
 
-1. In Mailsail, open **Account → Security → App passwords** and create
-   one for the app (for example "Thunderbird on my laptop").
+1. In Mailsail on the web, open **Settings** (the gear button) →
+   **Devices & apps** → **App passwords** and create one for the app (for
+   example "Thunderbird on my laptop").
 2. In the mail app, add an account with your email address and the app
    password. Thunderbird, Outlook, Apple Mail and most others find the
    settings by themselves (see [Automatic setup](#automatic-setup)).
-   On iPhone, iPad or Mac you can instead download a profile from
-   **Account → Security → Mail apps**, install it and enter the app
-   password when Mail asks.
-3. If the app asks for the settings, they are on the same page, and are:
+   On iPhone, iPad or Mac you can instead download a profile from the
+   **Mail apps** section of the account page,
+   `https://<your Mailsail address>/account/security` (it is not in the
+   Settings dialog yet), install it and enter the app password when Mail
+   asks.
+3. If the app asks for the settings, the same **Mail apps** section lists
+   them, and they are:
 
    | Setting | Incoming (IMAP) | Outgoing (SMTP) |
    | --- | --- | --- |
@@ -43,8 +47,8 @@ answers in each, for the verified domains on the server:
 - **Outlook** posts to `https://autodiscover.<domain>/autodiscover/autodiscover.xml`.
 - **Apple Mail** and others read the DNS SRV records `_imaps._tcp`,
   `_submissions._tcp` and `_submission._tcp` (RFC 6186 and 8314).
-- **iPhone, iPad and Mac** can install a configuration profile from
-  **Account → Security → Mail apps**. It holds the server, port and user
+- **iPhone, iPad and Mac** can install a configuration profile from the
+  **Mail apps** section of `/account/security`. It holds the server, port and user
   name, never a password.
 
 The domain's page in the admin settings lists these records under
@@ -84,8 +88,9 @@ signing and sending limits as one sent from the web app, and is filed in
 the Sent folder of the mailbox it comes from:
 
 - The **From** address must be one you can send as in Mailsail: your
-  own mailbox, its aliases, or a shared mailbox you may send from. Any
-  other From is refused (`550 You cannot send as …`).
+  own mailbox, its aliases (domain aliases included), a shared or
+  delegated mailbox you may send from, or a [group](groups.md) whose
+  members may send as it. Any other From is refused (`550 You cannot send as …`).
 - **Bcc** recipients get the message but never see the Bcc header, and
   nor does anyone else.
 - A message without a `Date` or `Message-ID` gets one.

@@ -15,18 +15,19 @@ same one you open in a browser.
 
 ## Signing in
 
-Two ways:
+Three ways:
 
 - **Password.** Enter the server address, then your email and password,
   and the code from your authenticator app if your account uses one.
-- **QR code.** In Mailsail on the web, open **Security → Phones and
-  computers → Sign in an app**. Scan the code with the app (or with the
-  phone's camera: it opens a `mailsail://pair` link). The code is good for
-  a few minutes and only once. No password is typed on the phone.
+- **QR code.** In Mailsail on the web, open **Settings → Devices & apps**
+  and, under **Phones and computers**, select **Sign in an app**. Scan the
+  code with the app (or with the phone's camera: it opens a
+  `mailsail://pair` link). The code is good for five minutes and only
+  once. No password is typed on the phone.
 - **Link, on a Mac.** In the same dialog choose **Open in the Mac app**, or
   copy the link and paste it in the Mac app's sign-in window.
 
-Either way the app gets a **device key** of its own. Passkeys and the web
+Each way the app gets a **device key** of its own. Passkeys and the web
 session are not shared with it.
 
 ## What the app keeps on the phone
@@ -49,7 +50,7 @@ session are not shared with it.
 
 ## Signing a phone out
 
-**Security → Phones and computers** in the web app lists every phone and
+**Settings → Devices & apps → Phones and computers** in the web app lists every phone and
 computer signed in, with its last use. **Sign out** there makes the
 phone's next request fail; the app then erases everything it stored and
 returns to the sign-in screen, and its push registration is deleted.
@@ -57,8 +58,7 @@ Signing out in the app does the same from the phone.
 
 ## Deleting your account
 
-**Settings → Delete account** in the app (and **Security → Delete
-account** on the web) deletes your user and your personal mailboxes with
+**Settings → Delete account** in the iPhone, Android or Mac app deletes your user and your personal mailboxes with
 all their mail, after asking for your password. Shared mailboxes stay for
 the people who share them. A workspace's only owner cannot delete their
 account; they make someone else an owner first, or delete the workspace.

@@ -4,10 +4,9 @@ Mailsail runs anywhere Docker does: one stateless app container, PostgreSQL,
 and a place to keep blobs (a local volume by default, or any S3-compatible
 store).
 
-> Mailsail is in early development (milestone M3). It receives mail, over
-> SMTP or through a relay, and sends through a relay service via the REST
-> API; the web mail client, calendar and contacts arrive with later
-> milestones.
+> 0.1.0 is an early release: expect rough edges and breaking changes before
+> 1.0. The released image is `ghcr.io/mailsail-app/mailsail:0.1.0`
+> (linux/amd64 and linux/arm64).
 
 ## Requirements
 
@@ -21,10 +20,11 @@ git clone https://github.com/Mailsail-App/mailsail.git
 ```
 
 ```bash
-cd mailsail && docker compose up -d
+cd mailsail && MAILSAIL_IMAGE=ghcr.io/mailsail-app/mailsail:0.1.0 docker compose up -d
 ```
 
-This builds the image and starts three services:
+Leave out `MAILSAIL_IMAGE=…` to build the image from source instead (or put
+it in `.env`, see below). This starts three services:
 
 | Service | Role |
 | --- | --- |
@@ -32,12 +32,14 @@ This builds the image and starts three services:
 | `postgres` | PostgreSQL 17 (not exposed outside the compose network) |
 | `app` | Mailsail: web UI and APIs on port 8080, inbound SMTP on port 25 |
 
-Open http://localhost:8080. The page shows whether the database and object
-storage are reachable.
+Open http://localhost:8080. A new installation shows the install wizard
+(see [First run](#first-run)). `GET /readyz` tells whether the database and
+object storage are reachable.
 
 ## Settings
 
-Put overrides in a `.env` file next to `compose.yaml`:
+Put these in a `.env` file next to `compose.yaml`; the compose file reads
+them:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -45,9 +47,26 @@ Put overrides in a `.env` file next to `compose.yaml`:
 | `MAILSAIL_SMTP_PORT` | `25` | Host port for inbound SMTP. Other servers only deliver to port 25; change it for local testing or when you receive through a relay only |
 | `MAILSAIL_SMTP_HOSTNAME` | the mail host | Name the SMTP server greets with |
 | `POSTGRES_PASSWORD` | `mailsail` | Database password. Set before first start; changing it later requires changing it in PostgreSQL too |
-| `MAILSAIL_IMAGE` | `mailsail:local` | Use a published image instead of the local build |
+| `MAILSAIL_IMAGE` | `mailsail:local` | Use a published image (such as `ghcr.io/mailsail-app/mailsail:0.1.0`) instead of the local build |
+| `MAILSAIL_PUBLIC_URL` | `http://localhost:8080` | The address people open, such as `https://mail.example.com` |
+| `MAILSAIL_MAIL_HOST` | | The host name your MX records point at |
+| `MAILSAIL_TRUSTED_PROXIES` | | Address of your reverse proxy, so real client IPs are seen |
 
-All application settings are listed in the [configuration reference](configuration.md).
+Only these reach the app through `.env`: the compose file passes the app a
+fixed list of variables. Every other application setting (all of them are
+in the [configuration reference](configuration.md)) goes in the `app`
+service's `environment:` in a `docker-compose.override.yml`, for example:
+
+```yaml
+# docker-compose.override.yml
+services:
+  app:
+    environment:
+      MAILSAIL_SEND_DAILY_LIMIT: "2000"
+```
+
+Then run `docker compose up -d` again. The settings below that name an
+environment variable all go there.
 
 ## First run
 
@@ -62,7 +81,8 @@ once. Then:
 2. **Admin → Members** to add people, **Admin → Mailboxes and aliases** to
    give them addresses.
 3. Each person can turn on two-step sign-in, add passkeys and create app
-   passwords under **Account security** (their initial, bottom left).
+   passwords in **Settings** (the gear button): **Password & 2FA** and
+   **Devices & apps**.
 
 Before inviting anyone, set `MAILSAIL_PUBLIC_URL` to the address people will
 use (for example `https://mail.example.com`): passkeys are tied to that host
@@ -243,7 +263,8 @@ API authenticates with the web session; scripts and mail apps use
 
 ### Forgotten passwords
 
-Each user can add a personal recovery email under **Account → Security**.
+Each user can add a personal recovery email under **Settings → Password &
+2FA**.
 Mailsail sends it a link to confirm it. Once it is confirmed, **Forgot your
 password?** on the sign-in page sends a reset link there, valid for an
 hour. Setting a new password that way signs the user out everywhere and
@@ -265,6 +286,13 @@ If a reverse proxy sits in front, pass `/jmap/` and `/.well-known/jmap`
 through, with no response buffering for `/jmap/eventsource` and with
 WebSocket upgrades allowed for `/jmap/ws`, or push updates arrive late.
 See [jmap.md](jmap.md) for clients and API keys.
+
+## Single sign-on and SCIM
+
+Sign-in through an OpenID Connect provider returns to
+`/api/v1/auth/sso/callback` on `MAILSAIL_PUBLIC_URL`, so set that first.
+SCIM provisioning is served at `/scim/v2`: a reverse proxy that passes only
+some paths must pass `/scim/` too. See [sso.md](sso.md).
 
 ## Mail apps (IMAP and SMTP)
 
@@ -403,7 +431,22 @@ compressed archive. It reads everything in one consistent snapshot, so the
 server can keep running:
 
 ```bash
-docker compose exec app mailsail backup -o /data/backups/mailsail-$(date +%F).tar.gz
+docker compose exec app mailsail backup -o /data/mailsail-$(date +%F).tar.gz
+```
+
+The command needs a directory it can write to: `/data` exists in the
+image, a new subdirectory does not (the image has no shell to make one).
+`{time}` in the name becomes the backup's time, and `--keep N` deletes all
+but the newest N archives with that name pattern:
+
+```bash
+docker compose exec app mailsail backup -o "/data/mailsail-{time}.tar.gz" --keep 7
+```
+
+Or write the archive straight to the host with `-o -`:
+
+```bash
+docker compose exec -T app mailsail backup -o - > mailsail-$(date +%F).tar.gz
 ```
 
 Copy the archive somewhere else, and keep the master key
@@ -422,8 +465,12 @@ Restore into a new, empty instance with the same Mailsail version and the
 same master key, with the server stopped:
 
 ```bash
-docker compose run --rm app mailsail restore /data/backups/mailsail-2026-12-11.tar.gz
+docker compose run --rm app restore /data/mailsail-2026-12-11.tar.gz
 ```
+
+(`run` already starts the `mailsail` binary, so the command is just
+`restore`.) The archive must be inside the container, for example in the
+`data` volume.
 
 The restore applies migrations, then loads everything in one transaction;
 if anything is wrong (another master key, another schema version, a
@@ -467,9 +514,27 @@ backup and after restoring it into a new instance, and must be identical.
 
 ## Upgrading
 
-Pull the new code or image and run `docker compose up -d --build` again.
-Database migrations are applied automatically at startup; several instances
-starting together coordinate through a database lock.
+With the published image, change the tag in `MAILSAIL_IMAGE` (for example to
+`ghcr.io/mailsail-app/mailsail:0.1.0`), then:
+
+```bash
+docker compose pull app && docker compose up -d
+```
+
+Don't add `--build` here: the app service has both `image:` and `build:`, so
+`--build` builds from source and gives the result the published image's
+name. If you build from source, pull the new code and run
+`docker compose up -d --build`.
+
+Read the version's notes in [docs/releases](releases/) first. Database
+migrations are applied automatically at startup; several instances starting
+together coordinate through a database lock. With `MAILSAIL_AUTO_MIGRATE=false`,
+run `mailsail migrate up` yourself before starting the new version.
+
+From 0.0.24 to 0.1.0: migrations 00038 to 00042 only add tables, columns and
+triggers, and nothing changes until an admin turns a new feature on. A
+reverse proxy that passes only some paths must now also pass `/scim/` (see
+[sso.md](sso.md)).
 
 ## Health endpoints
 
@@ -483,7 +548,7 @@ Mail-related metrics:
 
 | Metric | Meaning |
 | --- | --- |
-| `mailsail_inbound_messages_total{source,result}` | Messages received over `smtp`, `ses` or `resend`, by result: `accepted`, `rejected` or `deferred` at the door, then `delivered` or `junk` once filed |
+| `mailsail_inbound_messages_total{source,result}` | Messages received over `smtp`, `ses`, `resend` or `http` (the Cloudflare Email Worker), by result: `accepted`, `rejected` or `deferred` at the door, then `delivered` or `junk` once filed |
 | `mailsail_inbound_filing_seconds{source}` | Time from acceptance to the message being visible in its mailbox |
 | `mailsail_relay_webhooks_total{kind,result}` | Relay webhook calls (received mail and delivery events), including signature failures |
 | `mailsail_queue_jobs{state}` | Background jobs by state; a growing `available` count means a backlog |

@@ -6,7 +6,8 @@ both ways with the web client at `/calendar` and `/contacts`.
 
 ## Adding an account in an app
 
-Create an **app password** under **Security** in the web client, then add
+Create an **app password** in the web client under **Settings → Devices &
+apps → App passwords**, then add
 the account in the app with:
 
 | Field | Value |
@@ -29,8 +30,11 @@ discovery). If one asks for a full URL, use `https://mail.example.com/dav/`.
 - **Android (DAVx⁵)**: Add account → Login with URL and user name, URL
   `https://mail.example.com/`.
 
-API keys work too, as `Authorization: Bearer <key>`, except keys limited
-to mail.
+Use an app password: API keys are refused for CalDAV and CardDAV.
+
+Calendars also hold tasks (VTODO) and journal entries (VJOURNAL), so apps
+that sync tasks over CalDAV keep them here, and apps can ask for free/busy
+times with the standard free-busy report.
 
 ## Discovery behind a reverse proxy
 
@@ -111,7 +115,9 @@ without signing in. In **Settings → Booking page**:
    length, the calendar it checks for busy times and writes bookings to,
    weekly hours in a time zone of your choice, free time before and after
    each meeting, the minimum notice, how many days ahead people can book, an
-   optional daily limit and optional questions.
+   optional daily limit and optional questions. A type also has a
+   description, a location, the interval between offered start times, and
+   a switch to take it offline without deleting it.
 
 Visitors see free times in their own time zone: your weekly hours, minus
 your busy events (events marked free or canceled do not count) and the
@@ -125,7 +131,7 @@ sign-in address. Cancelling removes the event and sends the cancellation;
 rescheduling moves it and sends the update. If you delete the event
 yourself, the time frees up again.
 
-Against abuse, each address can book, cancel or reschedule ten times an
-hour; the form must have been open for a few seconds and has a hidden field
+Against abuse, each client IP address can book, cancel or reschedule ten
+times an hour; the form must have been open for at least three seconds and has a hidden field
 that bots fill in. Bookings for one person are checked and written one at a
 time, so the same slot can never be booked twice.
