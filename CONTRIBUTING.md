@@ -14,8 +14,8 @@ are all welcome.
 
 Mailsail is licensed under the [AGPL-3.0](LICENSE). Contributors sign a
 [Contributor License Agreement](CLA.md) once, so the project can keep
-distributing their work. You keep the copyright. On your first pull
-request a bot asks you to sign by posting this comment:
+distributing their work. You keep the copyright. Sign it by posting this
+comment on your first pull request:
 
 > I have read the CLA Document and I hereby sign the CLA
 
