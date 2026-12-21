@@ -89,12 +89,14 @@
     "addSubtitle": "Başka bir hesaba giriş yapın. Hesaplar arasında hesap menüsünden geçiş yapabilirsiniz.",
     "cancel": "İptal",
     "chooseTitle": "Bir hesap seçin",
-    "chooseHint": "Veya aşağıdan başka bir hesaba giriş yapın."
+    "chooseHint": "Veya aşağıdan başka bir hesaba giriş yapın.",
+    "sso": "Çoklu oturum açma ile giriş yap"
   },
   "admin": {
     "groups": {
       "email": "E-posta",
-      "administration": "Yönetim"
+      "administration": "Yönetim",
+      "security": "Güvenlik ve uyumluluk"
     },
     "nav": {
       "members": "Üyeler",
@@ -106,7 +108,11 @@
       "workspace": "Çalışma alanı",
       "backups": "Yedekler",
       "webhooks": "Webhook'lar",
-      "ai": "Yapay zekâ asistanı"
+      "ai": "Yapay zekâ asistanı",
+      "groups": "Gruplar",
+      "security": "Güvenlik politikaları",
+      "sso": "Çoklu oturum açma",
+      "compliance": "Saklama ve yasal tutma"
     }
   },
   "members": {
@@ -136,7 +142,10 @@
     "deleteBody": "{{email}} oturumu kapatılacak ve bir daha giriş yapamayacak. Bu işlem geri alınamaz.",
     "search": "Üyelerde ara…",
     "count_one": "{{count}} üye",
-    "count_other": "{{count}} üye"
+    "count_other": "{{count}} üye",
+    "signOut": "Her yerde oturumu kapat",
+    "signOutConfirm": "{{email}} tüm tarayıcılarda, telefonlarda ve masaüstü uygulamalarında oturumdan çıkarılsın mı?",
+    "signedOut": "Her yerde oturum kapatıldı."
   },
   "domains": {
     "title": "Alan adları",
@@ -896,7 +905,36 @@
     "hosted_domain": "Çalışma alanının ücretsiz adresi başka bir alan adının takma adı olamaz.",
     "label_exists": "Bu adda bir etiket zaten var.",
     "invalid_color": "Etiket renklerinden birini seçin.",
-    "too_many_labels": "Bir posta kutusunda en fazla 500 etiket olabilir."
+    "too_many_labels": "Bir posta kutusunda en fazla 500 etiket olabilir.",
+    "blocked_by_policy": "Bu ileti, çalışma alanınızın “{{detail}}” kuralı nedeniyle gönderilmedi.",
+    "delegate_self": "Kendi posta kutunuza zaten erişiminiz var.",
+    "delegation_off": "Çalışma alanınız posta kutusu yetkilendirmesine izin vermiyor.",
+    "hold_released": "Bu tutma zaten kaldırıldı.",
+    "invalid_client_id": "İstemci kimliğini girin.",
+    "invalid_client_secret": "İstemci gizli anahtarı çok uzun.",
+    "invalid_days": "Postaları 1 ile 36.500 gün arasında saklayın.",
+    "invalid_description": "Açıklama çok uzun.",
+    "invalid_grantee": "Bir kişi veya grup seçin.",
+    "invalid_issuer": "Yayıncının https adresini girin.",
+    "invalid_rule": "Bir kural geçerli değil: {{detail}}",
+    "invalid_who_can_post": "Gruba kimlerin gönderebileceğini seçin.",
+    "links_off": "Çalışma alanınız dosyaların herkese açık bağlantıyla paylaşılmasına izin vermiyor.",
+    "owner_has_access": "Sahibin zaten erişimi var.",
+    "set_up_two_factor_first": "Önce kendi hesabınız için iki adımlı girişi açın.",
+    "sso_discovery_failed": "Yayıncının OpenID yapılandırması okunamadı. Yayıncı adresini kontrol edin.",
+    "sso_failed": "Kimlik sağlayıcınızla giriş yapılamadı. Tekrar deneyin.",
+    "sso_no_account": "Kimlik sağlayıcınız burada hesabı olmayan bir adresi doğruladı. Sizi eklemesi için bir yöneticiye başvurun.",
+    "sso_not_configured": "Bu adres için çoklu oturum açma ayarlanmamış.",
+    "sso_not_set_up": "Önce çoklu oturum açmayı kurun.",
+    "sso_required": "Çalışma alanınız sizi kimlik sağlayıcısı üzerinden giriş yaptırıyor…",
+    "sso_expired": "Giriş çok uzun sürdü. Tekrar deneyin.",
+    "sso_refused": "Kimlik sağlayıcınız girişinizi onaylamadı.",
+    "too_many_grants": "Bu öğe, paylaşılabileceği en fazla kişi ve grupla paylaşılmış durumda.",
+    "too_many_members": "Bu grup alabileceği en fazla üyeye sahip.",
+    "two_factor_required": "Çalışma alanınız iki adımlı girişi zorunlu kılıyor. “Şifre ve 2FA” bölümünden açın.",
+    "unknown_mailbox": "Bu posta kutusu bu çalışma alanında değil.",
+    "unknown_person": "Bu çalışma alanında bu adresle giriş yapan kimse yok.",
+    "view_only": "Bunu yalnızca görüntüleyebilirsiniz."
   },
   "mail": {
     "folders": "Klasörler",
@@ -1531,7 +1569,24 @@
     "withPassword": "şifreli",
     "expired": "süresi doldu",
     "expires": "son kullanma: {{date}}",
-    "turnOff": "Kapat"
+    "turnOff": "Kapat",
+    "sharedWithMe": "Benimle paylaşılanlar",
+    "sharedEmpty": "Henüz sizinle hiçbir şey paylaşılmadı.",
+    "sharedWithCount_one": "{{count}} kişi",
+    "sharedWithCount_other": "{{count}} kişi",
+    "ownedBy": "Sahibi: {{name}}",
+    "publicLink": "Herkese açık bağlantı",
+    "people": "Kişiler ve gruplar",
+    "changeRole": "Erişimi değiştir",
+    "roles": {
+      "viewer": "Görüntüleyebilir",
+      "editor": "Düzenleyebilir"
+    },
+    "stopSharing": "Paylaşımı durdur",
+    "shareWith": "Paylaşılacak kişi",
+    "groupOption": "{{name}} (grup)",
+    "role": "Erişim",
+    "shareButton": "Paylaş"
   },
   "share": {
     "title": "Sizinle paylaşıldı",
@@ -1916,5 +1971,163 @@
       "input": "Girdi belirteçleri",
       "output": "Çıktı belirteçleri"
     }
+  },
+  "team": {
+    "choosePerson": "Seçin…"
+  },
+  "groups": {
+    "title": "Gruplar",
+    "description": "Adresi olan bir grup bir posta listesidir: ona gönderilen postalar tüm üyelere ulaşır. Her gruba dosyalara erişim verilebilir.",
+    "add": "Grup ekle",
+    "edit": "Grubu düzenle",
+    "empty": "Henüz grup yok.",
+    "noAddress": "Adres yok",
+    "memberCount_one": "{{count}} üye",
+    "memberCount_other": "{{count}} üye",
+    "post": {
+      "anyone": "Herkes gönderebilir",
+      "workspace": "Çalışma alanındaki kişiler gönderebilir",
+      "members": "Yalnızca üyeler gönderebilir"
+    },
+    "members": "Üyeler",
+    "confirmDelete": "{{name}} grubu silinsin mi? Adresine gönderilen postalar artık teslim edilmeyecek.",
+    "name": "Ad",
+    "descriptionLabel": "Açıklama",
+    "address": "Adres",
+    "addressHint": "İsteğe bağlı. Alan adlarınızdan birinde bir adres, örneğin sales@example.com.",
+    "whoCanPost": "Kimler gönderebilir",
+    "membersSend": "Üyeler grup adına gönderebilir",
+    "membersSendHint": "Üyeler postalarında gönderen olarak grubun adresini seçebilir.",
+    "membersOf": "{{name}} üyeleri",
+    "noMembers": "Bu grupta henüz kimse yok.",
+    "role": "Rol",
+    "roles": {
+      "member": "Üye",
+      "manager": "Yönetici"
+    },
+    "addMember": "Üye ekle"
+  },
+  "sso": {
+    "title": "Çoklu oturum açma",
+    "description": "Kişilerin OpenID Connect üzerinden kimlik sağlayıcınızla (Okta, Microsoft Entra ID, Google, Keycloak…) giriş yapmasına izin verin; hesapları ve grupları SCIM ile eşitleyin.",
+    "provider": "Kimlik sağlayıcı",
+    "on": "Açık",
+    "off": "Kapalı",
+    "required": "Zorunlu",
+    "issuer": "Yayıncı",
+    "issuerHint": "Sağlayıcının yayıncı adresi; OpenID yapılandırması buradan okunur.",
+    "clientId": "İstemci kimliği",
+    "clientSecret": "İstemci gizli anahtarı",
+    "secretKeep": "Kayıtlı gizli anahtarı korumak için boş bırakın.",
+    "secretHint": "Herkese açık bir istemci için boş bırakın.",
+    "newPeople": "Yeni kişiler",
+    "autoCreateOn": "İlk girişte eklenir",
+    "autoCreateOff": "Önce eklenmeleri gerekir",
+    "autoCreate": "Kişileri ilk girişlerinde ekle",
+    "autoCreateHint": "Sağlayıcının, doğrulanmış alan adlarınızdan birindeki bir adresle giriş yaptırdığı kişiye bir hesap ve bir posta kutusu verilir.",
+    "enforce": "Çoklu oturum açmayı zorunlu kıl",
+    "enforceHint": "Üyeler artık şifre veya geçiş anahtarıyla giriş yapamaz. Sağlayıcı arızalanırsa geri girebilmeleri için sahipler kendi yöntemlerini korur.",
+    "none": "Ayarlanmadı. Kişiler şifreleriyle giriş yapar.",
+    "redirectHint": "Bu yönlendirme adresini sağlayıcınıza kaydedin:",
+    "confirmRemove": "Çoklu oturum açma ve hazırlama kapatılsın mı? Kişiler yeniden şifreleriyle giriş yapacak.",
+    "change": "Değiştir",
+    "setUp": "Kur",
+    "scimTitle": "Hazırlama (SCIM)",
+    "scimDescription": "Sağlayıcınıza bu adresi ve bir belirteci verin; burada hesapları ve grupları oluşturur, günceller, askıya alır ve siler.",
+    "tokenHint": "Sonu {{hint}} olan belirteç",
+    "confirmRevoke": "Belirteç iptal edilsin mi? Sağlayıcınız artık buradaki hesapları değiştiremez.",
+    "revoke": "İptal et",
+    "newToken": "Yeni belirteç",
+    "makeToken": "Belirteç oluştur",
+    "tokenTitle": "Hazırlama belirteci",
+    "tokenOnce": "Şimdi kopyalayın: bir daha gösterilmez. Yeni bir belirteç eskisinin yerini alır."
+  },
+  "compliance": {
+    "title": "Saklama ve yasal tutma",
+    "description": "Postaları belirli bir süre sonra silin veya yasal bir konu için bir posta kutusundaki her şeyi, silinen postalar dahil, saklayın.",
+    "retentionTitle": "Saklama",
+    "retentionDescription": "Süreden eski postalar her saat silinir. Bir posta kutusunun kendi kuralı varsayılanın yerine geçer.",
+    "addRule": "Kural ekle",
+    "noRules": "Kural yok: postalar kişiler silene kadar saklanır.",
+    "everyMailbox": "Tüm posta kutuları",
+    "keepFor_one": "{{count}} gün sakla",
+    "keepFor_other": "{{count}} gün sakla",
+    "confirmRemoveRule": "Bu kural kaldırılsın mı? Oradaki postalar bundan sonra saklanır (veya varsayılana uyar).",
+    "appliesTo": "Uygulandığı yer",
+    "days": "Postaları sakla (gün)",
+    "daysHint": "1 ile 36.500 gün arası.",
+    "ruleWarning": "Bundan eski postalar, yasal tutmadaki posta kutuları dışında kalıcı olarak silinir.",
+    "holdsTitle": "Yasal tutmalar",
+    "holdsDescription": "Tutma açıkken saklama kuralları posta kutusunu atlar ve orada silinen hiçbir şey yok edilmez; istediğiniz zaman dışa aktarın.",
+    "addHold": "Tutma ekle",
+    "noHolds": "Tutma yok.",
+    "released": "Kaldırıldı",
+    "active": "Tutmada",
+    "since": "{{date}} tarihinden beri",
+    "preserved_one": "{{count}} silinmiş ileti saklanıyor",
+    "preserved_other": "{{count}} silinmiş ileti saklanıyor",
+    "export": "Dışa aktar",
+    "confirmRelease": "{{name}} tutması kaldırılsın mı? Sakladığı ve başka bir tutmanın kapsamadığı silinmiş postalar yok edilir.",
+    "release": "Kaldır",
+    "holdName": "Ad",
+    "holdNameHint": "Örneğin konu veya dava numarası.",
+    "holdScope": "Posta kutusu",
+    "holdExplain": "Dışa aktarma; posta kutusundaki mevcut postaları ve tutma açıkken silinen her şeyi içeren bir mbox dosyasıdır.",
+    "startHold": "Tutmayı başlat"
+  },
+  "policies": {
+    "title": "Güvenlik politikaları",
+    "description": "Çalışma alanındaki herkesin nasıl giriş yaptığı, paylaştığı ve gönderdiğiyle ilgili kurallar.",
+    "signInTitle": "Giriş",
+    "require2fa": "İki adımlı girişi zorunlu kıl",
+    "require2faHint": "Herkes çalışma alanını kullanmadan önce bir kimlik doğrulama uygulamasını açmalı veya bir geçiş anahtarı eklemelidir. Kimlik sağlayıcınız üzerinden giriş yapanlar bunu orada yapar.",
+    "sharingTitle": "Paylaşım",
+    "externalLinks": "Dosyalar için herkese açık bağlantılara izin ver",
+    "externalLinksHint": "Kapalıyken bağlantı oluşturulamaz ve mevcut bağlantılar açılmaz. Çalışma alanındaki kişilerle paylaşım çalışmaya devam eder.",
+    "delegation": "Posta kutusu yetkilendirmesine izin ver",
+    "delegationHint": "Kişiler, başkalarının posta kutularını okumasına veya okuyup oradan göndermesine izin verebilir.",
+    "dlpTitle": "Giden posta kuralları",
+    "dlpDescription": "Hassas bilgi içeren iletileri durdurun. Gönderen, iletiyi hangi kuralın durdurduğunu görür; denetim kaydı bunu içerik olmadan kaydeder.",
+    "addRule": "Kural ekle",
+    "noRules": "Kural yok.",
+    "ruleName": "Ad",
+    "detector": "Aranan",
+    "detectors": {
+      "credit_card": "Kart numaraları",
+      "cn_id": "Çin kimlik numaraları",
+      "us_ssn": "ABD sosyal güvenlik numaraları",
+      "keyword": "Sözcükler",
+      "regex": "Bir desen"
+    },
+    "scope": "Kapsam",
+    "scopes": {
+      "external": "Çalışma alanı dışına giden postalar",
+      "all": "Tüm postalar"
+    },
+    "keywords": "Sözcükler",
+    "keywordsHint": "Virgülle ayırın; büyük/küçük harf dikkate alınmaz.",
+    "regex": "Desen",
+    "regexHint": "Bir düzenli ifade (RE2 sözdizimi).",
+    "saved": "Kaydedildi."
+  },
+  "delegation": {
+    "title": "Posta kutusu yetkilendirmesi",
+    "description": "Asistanınız gibi bir iş arkadaşınızın postalarınızı okumasına veya sizin adınıza göndermesine izin verin.",
+    "none": "Posta kutunuzu sizden başka kimse açamaz.",
+    "person": "Kişi",
+    "permission": "Erişim",
+    "permissions": {
+      "read": "Okuyabilir",
+      "write": "Okuyabilir ve gönderebilir"
+    },
+    "add": "Ekle",
+    "senderNote": "Yetkili kişinin adresinizden gönderdiği postalarda gönderen olarak o kişi görünür."
+  },
+  "twoFactorGate": {
+    "title": "İki adımlı girişi kurun",
+    "subtitle": "Çalışma alanınız {{email}} için bunu zorunlu kılıyor.",
+    "why": "Bir kimlik doğrulama uygulamasını açın veya bir geçiş anahtarı ekleyin, ardından devam edin.",
+    "continue": "Devam",
+    "signOut": "Çıkış yap"
   }
 }

@@ -89,12 +89,14 @@
     "addSubtitle": "Connectez-vous à un autre compte. Vous pourrez passer d’un compte à l’autre depuis le menu du compte.",
     "cancel": "Annuler",
     "chooseTitle": "Choisir un compte",
-    "chooseHint": "Ou connectez-vous à un autre compte ci-dessous."
+    "chooseHint": "Ou connectez-vous à un autre compte ci-dessous.",
+    "sso": "Se connecter avec l’authentification unique"
   },
   "admin": {
     "groups": {
       "email": "E-mail",
-      "administration": "Administration"
+      "administration": "Administration",
+      "security": "Sécurité et conformité"
     },
     "nav": {
       "members": "Membres",
@@ -106,7 +108,11 @@
       "workspace": "Espace de travail",
       "backups": "Sauvegardes",
       "webhooks": "Webhooks",
-      "ai": "Assistant IA"
+      "ai": "Assistant IA",
+      "groups": "Groupes",
+      "security": "Règles de sécurité",
+      "sso": "Authentification unique",
+      "compliance": "Conservation et gels"
     }
   },
   "members": {
@@ -137,7 +143,10 @@
     "search": "Rechercher des membres…",
     "count_one": "{{count}} membre",
     "count_many": "{{count}} de membres",
-    "count_other": "{{count}} membres"
+    "count_other": "{{count}} membres",
+    "signOut": "Déconnecter partout",
+    "signOutConfirm": "Déconnecter {{email}} de tous les navigateurs, téléphones et applications de bureau ?",
+    "signedOut": "Déconnecté partout."
   },
   "domains": {
     "title": "Domaines",
@@ -907,7 +916,36 @@
     "hosted_domain": "L'adresse gratuite de l'espace de travail ne peut pas être un alias d'un autre domaine.",
     "label_exists": "Un libellé porte déjà ce nom.",
     "invalid_color": "Choisissez l’une des couleurs de libellé.",
-    "too_many_labels": "Une boîte aux lettres peut avoir au plus 500 libellés."
+    "too_many_labels": "Une boîte aux lettres peut avoir au plus 500 libellés.",
+    "blocked_by_policy": "Ce message n’a pas été envoyé à cause de la règle « {{detail}} » de votre espace de travail.",
+    "delegate_self": "Vous avez déjà accès à votre propre boîte aux lettres.",
+    "delegation_off": "Votre espace de travail n’autorise pas la délégation de boîte aux lettres.",
+    "hold_released": "Ce gel a déjà été levé.",
+    "invalid_client_id": "Saisissez l’ID client.",
+    "invalid_client_secret": "Le secret client est trop long.",
+    "invalid_days": "Conservez les e-mails de 1 à 36 500 jours.",
+    "invalid_description": "La description est trop longue.",
+    "invalid_grantee": "Choisissez une personne ou un groupe.",
+    "invalid_issuer": "Saisissez l’adresse https de l’émetteur.",
+    "invalid_rule": "Une règle n’est pas valide : {{detail}}",
+    "invalid_who_can_post": "Choisissez qui peut écrire au groupe.",
+    "links_off": "Votre espace de travail n’autorise pas le partage de fichiers par lien public.",
+    "owner_has_access": "Le propriétaire a déjà accès.",
+    "set_up_two_factor_first": "Activez d’abord la validation en deux étapes pour votre propre compte.",
+    "sso_discovery_failed": "Impossible de lire la configuration OpenID de l’émetteur. Vérifiez l’adresse de l’émetteur.",
+    "sso_failed": "La connexion avec votre fournisseur d’identité n’a pas fonctionné. Réessayez.",
+    "sso_no_account": "Votre fournisseur d’identité a validé une adresse qui n’a pas de compte ici. Demandez à un administrateur de vous ajouter.",
+    "sso_not_configured": "L’authentification unique n’est pas configurée pour cette adresse.",
+    "sso_not_set_up": "Configurez d’abord l’authentification unique.",
+    "sso_required": "Votre espace de travail vous connecte via son fournisseur d’identité…",
+    "sso_expired": "La connexion a pris trop de temps. Réessayez.",
+    "sso_refused": "Votre fournisseur d’identité ne vous a pas connecté.",
+    "too_many_grants": "Cet élément est déjà partagé avec le nombre maximal de personnes et de groupes.",
+    "too_many_members": "Ce groupe a atteint le nombre maximal de membres.",
+    "two_factor_required": "Votre espace de travail exige la validation en deux étapes. Activez-la dans « Mot de passe et 2FA ».",
+    "unknown_mailbox": "Cette boîte aux lettres ne fait pas partie de cet espace de travail.",
+    "unknown_person": "Personne dans cet espace de travail ne se connecte avec cette adresse.",
+    "view_only": "Vous pouvez seulement consulter cet élément."
   },
   "mail": {
     "folders": "Dossiers",
@@ -1555,7 +1593,25 @@
     "withPassword": "mot de passe",
     "expired": "expiré",
     "expires": "expire le {{date}}",
-    "turnOff": "Désactiver"
+    "turnOff": "Désactiver",
+    "sharedWithMe": "Partagés avec moi",
+    "sharedEmpty": "Rien n’a encore été partagé avec vous.",
+    "sharedWithCount_one": "{{count}} personne",
+    "sharedWithCount_other": "{{count}} personnes",
+    "ownedBy": "Appartient à {{name}}",
+    "publicLink": "Lien public",
+    "people": "Personnes et groupes",
+    "changeRole": "Modifier l’accès",
+    "roles": {
+      "viewer": "Peut consulter",
+      "editor": "Peut modifier"
+    },
+    "stopSharing": "Arrêter le partage",
+    "shareWith": "Partager avec",
+    "groupOption": "{{name}} (groupe)",
+    "role": "Accès",
+    "shareButton": "Partager",
+    "sharedWithCount_many": "{{count}} de personnes"
   },
   "share": {
     "title": "Partagé avec vous",
@@ -1945,5 +2001,166 @@
       "input": "Jetons d’entrée",
       "output": "Jetons de sortie"
     }
+  },
+  "team": {
+    "choosePerson": "Choisir…"
+  },
+  "groups": {
+    "title": "Groupes",
+    "description": "Un groupe doté d’une adresse est une liste de diffusion : les e-mails qui lui sont envoyés parviennent à chaque membre. Tout groupe peut recevoir l’accès à des fichiers.",
+    "add": "Ajouter un groupe",
+    "edit": "Modifier le groupe",
+    "empty": "Aucun groupe pour l’instant.",
+    "noAddress": "Aucune adresse",
+    "memberCount_one": "{{count}} membre",
+    "memberCount_other": "{{count}} membres",
+    "post": {
+      "anyone": "Tout le monde peut écrire",
+      "workspace": "Les personnes de l’espace de travail peuvent écrire",
+      "members": "Seuls les membres peuvent écrire"
+    },
+    "members": "Membres",
+    "confirmDelete": "Supprimer le groupe {{name}} ? Les e-mails envoyés à son adresse ne seront plus distribués.",
+    "name": "Nom",
+    "descriptionLabel": "Description",
+    "address": "Adresse",
+    "addressHint": "Facultatif. Une adresse sur l’un de vos domaines, comme sales@example.com.",
+    "whoCanPost": "Qui peut lui écrire",
+    "membersSend": "Les membres peuvent envoyer au nom du groupe",
+    "membersSendHint": "Les membres peuvent choisir l’adresse du groupe comme expéditeur dans leurs e-mails.",
+    "membersOf": "Membres de {{name}}",
+    "noMembers": "Personne n’est encore dans ce groupe.",
+    "role": "Rôle",
+    "roles": {
+      "member": "Membre",
+      "manager": "Gestionnaire"
+    },
+    "addMember": "Ajouter un membre",
+    "memberCount_many": "{{count}} de membres"
+  },
+  "sso": {
+    "title": "Authentification unique",
+    "description": "Permettez aux personnes de se connecter avec votre fournisseur d’identité (Okta, Microsoft Entra ID, Google, Keycloak…) via OpenID Connect, et synchronisez les comptes et les groupes avec SCIM.",
+    "provider": "Fournisseur d’identité",
+    "on": "Activée",
+    "off": "Désactivée",
+    "required": "Obligatoire",
+    "issuer": "Émetteur",
+    "issuerHint": "L’adresse d’émetteur du fournisseur ; sa configuration OpenID y est lue.",
+    "clientId": "ID client",
+    "clientSecret": "Secret client",
+    "secretKeep": "Laissez vide pour conserver le secret enregistré.",
+    "secretHint": "Laissez vide pour un client public.",
+    "newPeople": "Nouvelles personnes",
+    "autoCreateOn": "Ajoutées à la première connexion",
+    "autoCreateOff": "Doivent être ajoutées d’abord",
+    "autoCreate": "Ajouter les personnes à leur première connexion",
+    "autoCreateHint": "Toute personne que le fournisseur connecte avec une adresse sur l’un de vos domaines vérifiés obtient un compte et une boîte aux lettres.",
+    "enforce": "Exiger l’authentification unique",
+    "enforceHint": "Les membres ne peuvent plus se connecter avec un mot de passe ou une clé d’accès. Les propriétaires conservent les leurs, pour pouvoir revenir si le fournisseur tombe en panne.",
+    "none": "Non configurée. Les personnes se connectent avec leur mot de passe.",
+    "redirectHint": "Enregistrez cette adresse de redirection auprès de votre fournisseur :",
+    "confirmRemove": "Désactiver l’authentification unique et le provisionnement ? Les personnes se connecteront de nouveau avec leur mot de passe.",
+    "change": "Modifier",
+    "setUp": "Configurer",
+    "scimTitle": "Provisionnement (SCIM)",
+    "scimDescription": "Donnez cette adresse et un jeton à votre fournisseur : il crée, met à jour, suspend et supprime ici les comptes et les groupes.",
+    "tokenHint": "Jeton se terminant par {{hint}}",
+    "confirmRevoke": "Révoquer le jeton ? Votre fournisseur ne pourra plus modifier les comptes ici.",
+    "revoke": "Révoquer",
+    "newToken": "Nouveau jeton",
+    "makeToken": "Créer un jeton",
+    "tokenTitle": "Jeton de provisionnement",
+    "tokenOnce": "Copiez-le maintenant : il ne sera plus affiché. Un nouveau jeton remplace l’ancien."
+  },
+  "compliance": {
+    "title": "Conservation et gels juridiques",
+    "description": "Supprimez les e-mails après une durée définie, ou conservez tout le contenu d’une boîte aux lettres, e-mails supprimés compris, pour une affaire juridique.",
+    "retentionTitle": "Conservation",
+    "retentionDescription": "Les e-mails plus anciens que la durée sont supprimés toutes les heures. La règle propre à une boîte aux lettres remplace celle par défaut.",
+    "addRule": "Ajouter une règle",
+    "noRules": "Aucune règle : les e-mails sont conservés jusqu’à ce qu’on les supprime.",
+    "everyMailbox": "Toutes les boîtes aux lettres",
+    "keepFor_one": "Conserver {{count}} jour",
+    "keepFor_other": "Conserver {{count}} jours",
+    "confirmRemoveRule": "Retirer cette règle ? Les e-mails concernés seront alors conservés (ou suivront la règle par défaut).",
+    "appliesTo": "S’applique à",
+    "days": "Conserver les e-mails pendant (jours)",
+    "daysHint": "De 1 à 36 500 jours.",
+    "ruleWarning": "Les e-mails plus anciens sont supprimés définitivement, sauf dans les boîtes aux lettres sous gel juridique.",
+    "holdsTitle": "Gels juridiques",
+    "holdsDescription": "Tant qu’un gel est actif, la conservation ignore la boîte aux lettres et rien de ce qui y est supprimé n’est détruit ; exportez-la à tout moment.",
+    "addHold": "Ajouter un gel",
+    "noHolds": "Aucun gel.",
+    "released": "Levé",
+    "active": "Gel actif",
+    "since": "depuis le {{date}}",
+    "preserved_one": "{{count}} message supprimé conservé",
+    "preserved_other": "{{count}} messages supprimés conservés",
+    "export": "Exporter",
+    "confirmRelease": "Lever le gel {{name}} ? Les e-mails supprimés qu’il conservait, et qu’aucun autre gel ne couvre, seront détruits.",
+    "release": "Lever",
+    "holdName": "Nom",
+    "holdNameHint": "Par exemple l’affaire ou le numéro de dossier.",
+    "holdScope": "Boîte aux lettres",
+    "holdExplain": "L’export est un fichier mbox contenant les e-mails actuels de la boîte aux lettres et tout ce qui a été supprimé pendant le gel.",
+    "startHold": "Démarrer le gel",
+    "keepFor_many": "Conserver {{count}} de jours",
+    "preserved_many": "{{count}} de messages supprimés conservés"
+  },
+  "policies": {
+    "title": "Règles de sécurité",
+    "description": "Les règles qui encadrent la connexion, le partage et l’envoi pour tout l’espace de travail.",
+    "signInTitle": "Connexion",
+    "require2fa": "Exiger la validation en deux étapes",
+    "require2faHint": "Chacun doit activer un générateur de codes ou ajouter une clé d’accès avant de pouvoir utiliser l’espace de travail. Les personnes qui se connectent via votre fournisseur d’identité l’ont configurée là-bas.",
+    "sharingTitle": "Partage",
+    "externalLinks": "Autoriser les liens publics vers les fichiers",
+    "externalLinksHint": "Si désactivé, aucun lien ne peut être créé et les liens existants ne s’ouvrent plus. Le partage avec les personnes de l’espace de travail fonctionne toujours.",
+    "delegation": "Autoriser la délégation de boîte aux lettres",
+    "delegationHint": "Chacun peut permettre à d’autres de lire sa boîte aux lettres, ou de la lire et d’envoyer depuis celle-ci.",
+    "dlpTitle": "Règles pour les e-mails sortants",
+    "dlpDescription": "Bloquez les messages contenant des informations sensibles. L’expéditeur voit quelle règle l’a bloqué ; le journal d’audit l’enregistre sans le contenu.",
+    "addRule": "Ajouter une règle",
+    "noRules": "Aucune règle.",
+    "ruleName": "Nom",
+    "detector": "Recherche",
+    "detectors": {
+      "credit_card": "Numéros de carte",
+      "cn_id": "Numéros d’identité chinois",
+      "us_ssn": "Numéros de sécurité sociale américains",
+      "keyword": "Mots",
+      "regex": "Un motif"
+    },
+    "scope": "Dans",
+    "scopes": {
+      "external": "E-mails sortant de l’espace de travail",
+      "all": "Tous les e-mails"
+    },
+    "keywords": "Mots",
+    "keywordsHint": "Séparez-les par des virgules ; la casse est ignorée.",
+    "regex": "Motif",
+    "regexHint": "Une expression régulière (syntaxe RE2).",
+    "saved": "Enregistré."
+  },
+  "delegation": {
+    "title": "Délégation de boîte aux lettres",
+    "description": "Permettez à un collègue, par exemple un assistant, de lire vos e-mails ou d’en envoyer en votre nom.",
+    "none": "Personne d’autre ne peut ouvrir votre boîte aux lettres.",
+    "person": "Personne",
+    "permission": "Accès",
+    "permissions": {
+      "read": "Peut lire",
+      "write": "Peut lire et envoyer"
+    },
+    "add": "Ajouter",
+    "senderNote": "Les e-mails qu’un délégué envoie depuis votre adresse l’indiquent comme expéditeur."
+  },
+  "twoFactorGate": {
+    "title": "Configurer la validation en deux étapes",
+    "subtitle": "Votre espace de travail l’exige pour {{email}}.",
+    "why": "Activez un générateur de codes ou ajoutez une clé d’accès, puis continuez.",
+    "continue": "Continuer",
+    "signOut": "Se déconnecter"
   }
 }

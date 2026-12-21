@@ -89,12 +89,14 @@
     "addSubtitle": "別のアカウントにサインインします。アカウントメニューからアカウントを切り替えられます。",
     "cancel": "キャンセル",
     "chooseTitle": "アカウントを選択",
-    "chooseHint": "または、下で別のアカウントにサインインしてください。"
+    "chooseHint": "または、下で別のアカウントにサインインしてください。",
+    "sso": "シングルサインオンでサインイン"
   },
   "admin": {
     "groups": {
       "email": "メール",
-      "administration": "管理"
+      "administration": "管理",
+      "security": "セキュリティとコンプライアンス"
     },
     "nav": {
       "members": "メンバー",
@@ -106,7 +108,11 @@
       "workspace": "ワークスペース",
       "backups": "バックアップ",
       "webhooks": "Webhook",
-      "ai": "AI アシスタント"
+      "ai": "AI アシスタント",
+      "groups": "グループ",
+      "security": "セキュリティポリシー",
+      "sso": "シングルサインオン",
+      "compliance": "保持と訴訟ホールド"
     }
   },
   "members": {
@@ -135,7 +141,10 @@
     "deleteTitle": "このメンバーを削除しますか？",
     "deleteBody": "{{email}} はサインアウトされ、今後サインインできなくなります。この操作は取り消せません。",
     "search": "メンバーを検索…",
-    "count_other": "{{count}} 人のメンバー"
+    "count_other": "{{count}} 人のメンバー",
+    "signOut": "すべての場所からサインアウト",
+    "signOutConfirm": "{{email}} をすべてのブラウザ、スマートフォン、デスクトップアプリからサインアウトしますか？",
+    "signedOut": "すべての場所からサインアウトしました。"
   },
   "domains": {
     "title": "ドメイン",
@@ -885,7 +894,36 @@
     "hosted_domain": "ワークスペースの無料アドレスは他のドメインのエイリアスにできません。",
     "label_exists": "同じ名前のラベルがすでにあります。",
     "invalid_color": "ラベルの色を選んでください。",
-    "too_many_labels": "1 つのメールボックスに作れるラベルは 500 個までです。"
+    "too_many_labels": "1 つのメールボックスに作れるラベルは 500 個までです。",
+    "blocked_by_policy": "ワークスペースのルール「{{detail}}」により、このメッセージは送信されませんでした。",
+    "delegate_self": "自分のメールボックスにはすでにアクセスできます。",
+    "delegation_off": "ワークスペースでメールボックスの委任が許可されていません。",
+    "hold_released": "このホールドはすでに解除されています。",
+    "invalid_client_id": "クライアント ID を入力してください。",
+    "invalid_client_secret": "クライアントシークレットが長すぎます。",
+    "invalid_days": "保持期間は 1～36,500 日で指定してください。",
+    "invalid_description": "説明が長すぎます。",
+    "invalid_grantee": "ユーザーまたはグループを選択してください。",
+    "invalid_issuer": "発行者の https アドレスを入力してください。",
+    "invalid_rule": "ルールが無効です: {{detail}}",
+    "invalid_who_can_post": "グループに送信できるユーザーを選択してください。",
+    "links_off": "ワークスペースで公開リンクによるファイル共有が許可されていません。",
+    "owner_has_access": "オーナーはすでにアクセスできます。",
+    "set_up_two_factor_first": "まず自分のアカウントで 2 段階認証をオンにしてください。",
+    "sso_discovery_failed": "発行者の OpenID 構成を読み込めませんでした。発行者アドレスを確認してください。",
+    "sso_failed": "ID プロバイダでサインインできませんでした。もう一度お試しください。",
+    "sso_no_account": "ID プロバイダが確認したアドレスのアカウントがここにありません。管理者に追加を依頼してください。",
+    "sso_not_configured": "このアドレスではシングルサインオンが設定されていません。",
+    "sso_not_set_up": "まずシングルサインオンを設定してください。",
+    "sso_required": "ワークスペースの ID プロバイダ経由でサインインしています…",
+    "sso_expired": "サインインに時間がかかりすぎました。もう一度お試しください。",
+    "sso_refused": "ID プロバイダがサインインを許可しませんでした。",
+    "too_many_grants": "このアイテムを共有できるユーザーとグループの数が上限に達しています。",
+    "too_many_members": "このグループのメンバー数が上限に達しています。",
+    "two_factor_required": "ワークスペースでは 2 段階認証が必要です。「パスワードと 2 段階認証」でオンにしてください。",
+    "unknown_mailbox": "そのメールボックスはこのワークスペースにありません。",
+    "unknown_person": "このワークスペースにそのアドレスでサインインするユーザーはいません。",
+    "view_only": "閲覧のみ可能です。"
   },
   "mail": {
     "folders": "フォルダ",
@@ -1507,7 +1545,23 @@
     "withPassword": "パスワードあり",
     "expired": "期限切れ",
     "expires": "{{date}} に期限切れ",
-    "turnOff": "無効にする"
+    "turnOff": "無効にする",
+    "sharedWithMe": "共有アイテム",
+    "sharedEmpty": "まだ共有されたものはありません。",
+    "sharedWithCount_other": "{{count}} 人",
+    "ownedBy": "オーナー: {{name}}",
+    "publicLink": "公開リンク",
+    "people": "ユーザーとグループ",
+    "changeRole": "アクセス権を変更",
+    "roles": {
+      "viewer": "閲覧可能",
+      "editor": "編集可能"
+    },
+    "stopSharing": "共有を停止",
+    "shareWith": "共有先",
+    "groupOption": "{{name}} (グループ)",
+    "role": "アクセス権",
+    "shareButton": "共有"
   },
   "share": {
     "title": "あなたと共有されたファイル",
@@ -1887,5 +1941,160 @@
       "input": "入力トークン",
       "output": "出力トークン"
     }
+  },
+  "team": {
+    "choosePerson": "選択…"
+  },
+  "groups": {
+    "title": "グループ",
+    "description": "アドレスのあるグループはメーリングリストになり、そのアドレス宛てのメールはすべてのメンバーに届きます。どのグループにもファイルへのアクセス権を付与できます。",
+    "add": "グループを追加",
+    "edit": "グループを編集",
+    "empty": "グループはまだありません。",
+    "noAddress": "アドレスなし",
+    "memberCount_other": "{{count}} 人のメンバー",
+    "post": {
+      "anyone": "誰でも送信可能",
+      "workspace": "ワークスペースのユーザーが送信可能",
+      "members": "メンバーのみ送信可能"
+    },
+    "members": "メンバー",
+    "confirmDelete": "グループ {{name}} を削除しますか？このアドレス宛てのメールは配信されなくなります。",
+    "name": "名前",
+    "descriptionLabel": "説明",
+    "address": "アドレス",
+    "addressHint": "省略可能。sales@example.com など、いずれかのドメインのアドレスです。",
+    "whoCanPost": "送信できるユーザー",
+    "membersSend": "メンバーがグループとして送信できる",
+    "membersSendHint": "メンバーはメールの送信者としてグループのアドレスを選択できます。",
+    "membersOf": "{{name}} のメンバー",
+    "noMembers": "このグループにはまだメンバーがいません。",
+    "role": "役割",
+    "roles": {
+      "member": "メンバー",
+      "manager": "マネージャー"
+    },
+    "addMember": "メンバーを追加"
+  },
+  "sso": {
+    "title": "シングルサインオン",
+    "description": "OpenID Connect を使って ID プロバイダ (Okta、Microsoft Entra ID、Google、Keycloak など) でサインインできるようにし、SCIM でアカウントとグループを同期します。",
+    "provider": "ID プロバイダ",
+    "on": "オン",
+    "off": "オフ",
+    "required": "必須",
+    "issuer": "発行者",
+    "issuerHint": "プロバイダの発行者アドレスです。OpenID 構成はここから読み込まれます。",
+    "clientId": "クライアント ID",
+    "clientSecret": "クライアントシークレット",
+    "secretKeep": "保存済みのシークレットを維持する場合は空欄のままにしてください。",
+    "secretHint": "パブリッククライアントの場合は空欄のままにしてください。",
+    "newPeople": "新しいユーザー",
+    "autoCreateOn": "初回サインイン時に追加",
+    "autoCreateOff": "事前の追加が必要",
+    "autoCreate": "初回サインイン時にユーザーを追加",
+    "autoCreateHint": "プロバイダ経由で、確認済みドメインのアドレスでサインインしたユーザーには、アカウントとメールボックスが作成されます。",
+    "enforce": "シングルサインオンを必須にする",
+    "enforceHint": "メンバーはパスワードやパスキーでサインインできなくなります。オーナーは、プロバイダに障害が起きたときのために従来の方法を維持します。",
+    "none": "未設定です。ユーザーはパスワードでサインインします。",
+    "redirectHint": "このリダイレクトアドレスをプロバイダに登録してください:",
+    "confirmRemove": "シングルサインオンとプロビジョニングをオフにしますか？ユーザーは再びパスワードでサインインします。",
+    "change": "変更",
+    "setUp": "設定",
+    "scimTitle": "プロビジョニング (SCIM)",
+    "scimDescription": "このアドレスとトークンをプロバイダに渡すと、プロバイダがここでアカウントとグループを作成、更新、停止、削除します。",
+    "tokenHint": "末尾が {{hint}} のトークン",
+    "confirmRevoke": "トークンを取り消しますか？プロバイダはここでアカウントを変更できなくなります。",
+    "revoke": "取り消し",
+    "newToken": "新しいトークン",
+    "makeToken": "トークンを作成",
+    "tokenTitle": "プロビジョニングトークン",
+    "tokenOnce": "今すぐコピーしてください。再表示はされません。新しいトークンは古いトークンを置き換えます。"
+  },
+  "compliance": {
+    "title": "保持と訴訟ホールド",
+    "description": "一定期間後にメールを削除したり、法的な案件のためにメールボックス内のすべてのメール (削除済みのメールを含む) を保持したりします。",
+    "retentionTitle": "保持",
+    "retentionDescription": "期間を過ぎたメールは 1 時間ごとに削除されます。メールボックス独自のルールはデフォルトより優先されます。",
+    "addRule": "ルールを追加",
+    "noRules": "ルールはありません。メールはユーザーが削除するまで保持されます。",
+    "everyMailbox": "すべてのメールボックス",
+    "keepFor_other": "{{count}} 日間保持",
+    "confirmRemoveRule": "このルールを削除しますか？対象のメールは保持されるようになります (またはデフォルトに従います)。",
+    "appliesTo": "対象",
+    "days": "メールの保持期間 (日)",
+    "daysHint": "1～36,500 日。",
+    "ruleWarning": "これより古いメールは完全に削除されます。訴訟ホールド中のメールボックスは除きます。",
+    "holdsTitle": "訴訟ホールド",
+    "holdsDescription": "ホールド中は保持ルールがそのメールボックスをスキップし、削除されたものも破棄されません。いつでもエクスポートできます。",
+    "addHold": "ホールドを追加",
+    "noHolds": "ホールドはありません。",
+    "released": "解除済み",
+    "active": "ホールド中",
+    "since": "{{date}} から",
+    "preserved_other": "削除済みメッセージ {{count}} 件を保持",
+    "export": "エクスポート",
+    "confirmRelease": "ホールド {{name}} を解除しますか？このホールドで保持され、ほかのホールドの対象でない削除済みメールは破棄されます。",
+    "release": "解除",
+    "holdName": "名前",
+    "holdNameHint": "案件名や事件番号など。",
+    "holdScope": "メールボックス",
+    "holdExplain": "エクスポートは mbox ファイルで、現在メールボックスにあるメールと、ホールド中に削除されたすべてのメールが含まれます。",
+    "startHold": "ホールドを開始"
+  },
+  "policies": {
+    "title": "セキュリティポリシー",
+    "description": "ワークスペースの全員のサインイン、共有、送信に関するルールです。",
+    "signInTitle": "サインイン",
+    "require2fa": "2 段階認証を必須にする",
+    "require2faHint": "全員がコード生成アプリをオンにするかパスキーを追加しないと、ワークスペースを使用できません。ID プロバイダ経由でサインインするユーザーは、プロバイダ側で設定します。",
+    "sharingTitle": "共有",
+    "externalLinks": "ファイルの公開リンクを許可",
+    "externalLinksHint": "オフにすると、リンクを作成できなくなり、既存のリンクも開けなくなります。ワークスペース内のユーザーとの共有は引き続き利用できます。",
+    "delegation": "メールボックスの委任を許可",
+    "delegationHint": "ユーザーは、ほかのユーザーに自分のメールボックスの閲覧、または閲覧と送信を許可できます。",
+    "dlpTitle": "送信メールのルール",
+    "dlpDescription": "機密情報を含むメッセージを停止します。送信者には停止したルールが表示され、監査ログには内容を除いて記録されます。",
+    "addRule": "ルールを追加",
+    "noRules": "ルールはありません。",
+    "ruleName": "名前",
+    "detector": "検出対象",
+    "detectors": {
+      "credit_card": "カード番号",
+      "cn_id": "中国の身分証番号",
+      "us_ssn": "米国の社会保障番号",
+      "keyword": "キーワード",
+      "regex": "パターン"
+    },
+    "scope": "対象",
+    "scopes": {
+      "external": "ワークスペース外へのメール",
+      "all": "すべてのメール"
+    },
+    "keywords": "キーワード",
+    "keywordsHint": "カンマで区切ってください。大文字と小文字は区別されません。",
+    "regex": "パターン",
+    "regexHint": "正規表現 (RE2 構文)。",
+    "saved": "保存しました。"
+  },
+  "delegation": {
+    "title": "メールボックスの委任",
+    "description": "アシスタントなどの同僚に、メールの閲覧や代理での送信を許可します。",
+    "none": "ほかに誰もあなたのメールボックスを開けません。",
+    "person": "ユーザー",
+    "permission": "アクセス権",
+    "permissions": {
+      "read": "閲覧可能",
+      "write": "閲覧と送信が可能"
+    },
+    "add": "追加",
+    "senderNote": "代理人があなたのアドレスから送信したメールには、代理人が送信者として表示されます。"
+  },
+  "twoFactorGate": {
+    "title": "2 段階認証を設定",
+    "subtitle": "ワークスペースでは {{email}} に 2 段階認証が必要です。",
+    "why": "コード生成アプリをオンにするかパスキーを追加してから、続行してください。",
+    "continue": "続行",
+    "signOut": "サインアウト"
   }
 }

@@ -89,12 +89,14 @@
     "addSubtitle": "Sign in to another account. You can switch between accounts from the account menu.",
     "cancel": "Cancel",
     "chooseTitle": "Choose an account",
-    "chooseHint": "Or sign in to another account below."
+    "chooseHint": "Or sign in to another account below.",
+    "sso": "Sign in with single sign-on"
   },
   "admin": {
     "groups": {
       "email": "Email",
-      "administration": "Administration"
+      "administration": "Administration",
+      "security": "Security & compliance"
     },
     "nav": {
       "members": "Members",
@@ -106,7 +108,11 @@
       "workspace": "Workspace",
       "backups": "Backups",
       "webhooks": "Webhooks",
-      "ai": "AI assistant"
+      "ai": "AI assistant",
+      "groups": "Groups",
+      "security": "Security policies",
+      "sso": "Single sign-on",
+      "compliance": "Retention & holds"
     }
   },
   "members": {
@@ -136,7 +142,10 @@
     "deleteBody": "{{email}} will be signed out and can no longer sign in. This cannot be undone.",
     "search": "Search members…",
     "count_one": "{{count}} member",
-    "count_other": "{{count}} members"
+    "count_other": "{{count}} members",
+    "signOut": "Sign out everywhere",
+    "signOutConfirm": "Sign {{email}} out of every browser, phone and desktop app?",
+    "signedOut": "Signed out everywhere."
   },
   "domains": {
     "title": "Domains",
@@ -896,7 +905,36 @@
     "hosted_domain": "The workspace's free address can't be an alias of another domain.",
     "label_exists": "There is already a label with this name.",
     "invalid_color": "Pick one of the label colors.",
-    "too_many_labels": "A mailbox can have at most 500 labels."
+    "too_many_labels": "A mailbox can have at most 500 labels.",
+    "blocked_by_policy": "This message was not sent because of your workspace's rule “{{detail}}”.",
+    "delegate_self": "You already have access to your own mailbox.",
+    "delegation_off": "Your workspace does not allow mailbox delegation.",
+    "hold_released": "This hold was already released.",
+    "invalid_client_id": "Enter the client ID.",
+    "invalid_client_secret": "The client secret is too long.",
+    "invalid_days": "Keep mail for 1 to 36,500 days.",
+    "invalid_description": "The description is too long.",
+    "invalid_grantee": "Choose a person or a group.",
+    "invalid_issuer": "Enter the issuer's https address.",
+    "invalid_rule": "A rule is not valid: {{detail}}",
+    "invalid_who_can_post": "Choose who can send to the group.",
+    "links_off": "Your workspace does not allow sharing files by public link.",
+    "owner_has_access": "The owner already has access.",
+    "set_up_two_factor_first": "Turn on two-step sign-in for your own account first.",
+    "sso_discovery_failed": "The issuer's OpenID configuration could not be read. Check the issuer address.",
+    "sso_failed": "Signing in with your identity provider did not work. Try again.",
+    "sso_no_account": "Your identity provider vouched for an address that has no account here. Ask an admin to add you.",
+    "sso_not_configured": "Single sign-on is not set up for this address.",
+    "sso_not_set_up": "Set up single sign-on first.",
+    "sso_required": "Your workspace signs you in through its identity provider…",
+    "sso_expired": "The sign-in took too long. Try again.",
+    "sso_refused": "Your identity provider did not sign you in.",
+    "too_many_grants": "This item is shared with as many people and groups as it can be.",
+    "too_many_members": "This group has as many members as it can.",
+    "two_factor_required": "Your workspace requires two-step sign-in. Turn it on under Password & 2FA.",
+    "unknown_mailbox": "That mailbox is not in this workspace.",
+    "unknown_person": "Nobody in this workspace signs in with that address.",
+    "view_only": "You can only view this."
   },
   "mail": {
     "folders": "Folders",
@@ -1531,7 +1569,24 @@
     "withPassword": "password",
     "expired": "expired",
     "expires": "expires {{date}}",
-    "turnOff": "Turn off"
+    "turnOff": "Turn off",
+    "sharedWithMe": "Shared with me",
+    "sharedEmpty": "Nothing has been shared with you yet.",
+    "sharedWithCount_one": "{{count}} person",
+    "sharedWithCount_other": "{{count}} people",
+    "ownedBy": "Owned by {{name}}",
+    "publicLink": "Public link",
+    "people": "People and groups",
+    "changeRole": "Change access",
+    "roles": {
+      "viewer": "Can view",
+      "editor": "Can edit"
+    },
+    "stopSharing": "Stop sharing",
+    "shareWith": "Share with",
+    "groupOption": "{{name}} (group)",
+    "role": "Access",
+    "shareButton": "Share"
   },
   "share": {
     "title": "Shared with you",
@@ -1916,5 +1971,163 @@
       "input": "Input tokens",
       "output": "Output tokens"
     }
+  },
+  "team": {
+    "choosePerson": "Choose…"
+  },
+  "groups": {
+    "title": "Groups",
+    "description": "A group with an address is a mailing list: mail to it reaches every member. Any group can be given access to files.",
+    "add": "Add group",
+    "edit": "Edit group",
+    "empty": "No groups yet.",
+    "noAddress": "No address",
+    "memberCount_one": "{{count}} member",
+    "memberCount_other": "{{count}} members",
+    "post": {
+      "anyone": "Anyone can post",
+      "workspace": "People in the workspace can post",
+      "members": "Only members can post"
+    },
+    "members": "Members",
+    "confirmDelete": "Delete the group {{name}}? Mail to its address will no longer be delivered.",
+    "name": "Name",
+    "descriptionLabel": "Description",
+    "address": "Address",
+    "addressHint": "Optional. An address on one of your domains, such as sales@example.com.",
+    "whoCanPost": "Who can send to it",
+    "membersSend": "Members can send as the group",
+    "membersSendHint": "Members can choose the group's address as the sender in their mail.",
+    "membersOf": "Members of {{name}}",
+    "noMembers": "Nobody is in this group yet.",
+    "role": "Role",
+    "roles": {
+      "member": "Member",
+      "manager": "Manager"
+    },
+    "addMember": "Add member"
+  },
+  "sso": {
+    "title": "Single sign-on",
+    "description": "Let people sign in with your identity provider (Okta, Microsoft Entra ID, Google, Keycloak…) over OpenID Connect, and keep accounts and groups in step with SCIM.",
+    "provider": "Identity provider",
+    "on": "On",
+    "off": "Off",
+    "required": "Required",
+    "issuer": "Issuer",
+    "issuerHint": "The provider's issuer address; its OpenID configuration is read from there.",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "secretKeep": "Leave empty to keep the saved secret.",
+    "secretHint": "Leave empty for a public client.",
+    "newPeople": "New people",
+    "autoCreateOn": "Added on first sign-in",
+    "autoCreateOff": "Must be added first",
+    "autoCreate": "Add people on their first sign-in",
+    "autoCreateHint": "Someone the provider signs in with an address on one of your verified domains gets an account and a mailbox.",
+    "enforce": "Require single sign-on",
+    "enforceHint": "Members can no longer sign in with a password or passkey. Owners keep theirs, as a way back in if the provider fails.",
+    "none": "Not set up. People sign in with their password.",
+    "redirectHint": "Register this redirect address with your provider:",
+    "confirmRemove": "Turn single sign-on and provisioning off? People sign in with their passwords again.",
+    "change": "Change",
+    "setUp": "Set up",
+    "scimTitle": "Provisioning (SCIM)",
+    "scimDescription": "Give your provider this address and a token, and it creates, updates, suspends and deletes accounts and groups here.",
+    "tokenHint": "Token ending in {{hint}}",
+    "confirmRevoke": "Revoke the token? Your provider can no longer change accounts here.",
+    "revoke": "Revoke",
+    "newToken": "New token",
+    "makeToken": "Make a token",
+    "tokenTitle": "Provisioning token",
+    "tokenOnce": "Copy it now: it is not shown again. A new token replaces the old one."
+  },
+  "compliance": {
+    "title": "Retention & legal holds",
+    "description": "Delete mail after a set time, or keep everything in a mailbox, deleted mail included, for a legal matter.",
+    "retentionTitle": "Retention",
+    "retentionDescription": "Mail older than the period is deleted every hour. A mailbox's own rule replaces the default.",
+    "addRule": "Add rule",
+    "noRules": "No rules: mail is kept until people delete it.",
+    "everyMailbox": "Every mailbox",
+    "keepFor_one": "Keep for {{count}} day",
+    "keepFor_other": "Keep for {{count}} days",
+    "confirmRemoveRule": "Remove this rule? Mail there is then kept (or follows the default).",
+    "appliesTo": "Applies to",
+    "days": "Keep mail for (days)",
+    "daysHint": "From 1 to 36,500 days.",
+    "ruleWarning": "Mail older than this is deleted for good, except in mailboxes on legal hold.",
+    "holdsTitle": "Legal holds",
+    "holdsDescription": "While a hold is on, retention skips the mailbox and nothing deleted there is destroyed; export it any time.",
+    "addHold": "Add hold",
+    "noHolds": "No holds.",
+    "released": "Released",
+    "active": "On hold",
+    "since": "since {{date}}",
+    "preserved_one": "{{count}} deleted message kept",
+    "preserved_other": "{{count}} deleted messages kept",
+    "export": "Export",
+    "confirmRelease": "Release the hold {{name}}? Deleted mail it kept, and no other hold covers, is destroyed.",
+    "release": "Release",
+    "holdName": "Name",
+    "holdNameHint": "Such as the matter or case number.",
+    "holdScope": "Mailbox",
+    "holdExplain": "The export is an mbox file with the mail in the mailbox now and everything deleted while the hold is on.",
+    "startHold": "Start hold"
+  },
+  "policies": {
+    "title": "Security policies",
+    "description": "Rules for how everyone in the workspace signs in, shares and sends.",
+    "signInTitle": "Signing in",
+    "require2fa": "Require two-step sign-in",
+    "require2faHint": "Everyone must turn on a code generator or add a passkey before they can use the workspace. People who sign in through your identity provider have theirs there.",
+    "sharingTitle": "Sharing",
+    "externalLinks": "Allow public links to files",
+    "externalLinksHint": "When off, no links can be made and existing ones stop opening. Sharing with people in the workspace still works.",
+    "delegation": "Allow mailbox delegation",
+    "delegationHint": "People can let others read, or read and send from, their mailbox.",
+    "dlpTitle": "Outgoing mail rules",
+    "dlpDescription": "Stop messages that carry sensitive information. The sender sees which rule stopped it; the audit log records it without the content.",
+    "addRule": "Add rule",
+    "noRules": "No rules.",
+    "ruleName": "Name",
+    "detector": "Looks for",
+    "detectors": {
+      "credit_card": "Card numbers",
+      "cn_id": "Chinese ID numbers",
+      "us_ssn": "US social security numbers",
+      "keyword": "Words",
+      "regex": "A pattern"
+    },
+    "scope": "In",
+    "scopes": {
+      "external": "Mail leaving the workspace",
+      "all": "All mail"
+    },
+    "keywords": "Words",
+    "keywordsHint": "Separate them with commas; case is ignored.",
+    "regex": "Pattern",
+    "regexHint": "A regular expression (RE2 syntax).",
+    "saved": "Saved."
+  },
+  "delegation": {
+    "title": "Mailbox delegation",
+    "description": "Let a colleague, such as an assistant, read your mail or send it on your behalf.",
+    "none": "Nobody else can open your mailbox.",
+    "person": "Person",
+    "permission": "Access",
+    "permissions": {
+      "read": "Can read",
+      "write": "Can read and send"
+    },
+    "add": "Add",
+    "senderNote": "Mail a delegate sends from your address names them as the sender."
+  },
+  "twoFactorGate": {
+    "title": "Set up two-step sign-in",
+    "subtitle": "Your workspace requires it for {{email}}.",
+    "why": "Turn on a code generator or add a passkey, then continue.",
+    "continue": "Continue",
+    "signOut": "Sign out"
   }
 }

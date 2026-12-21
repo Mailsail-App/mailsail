@@ -89,12 +89,14 @@
     "addSubtitle": "Accedi a un altro account. Puoi passare da un account all'altro dal menu dell'account.",
     "cancel": "Annulla",
     "chooseTitle": "Scegli un account",
-    "chooseHint": "Oppure accedi a un altro account qui sotto."
+    "chooseHint": "Oppure accedi a un altro account qui sotto.",
+    "sso": "Accedi con single sign-on"
   },
   "admin": {
     "groups": {
       "email": "Email",
-      "administration": "Amministrazione"
+      "administration": "Amministrazione",
+      "security": "Sicurezza e conformità"
     },
     "nav": {
       "members": "Membri",
@@ -106,7 +108,11 @@
       "workspace": "Workspace",
       "backups": "Backup",
       "webhooks": "Webhook",
-      "ai": "Assistente AI"
+      "ai": "Assistente AI",
+      "groups": "Gruppi",
+      "security": "Criteri di sicurezza",
+      "sso": "Single sign-on",
+      "compliance": "Conservazione e blocchi"
     }
   },
   "members": {
@@ -137,7 +143,10 @@
     "search": "Cerca membri…",
     "count_one": "{{count}} membro",
     "count_many": "{{count}} di membri",
-    "count_other": "{{count}} membri"
+    "count_other": "{{count}} membri",
+    "signOut": "Disconnetti ovunque",
+    "signOutConfirm": "Disconnettere {{email}} da tutti i browser, telefoni e app desktop?",
+    "signedOut": "Disconnesso ovunque."
   },
   "domains": {
     "title": "Domini",
@@ -907,7 +916,36 @@
     "hosted_domain": "L'indirizzo gratuito dello spazio di lavoro non può essere alias di un altro dominio.",
     "label_exists": "Esiste già un’etichetta con questo nome.",
     "invalid_color": "Scegli uno dei colori delle etichette.",
-    "too_many_labels": "Una casella può avere al massimo 500 etichette."
+    "too_many_labels": "Una casella può avere al massimo 500 etichette.",
+    "blocked_by_policy": "Questo messaggio non è stato inviato a causa della regola “{{detail}}” del tuo workspace.",
+    "delegate_self": "Hai già accesso alla tua casella.",
+    "delegation_off": "Il tuo workspace non consente la delega delle caselle.",
+    "hold_released": "Questo blocco è già stato revocato.",
+    "invalid_client_id": "Inserisci l'ID client.",
+    "invalid_client_secret": "Il secret client è troppo lungo.",
+    "invalid_days": "Conserva la posta da 1 a 36.500 giorni.",
+    "invalid_description": "La descrizione è troppo lunga.",
+    "invalid_grantee": "Scegli una persona o un gruppo.",
+    "invalid_issuer": "Inserisci l'indirizzo https dell'emittente.",
+    "invalid_rule": "Una regola non è valida: {{detail}}",
+    "invalid_who_can_post": "Scegli chi può scrivere al gruppo.",
+    "links_off": "Il tuo workspace non consente di condividere file tramite link pubblico.",
+    "owner_has_access": "Il proprietario ha già accesso.",
+    "set_up_two_factor_first": "Attiva prima la verifica in due passaggi per il tuo account.",
+    "sso_discovery_failed": "Impossibile leggere la configurazione OpenID dell'emittente. Controlla l'indirizzo dell'emittente.",
+    "sso_failed": "L'accesso con il tuo provider di identità non è riuscito. Riprova.",
+    "sso_no_account": "Il tuo provider di identità ha confermato un indirizzo che qui non ha un account. Chiedi a un amministratore di aggiungerti.",
+    "sso_not_configured": "Il single sign-on non è configurato per questo indirizzo.",
+    "sso_not_set_up": "Configura prima il single sign-on.",
+    "sso_required": "Il tuo workspace ti fa accedere tramite il suo provider di identità…",
+    "sso_expired": "L'accesso ha richiesto troppo tempo. Riprova.",
+    "sso_refused": "Il tuo provider di identità non ti ha fatto accedere.",
+    "too_many_grants": "Questo elemento è già condiviso con il numero massimo di persone e gruppi.",
+    "too_many_members": "Questo gruppo ha già il numero massimo di membri.",
+    "two_factor_required": "Il tuo workspace richiede la verifica in due passaggi. Attivala in “Password e 2FA”.",
+    "unknown_mailbox": "Questa casella non fa parte di questo workspace.",
+    "unknown_person": "Nessuno in questo workspace accede con questo indirizzo.",
+    "view_only": "Puoi solo visualizzarlo."
   },
   "mail": {
     "folders": "Cartelle",
@@ -1555,7 +1593,25 @@
     "withPassword": "password",
     "expired": "scaduto",
     "expires": "scade il {{date}}",
-    "turnOff": "Disattiva"
+    "turnOff": "Disattiva",
+    "sharedWithMe": "Condivisi con me",
+    "sharedEmpty": "Nessuno ha ancora condiviso nulla con te.",
+    "sharedWithCount_one": "{{count}} persona",
+    "sharedWithCount_other": "{{count}} persone",
+    "ownedBy": "Di proprietà di {{name}}",
+    "publicLink": "Link pubblico",
+    "people": "Persone e gruppi",
+    "changeRole": "Modifica accesso",
+    "roles": {
+      "viewer": "Può visualizzare",
+      "editor": "Può modificare"
+    },
+    "stopSharing": "Interrompi condivisione",
+    "shareWith": "Condividi con",
+    "groupOption": "{{name}} (gruppo)",
+    "role": "Accesso",
+    "shareButton": "Condividi",
+    "sharedWithCount_many": "{{count}} di persone"
   },
   "share": {
     "title": "Condiviso con te",
@@ -1945,5 +2001,166 @@
       "input": "Token di input",
       "output": "Token di output"
     }
+  },
+  "team": {
+    "choosePerson": "Scegli…"
+  },
+  "groups": {
+    "title": "Gruppi",
+    "description": "Un gruppo con un indirizzo è una lista di distribuzione: la posta inviata a esso raggiunge ogni membro. A qualsiasi gruppo si può dare accesso ai file.",
+    "add": "Aggiungi gruppo",
+    "edit": "Modifica gruppo",
+    "empty": "Ancora nessun gruppo.",
+    "noAddress": "Nessun indirizzo",
+    "memberCount_one": "{{count}} membro",
+    "memberCount_other": "{{count}} membri",
+    "post": {
+      "anyone": "Chiunque può scrivere",
+      "workspace": "Le persone del workspace possono scrivere",
+      "members": "Solo i membri possono scrivere"
+    },
+    "members": "Membri",
+    "confirmDelete": "Eliminare il gruppo {{name}}? La posta inviata al suo indirizzo non verrà più recapitata.",
+    "name": "Nome",
+    "descriptionLabel": "Descrizione",
+    "address": "Indirizzo",
+    "addressHint": "Facoltativo. Un indirizzo su uno dei tuoi domini, come sales@example.com.",
+    "whoCanPost": "Chi può scrivergli",
+    "membersSend": "I membri possono inviare come il gruppo",
+    "membersSendHint": "I membri possono scegliere l'indirizzo del gruppo come mittente nella loro posta.",
+    "membersOf": "Membri di {{name}}",
+    "noMembers": "Ancora nessuno in questo gruppo.",
+    "role": "Ruolo",
+    "roles": {
+      "member": "Membro",
+      "manager": "Gestore"
+    },
+    "addMember": "Aggiungi membro",
+    "memberCount_many": "{{count}} di membri"
+  },
+  "sso": {
+    "title": "Single sign-on",
+    "description": "Consenti alle persone di accedere con il tuo provider di identità (Okta, Microsoft Entra ID, Google, Keycloak…) tramite OpenID Connect e mantieni sincronizzati account e gruppi con SCIM.",
+    "provider": "Provider di identità",
+    "on": "Attivo",
+    "off": "Disattivo",
+    "required": "Obbligatorio",
+    "issuer": "Emittente",
+    "issuerHint": "L'indirizzo dell'emittente del provider; la sua configurazione OpenID viene letta da lì.",
+    "clientId": "ID client",
+    "clientSecret": "Secret client",
+    "secretKeep": "Lascia vuoto per mantenere il secret salvato.",
+    "secretHint": "Lascia vuoto per un client pubblico.",
+    "newPeople": "Nuove persone",
+    "autoCreateOn": "Aggiunte al primo accesso",
+    "autoCreateOff": "Vanno aggiunte prima",
+    "autoCreate": "Aggiungi le persone al loro primo accesso",
+    "autoCreateHint": "Chi accede tramite il provider con un indirizzo su uno dei tuoi domini verificati ottiene un account e una casella.",
+    "enforce": "Richiedi il single sign-on",
+    "enforceHint": "I membri non possono più accedere con password o passkey. I proprietari mantengono le loro, come via di accesso se il provider non funziona.",
+    "none": "Non configurato. Le persone accedono con la loro password.",
+    "redirectHint": "Registra questo indirizzo di reindirizzamento presso il tuo provider:",
+    "confirmRemove": "Disattivare single sign-on e provisioning? Le persone accederanno di nuovo con le loro password.",
+    "change": "Modifica",
+    "setUp": "Configura",
+    "scimTitle": "Provisioning (SCIM)",
+    "scimDescription": "Fornisci al tuo provider questo indirizzo e un token: creerà, aggiornerà, sospenderà ed eliminerà qui account e gruppi.",
+    "tokenHint": "Token che termina con {{hint}}",
+    "confirmRevoke": "Revocare il token? Il tuo provider non potrà più modificare gli account qui.",
+    "revoke": "Revoca",
+    "newToken": "Nuovo token",
+    "makeToken": "Crea un token",
+    "tokenTitle": "Token di provisioning",
+    "tokenOnce": "Copialo ora: non verrà mostrato di nuovo. Un nuovo token sostituisce quello vecchio."
+  },
+  "compliance": {
+    "title": "Conservazione e blocchi legali",
+    "description": "Elimina la posta dopo un certo periodo, oppure conserva tutto in una casella, posta eliminata inclusa, per una questione legale.",
+    "retentionTitle": "Conservazione",
+    "retentionDescription": "La posta più vecchia del periodo viene eliminata ogni ora. La regola specifica di una casella sostituisce quella predefinita.",
+    "addRule": "Aggiungi regola",
+    "noRules": "Nessuna regola: la posta resta finché qualcuno non la elimina.",
+    "everyMailbox": "Tutte le caselle",
+    "keepFor_one": "Conserva per {{count}} giorno",
+    "keepFor_other": "Conserva per {{count}} giorni",
+    "confirmRemoveRule": "Rimuovere questa regola? La posta interessata verrà conservata (o seguirà la regola predefinita).",
+    "appliesTo": "Si applica a",
+    "days": "Conserva la posta per (giorni)",
+    "daysHint": "Da 1 a 36.500 giorni.",
+    "ruleWarning": "La posta più vecchia viene eliminata definitivamente, tranne nelle caselle sotto blocco legale.",
+    "holdsTitle": "Blocchi legali",
+    "holdsDescription": "Finché un blocco è attivo, la conservazione salta la casella e nulla di ciò che vi viene eliminato è distrutto; puoi esportarla in qualsiasi momento.",
+    "addHold": "Aggiungi blocco",
+    "noHolds": "Nessun blocco.",
+    "released": "Revocato",
+    "active": "Bloccata",
+    "since": "dal {{date}}",
+    "preserved_one": "{{count}} messaggio eliminato conservato",
+    "preserved_other": "{{count}} messaggi eliminati conservati",
+    "export": "Esporta",
+    "confirmRelease": "Revocare il blocco {{name}}? La posta eliminata che conservava, e che nessun altro blocco copre, verrà distrutta.",
+    "release": "Revoca",
+    "holdName": "Nome",
+    "holdNameHint": "Per esempio la questione o il numero della pratica.",
+    "holdScope": "Casella",
+    "holdExplain": "L'esportazione è un file mbox con la posta attuale della casella e tutto ciò che è stato eliminato durante il blocco.",
+    "startHold": "Avvia blocco",
+    "keepFor_many": "Conserva per {{count}} di giorni",
+    "preserved_many": "{{count}} di messaggi eliminati conservati"
+  },
+  "policies": {
+    "title": "Criteri di sicurezza",
+    "description": "Regole su come tutti nel workspace accedono, condividono e inviano.",
+    "signInTitle": "Accesso",
+    "require2fa": "Richiedi la verifica in due passaggi",
+    "require2faHint": "Tutti devono attivare un generatore di codici o aggiungere una passkey prima di poter usare il workspace. Chi accede tramite il tuo provider di identità la configura lì.",
+    "sharingTitle": "Condivisione",
+    "externalLinks": "Consenti link pubblici ai file",
+    "externalLinksHint": "Se disattivato, non si possono creare link e quelli esistenti smettono di aprirsi. La condivisione con le persone del workspace funziona comunque.",
+    "delegation": "Consenti la delega delle caselle",
+    "delegationHint": "Le persone possono permettere ad altri di leggere la propria casella, oppure di leggerla e inviare da essa.",
+    "dlpTitle": "Regole per la posta in uscita",
+    "dlpDescription": "Blocca i messaggi che contengono informazioni sensibili. Il mittente vede quale regola lo ha bloccato; il registro attività lo annota senza il contenuto.",
+    "addRule": "Aggiungi regola",
+    "noRules": "Nessuna regola.",
+    "ruleName": "Nome",
+    "detector": "Cerca",
+    "detectors": {
+      "credit_card": "Numeri di carta",
+      "cn_id": "Numeri di documento cinesi",
+      "us_ssn": "Numeri di previdenza sociale USA",
+      "keyword": "Parole",
+      "regex": "Un pattern"
+    },
+    "scope": "In",
+    "scopes": {
+      "external": "Posta in uscita dal workspace",
+      "all": "Tutta la posta"
+    },
+    "keywords": "Parole",
+    "keywordsHint": "Separale con virgole; maiuscole e minuscole sono ignorate.",
+    "regex": "Pattern",
+    "regexHint": "Un'espressione regolare (sintassi RE2).",
+    "saved": "Salvato."
+  },
+  "delegation": {
+    "title": "Delega della casella",
+    "description": "Consenti a un collega, per esempio un assistente, di leggere la tua posta o di inviarla per tuo conto.",
+    "none": "Nessun altro può aprire la tua casella.",
+    "person": "Persona",
+    "permission": "Accesso",
+    "permissions": {
+      "read": "Può leggere",
+      "write": "Può leggere e inviare"
+    },
+    "add": "Aggiungi",
+    "senderNote": "La posta che un delegato invia dal tuo indirizzo lo indica come mittente."
+  },
+  "twoFactorGate": {
+    "title": "Configura la verifica in due passaggi",
+    "subtitle": "Il tuo workspace la richiede per {{email}}.",
+    "why": "Attiva un generatore di codici o aggiungi una passkey, poi continua.",
+    "continue": "Continua",
+    "signOut": "Esci"
   }
 }

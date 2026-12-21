@@ -9,6 +9,7 @@ import { type Label, useLabels } from "../../mail/labels";
 import { useWebPush } from "../../mail/webpush";
 import { folderName } from "../../mail/Sidebar";
 import { Alert, Button, Card, Chip, cx, inputClass, LanguageSwitch, Modal, PageHeader, Select, SelectField, SettingRow, TextField, textareaClass } from "../../ui";
+import { Delegation } from "./Delegation";
 import { Imports } from "./Import";
 import { Templates } from "./Templates";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -33,6 +34,7 @@ export function Settings() {
       <PageHeader title={t("settings.title")} description={t("settings.description")} />
       <General />
       <AutoReply />
+      <Delegation />
       <Rules />
       <Subscriptions />
       <Templates />

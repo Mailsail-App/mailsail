@@ -89,12 +89,14 @@
     "addSubtitle": "Entre em outra conta. Você pode alternar entre contas pelo menu da conta.",
     "cancel": "Cancelar",
     "chooseTitle": "Escolha uma conta",
-    "chooseHint": "Ou entre em outra conta abaixo."
+    "chooseHint": "Ou entre em outra conta abaixo.",
+    "sso": "Entrar com login único"
   },
   "admin": {
     "groups": {
       "email": "E-mail",
-      "administration": "Administração"
+      "administration": "Administração",
+      "security": "Segurança e conformidade"
     },
     "nav": {
       "members": "Membros",
@@ -106,7 +108,11 @@
       "workspace": "Espaço de trabalho",
       "backups": "Backups",
       "webhooks": "Webhooks",
-      "ai": "Assistente de IA"
+      "ai": "Assistente de IA",
+      "groups": "Grupos",
+      "security": "Políticas de segurança",
+      "sso": "Login único",
+      "compliance": "Retenção e preservação"
     }
   },
   "members": {
@@ -137,7 +143,10 @@
     "search": "Pesquisar membros…",
     "count_one": "{{count}} membro",
     "count_many": "{{count}} de membros",
-    "count_other": "{{count}} membros"
+    "count_other": "{{count}} membros",
+    "signOut": "Desconectar de todos os lugares",
+    "signOutConfirm": "Desconectar {{email}} de todos os navegadores, celulares e apps para computador?",
+    "signedOut": "Desconectado de todos os lugares."
   },
   "domains": {
     "title": "Domínios",
@@ -907,7 +916,36 @@
     "hosted_domain": "O endereço gratuito do espaço de trabalho não pode ser alias de outro domínio.",
     "label_exists": "Já existe um marcador com este nome.",
     "invalid_color": "Escolha uma das cores de marcador.",
-    "too_many_labels": "Uma caixa de correio pode ter no máximo 500 marcadores."
+    "too_many_labels": "Uma caixa de correio pode ter no máximo 500 marcadores.",
+    "blocked_by_policy": "Esta mensagem não foi enviada por causa da regra “{{detail}}” do seu espaço de trabalho.",
+    "delegate_self": "Você já tem acesso à sua própria caixa de correio.",
+    "delegation_off": "Seu espaço de trabalho não permite delegação de caixa de correio.",
+    "hold_released": "Esta preservação já foi liberada.",
+    "invalid_client_id": "Digite o ID do cliente.",
+    "invalid_client_secret": "O segredo do cliente é longo demais.",
+    "invalid_days": "Mantenha os e-mails por 1 a 36.500 dias.",
+    "invalid_description": "A descrição é longa demais.",
+    "invalid_grantee": "Escolha uma pessoa ou um grupo.",
+    "invalid_issuer": "Digite o endereço https do emissor.",
+    "invalid_rule": "Uma regra não é válida: {{detail}}",
+    "invalid_who_can_post": "Escolha quem pode enviar para o grupo.",
+    "links_off": "Seu espaço de trabalho não permite compartilhar arquivos por link público.",
+    "owner_has_access": "O proprietário já tem acesso.",
+    "set_up_two_factor_first": "Ative primeiro a verificação em duas etapas na sua própria conta.",
+    "sso_discovery_failed": "Não foi possível ler a configuração OpenID do emissor. Verifique o endereço do emissor.",
+    "sso_failed": "Não foi possível entrar com seu provedor de identidade. Tente novamente.",
+    "sso_no_account": "Seu provedor de identidade confirmou um endereço que não tem conta aqui. Peça a um administrador para adicionar você.",
+    "sso_not_configured": "O login único não está configurado para este endereço.",
+    "sso_not_set_up": "Configure o login único primeiro.",
+    "sso_required": "Seu espaço de trabalho faz seu login pelo provedor de identidade dele…",
+    "sso_expired": "O login demorou demais. Tente novamente.",
+    "sso_refused": "Seu provedor de identidade não concluiu seu login.",
+    "too_many_grants": "Este item já está compartilhado com o número máximo de pessoas e grupos.",
+    "too_many_members": "Este grupo já tem o número máximo de membros.",
+    "two_factor_required": "Seu espaço de trabalho exige a verificação em duas etapas. Ative-a em “Senha e 2FA”.",
+    "unknown_mailbox": "Essa caixa de correio não está neste espaço de trabalho.",
+    "unknown_person": "Ninguém neste espaço de trabalho entra com esse endereço.",
+    "view_only": "Você só pode visualizar isto."
   },
   "mail": {
     "folders": "Pastas",
@@ -1555,7 +1593,25 @@
     "withPassword": "senha",
     "expired": "expirado",
     "expires": "expira em {{date}}",
-    "turnOff": "Desativar"
+    "turnOff": "Desativar",
+    "sharedWithMe": "Compartilhados comigo",
+    "sharedEmpty": "Nada foi compartilhado com você ainda.",
+    "sharedWithCount_one": "{{count}} pessoa",
+    "sharedWithCount_many": "{{count}} de pessoas",
+    "sharedWithCount_other": "{{count}} pessoas",
+    "ownedBy": "Proprietário: {{name}}",
+    "publicLink": "Link público",
+    "people": "Pessoas e grupos",
+    "changeRole": "Alterar acesso",
+    "roles": {
+      "viewer": "Pode ver",
+      "editor": "Pode editar"
+    },
+    "stopSharing": "Parar de compartilhar",
+    "shareWith": "Compartilhar com",
+    "groupOption": "{{name}} (grupo)",
+    "role": "Acesso",
+    "shareButton": "Compartilhar"
   },
   "share": {
     "title": "Compartilhado com você",
@@ -1945,5 +2001,166 @@
       "input": "Tokens de entrada",
       "output": "Tokens de saída"
     }
+  },
+  "team": {
+    "choosePerson": "Escolher…"
+  },
+  "groups": {
+    "title": "Grupos",
+    "description": "Um grupo com endereço é uma lista de e-mails: as mensagens enviadas a ele chegam a todos os membros. Qualquer grupo pode receber acesso a arquivos.",
+    "add": "Adicionar grupo",
+    "edit": "Editar grupo",
+    "empty": "Nenhum grupo ainda.",
+    "noAddress": "Sem endereço",
+    "memberCount_one": "{{count}} membro",
+    "memberCount_many": "{{count}} de membros",
+    "memberCount_other": "{{count}} membros",
+    "post": {
+      "anyone": "Qualquer pessoa pode enviar",
+      "workspace": "Pessoas do espaço de trabalho podem enviar",
+      "members": "Somente membros podem enviar"
+    },
+    "members": "Membros",
+    "confirmDelete": "Excluir o grupo {{name}}? Os e-mails enviados ao endereço dele deixarão de ser entregues.",
+    "name": "Nome",
+    "descriptionLabel": "Descrição",
+    "address": "Endereço",
+    "addressHint": "Opcional. Um endereço em um dos seus domínios, como sales@example.com.",
+    "whoCanPost": "Quem pode enviar para ele",
+    "membersSend": "Membros podem enviar como o grupo",
+    "membersSendHint": "Os membros podem escolher o endereço do grupo como remetente nos seus e-mails.",
+    "membersOf": "Membros de {{name}}",
+    "noMembers": "Ninguém está neste grupo ainda.",
+    "role": "Função",
+    "roles": {
+      "member": "Membro",
+      "manager": "Gerente"
+    },
+    "addMember": "Adicionar membro"
+  },
+  "sso": {
+    "title": "Login único",
+    "description": "Permita que as pessoas entrem com seu provedor de identidade (Okta, Microsoft Entra ID, Google, Keycloak…) via OpenID Connect e mantenha contas e grupos sincronizados com SCIM.",
+    "provider": "Provedor de identidade",
+    "on": "Ativado",
+    "off": "Desativado",
+    "required": "Obrigatório",
+    "issuer": "Emissor",
+    "issuerHint": "O endereço do emissor do provedor; a configuração OpenID é lida a partir dele.",
+    "clientId": "ID do cliente",
+    "clientSecret": "Segredo do cliente",
+    "secretKeep": "Deixe em branco para manter o segredo salvo.",
+    "secretHint": "Deixe em branco para um cliente público.",
+    "newPeople": "Novas pessoas",
+    "autoCreateOn": "Adicionadas no primeiro login",
+    "autoCreateOff": "Precisam ser adicionadas antes",
+    "autoCreate": "Adicionar pessoas no primeiro login",
+    "autoCreateHint": "Quem o provedor autenticar com um endereço em um dos seus domínios verificados recebe uma conta e uma caixa de correio.",
+    "enforce": "Exigir login único",
+    "enforceHint": "Os membros não poderão mais entrar com senha ou chave de acesso. Os proprietários mantêm as deles, como forma de acesso caso o provedor falhe.",
+    "none": "Não configurado. As pessoas entram com a senha.",
+    "redirectHint": "Registre este endereço de redirecionamento no seu provedor:",
+    "confirmRemove": "Desativar o login único e o provisionamento? As pessoas voltarão a entrar com suas senhas.",
+    "change": "Alterar",
+    "setUp": "Configurar",
+    "scimTitle": "Provisionamento (SCIM)",
+    "scimDescription": "Informe este endereço e um token ao seu provedor, e ele criará, atualizará, suspenderá e excluirá contas e grupos aqui.",
+    "tokenHint": "Token terminado em {{hint}}",
+    "confirmRevoke": "Revogar o token? Seu provedor não poderá mais alterar contas aqui.",
+    "revoke": "Revogar",
+    "newToken": "Novo token",
+    "makeToken": "Criar um token",
+    "tokenTitle": "Token de provisionamento",
+    "tokenOnce": "Copie agora: ele não será exibido novamente. Um novo token substitui o anterior."
+  },
+  "compliance": {
+    "title": "Retenção e preservação legal",
+    "description": "Exclua e-mails após um período definido ou mantenha tudo de uma caixa de correio, inclusive e-mails excluídos, para um processo legal.",
+    "retentionTitle": "Retenção",
+    "retentionDescription": "E-mails mais antigos que o período são excluídos a cada hora. A regra própria de uma caixa de correio substitui a padrão.",
+    "addRule": "Adicionar regra",
+    "noRules": "Nenhuma regra: os e-mails são mantidos até que as pessoas os excluam.",
+    "everyMailbox": "Todas as caixas de correio",
+    "keepFor_one": "Manter por {{count}} dia",
+    "keepFor_many": "Manter por {{count}} de dias",
+    "keepFor_other": "Manter por {{count}} dias",
+    "confirmRemoveRule": "Remover esta regra? Os e-mails dali passam a ser mantidos (ou seguem a regra padrão).",
+    "appliesTo": "Aplica-se a",
+    "days": "Manter e-mails por (dias)",
+    "daysHint": "De 1 a 36.500 dias.",
+    "ruleWarning": "E-mails mais antigos que isso são excluídos definitivamente, exceto em caixas de correio sob preservação legal.",
+    "holdsTitle": "Preservações legais",
+    "holdsDescription": "Enquanto uma preservação estiver ativa, a retenção ignora a caixa de correio e nada do que for excluído nela é destruído; exporte-a quando quiser.",
+    "addHold": "Adicionar preservação",
+    "noHolds": "Nenhuma preservação.",
+    "released": "Liberada",
+    "active": "Em preservação",
+    "since": "desde {{date}}",
+    "preserved_one": "{{count}} mensagem excluída mantida",
+    "preserved_many": "{{count}} de mensagens excluídas mantidas",
+    "preserved_other": "{{count}} mensagens excluídas mantidas",
+    "export": "Exportar",
+    "confirmRelease": "Liberar a preservação {{name}}? Os e-mails excluídos que ela mantinha, e que nenhuma outra preservação cobre, serão destruídos.",
+    "release": "Liberar",
+    "holdName": "Nome",
+    "holdNameHint": "Por exemplo, o número do processo ou do caso.",
+    "holdScope": "Caixa de correio",
+    "holdExplain": "A exportação é um arquivo mbox com os e-mails atuais da caixa de correio e tudo o que foi excluído enquanto a preservação esteve ativa.",
+    "startHold": "Iniciar preservação"
+  },
+  "policies": {
+    "title": "Políticas de segurança",
+    "description": "Regras sobre como todos no espaço de trabalho entram, compartilham e enviam.",
+    "signInTitle": "Login",
+    "require2fa": "Exigir verificação em duas etapas",
+    "require2faHint": "Todos precisam ativar um app autenticador ou adicionar uma chave de acesso antes de usar o espaço de trabalho. Quem entra pelo seu provedor de identidade já tem isso lá.",
+    "sharingTitle": "Compartilhamento",
+    "externalLinks": "Permitir links públicos para arquivos",
+    "externalLinksHint": "Quando desativado, nenhum link pode ser criado e os existentes deixam de abrir. O compartilhamento com pessoas do espaço de trabalho continua funcionando.",
+    "delegation": "Permitir delegação de caixa de correio",
+    "delegationHint": "As pessoas podem permitir que outras leiam sua caixa de correio, ou leiam e enviem a partir dela.",
+    "dlpTitle": "Regras para e-mails enviados",
+    "dlpDescription": "Bloqueie mensagens que contenham informações sensíveis. O remetente vê qual regra a bloqueou; o registro de auditoria registra o bloqueio sem o conteúdo.",
+    "addRule": "Adicionar regra",
+    "noRules": "Nenhuma regra.",
+    "ruleName": "Nome",
+    "detector": "Procura por",
+    "detectors": {
+      "credit_card": "Números de cartão",
+      "cn_id": "Números de identidade chineses",
+      "us_ssn": "Números de seguro social dos EUA",
+      "keyword": "Palavras",
+      "regex": "Um padrão"
+    },
+    "scope": "Em",
+    "scopes": {
+      "external": "E-mails que saem do espaço de trabalho",
+      "all": "Todos os e-mails"
+    },
+    "keywords": "Palavras",
+    "keywordsHint": "Separe-as com vírgulas; maiúsculas e minúsculas são ignoradas.",
+    "regex": "Padrão",
+    "regexHint": "Uma expressão regular (sintaxe RE2).",
+    "saved": "Salvo."
+  },
+  "delegation": {
+    "title": "Delegação da caixa de correio",
+    "description": "Permita que um colega, como um assistente, leia seus e-mails ou os envie em seu nome.",
+    "none": "Ninguém mais pode abrir sua caixa de correio.",
+    "person": "Pessoa",
+    "permission": "Acesso",
+    "permissions": {
+      "read": "Pode ler",
+      "write": "Pode ler e enviar"
+    },
+    "add": "Adicionar",
+    "senderNote": "Os e-mails que um delegado envia pelo seu endereço o identificam como remetente."
+  },
+  "twoFactorGate": {
+    "title": "Configure a verificação em duas etapas",
+    "subtitle": "Seu espaço de trabalho exige isso para {{email}}.",
+    "why": "Ative um app autenticador ou adicione uma chave de acesso e depois continue.",
+    "continue": "Continuar",
+    "signOut": "Sair"
   }
 }

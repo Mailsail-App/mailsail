@@ -89,12 +89,14 @@
     "addSubtitle": "다른 계정에 로그인하세요. 계정 메뉴에서 계정을 전환할 수 있습니다.",
     "cancel": "취소",
     "chooseTitle": "계정 선택",
-    "chooseHint": "또는 아래에서 다른 계정에 로그인하세요."
+    "chooseHint": "또는 아래에서 다른 계정에 로그인하세요.",
+    "sso": "싱글 사인온으로 로그인"
   },
   "admin": {
     "groups": {
       "email": "이메일",
-      "administration": "관리"
+      "administration": "관리",
+      "security": "보안 및 규정 준수"
     },
     "nav": {
       "members": "구성원",
@@ -106,7 +108,11 @@
       "workspace": "워크스페이스",
       "backups": "백업",
       "webhooks": "웹훅",
-      "ai": "AI 어시스턴트"
+      "ai": "AI 어시스턴트",
+      "groups": "그룹",
+      "security": "보안 정책",
+      "sso": "싱글 사인온",
+      "compliance": "보존 및 보존 조치"
     }
   },
   "members": {
@@ -135,7 +141,10 @@
     "deleteTitle": "이 구성원을 삭제하시겠습니까?",
     "deleteBody": "{{email}} 계정이 로그아웃되며 더 이상 로그인할 수 없습니다. 이 작업은 취소할 수 없습니다.",
     "search": "구성원 검색…",
-    "count_other": "구성원 {{count}}명"
+    "count_other": "구성원 {{count}}명",
+    "signOut": "모든 기기에서 로그아웃",
+    "signOutConfirm": "{{email}}을(를) 모든 브라우저, 휴대폰, 데스크톱 앱에서 로그아웃시키시겠습니까?",
+    "signedOut": "모든 기기에서 로그아웃되었습니다."
   },
   "domains": {
     "title": "도메인",
@@ -885,7 +894,36 @@
     "hosted_domain": "워크스페이스의 무료 주소는 다른 도메인의 별칭이 될 수 없습니다.",
     "label_exists": "같은 이름의 라벨이 이미 있습니다.",
     "invalid_color": "라벨 색상 중 하나를 고르세요.",
-    "too_many_labels": "메일함 하나에 라벨은 최대 500개까지 만들 수 있습니다."
+    "too_many_labels": "메일함 하나에 라벨은 최대 500개까지 만들 수 있습니다.",
+    "blocked_by_policy": "워크스페이스의 “{{detail}}” 규칙 때문에 이 메시지를 보내지 못했습니다.",
+    "delegate_self": "내 메일함에는 이미 접근할 수 있습니다.",
+    "delegation_off": "워크스페이스에서 메일함 위임을 허용하지 않습니다.",
+    "hold_released": "이 보존 조치는 이미 해제되었습니다.",
+    "invalid_client_id": "클라이언트 ID를 입력하세요.",
+    "invalid_client_secret": "클라이언트 시크릿이 너무 깁니다.",
+    "invalid_days": "메일 보관 기간은 1일에서 36,500일 사이로 지정하세요.",
+    "invalid_description": "설명이 너무 깁니다.",
+    "invalid_grantee": "사용자 또는 그룹을 선택하세요.",
+    "invalid_issuer": "발급자의 https 주소를 입력하세요.",
+    "invalid_rule": "유효하지 않은 규칙이 있습니다: {{detail}}",
+    "invalid_who_can_post": "그룹에 보낼 수 있는 사람을 선택하세요.",
+    "links_off": "워크스페이스에서 공개 링크로 파일을 공유하는 것을 허용하지 않습니다.",
+    "owner_has_access": "소유자는 이미 접근 권한이 있습니다.",
+    "set_up_two_factor_first": "먼저 내 계정에 2단계 인증을 켜세요.",
+    "sso_discovery_failed": "발급자의 OpenID 구성을 읽을 수 없습니다. 발급자 주소를 확인하세요.",
+    "sso_failed": "ID 공급자로 로그인하지 못했습니다. 다시 시도하세요.",
+    "sso_no_account": "ID 공급자가 확인한 주소에 해당하는 계정이 여기에 없습니다. 관리자에게 추가를 요청하세요.",
+    "sso_not_configured": "이 주소에는 싱글 사인온이 설정되어 있지 않습니다.",
+    "sso_not_set_up": "먼저 싱글 사인온을 설정하세요.",
+    "sso_required": "워크스페이스의 ID 공급자를 통해 로그인하는 중…",
+    "sso_expired": "로그인 시간이 너무 오래 걸렸습니다. 다시 시도하세요.",
+    "sso_refused": "ID 공급자가 로그인을 허용하지 않았습니다.",
+    "too_many_grants": "이 항목은 공유할 수 있는 최대 수의 사용자 및 그룹과 공유되어 있습니다.",
+    "too_many_members": "이 그룹의 구성원 수가 최대입니다.",
+    "two_factor_required": "워크스페이스에서 2단계 인증을 요구합니다. 비밀번호 및 2단계 인증에서 켜세요.",
+    "unknown_mailbox": "해당 메일함은 이 워크스페이스에 없습니다.",
+    "unknown_person": "이 워크스페이스에 해당 주소로 로그인하는 사람이 없습니다.",
+    "view_only": "보기만 가능합니다."
   },
   "mail": {
     "folders": "폴더",
@@ -1507,7 +1545,23 @@
     "withPassword": "비밀번호",
     "expired": "만료됨",
     "expires": "{{date}} 만료",
-    "turnOff": "끄기"
+    "turnOff": "끄기",
+    "sharedWithMe": "나와 공유됨",
+    "sharedEmpty": "아직 공유받은 항목이 없습니다.",
+    "sharedWithCount_other": "{{count}}명",
+    "ownedBy": "소유자: {{name}}",
+    "publicLink": "공개 링크",
+    "people": "사용자 및 그룹",
+    "changeRole": "권한 변경",
+    "roles": {
+      "viewer": "보기 가능",
+      "editor": "편집 가능"
+    },
+    "stopSharing": "공유 중지",
+    "shareWith": "공유 대상",
+    "groupOption": "{{name}}(그룹)",
+    "role": "권한",
+    "shareButton": "공유"
   },
   "share": {
     "title": "나와 공유됨",
@@ -1887,5 +1941,160 @@
       "input": "입력 토큰",
       "output": "출력 토큰"
     }
+  },
+  "team": {
+    "choosePerson": "선택…"
+  },
+  "groups": {
+    "title": "그룹",
+    "description": "주소가 있는 그룹은 메일링 리스트입니다. 이 주소로 보낸 메일은 모든 구성원에게 전달됩니다. 어떤 그룹에든 파일 접근 권한을 줄 수 있습니다.",
+    "add": "그룹 추가",
+    "edit": "그룹 편집",
+    "empty": "아직 그룹이 없습니다.",
+    "noAddress": "주소 없음",
+    "memberCount_other": "구성원 {{count}}명",
+    "post": {
+      "anyone": "누구나 보낼 수 있음",
+      "workspace": "워크스페이스 사용자가 보낼 수 있음",
+      "members": "구성원만 보낼 수 있음"
+    },
+    "members": "구성원",
+    "confirmDelete": "{{name}} 그룹을 삭제하시겠습니까? 이 주소로 오는 메일은 더 이상 전달되지 않습니다.",
+    "name": "이름",
+    "descriptionLabel": "설명",
+    "address": "주소",
+    "addressHint": "선택 사항. sales@example.com처럼 내 도메인 중 하나의 주소입니다.",
+    "whoCanPost": "보낼 수 있는 사람",
+    "membersSend": "구성원이 그룹으로 보낼 수 있음",
+    "membersSendHint": "구성원이 메일의 보낸 사람으로 그룹 주소를 선택할 수 있습니다.",
+    "membersOf": "{{name}}의 구성원",
+    "noMembers": "아직 이 그룹에 구성원이 없습니다.",
+    "role": "역할",
+    "roles": {
+      "member": "구성원",
+      "manager": "매니저"
+    },
+    "addMember": "구성원 추가"
+  },
+  "sso": {
+    "title": "싱글 사인온",
+    "description": "OpenID Connect를 통해 ID 공급자(Okta, Microsoft Entra ID, Google, Keycloak 등)로 로그인하게 하고, SCIM으로 계정과 그룹을 동기화합니다.",
+    "provider": "ID 공급자",
+    "on": "켜짐",
+    "off": "꺼짐",
+    "required": "필수",
+    "issuer": "발급자",
+    "issuerHint": "공급자의 발급자 주소입니다. 이 주소에서 OpenID 구성을 읽어 옵니다.",
+    "clientId": "클라이언트 ID",
+    "clientSecret": "클라이언트 시크릿",
+    "secretKeep": "저장된 시크릿을 유지하려면 비워 두세요.",
+    "secretHint": "공개 클라이언트라면 비워 두세요.",
+    "newPeople": "새 사용자",
+    "autoCreateOn": "첫 로그인 시 추가",
+    "autoCreateOff": "먼저 추가해야 함",
+    "autoCreate": "첫 로그인 시 사용자 추가",
+    "autoCreateHint": "공급자를 통해 인증된 도메인의 주소로 로그인한 사람에게 계정과 메일함이 생성됩니다.",
+    "enforce": "싱글 사인온 필수",
+    "enforceHint": "구성원은 더 이상 비밀번호나 패스키로 로그인할 수 없습니다. 소유자는 공급자에 문제가 생길 때를 대비해 기존 방식을 유지합니다.",
+    "none": "설정되지 않았습니다. 사용자는 비밀번호로 로그인합니다.",
+    "redirectHint": "이 리디렉션 주소를 공급자에 등록하세요:",
+    "confirmRemove": "싱글 사인온과 프로비저닝을 끄시겠습니까? 사용자는 다시 비밀번호로 로그인합니다.",
+    "change": "변경",
+    "setUp": "설정",
+    "scimTitle": "프로비저닝(SCIM)",
+    "scimDescription": "이 주소와 토큰을 공급자에 제공하면 공급자가 여기에서 계정과 그룹을 생성, 업데이트, 정지, 삭제합니다.",
+    "tokenHint": "{{hint}}(으)로 끝나는 토큰",
+    "confirmRevoke": "토큰을 취소하시겠습니까? 공급자가 더 이상 여기의 계정을 변경할 수 없습니다.",
+    "revoke": "취소",
+    "newToken": "새 토큰",
+    "makeToken": "토큰 만들기",
+    "tokenTitle": "프로비저닝 토큰",
+    "tokenOnce": "다시 표시되지 않으니 지금 복사하세요. 새 토큰은 이전 토큰을 대체합니다."
+  },
+  "compliance": {
+    "title": "보존 및 법적 보존 조치",
+    "description": "일정 기간 후 메일을 삭제하거나, 법적 사안을 위해 메일함의 모든 메일(삭제된 메일 포함)을 보존합니다.",
+    "retentionTitle": "보존",
+    "retentionDescription": "기간이 지난 메일은 매시간 삭제됩니다. 메일함 자체 규칙이 기본 규칙보다 우선합니다.",
+    "addRule": "규칙 추가",
+    "noRules": "규칙이 없습니다. 메일은 사용자가 삭제할 때까지 보관됩니다.",
+    "everyMailbox": "모든 메일함",
+    "keepFor_other": "{{count}}일 동안 보관",
+    "confirmRemoveRule": "이 규칙을 제거하시겠습니까? 해당 메일은 보관되거나 기본 규칙을 따릅니다.",
+    "appliesTo": "적용 대상",
+    "days": "메일 보관 기간(일)",
+    "daysHint": "1일에서 36,500일까지입니다.",
+    "ruleWarning": "이보다 오래된 메일은 영구적으로 삭제됩니다. 법적 보존 조치 중인 메일함은 제외됩니다.",
+    "holdsTitle": "법적 보존 조치",
+    "holdsDescription": "보존 조치 중에는 보존 규칙이 해당 메일함을 건너뛰고, 그 안에서 삭제된 항목도 파기되지 않습니다. 언제든 내보낼 수 있습니다.",
+    "addHold": "보존 조치 추가",
+    "noHolds": "보존 조치가 없습니다.",
+    "released": "해제됨",
+    "active": "보존 중",
+    "since": "{{date}}부터",
+    "preserved_other": "삭제된 메시지 {{count}}개 보존됨",
+    "export": "내보내기",
+    "confirmRelease": "{{name}} 보존 조치를 해제하시겠습니까? 이 조치로 보존되었고 다른 보존 조치가 적용되지 않는 삭제된 메일은 파기됩니다.",
+    "release": "해제",
+    "holdName": "이름",
+    "holdNameHint": "사안 이름이나 사건 번호 등.",
+    "holdScope": "메일함",
+    "holdExplain": "내보내기 파일은 mbox 형식이며, 현재 메일함에 있는 메일과 보존 조치 중 삭제된 모든 메일이 포함됩니다.",
+    "startHold": "보존 조치 시작"
+  },
+  "policies": {
+    "title": "보안 정책",
+    "description": "워크스페이스의 모든 사람이 로그인하고, 공유하고, 메일을 보내는 방식에 대한 규칙입니다.",
+    "signInTitle": "로그인",
+    "require2fa": "2단계 인증 필수",
+    "require2faHint": "모든 사람은 코드 생성기를 켜거나 패스키를 추가해야 워크스페이스를 사용할 수 있습니다. ID 공급자를 통해 로그인하는 사람은 공급자에서 설정합니다.",
+    "sharingTitle": "공유",
+    "externalLinks": "파일 공개 링크 허용",
+    "externalLinksHint": "끄면 링크를 만들 수 없고 기존 링크도 열리지 않습니다. 워크스페이스 사용자와의 공유는 계속 가능합니다.",
+    "delegation": "메일함 위임 허용",
+    "delegationHint": "사용자가 다른 사람에게 자신의 메일함 읽기, 또는 읽기와 보내기를 허용할 수 있습니다.",
+    "dlpTitle": "발신 메일 규칙",
+    "dlpDescription": "민감한 정보가 담긴 메시지를 차단합니다. 보낸 사람은 어떤 규칙이 차단했는지 볼 수 있으며, 감사 로그에는 내용 없이 기록됩니다.",
+    "addRule": "규칙 추가",
+    "noRules": "규칙이 없습니다.",
+    "ruleName": "이름",
+    "detector": "감지 대상",
+    "detectors": {
+      "credit_card": "카드 번호",
+      "cn_id": "중국 신분증 번호",
+      "us_ssn": "미국 사회 보장 번호",
+      "keyword": "단어",
+      "regex": "패턴"
+    },
+    "scope": "범위",
+    "scopes": {
+      "external": "워크스페이스 외부로 나가는 메일",
+      "all": "모든 메일"
+    },
+    "keywords": "단어",
+    "keywordsHint": "쉼표로 구분하세요. 대소문자는 구분하지 않습니다.",
+    "regex": "패턴",
+    "regexHint": "정규 표현식(RE2 문법)입니다.",
+    "saved": "저장되었습니다."
+  },
+  "delegation": {
+    "title": "메일함 위임",
+    "description": "비서 같은 동료가 내 메일을 읽거나 나를 대신해 보낼 수 있게 합니다.",
+    "none": "다른 사람은 내 메일함을 열 수 없습니다.",
+    "person": "사용자",
+    "permission": "권한",
+    "permissions": {
+      "read": "읽기 가능",
+      "write": "읽기 및 보내기 가능"
+    },
+    "add": "추가",
+    "senderNote": "대리인이 내 주소로 보낸 메일에는 대리인이 보낸 사람으로 표시됩니다."
+  },
+  "twoFactorGate": {
+    "title": "2단계 인증 설정",
+    "subtitle": "워크스페이스에서 {{email}}에 2단계 인증을 요구합니다.",
+    "why": "코드 생성기를 켜거나 패스키를 추가한 다음 계속하세요.",
+    "continue": "계속",
+    "signOut": "로그아웃"
   }
 }

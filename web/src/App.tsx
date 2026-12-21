@@ -13,6 +13,11 @@ import { Security } from "./pages/account/Security";
 import { Settings } from "./pages/account/Settings";
 import { AdminLayout } from "./pages/admin/AdminLayout";
 import { AuditLog } from "./pages/admin/AuditLog";
+import { Compliance } from "./pages/admin/Compliance";
+import { Groups } from "./pages/admin/Groups";
+import { TwoFactorGate } from "./pages/TwoFactorGate";
+import { SecurityPolicies } from "./pages/admin/SecurityPolicies";
+import { SingleSignOn } from "./pages/admin/SingleSignOn";
 import { Backups } from "./pages/admin/Backups";
 import { DomainDetail } from "./pages/admin/DomainDetail";
 import { Domains } from "./pages/admin/Domains";
@@ -72,6 +77,9 @@ export function App() {
     return location.pathname === "/sign-in" ? <SignIn /> : <Navigate to="/sign-in" replace />;
   }
 
+  // The workspace requires two-step sign-in: set it up before anything else.
+  if (session.data.two_factor_required) return <TwoFactorGate user={user} />;
+
   // Signed in, adding another account to switch between.
   if (location.pathname === "/sign-in" && new URLSearchParams(location.search).has("add")) return <SignIn />;
 
@@ -92,6 +100,7 @@ export function App() {
         <Route path="/drive" element={<DrivePage />} />
         <Route path="/drive/f/:folderId" element={<DrivePage key="folder" />} />
         <Route path="/drive/trash" element={<DrivePage trash />} />
+        <Route path="/drive/shared" element={<DrivePage key="shared" shared />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/account/security" element={<Security user={user} minLength={session.data.password_min_length} />} />
         {isAdmin && (
@@ -110,6 +119,10 @@ export function App() {
             <Route path="webhooks" element={<Webhooks />} />
             <Route path="backups" element={<Backups hosted={hosted} me={user} workspace={session.data.workspace?.name ?? ""} />} />
             <Route path="audit-log" element={<AuditLog />} />
+            <Route path="groups" element={<Groups />} />
+            <Route path="security" element={<SecurityPolicies />} />
+            <Route path="sso" element={<SingleSignOn />} />
+            <Route path="compliance" element={<Compliance />} />
           </Route>
         )}
         <Route path="*" element={<Navigate to="/mail" replace />} />
