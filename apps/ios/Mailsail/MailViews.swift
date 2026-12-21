@@ -2165,7 +2165,7 @@ struct MessageView: View {
             ComposeView(account: account, accountId: e.accountId, replyTo: e, replyAll: true)
         }
         .sheet(isPresented: $forwarding) {
-            ComposeView(account: account, accountId: e.accountId, subject: MessageText.forwardSubject(e.subject), text: MessageText.forwardBody(e))
+            ComposeView(account: account, accountId: e.accountId, forwarding: e, subject: MessageText.forwardSubject(e.subject), text: MessageText.forwardBody(e))
         }
         .sheet(isPresented: $labeling) {
             LabelPickerSheet(account: account, email: e, labels: labels)
@@ -2295,6 +2295,8 @@ struct ComposeView: View {
     var replyTo: Email?
     /// With `replyTo`: copy everyone else the message went to.
     var replyAll = false
+    /// The message forwarded: its files go with the new one.
+    var forwarding: Email? = nil
     @Environment(AccountModel.self) var model
     @Environment(\.dismiss) var dismiss
     @State private var inReplyTo: String?
@@ -2307,6 +2309,9 @@ struct ComposeView: View {
     @State var sending = false
     /// The reply's starting text, to tell whether writing has started.
     @State var quoted = ""
+    @State var attachments: [OutboxAttachment] = []
+    @State var pickingPhotos = false
+    @State var pickingFiles = false
     @FocusState var focusTo: Bool
     @ScaledMetric(relativeTo: .body) var labelWidth: CGFloat = 64
     @Environment(\.dynamicTypeSize) var typeSize
@@ -2398,6 +2403,10 @@ struct ComposeView: View {
                     .accessibilityIdentifier("subjectField")
                     .composeField()
 
+                if !attachments.isEmpty {
+                    AttachmentChips(attachments: $attachments)
+                }
+
                 if let error {
                     Text(error)
                         .font(.footnote)
@@ -2433,6 +2442,18 @@ struct ComposeView: View {
                     Button { dismiss() } label: { Image(systemName: "xmark") }
                         .accessibilityLabel("Close")
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button { pickingPhotos = true } label: { Label("Photo Library", systemImage: "photo.on.rectangle") }
+                            .accessibilityIdentifier("attachPhoto")
+                        Button { pickingFiles = true } label: { Label("Choose File", systemImage: "folder") }
+                            .accessibilityIdentifier("attachFile")
+                    } label: {
+                        Image(systemName: "paperclip")
+                    }
+                    .accessibilityLabel("Attach")
+                    .accessibilityIdentifier("attach")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         Task { await send() }
@@ -2454,6 +2475,7 @@ struct ComposeView: View {
                     .accessibilityIdentifier("send")
                 }
             }
+            .attachmentPickers($attachments, photos: $pickingPhotos, files: $pickingFiles, error: $error)
             // Wrapping address fields would take Return as a line break; addresses are separated by spaces instead.
             .onChange(of: to) { _, new in if new.contains("\n") { to = new.replacingOccurrences(of: "\n", with: " ") } }
             .onChange(of: cc) { _, new in if new.contains("\n") { cc = new.replacingOccurrences(of: "\n", with: " ") } }
@@ -2477,6 +2499,17 @@ struct ComposeView: View {
             }
             // Mail older than what is kept offline has no body yet: fetch
             // it, then quote it unless writing has started.
+            // A forward takes the message's files along; they stay on the
+            // server and are not downloaded.
+            .task {
+                guard let f = forwarding, attachments.isEmpty else { return }
+                do {
+                    let parts = try await account.sync.attachments(of: f)
+                    attachments = parts.filter { $0.disposition != "inline" || $0.cid == nil }.map(OutboxAttachment.init(forwarding:))
+                } catch {
+                    self.error = String(localized: "The attachments of the forwarded message could not be loaded.")
+                }
+            }
             .task {
                 guard let r = replyTo, MessageText.plain((try? account.store.email(r.id)) ?? r) == nil else { return }
                 try? await account.sync.fetchBody(r)
@@ -2492,7 +2525,7 @@ struct ComposeView: View {
         defer { sending = false }
         do {
             try await model.send(account: accountId, loginAccountId: account.id, to: MessageText.addresses(to), cc: MessageText.addresses(cc), subject: subject, body: text,
-                                 inReplyTo: inReplyTo, replyTo: replyTo)
+                                 inReplyTo: inReplyTo, replyTo: replyTo, attachments: attachments)
             dismiss()
         } catch {
             self.error = error.localizedDescription
