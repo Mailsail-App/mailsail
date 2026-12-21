@@ -1,23 +1,25 @@
 package app.mailsail.android.ui
 
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,33 +33,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Forward
-import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Drafts
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.DrawerValue
@@ -71,20 +68,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -92,11 +86,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -107,16 +102,20 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
@@ -124,20 +123,23 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.mailsail.android.MainActivity
-import app.mailsail.android.mailsail
-import app.mailsail.android.SwipeAction
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.platform.LocalContext
 import app.mailsail.android.R
+import app.mailsail.android.SwipeAction
 import app.mailsail.android.core.Account
-import app.mailsail.android.core.OutboxAttachment
 import app.mailsail.android.core.AccountModel
 import app.mailsail.android.core.Address
+import app.mailsail.android.core.Conversation
 import app.mailsail.android.core.Email
-import app.mailsail.android.core.inboxUnread
+import app.mailsail.android.core.EmailHtml
 import app.mailsail.android.core.Label
+import app.mailsail.android.core.MailPage
+import app.mailsail.android.core.MailSearch
 import app.mailsail.android.core.Mailbox
+import app.mailsail.android.core.htmlSource
+import app.mailsail.android.core.inboxUnread
 import app.mailsail.android.core.mailAccounts
+import app.mailsail.android.core.page
+import app.mailsail.android.mailsail
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -170,7 +172,17 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
         if (account.mail.emailNow(id) != null) nav.navigate("message/$id")
     }
 
+    val mine by produceState(emptyList<String>(), account, mailboxes.size) { value = account.mail.myAddresses() }
+    val reopened by model.reopened.collectAsState()
+    LaunchedEffect(reopened) {
+        // Sending was undone: go on writing.
+        val (box, row) = reopened ?: return@LaunchedEffect
+        model.reopened.value = null
+        if (account.mail.emailNow(row) != null) nav.navigate(ComposeStart(draft = row).route(box))
+    }
+
     CompositionLocalProvider(LocalAvatars provides account.avatars) {
+        Box(Modifier.fillMaxSize()) {
         NavHost(nav, startDestination = "home") {
             composable("home") {
                 GmailHomeScreen(
@@ -183,20 +195,26 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
                     onSelectMailbox = { activeMailboxId = it },
                     nav = nav,
                     activity = activity,
+                    mine = mine,
                 )
             }
             composable("message/{id}") {
                 val activeMailbox = mailboxes.firstOrNull { it.id == activeMailboxId }
-                MessageScreen(account, model, nav, it.arguments?.getString("id") ?: "", activeMailbox?.let { mb -> mailboxName(mb) }, labels)
+                MessageScreen(account, model, nav, it.arguments?.getString("id") ?: "", activeMailbox?.let { mb -> mailboxName(mb) }, labels, mailboxes, mine)
             }
-            composable("compose/{account}?reply={reply}&forward={forward}") {
+            composable("compose/{account}?reply={reply}&all={all}&forward={forward}&draft={draft}&mailto={mailto}") {
+                val a = it.arguments
                 ComposeScreen(
-                    account, model, nav, it.arguments?.getString("account") ?: "", it.arguments?.getString("reply"),
-                    it.arguments?.getString("forward"),
+                    account, model, nav, a?.getString("account") ?: "",
+                    ComposeStart(a?.getString("reply"), a?.getString("all") != null, a?.getString("forward"), a?.getString("draft"), a?.getString("mailto")),
                 )
             }
+            composable("signature") { SignatureScreen(account, nav) }
             composable("settings") { SettingsScreen(account, model, activity, nav) }
             composable("delete") { DeleteAccountScreen(model, nav) }
+        }
+        // Above the compose button.
+        UndoBar(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp))
         }
     }
 }
@@ -274,6 +292,7 @@ fun GmailHomeScreen(
     onSelectMailbox: (String) -> Unit,
     nav: NavHostController,
     activity: MainActivity,
+    mine: List<String> = emptyList(),
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val allAccounts by model.accounts.collectAsState()
@@ -286,22 +305,44 @@ fun GmailHomeScreen(
         ?: labels.firstOrNull { it.listId == activeMailboxId }?.asMailbox()
     val labelsByAccount = remember(labels) { labels.groupBy { it.accountId } }
     val archiveByAccount = remember(mailboxes) { mailboxes.filter { it.role == "archive" }.associate { it.accountId to it.id } }
-    val emails by remember(activeMailboxId) {
-        if (activeMailboxId != null) account.mail.emails(activeMailboxId, 500)
-        else kotlinx.coroutines.flow.flowOf(null)
+    // Grows as the list is scrolled.
+    var limit by remember(activeMailboxId) { mutableStateOf(PAGE) }
+    val page by remember(activeMailboxId, limit) {
+        if (activeMailboxId != null) account.mail.page(activeMailboxId, limit) else kotlinx.coroutines.flow.flowOf(null)
     }.collectAsState(null)
+    // The page before, while a longer one is read.
+    var shownPage by remember(activeMailboxId) { mutableStateOf<MailPage?>(null) }
+    LaunchedEffect(page) { page?.let { shownPage = it } }
     val syncing by model.syncing.collectAsState()
 
-    val filtered = remember(emails, searchText) {
-        val list = emails ?: return@remember null
-        val q = searchText.trim().lowercase()
-        if (q.isEmpty()) list
-        else list.filter { e ->
-            (e.fromName?.lowercase()?.contains(q) == true) ||
-                (e.fromEmail?.lowercase()?.contains(q) == true) ||
-                e.subject.lowercase().contains(q) ||
-                e.preview.lowercase().contains(q)
+    val query = searchText.trim()
+    val search = remember(account) { MailSearch(account) }
+    val hits by search.hits.collectAsState()
+    val searching by search.searching.collectAsState()
+    val localOnly by search.localOnly.collectAsState()
+    LaunchedEffect(query, activeMailbox?.id) {
+        val box = activeMailbox ?: return@LaunchedEffect
+        // All mail, but Trash and Junk only from inside them.
+        search.run(query, listOf(box.accountId), box.id.takeIf { box.role == "trash" || box.role == "junk" })
+    }
+    LaunchedEffect(shownPage) { search.reload() }
+    val rows = if (query.isEmpty()) shownPage?.conversations else remember(hits) { hits.map { Conversation(it.id, it) } }
+
+    // Selecting: a long press starts it.
+    var selected by remember(activeMailboxId, query.isEmpty()) { mutableStateOf(emptySet<String>()) }
+    var snoozing by remember { mutableStateOf(false) }
+    val picked = rows.orEmpty().filter { it.id in selected }
+    BackHandler(selected.isNotEmpty()) { selected = emptySet() }
+    fun onPicked(action: suspend (Account, List<Email>) -> Unit) {
+        val ids = picked.flatMap { it.memberIds }
+        selected = emptySet()
+        model.act { a ->
+            // Each mail account has mailboxes of its own.
+            a.mail.light(ids).groupBy { it.accountId }.values.forEach { action(a, it) }
         }
+    }
+    fun open(c: Conversation) {
+        if (c.email.isDraft) nav.navigate(ComposeStart(draft = c.email.id).route(c.email.accountId)) else nav.navigate("message/${c.email.id}")
     }
 
     ModalNavigationDrawer(
@@ -464,7 +505,20 @@ fun GmailHomeScreen(
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                GmailSearchBar(
+                if (picked.isNotEmpty()) {
+                    val unread = picked.any { it.isUnread }
+                    val inJunk = activeMailbox?.role == "junk"
+                    SelectionBar(
+                        count = picked.size, unread = unread, inJunk = inJunk,
+                        canArchive = picked.any { c -> archiveByAccount[c.email.accountId].let { it != null && it !in c.email.mailboxIds } && !c.email.isDraft },
+                        onCancel = { selected = emptySet() },
+                        onArchive = { onPicked { a, m -> model.archive(a, m) } },
+                        onTrash = { onPicked { a, m -> model.trash(a, m) } },
+                        onToggleRead = { onPicked { a, m -> a.sync.setUnread(m, !unread) } },
+                        onSnooze = { snoozing = true },
+                        onJunk = { onPicked { a, m -> model.markJunk(a, m, !inJunk) } },
+                    )
+                } else GmailSearchBar(
                     query = searchText,
                     onQueryChange = { searchText = it },
                     userName = account.user.displayName ?: account.user.email,
@@ -476,7 +530,7 @@ fun GmailHomeScreen(
             floatingActionButton = {
                 if (activeMailbox != null) {
                     ExtendedFloatingActionButton(
-                        onClick = { nav.navigate("compose/${activeMailbox.accountId}") },
+                        onClick = { nav.navigate(ComposeStart().route(activeMailbox.accountId)) },
                         icon = { Icon(Icons.Default.Edit, null) },
                         text = { Text(stringResource(R.string.compose), fontWeight = FontWeight.SemiBold) },
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -494,18 +548,19 @@ fun GmailHomeScreen(
                 onRefresh = { scope.launch { model.refresh() } },
                 modifier = Modifier.padding(pad).fillMaxSize(),
             ) {
-                val list = filtered
+                val list = rows
                 if (list.isNullOrEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             stringResource(
                                 when {
-                                    list == null || (syncing && emails.isNullOrEmpty()) -> R.string.getting_mail
-                                    searchText.isNotBlank() -> R.string.no_matches
+                                    query.isNotEmpty() -> if (searching) R.string.searching else if (localOnly) R.string.search_local_only else R.string.no_matches
+                                    list == null || syncing -> R.string.getting_mail
                                     else -> R.string.no_mail
                                 },
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 32.dp),
                         )
                     }
                 } else {
@@ -544,13 +599,37 @@ fun GmailHomeScreen(
                                 }
                             }
                         }
-                        items(list, key = { it.id }) { e ->
-                            SwipeRow(e, model, labelsByAccount[e.accountId].orEmpty(), archiveByAccount[e.accountId]) { nav.navigate("message/${e.id}") }
+                        items(list, key = { it.id }) { c ->
+                            SwipeRow(
+                                c, model, labelsByAccount[c.email.accountId].orEmpty(), archiveByAccount[c.email.accountId], mine,
+                                isSelected = c.id in selected,
+                                onLongPress = { selected = selected + c.id },
+                            ) {
+                                if (selected.isEmpty()) open(c) else selected = if (c.id in selected) selected - c.id else selected + c.id
+                            }
+                        }
+                        item(key = "end") {
+                            // On screen only at the end of the list.
+                            LaunchedEffect(list.size, limit, query) {
+                                if (query.isNotEmpty()) search.loadMore() else if ((shownPage?.messages ?: 0) >= limit) limit += PAGE
+                            }
+                            if (query.isNotEmpty() && (searching || localOnly)) {
+                                Text(
+                                    stringResource(if (searching) R.string.searching else R.string.search_local_only),
+                                    Modifier.fillMaxWidth().padding(16.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    if (snoozing) {
+        TimeDialog(stringResource(R.string.snooze), { snoozing = false }) { time -> onPicked { a, m -> model.snooze(a, m, time) } }
     }
 
     if (showAccountSheet) {
@@ -780,26 +859,47 @@ private fun GmailSearchBar(
     }
 }
 
+/** How many messages a list reads at a time. */
+private const val PAGE = 300
+
 /**
- * A message row with the swipe actions chosen in Settings: by default left
+ * A conversation row with the swipe actions chosen in Settings: by default left
  * archives and right marks read or unread. Archive needs the account's
  * Archive mailbox ([archiveId]) and is off where there is none or the
  * message is already there.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun SwipeRow(e: Email, model: AccountModel, labels: List<Label> = emptyList(), archiveId: String? = null, open: () -> Unit) {
+fun SwipeRow(
+    c: Conversation, model: AccountModel, labels: List<Label> = emptyList(), archiveId: String? = null, mine: List<String> = emptyList(),
+    isSelected: Boolean = false, onLongPress: () -> Unit = {}, open: () -> Unit,
+) {
+    val e = c.email
+    val scope = rememberCoroutineScope()
     val swipe = LocalContext.current.mailsail.swipe
     val leftChoice by swipe.left.collectAsState()
     val rightChoice by swipe.right.collectAsState()
-    val canArchive = archiveId != null && archiveId !in e.mailboxIds
+    val canArchive = archiveId != null && archiveId !in e.mailboxIds && !e.isDraft
     fun usable(a: SwipeAction) = a != SwipeAction.NONE && (a != SwipeAction.ARCHIVE || canArchive)
+    // Set below; an action that fails brings the row back.
+    var restore: () -> Unit = {}
+    fun away(action: suspend (Account, List<Email>) -> Unit): Boolean {
+        model.act { a ->
+            try {
+                action(a, a.mail.light(c.memberIds))
+            } catch (t: Throwable) {
+                restore()
+                throw t
+            }
+        }
+        return true
+    }
     // Returns whether the row leaves the list, so it stays swiped away.
     fun perform(a: SwipeAction): Boolean = when (a) {
-        SwipeAction.ARCHIVE -> { model.act { acct -> acct.sync.archive(e) }; true }
-        SwipeAction.TRASH -> { model.act { acct -> acct.sync.trash(e) }; true }
-        SwipeAction.READ_UNREAD -> { model.act { acct -> acct.sync.setUnread(e, !e.isUnread) }; false }
-        SwipeAction.STAR -> { model.act { acct -> acct.sync.setFlagged(e, !e.isFlagged) }; false }
+        SwipeAction.ARCHIVE -> away { acct, m -> model.archive(acct, m) }
+        SwipeAction.TRASH -> away { acct, m -> model.trash(acct, m) }
+        SwipeAction.READ_UNREAD -> { model.act { acct -> acct.sync.setUnread(acct.mail.light(c.memberIds), !c.isUnread) }; false }
+        SwipeAction.STAR -> { model.act { acct -> star(acct, c) }; false }
         SwipeAction.NONE -> false
     }
     // The state keeps its first callback, so it reads the current message and choices through this.
@@ -811,6 +911,9 @@ fun SwipeRow(e: Email, model: AccountModel, labels: List<Label> = emptyList(), a
         }
     }
     val state = rememberSwipeToDismissBoxState(confirmValueChange = { onSwipe(it) })
+    restore = { scope.launch { state.reset() } }
+    // A row that comes back, as after Undo, is remembered as swiped away.
+    LaunchedEffect(Unit) { if (state.currentValue != SwipeToDismissBoxValue.Settled) state.snapTo(SwipeToDismissBoxValue.Settled) }
     SwipeToDismissBox(
         state,
         enableDismissFromStartToEnd = usable(rightChoice),
@@ -822,7 +925,7 @@ fun SwipeRow(e: Email, model: AccountModel, labels: List<Label> = emptyList(), a
                 SwipeAction.ARCHIVE -> Color(0xFF188038) to Icons.Default.Archive
                 SwipeAction.TRASH -> MaterialTheme.colorScheme.error to Icons.Default.Delete
                 SwipeAction.READ_UNREAD -> MaterialTheme.colorScheme.primary to
-                    (if (e.isUnread) Icons.Default.MarkEmailRead else Icons.Default.MarkEmailUnread)
+                    (if (c.isUnread) Icons.Default.MarkEmailRead else Icons.Default.MarkEmailUnread)
                 SwipeAction.STAR -> Color(0xFFE37400) to Icons.Default.Star
                 SwipeAction.NONE -> Color.Transparent to null
             }
@@ -838,29 +941,70 @@ fun SwipeRow(e: Email, model: AccountModel, labels: List<Label> = emptyList(), a
         },
     ) {
         MessageRow(
-            e = e,
+            c = c,
+            mine = mine,
             labels = labels,
-            onToggleStar = { model.act { a -> a.sync.setFlagged(e, !e.isFlagged) } },
+            isSelected = isSelected,
+            onToggleStar = { model.act { a -> star(a, c) } },
             modifier = Modifier
-                .background(MaterialTheme.colorScheme.background)
-                .clickable(onClick = open)
+                .background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.background)
+                .combinedClickable(onClick = open, onLongClick = onLongPress)
                 .testTag("message"),
         )
     }
 }
 
+/** Stars the newest message, or takes the star off every one. */
+private suspend fun star(a: Account, c: Conversation) =
+    if (c.isFlagged) a.sync.setFlagged(a.mail.threads(listOf(c.email.threadId)).filter { it.accountId == c.email.accountId }, false)
+    else a.sync.setFlagged(listOf(c.email), true)
+
+/** Who wrote in a conversation, "Draft" in red when a reply is being written, and how many messages it has. */
 @Composable
-fun MessageRow(e: Email, onToggleStar: () -> Unit = {}, modifier: Modifier = Modifier, labels: List<Label> = emptyList()) {
-    val senderWeight = if (e.isUnread) FontWeight.Bold else FontWeight.Normal
-    val subjectWeight = if (e.isUnread) FontWeight.SemiBold else FontWeight.Normal
+private fun names(c: Conversation, mine: List<String>): AnnotatedString {
+    val me = stringResource(R.string.me)
+    val draft = stringResource(R.string.draft)
+    val nobody = stringResource(R.string.no_sender)
+    val red = MaterialTheme.colorScheme.error
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    return buildAnnotatedString {
+        val people = when {
+            c.email.isDraft && c.count == 1 -> c.email.to.map { it.display }
+            c.count == 1 -> listOf(c.email.from?.display ?: nobody)
+            else -> c.senders.map { a ->
+                if (mine.any { it.equals(a.email, ignoreCase = true) }) me
+                else if (c.senders.size > 1) a.display.substringBefore(' ').trimEnd(',') else a.display
+            }
+        }
+        append(people.joinToString(", "))
+        if (c.hasDraft) {
+            if (people.isNotEmpty()) append(", ")
+            withStyle(SpanStyle(color = red, fontWeight = FontWeight.Normal)) { append(draft) }
+        }
+        if (c.count > 1) withStyle(SpanStyle(color = grey, fontWeight = FontWeight.Normal)) { append("  ${c.count}") }
+    }
+}
+
+@Composable
+fun MessageRow(
+    c: Conversation, mine: List<String> = emptyList(), onToggleStar: () -> Unit = {}, modifier: Modifier = Modifier,
+    labels: List<Label> = emptyList(), isSelected: Boolean = false,
+) {
+    val e = c.email
+    val senderWeight = if (c.isUnread) FontWeight.Bold else FontWeight.Normal
+    val subjectWeight = if (c.isUnread) FontWeight.SemiBold else FontWeight.Normal
     val senderColor = MaterialTheme.colorScheme.onSurface
-    val subjectColor = if (e.isUnread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+    val subjectColor = if (c.isUnread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
 
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        GmailAvatar(
+        if (isSelected) {
+            Box(Modifier.padding(top = 2.dp).size(40.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.onPrimary)
+            }
+        } else GmailAvatar(
             name = e.fromName ?: "",
             email = e.fromEmail ?: e.from?.display ?: "",
             size = 40.dp,
@@ -871,7 +1015,7 @@ fun MessageRow(e: Email, onToggleStar: () -> Unit = {}, modifier: Modifier = Mod
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = e.from?.display ?: stringResource(R.string.no_sender),
+                    text = names(c, mine),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = senderWeight,
@@ -879,7 +1023,7 @@ fun MessageRow(e: Email, onToggleStar: () -> Unit = {}, modifier: Modifier = Mod
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (e.hasAttachment) {
+                if (e.hasAttachment && c.files.isEmpty()) {
                     Icon(
                         Icons.Default.AttachFile,
                         null,
@@ -895,8 +1039,8 @@ fun MessageRow(e: Email, onToggleStar: () -> Unit = {}, modifier: Modifier = Mod
                         java.text.DateFormat.SHORT,
                     ).toString(),
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (e.isUnread) FontWeight.Bold else FontWeight.Normal,
-                    color = if (e.isUnread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (c.isUnread) FontWeight.Bold else FontWeight.Normal,
+                    color = if (c.isUnread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.height(2.dp))
@@ -912,7 +1056,7 @@ fun MessageRow(e: Email, onToggleStar: () -> Unit = {}, modifier: Modifier = Mod
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        LabelChips(e.labels, labels, max = 2)
+                        LabelChips(c.labels, labels, max = 2)
                     }
                     Text(
                         text = e.preview,
@@ -921,6 +1065,7 @@ fun MessageRow(e: Email, onToggleStar: () -> Unit = {}, modifier: Modifier = Mod
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    FileChips(c.files)
                 }
                 Spacer(Modifier.width(4.dp))
                 IconButton(
@@ -928,9 +1073,9 @@ fun MessageRow(e: Email, onToggleStar: () -> Unit = {}, modifier: Modifier = Mod
                     modifier = Modifier.size(32.dp),
                 ) {
                     Icon(
-                        imageVector = if (e.isFlagged) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                        contentDescription = stringResource(if (e.isFlagged) R.string.unflag else R.string.flag),
-                        tint = if (e.isFlagged) StarGold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                        imageVector = if (c.isFlagged) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                        contentDescription = stringResource(if (c.isFlagged) R.string.unflag else R.string.flag),
+                        tint = if (c.isFlagged) StarGold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -939,228 +1084,12 @@ fun MessageRow(e: Email, onToggleStar: () -> Unit = {}, modifier: Modifier = Mod
     }
 }
 
-/** Mail is shown as text: no remote content, no scripts. */
+/** The text of an HTML message, for quoting it in plain text. */
 fun stripHtml(html: String): String {
     var s = html.replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), "")
     s = s.replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>|</tr>"), "\n").replace(Regex("<[^>]+>"), "")
     for ((k, v) in listOf("&nbsp;" to " ", "&lt;" to "<", "&gt;" to ">", "&quot;" to "\"", "&#39;" to "'", "&amp;" to "&")) s = s.replace(k, v)
     return s.replace(Regex("\n{3,}"), "\n\n").trim()
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MessageScreen(
-    account: Account,
-    model: AccountModel,
-    nav: NavHostController,
-    id: String,
-    folderLabel: String? = null,
-    allLabels: List<Label> = emptyList(),
-) {
-    val email by remember(id) { account.mail.email(id) }.collectAsState(null)
-    var fetching by remember { mutableStateOf(false) }
-    var labeling by remember { mutableStateOf(false) }
-    var showDetails by remember { mutableStateOf(false) }
-    LaunchedEffect(id) {
-        val e = account.mail.email(id).first() ?: return@LaunchedEffect
-        if (e.isUnread) model.act { it.sync.setUnread(e, false) }
-        if (e.bodyText == null && e.bodyHtml == null) {
-            fetching = true
-            runCatching { account.sync.fetchBody(e) }.onFailure { if (it !is java.io.IOException) model.handle(it) }
-            fetching = false
-        }
-    }
-    val e = email
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = {},
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-                navigationIcon = { BackButton(nav) },
-                actions = {
-                    if (e != null) {
-                        IconButton({ labeling = true }, Modifier.testTag("labels")) {
-                            Icon(Icons.AutoMirrored.Outlined.Label, stringResource(R.string.labels))
-                        }
-                        IconButton({ model.act { it.sync.setUnread(e, true) }; nav.popBackStack() }) {
-                            Icon(Icons.Default.MarkEmailUnread, stringResource(R.string.unread))
-                        }
-                        IconButton({ model.act { it.sync.trash(e) }; nav.popBackStack() }, Modifier.testTag("trash")) {
-                            Icon(Icons.Default.Delete, stringResource(R.string.trash))
-                        }
-                    }
-                },
-            )
-        },
-        bottomBar = {
-            if (e != null) {
-                Surface(
-                    color = MaterialTheme.colorScheme.background,
-                    tonalElevation = 1.dp,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = { nav.navigate("compose/${e.accountId}?reply=${e.id}") },
-                            shape = CircleShape,
-                            modifier = Modifier.weight(1f).height(46.dp).testTag("reply"),
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.Reply, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.reply), fontWeight = FontWeight.SemiBold)
-                        }
-                        OutlinedButton(
-                            onClick = { nav.navigate("compose/${e.accountId}?forward=${e.id}") },
-                            shape = CircleShape,
-                            modifier = Modifier.weight(1f).height(46.dp).testTag("forward"),
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.Forward, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.forward), fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-        },
-    ) { pad ->
-        if (e == null) return@Scaffold
-        Column(
-            modifier = Modifier
-                .padding(pad)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            // Subject + folder pill + star
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = e.subject.ifEmpty { stringResource(R.string.no_subject) },
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    if (!folderLabel.isNullOrBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ) {
-                            Text(
-                                text = folderLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            )
-                        }
-                    }
-                    LabelChips(e.labels, allLabels.filter { it.accountId == e.accountId }, max = 20)
-                }
-                IconButton({ model.act { it.sync.setFlagged(e, !e.isFlagged) } }) {
-                    Icon(
-                        if (e.isFlagged) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                        stringResource(if (e.isFlagged) R.string.unflag else R.string.flag),
-                        tint = if (e.isFlagged) StarGold else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            // Sender header row
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                GmailAvatar(name = e.fromName ?: "", email = e.fromEmail ?: "", size = 42.dp, picture = e.avatar)
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = e.from?.display ?: stringResource(R.string.no_sender),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Text(
-                            text = DateUtils.formatSameDayTime(
-                                e.receivedAt,
-                                System.currentTimeMillis(),
-                                java.text.DateFormat.SHORT,
-                                java.text.DateFormat.SHORT,
-                            ).toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.clickable { showDetails = !showDetails },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (e.to.isEmpty()) stringResource(R.string.to_me)
-                            else stringResource(R.string.to_list, e.to.joinToString { it.display }),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Icon(
-                            if (showDetails) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            null,
-                            Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                IconButton({ nav.navigate("compose/${e.accountId}?reply=${e.id}") }) {
-                    Icon(Icons.AutoMirrored.Filled.Reply, stringResource(R.string.reply), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            if (showDetails) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        e.fromEmail?.let { DetailLine(stringResource(R.string.from), it) }
-                        if (e.to.isNotEmpty()) DetailLine(stringResource(R.string.to), e.to.joinToString { it.email })
-                        if (e.cc.isNotEmpty()) DetailLine(stringResource(R.string.cc), e.cc.joinToString { it.email })
-                        DetailLine(
-                            stringResource(R.string.date),
-                            DateUtils.formatDateTime(null, e.receivedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR),
-                        )
-                    }
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            val body = e.bodyText?.takeIf { it.isNotBlank() } ?: e.bodyHtml?.let(::stripHtml)
-            when {
-                body != null -> SelectionContainer {
-                    Text(
-                        text = body,
-                        style = MaterialTheme.typography.bodyLarge,
-                        lineHeight = 24.sp,
-                        modifier = Modifier.testTag("body"),
-                    )
-                }
-                fetching -> Text(stringResource(R.string.getting_mail), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else -> Text(stringResource(R.string.not_stored), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(24.dp))
-        }
-    }
-    if (labeling && e != null) {
-        LabelSheet(account, model, e, allLabels.filter { it.accountId == e.accountId }) { labeling = false }
-    }
 }
 
 /** The colours a label may have, as the web app shows them. */
@@ -1206,7 +1135,7 @@ fun LabelChips(keywords: List<String>, labels: List<Label>, max: Int = 3) {
 /** Ticks a conversation's labels, and makes new ones. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LabelSheet(account: Account, model: AccountModel, email: Email, labels: List<Label>, onDismiss: () -> Unit) {
+internal fun LabelSheet(account: Account, email: Email, labels: List<Label>, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var thread by remember { mutableStateOf(listOf(email)) }
     var newName by remember { mutableStateOf("") }
@@ -1293,235 +1222,30 @@ private fun LabelSheet(account: Account, model: AccountModel, email: Email, labe
     }
 }
 
-@Composable
-private fun DetailLine(label: String, value: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(52.dp),
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
 fun parseAddresses(text: String): List<Address> =
     text.split(',', ';', ' ', '\n').map { it.trim() }.filter { it.contains('@') }.map { Address(email = it) }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController, accountId: String, replyId: String?, forwardId: String? = null) {
-    var to by rememberSaveable { mutableStateOf("") }
-    var cc by rememberSaveable { mutableStateOf("") }
-    var showCc by rememberSaveable { mutableStateOf(false) }
-    var subject by rememberSaveable { mutableStateOf("") }
-    var body by rememberSaveable { mutableStateOf("") }
-    var filled by rememberSaveable { mutableStateOf(false) }
-    val attachments = remember { mutableStateListOf<OutboxAttachment>() }
-    var attachError by remember { mutableStateOf<String?>(null) }
-    var attachMenu by remember { mutableStateOf(false) }
-    val forwardFailed = stringResource(R.string.attach_forward_failed)
-    val (pickMedia, pickFiles) = rememberAttachmentPickers(
-        current = { attachments.toList() },
-        onAdd = { attachments += it; attachError = null },
-        onError = { attachError = it },
-    )
-    LaunchedEffect(replyId) {
-        if (filled || replyId == null) return@LaunchedEffect
-        val r = account.mail.emailNow(replyId) ?: return@LaunchedEffect
-        filled = true
-        to = r.fromEmail ?: ""
-        subject = if (r.subject.lowercase().startsWith("re:")) r.subject else "Re: ${r.subject}"
-    }
-    LaunchedEffect(forwardId) {
-        if (filled || forwardId == null) return@LaunchedEffect
-        val f = account.mail.emailNow(forwardId) ?: return@LaunchedEffect
-        filled = true
-        subject = forwardSubject(f.subject)
-        body = forwardBody(f)
-        // The message's files go along; they stay on the server.
-        try {
-            attachments.addAll(0, account.sync.attachments(f).filter { it.disposition != "inline" || it.cid == null }.map(OutboxAttachment::forwarding))
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            attachError = forwardFailed
-        }
-    }
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(stringResource(if (replyId != null) R.string.reply else if (forwardId != null) R.string.forward else R.string.compose))
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-                navigationIcon = { BackButton(nav) },
-                actions = {
-                    Box {
-                        IconButton({ attachMenu = true }, Modifier.testTag("attach")) {
-                            Icon(Icons.Default.AttachFile, stringResource(R.string.attach))
-                        }
-                        DropdownMenu(attachMenu, { attachMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.attach_photos)) },
-                                onClick = { attachMenu = false; pickMedia() },
-                                modifier = Modifier.testTag("attachPhoto"),
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.attach_file)) },
-                                onClick = { attachMenu = false; pickFiles() },
-                                modifier = Modifier.testTag("attachFile"),
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = {
-                            val recipients = parseAddresses(to)
-                            val files = attachments.toList()
-                            model.scope.launch { model.send(accountId, recipients, parseAddresses(cc), subject, body, attachments = files) }
-                            nav.popBackStack()
-                        },
-                        enabled = parseAddresses(to).isNotEmpty(),
-                        modifier = Modifier.testTag("send"),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Send,
-                            stringResource(R.string.send),
-                            tint = if (parseAddresses(to).isNotEmpty()) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                        )
-                    }
-                },
-            )
-        },
-    ) { pad ->
-        Column(Modifier.padding(pad).imePadding().verticalScroll(rememberScrollState())) {
-            val emailKeyboard = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false)
-
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.from), Modifier.width(64.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(account.user.email, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.to), Modifier.width(64.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                BasicTextField(
-                    value = to,
-                    onValueChange = { to = it },
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = emailKeyboard,
-                    singleLine = true,
-                    modifier = Modifier.weight(1f).padding(vertical = 8.dp).testTag("to"),
-                )
-                IconButton({ showCc = !showCc }) {
-                    Icon(
-                        if (showCc) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        stringResource(R.string.cc),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            if (showCc) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.cc), Modifier.width(64.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    BasicTextField(
-                        value = cc,
-                        onValueChange = { cc = it },
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        keyboardOptions = emailKeyboard,
-                        singleLine = true,
-                        modifier = Modifier.weight(1f).testTag("cc"),
-                    )
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-
-            Box(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (subject.isEmpty()) {
-                    Text(stringResource(R.string.subject), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                BasicTextField(
-                    value = subject,
-                    onValueChange = { subject = it },
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("subjectField"),
-                )
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            if (attachments.isNotEmpty()) {
-                AttachmentChips(attachments) { attachments.remove(it) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            attachError?.let {
-                Text(
-                    it,
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-
-            Box(
-                Modifier.fillMaxWidth().padding(16.dp),
-                contentAlignment = Alignment.TopStart,
-            ) {
-                if (body.isEmpty()) {
-                    Text(stringResource(R.string.compose_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
-                }
-                BasicTextField(
-                    value = body,
-                    onValueChange = { body = it },
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, lineHeight = 24.sp),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth().height(280.dp).testTag("bodyField"),
-                )
-            }
-        }
-    }
-}
 
 fun forwardSubject(subject: String): String {
     val l = subject.lowercase()
     return if (l.startsWith("fwd:") || l.startsWith("fw:")) subject else "Fwd: $subject"
 }
 
-/** The forwarded message below a blank line to write in, with the header lines mail apps use. */
-fun forwardBody(e: Email): String {
+/** The lines above a forwarded message, as mail apps write them. */
+fun forwardHeader(e: Email): List<String> {
     val head = mutableListOf("---------- Forwarded message ---------")
     e.fromEmail?.let { head += "From: " + (e.fromName?.takeIf { n -> n.isNotBlank() }?.let { n -> "$n <$it>" } ?: it) }
     head += "Date: " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(e.receivedAt))
     head += "Subject: " + e.subject
     if (e.to.isNotEmpty()) head += "To: " + e.to.joinToString { it.email }
     if (e.cc.isNotEmpty()) head += "Cc: " + e.cc.joinToString { it.email }
-    val text = e.bodyText?.takeIf { it.isNotBlank() } ?: e.bodyHtml?.let(::stripHtml) ?: e.preview
-    return "\n\n" + head.joinToString("\n") + "\n\n" + text
+    return head
 }
+
+/** A message as plain text. */
+fun plain(e: Email) = e.bodyText?.takeIf { it.isNotBlank() && !EmailHtml.looksLikeHtml(it) } ?: e.htmlSource()?.let(::stripHtml) ?: e.preview
+
+/** The forwarded message below a blank line to write in. */
+fun forwardBody(e: Email) = "\n\n" + forwardHeader(e).joinToString("\n") + "\n\n" + plain(e)
 
 /**
  * A folder in the drawer with a menu on long press: Mark all as read, which

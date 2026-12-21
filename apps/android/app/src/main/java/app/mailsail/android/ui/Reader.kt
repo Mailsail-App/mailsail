@@ -1,0 +1,423 @@
+package app.mailsail.android.ui
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Forward
+import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.automirrored.filled.ReplyAll
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MarkEmailUnread
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Report
+import androidx.compose.material.icons.filled.Snooze
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavHostController
+import app.mailsail.android.R
+import app.mailsail.android.core.Account
+import app.mailsail.android.core.AccountModel
+import app.mailsail.android.core.Email
+import app.mailsail.android.core.Label
+import app.mailsail.android.core.MailSubscription
+import app.mailsail.android.core.Mailbox
+import app.mailsail.android.core.conversation
+import app.mailsail.android.core.hasOthers
+import app.mailsail.android.core.htmlSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+
+/** A conversation, oldest message first; read ones are folded to a line. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MessageScreen(
+    account: Account,
+    model: AccountModel,
+    nav: NavHostController,
+    id: String,
+    folderLabel: String? = null,
+    allLabels: List<Label> = emptyList(),
+    mailboxes: List<Mailbox> = emptyList(),
+    mine: List<String> = emptyList(),
+) {
+    val context = LocalContext.current
+    // As it was when opened: which mailbox the buttons act on.
+    var opened by remember(id) { mutableStateOf<Email?>(null) }
+    var thread by remember(id) { mutableStateOf(emptyList<Email>()) }
+    val expanded = remember(id) { mutableStateMapOf<String, Boolean>() }
+    var fetching by remember { mutableStateOf(setOf<String>()) }
+    var labeling by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
+    var snoozing by remember { mutableStateOf(false) }
+    var subscription by remember(id) { mutableStateOf<MailSubscription?>(null) }
+    var unsubscribing by remember { mutableStateOf(false) }
+    var unsubscribed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(id) {
+        val o = account.mail.email(id).first() ?: return@LaunchedEffect
+        opened = o
+        account.mail.conversation(o).collect { list ->
+            if (expanded.isEmpty()) {
+                val last = list.lastOrNull { !it.isDraft }?.id
+                list.forEach { expanded[it.id] = it.id == id || it.id == last || it.isUnread }
+                val unread = list.filter { it.isUnread }
+                if (unread.isNotEmpty()) model.act { it.sync.setUnread(unread, false) }
+            }
+            thread = list
+        }
+    }
+    // Downloads the text of what is open.
+    val missing = thread.filter { expanded[it.id] == true && !it.isDraft && ((it.bodyText == null && it.bodyHtml == null) || it.files == null) }.map { it.id }
+    LaunchedEffect(missing) {
+        for (m in thread.filter { it.id in missing }) {
+            fetching = fetching + m.id
+            try {
+                account.sync.fetchBody(m)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e !is java.io.IOException) model.handle(e, account)
+            } finally {
+                fetching = fetching - m.id
+            }
+        }
+    }
+
+    val latest = thread.lastOrNull { !it.isDraft } ?: thread.lastOrNull()
+    val o = opened
+    val role = { r: String -> mailboxes.firstOrNull { it.accountId == o?.accountId && it.role == r }?.id }
+    val here = if (o == null) emptyList() else thread.filter { m -> !m.isDraft && m.mailboxIds.any { it in o.mailboxIds } }
+    val inJunk = o != null && role("junk") in o.mailboxIds
+    val archive = role("archive")
+
+    LaunchedEffect(latest?.fromEmail, latest?.accountId) {
+        val sender = latest?.fromEmail?.lowercase() ?: return@LaunchedEffect
+        if (sender in mine.map { it.lowercase() }) return@LaunchedEffect
+        try {
+            subscription = account.api.subscriptions(latest.accountId).firstOrNull { it.sender.lowercase() == sender && it.unsubscribedAt == null }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+    fun leave(action: suspend (Account) -> Unit) {
+        model.act(action)
+        nav.popBackStack()
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = {},
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                navigationIcon = { BackButton(nav) },
+                actions = {
+                    if (latest != null && o != null) {
+                        if (archive != null && archive !in o.mailboxIds) {
+                            IconButton({ leave { model.archive(it, here) } }, Modifier.testTag("archive")) {
+                                Icon(Icons.Default.Archive, stringResource(R.string.swipe_archive))
+                            }
+                        }
+                        IconButton({ leave { model.trash(it, here) } }, Modifier.testTag("trash")) {
+                            Icon(Icons.Default.Delete, stringResource(R.string.trash))
+                        }
+                        IconButton({ leave { a -> a.sync.setUnread(listOf(latest), true) } }) {
+                            Icon(Icons.Default.MarkEmailUnread, stringResource(R.string.mark_unread))
+                        }
+                        IconButton({ labeling = true }, Modifier.testTag("labels")) {
+                            Icon(Icons.AutoMirrored.Outlined.Label, stringResource(R.string.labels))
+                        }
+                        Box {
+                            IconButton({ more = true }, Modifier.testTag("messageMore")) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
+                            DropdownMenu(more, { more = false }) {
+                                MenuItem(Icons.Default.Snooze, R.string.snooze, "snooze") { more = false; snoozing = true }
+                                MenuItem(if (inJunk) Icons.Default.Inbox else Icons.Default.Report, if (inJunk) R.string.not_spam else R.string.report_spam, "junk") {
+                                    more = false
+                                    leave { model.markJunk(it, here, !inJunk) }
+                                }
+                                if (subscription != null) {
+                                    MenuItem(Icons.Default.NotificationsOff, R.string.unsubscribe, "unsubscribe") { more = false; unsubscribing = true }
+                                }
+                            }
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (latest != null && !latest.isDraft) {
+                Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 1.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AnswerButton(Icons.AutoMirrored.Filled.Reply, R.string.reply, "reply") {
+                            nav.navigate(ComposeStart(reply = latest.id).route(latest.accountId))
+                        }
+                        if (latest.hasOthers(mine)) {
+                            AnswerButton(Icons.AutoMirrored.Filled.ReplyAll, R.string.reply_all, "replyAll") {
+                                nav.navigate(ComposeStart(reply = latest.id, replyAll = true).route(latest.accountId))
+                            }
+                        }
+                        AnswerButton(Icons.AutoMirrored.Filled.Forward, R.string.forward, "forward") {
+                            nav.navigate(ComposeStart(forward = latest.id).route(latest.accountId))
+                        }
+                    }
+                }
+            }
+        },
+    ) { pad ->
+        if (latest == null) return@Scaffold
+        Column(
+            modifier = Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = thread.first().subject.ifEmpty { stringResource(R.string.no_subject) },
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (!folderLabel.isNullOrBlank()) {
+                        Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                            Text(
+                                text = folderLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                    LabelChips(thread.flatMap { it.labels }.distinct(), allLabels.filter { it.accountId == latest.accountId }, max = 20)
+                }
+                val starred = thread.any { it.isFlagged }
+                IconButton({ model.act { a -> a.sync.setFlagged(if (starred) thread else listOf(latest), !starred) } }) {
+                    Icon(
+                        if (starred) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                        stringResource(if (starred) R.string.unflag else R.string.flag),
+                        tint = if (starred) StarGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            thread.forEach { m ->
+                androidx.compose.runtime.key(m.id) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (m.isDraft) {
+                        DraftLine(m) { nav.navigate(ComposeStart(draft = m.id).route(m.accountId)) }
+                    } else {
+                        MessageCard(account, m, expanded[m.id] == true, m.id in fetching, nav) { expanded[m.id] = expanded[m.id] != true }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    if (labeling && latest != null) {
+        LabelSheet(account, latest, allLabels.filter { it.accountId == latest.accountId }) { labeling = false }
+    }
+    if (snoozing) TimeDialog(stringResource(R.string.snooze), { snoozing = false }) { time -> leave { model.snooze(it, here, time) } }
+    if (unsubscribing) {
+        AlertDialog(
+            onDismissRequest = { unsubscribing = false },
+            title = { Text(stringResource(R.string.unsubscribe_q, latest?.from?.display ?: "")) },
+            confirmButton = {
+                TextButton({
+                    unsubscribing = false
+                    val s = subscription
+                    val box = latest?.accountId
+                    if (s != null && box != null) {
+                        model.act {
+                            val r = it.api.unsubscribe(box, s.id)
+                            if (r.method == "browser" && r.url != null) openLink(context, android.net.Uri.parse(r.url))
+                            else {
+                                subscription = null
+                                unsubscribed = true
+                            }
+                        }
+                    }
+                }) { Text(stringResource(R.string.unsubscribe)) }
+            },
+            dismissButton = { TextButton({ unsubscribing = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (unsubscribed) {
+        AlertDialog(
+            onDismissRequest = { unsubscribed = false },
+            title = { Text(stringResource(R.string.unsubscribed)) },
+            text = { Text(stringResource(R.string.unsubscribed_hint)) },
+            confirmButton = { TextButton({ unsubscribed = false }) { Text(stringResource(R.string.ok)) } },
+        )
+    }
+}
+
+@Composable
+private fun MenuItem(icon: ImageVector, label: Int, tag: String, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(stringResource(label)) }, leadingIcon = { Icon(icon, null) }, onClick = onClick, modifier = Modifier.testTag(tag))
+}
+
+@Composable
+private fun RowScope.AnswerButton(icon: ImageVector, label: Int, tag: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        shape = CircleShape,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+        modifier = Modifier.weight(1f).height(46.dp).testTag(tag),
+    ) {
+        Icon(icon, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(label), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A reply being written, in its conversation: a tap goes on with it. */
+@Composable
+private fun DraftLine(m: Email, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp).testTag("draft")) {
+        Text(stringResource(R.string.draft), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+        Text(m.preview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private fun shortDate(time: Long) =
+    DateUtils.formatSameDayTime(time, System.currentTimeMillis(), java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).toString()
+
+/** One message of a conversation: a line when folded, else the whole message. */
+@Composable
+private fun MessageCard(account: Account, e: Email, open: Boolean, fetching: Boolean, nav: NavHostController, onToggle: () -> Unit) {
+    var showDetails by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onToggle),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GmailAvatar(name = e.fromName ?: "", email = e.fromEmail ?: "", size = 42.dp, picture = e.avatar)
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = e.from?.display ?: stringResource(R.string.no_sender),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Text(shortDate(e.receivedAt), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (open) {
+                    Row(Modifier.clickable { showDetails = !showDetails }, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (e.to.isEmpty()) stringResource(R.string.to_me) else stringResource(R.string.to_list, e.to.joinToString { it.display }),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Icon(
+                            if (showDetails) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            null,
+                            Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    Text(e.preview, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        if (!open) return@Column
+        if (showDetails) {
+            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    e.fromEmail?.let { DetailLine(stringResource(R.string.from), it) }
+                    if (e.to.isNotEmpty()) DetailLine(stringResource(R.string.to), e.to.joinToString { it.email })
+                    if (e.cc.isNotEmpty()) DetailLine(stringResource(R.string.cc), e.cc.joinToString { it.email })
+                    DetailLine(
+                        stringResource(R.string.date),
+                        DateUtils.formatDateTime(LocalContext.current, e.receivedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR),
+                    )
+                }
+            }
+        }
+        InvitationCard(account, e)
+        val html = remember(e.bodyHtml, e.bodyText) { e.htmlSource() }
+        val text = e.bodyText
+        when {
+            html != null -> HtmlBody(account, e, html) { nav.navigate(ComposeStart(mailto = it).route(e.accountId)) }
+            text != null -> SelectionContainer {
+                Text(text, style = MaterialTheme.typography.bodyLarge, lineHeight = 24.sp, modifier = Modifier.testTag("body"))
+            }
+            fetching -> Text(stringResource(R.string.getting_mail), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> Text(stringResource(R.string.not_stored), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ReceivedAttachments(account, e)
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(52.dp))
+        Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+    }
+}

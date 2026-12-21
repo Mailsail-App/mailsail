@@ -137,7 +137,8 @@ suspend fun OkHttpClient.fetchBytes(url: HttpUrl, token: String? = null): ByteAr
 class MobileApi(val server: HttpUrl, private val token: String? = null, private val http: OkHttpClient = defaultHttp) {
     fun authorized(token: String) = MobileApi(server, token, http)
 
-    private fun url(path: String) = server.newBuilder().encodedPath("/api/mobile/v1$path").build()
+    private fun url(path: String, query: Map<String, String> = emptyMap()) =
+        server.newBuilder().encodedPath("/api/mobile/v1$path").apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
 
     private suspend fun call(method: String, path: String, body: String? = null) = http.send(method, url(path), token, body)
 
@@ -173,6 +174,36 @@ class MobileApi(val server: HttpUrl, private val token: String? = null, private 
 
     suspend fun createLabel(mailbox: String, name: String, color: String = "gray"): RemoteLabel =
         apiJson.decodeFromString(call("POST", "/mailboxes/$mailbox/labels", apiJson.encodeToString(NewLabel.serializer(), NewLabel(name, color))))
+
+    @Serializable
+    private data class Found(val name: String? = null, val email: String)
+
+    /** Contacts whose name or address starts with [text]. */
+    suspend fun suggest(text: String): List<Address> =
+        apiJson.decodeFromString(ListSerializer(Found.serializer()), http.send("GET", url("/contacts/suggest", mapOf("q" to text, "limit" to "8")), token))
+            .map { Address(it.name, it.email) }
+
+    /** The invitation in a message; null when it has none. */
+    suspend fun invitation(message: String): Invitation? = try {
+        apiJson.decodeFromString(Invitation.serializer(), call("GET", "/messages/$message/invitation"))
+    } catch (e: ApiError) {
+        if (e.status == 404) null else throw e
+    }
+
+    @Serializable
+    private data class Answer(val status: String)
+
+    /** Answers an invitation (ACCEPTED, TENTATIVE, DECLINED): it goes into the calendar and the organizer is told. */
+    suspend fun answer(message: String, status: String): Invitation =
+        apiJson.decodeFromString(Invitation.serializer(), call("POST", "/messages/$message/invitation", apiJson.encodeToString(Answer.serializer(), Answer(status))))
+
+    /** The senders a mailbox can unsubscribe from. */
+    suspend fun subscriptions(mailbox: String): List<MailSubscription> =
+        apiJson.decodeFromString(ListSerializer(MailSubscription.serializer()), call("GET", "/mailboxes/$mailbox/subscriptions"))
+
+    suspend fun unsubscribe(mailbox: String, subscription: String): UnsubscribeResult =
+        apiJson.decodeFromString(UnsubscribeResult.serializer(),
+            call("POST", "/mailboxes/$mailbox/subscriptions/$subscription/unsubscribe", """{"archive":false,"block":false}"""))
 
     @Serializable
     private data class Delete(val password: String)
