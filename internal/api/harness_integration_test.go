@@ -63,6 +63,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/storage"
 	"github.com/mailsail-app/mailsail/internal/tenant"
 	"github.com/mailsail-app/mailsail/internal/testutil"
+	"github.com/mailsail-app/mailsail/internal/vault"
 	"github.com/mailsail-app/mailsail/internal/webhook"
 )
 
@@ -98,6 +99,7 @@ type env struct {
 	recovery *recovery.Service
 	booking  *booking.Service
 	sso      *sso.Service
+	vault    *vault.Service
 	webhooks *webhook.Service
 	exports  *export.Service
 	snoozes  *snooze.Service
@@ -307,6 +309,9 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.sso.SetClock(e.clock)
 	e.auth.SetSSOPolicy(e.sso.Required)
 	deps.SSO = e.sso
+	e.vault = vault.New(e.store, blobs, logger)
+	e.vault.SetClock(e.clock)
+	deps.Vault = e.vault
 	deps.Control = control.NewHandler(e.control, testControlKey, deps.ClientIP)
 	e.deps = deps
 	e.routes = (&app{d: deps}).routes()

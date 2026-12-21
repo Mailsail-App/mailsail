@@ -22,6 +22,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/outbound"
 	"github.com/mailsail-app/mailsail/internal/mail/relay"
 	"github.com/mailsail-app/mailsail/internal/tenant"
+	"github.com/mailsail-app/mailsail/internal/vault"
 	"github.com/mailsail-app/mailsail/internal/webhook"
 )
 
@@ -64,6 +65,9 @@ type world struct {
 	group string
 	// The folder shared with the member.
 	grant string
+	// A retention rule and a legal hold on the mailbox.
+	retention string
+	hold      string
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
@@ -269,6 +273,16 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 		VALUES ($1, 'https://idp.'||$2, 'mailsail', sha256(convert_to($2, 'UTF8')), 'abcd')`, tenantID, domainName); err != nil {
 		e.t.Fatal(err)
 	}
+	var keep vault.Rule
+	owner.do("PUT", "/admin/retention", map[string]any{"days": 3650, "mailbox_id": w.mailbox.ID}).want(200).decode(&keep)
+	w.retention = keep.ID.String()
+	var hold vault.Hold
+	owner.post("/admin/legal-holds", map[string]any{"name": "Hold " + domainName, "mailbox_id": w.mailbox.ID}).want(200).decode(&hold)
+	w.hold = hold.ID.String()
+	if _, err := e.store.Pool().Exec(context.Background(), `INSERT INTO held_messages (id, tenant_id, mailbox_id, raw_blob_id, received_at)
+		VALUES ($1, $2, $3, $4, now())`, uuid.New(), tenantID, w.mailbox.ID, uuid.New()); err != nil {
+		e.t.Fatal(err)
+	}
 	return w
 }
 
@@ -347,6 +361,10 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"page": "no-such-page", "type": "intro", "token": "no-such-booking-token-0123456789abcdef"}
 		case strings.HasPrefix(path, "/admin/webhooks"):
 			return map[string]string{"id": b.webhook, "delivery": b.hookDelivery}
+		case strings.HasPrefix(path, "/admin/retention"):
+			return map[string]string{"id": b.retention}
+		case strings.HasPrefix(path, "/admin/legal-holds"):
+			return map[string]string{"id": b.hold}
 		case strings.HasPrefix(path, "/admin/groups"), strings.HasPrefix(path, "/groups"):
 			return map[string]string{"id": b.group, "user_id": b.member.ID.String()}
 		}
@@ -429,7 +447,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 
 	// Lists contain nothing of B's.
 	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
-		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/mail/mailboxes/" + a.mailbox.ID.String() + "/subscriptions", "/mail/mailboxes/" + a.mailbox.ID.String() + "/rule-events", "/admin/ai", "/admin/ai/usage", "/ai/status", "/booking", "/booking/bookings", "/admin/webhooks", "/mail/templates", "/groups", "/people", "/drive/shared"} {
+		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/mail/mailboxes/" + a.mailbox.ID.String() + "/subscriptions", "/mail/mailboxes/" + a.mailbox.ID.String() + "/rule-events", "/admin/ai", "/admin/ai/usage", "/ai/status", "/booking", "/booking/bookings", "/admin/webhooks", "/mail/templates", "/groups", "/people", "/drive/shared", "/admin/retention", "/admin/legal-holds", "/admin/sso"} {
 		body := string(a.owner.get(path).want(200).Body)
 		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.label, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.sub, b.webhook, b.hookDelivery, b.template, b.group, b.grant} {
 			if strings.Contains(strings.ToLower(body), secret) {

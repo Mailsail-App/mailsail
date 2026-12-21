@@ -288,6 +288,9 @@ func (a *app) routes() []Route {
 	if a.d.SSO != nil {
 		list = append(list, a.ssoRoutes()...)
 	}
+	if a.d.Vault != nil {
+		list = append(list, a.vaultRoutes()...)
+	}
 	return list
 }
 

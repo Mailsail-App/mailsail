@@ -87,6 +87,12 @@ const (
 	SSORemove         = "sso.remove"
 	SCIMToken         = "sso.scim_token"
 	SCIMTokenRevoke   = "sso.scim_token_revoke"
+	RetentionSet      = "retention.set"
+	RetentionRemove   = "retention.remove"
+	RetentionApplied  = "retention.applied"
+	HoldCreate        = "legal_hold.create"
+	HoldRelease       = "legal_hold.release"
+	HoldExport        = "legal_hold.export"
 )
 
 // Entry is one audit record. Detail must never hold secrets.

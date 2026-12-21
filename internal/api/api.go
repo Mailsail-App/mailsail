@@ -50,6 +50,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/recovery"
 	"github.com/mailsail-app/mailsail/internal/sso"
 	"github.com/mailsail-app/mailsail/internal/tenant"
+	"github.com/mailsail-app/mailsail/internal/vault"
 	"github.com/mailsail-app/mailsail/internal/version"
 	"github.com/mailsail-app/mailsail/internal/webhook"
 )
@@ -121,6 +122,8 @@ type Deps struct {
 	Webhooks *webhook.Service
 	// Templates keeps saved message templates.
 	Templates *templates.Service
+	// Vault keeps retention rules and legal holds; nil turns them off.
+	Vault *vault.Service
 	// SSO is single sign-on and SCIM provisioning; nil turns them off.
 	SSO *sso.Service
 	// MailApps is how mail apps reach this server (IMAP, SMTP
