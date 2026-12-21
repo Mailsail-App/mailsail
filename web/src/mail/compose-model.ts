@@ -39,9 +39,38 @@ export function emptyDraft(accountId: string, identity: Identity | undefined): D
   };
 }
 
-function signatureBlock(identity: Identity | undefined): string {
+/** The signature as it goes into a new body: two blank lines, then "-- " and the text. */
+export function signatureBlock(identity: Identity | undefined): string {
   const sig = identity?.textSignature?.trim();
   return sig ? `\n\n${sig.startsWith("-- ") ? sig : `-- \n${sig}`}` : "";
+}
+
+/**
+ * The body after the sender changes from one identity to another: the old
+ * signature gives way to the new one. A signature the user has edited is left
+ * alone, and one is only added where the body still has room for it at the top.
+ */
+export function swapSignature(body: string, from: Identity | undefined, to: Identity | undefined): string {
+  const old = signatureBlock(from);
+  const next = signatureBlock(to);
+  if (old === next) return body;
+  if (old) {
+    // The whole signature, up to the end of a line: "Me" is not in "Me, edited".
+    for (let at = body.indexOf(old); at >= 0; at = body.indexOf(old, at + 1)) {
+      const end = at + old.length;
+      if (end === body.length || body[end] === "\n") return body.slice(0, at) + next + body.slice(end);
+    }
+    return body;
+  }
+  if (body.trim() === "") return next;
+  return body.startsWith("\n\n") ? next + body : body;
+}
+
+/** A plain-text signature as HTML, for clients that write HTML mail. */
+export function signatureHtml(text: string): string {
+  if (!text.trim()) return "";
+  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return `<div>${esc.split("\n").join("<br>")}</div>`;
 }
 
 /** "Re: Re: Hello" → "Re: Hello"; also handles 回复 and Fwd. */

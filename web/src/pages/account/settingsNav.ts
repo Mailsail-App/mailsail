@@ -1,7 +1,8 @@
-import { Ban, CalendarClock, CalendarPlus, KeyRound, LayoutTemplate, MailMinus, MonitorSmartphone, Route, ShieldCheck, SlidersHorizontal, Smartphone, Upload, UsersRound, type LucideIcon } from "lucide-react";
+import { Ban, CalendarClock, CalendarPlus, KeyRound, LayoutTemplate, MailMinus, MonitorSmartphone, PenLine, Route, ShieldCheck, SlidersHorizontal, Smartphone, Upload, UsersRound, type LucideIcon } from "lucide-react";
 
 export type SettingsTab =
   | "general"
+  | "signature"
   | "auto-reply"
   | "delegation"
   | "rules"
@@ -17,6 +18,7 @@ export type SettingsTab =
 
 const validTabs = new Set<SettingsTab>([
   "general",
+  "signature",
   "auto-reply",
   "delegation",
   "rules",
@@ -49,6 +51,7 @@ export interface NavGroup {
 export function settingsNav({ delegation, mailApps }: { delegation: boolean; mailApps: boolean }): NavGroup[] {
   const mail: NavGroup["items"] = [
     { id: "general", labelKey: "settings.general.title", Icon: SlidersHorizontal },
+    { id: "signature", labelKey: "settings.signature.title", Icon: PenLine },
     { id: "auto-reply", labelKey: "settings.autoReply.title", Icon: CalendarClock },
   ];
   if (delegation) mail.push({ id: "delegation", labelKey: "settings.nav.delegation", Icon: UsersRound });

@@ -1199,6 +1199,17 @@
       "notificationsBlocked": "Les notifications de ce site sont bloquées dans les réglages de votre navigateur.",
       "notificationsUnsupported": "Ce navigateur ne peut pas afficher les notifications de Mailsail. Sur iPhone et iPad, ajoutez d'abord Mailsail à l'écran d'accueil."
     },
+    "signature": {
+      "title": "Signature",
+      "description": "Ajoutée aux nouveaux messages, aux réponses et aux transferts. Chaque adresse d’envoi peut avoir la sienne.",
+      "address": "Adresse",
+      "text": "Signature",
+      "placeholder": "Votre nom\nVotre fonction · Entreprise",
+      "hint": "Texte brut. Une ligne « -- » est ajoutée au-dessus pour que les logiciels de messagerie la reconnaissent. Si vous changez d’adresse d’expéditeur en écrivant, sa signature remplace l’ancienne.",
+      "none": "Vous n’avez aucune adresse d’envoi.",
+      "tooLong": "La signature est trop longue. Elle doit faire moins de 64 Ko.",
+      "failed": "La signature n’a pas pu être enregistrée."
+    },
     "autoReply": {
       "title": "Réponse automatique",
       "description": "Répond aux e-mails entrants pendant votre absence. Chaque expéditeur la reçoit au plus une fois tous les quatre jours.",

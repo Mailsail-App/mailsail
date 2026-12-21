@@ -1182,6 +1182,17 @@
       "notificationsBlocked": "Notifications are blocked for this site in your browser's settings.",
       "notificationsUnsupported": "This browser cannot show notifications from Mailsail. On iPhone and iPad, add Mailsail to the Home Screen first."
     },
+    "signature": {
+      "title": "Signature",
+      "description": "Added to new messages, replies and forwards. Each address you send from can have its own.",
+      "address": "Address",
+      "text": "Signature",
+      "placeholder": "Your name\nYour role · Company",
+      "hint": "Plain text. A line with “-- ” goes above it so mail apps can tell it apart. When you switch the From address while writing, its signature takes the place of the old one.",
+      "none": "You have no address to send from.",
+      "tooLong": "The signature is too long. Keep it under 64 KB.",
+      "failed": "The signature could not be saved."
+    },
     "autoReply": {
       "title": "Auto-reply",
       "description": "Answers incoming mail while you are away. Each sender gets it at most once every four days.",

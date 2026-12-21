@@ -1182,6 +1182,17 @@
       "notificationsBlocked": "Bu sitenin bildirimleri tarayıcı ayarlarında engellenmiş.",
       "notificationsUnsupported": "Bu tarayıcı Mailsail bildirimlerini gösteremiyor. iPhone ve iPad'de önce Mailsail'i Ana Ekran'a ekleyin."
     },
+    "signature": {
+      "title": "İmza",
+      "description": "Yeni iletilere, yanıtlara ve iletmelere eklenir. Gönderdiğiniz her adresin kendi imzası olabilir.",
+      "address": "Adres",
+      "text": "İmza",
+      "placeholder": "Adınız\nUnvanınız · Şirket",
+      "hint": "Düz metin. E-posta uygulamaları ayırt edebilsin diye üstüne “-- ” satırı eklenir. Yazarken gönderen adresini değiştirirseniz o adresin imzası eskisinin yerini alır.",
+      "none": "Gönderebileceğiniz bir adresiniz yok.",
+      "tooLong": "İmza çok uzun. 64 KB’tan kısa olmalı.",
+      "failed": "İmza kaydedilemedi."
+    },
     "autoReply": {
       "title": "Otomatik yanıt",
       "description": "Siz yokken gelen postaları yanıtlar. Her gönderen bunu en fazla dört günde bir alır.",

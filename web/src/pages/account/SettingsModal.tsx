@@ -10,6 +10,7 @@ import { Imports } from "./Import";
 import { ApiKeys, AppPasswords, ConnectedApps, Devices, MailApps, Passkeys, Password, RecoveryEmail, TwoStep, useMailAppsInfo } from "./Security";
 import { AutoReply, Blocked, General, Rules, Subscriptions } from "./Settings";
 import { settingsNav, type SettingsTab } from "./settingsNav";
+import { Signature } from "./Signature";
 import { Templates } from "./Templates";
 
 export { parseSettingsTab, type SettingsTab } from "./settingsNav";
@@ -81,6 +82,7 @@ export function SettingsModal({
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 pt-4 md:px-7 md:pt-1">
               <div className="mx-auto flex max-w-2xl flex-col gap-4">
                 {active === "general" && <General />}
+                {active === "signature" && <Signature />}
                 {active === "auto-reply" && <AutoReply />}
                 {active === "delegation" && <Delegation />}
                 {active === "rules" && <Rules />}

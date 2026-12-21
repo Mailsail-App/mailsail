@@ -1199,6 +1199,17 @@
       "notificationsBlocked": "Le notifiche di questo sito sono bloccate nelle impostazioni del browser.",
       "notificationsUnsupported": "Questo browser non può mostrare le notifiche di Mailsail. Su iPhone e iPad, aggiungi prima Mailsail alla schermata Home."
     },
+    "signature": {
+      "title": "Firma",
+      "description": "Viene aggiunta ai nuovi messaggi, alle risposte e agli inoltri. Ogni indirizzo da cui invii può avere la sua.",
+      "address": "Indirizzo",
+      "text": "Firma",
+      "placeholder": "Il tuo nome\nRuolo · Azienda",
+      "hint": "Solo testo. Sopra viene aggiunta una riga «-- » perché le app di posta la riconoscano. Se cambi l’indirizzo del mittente mentre scrivi, la sua firma sostituisce quella precedente.",
+      "none": "Non hai indirizzi da cui inviare.",
+      "tooLong": "La firma è troppo lunga. Deve restare sotto i 64 KB.",
+      "failed": "Impossibile salvare la firma."
+    },
     "autoReply": {
       "title": "Risposta automatica",
       "description": "Risponde alla posta in arrivo mentre sei via. Ogni mittente la riceve al massimo una volta ogni quattro giorni.",

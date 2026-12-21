@@ -1182,6 +1182,17 @@
       "notificationsBlocked": "Benachrichtigungen für diese Website sind in den Browsereinstellungen blockiert.",
       "notificationsUnsupported": "Dieser Browser kann keine Benachrichtigungen von Mailsail anzeigen. Auf iPhone und iPad füge Mailsail zuerst zum Home-Bildschirm hinzu."
     },
+    "signature": {
+      "title": "Signatur",
+      "description": "Wird neuen Nachrichten, Antworten und Weiterleitungen angefügt. Jede Absenderadresse kann ihre eigene haben.",
+      "address": "Adresse",
+      "text": "Signatur",
+      "placeholder": "Ihr Name\nIhre Rolle · Firma",
+      "hint": "Nur Text. Darüber steht eine Zeile „-- “, damit Mailprogramme sie erkennen. Wechseln Sie beim Schreiben die Absenderadresse, ersetzt deren Signatur die bisherige.",
+      "none": "Sie haben keine Adresse, von der Sie senden können.",
+      "tooLong": "Die Signatur ist zu lang. Sie darf höchstens 64 KB groß sein.",
+      "failed": "Die Signatur konnte nicht gespeichert werden."
+    },
     "autoReply": {
       "title": "Automatische Antwort",
       "description": "Beantwortet eingehende Mail, während du weg bist. Jeder Absender erhält sie höchstens alle vier Tage einmal.",
