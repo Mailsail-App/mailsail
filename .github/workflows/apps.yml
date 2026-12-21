@@ -21,6 +21,9 @@ jobs:
     name: Apple apps (MailsailKit tests, iOS and Mac builds)
     # Our own Mac mini: GitHub's arm64 macOS runners are often out of capacity.
     runs-on: [self-hosted, mailsail]
+    # The Mac mini's own developer directory may be the command line tools.
+    env:
+      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - run: xcodebuild -version && swift --version
