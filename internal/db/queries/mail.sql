@@ -33,6 +33,21 @@ SELECT x.mailbox_id FROM (
   WHERE d.id = @domain_id
 ) x ORDER BY x.ord LIMIT 1;
 
+-- name: ResolveGroup :one
+-- System scope. A group's address; mailboxes and aliases come first.
+SELECT id FROM groups WHERE domain_id = $1 AND address = $2;
+
+-- name: GroupSenderMailbox :one
+-- The personal mailbox of a member of the group with this address, when the
+-- group lets members send as it: mail sent as the group is filed there.
+SELECT mm.mailbox_id FROM groups g
+JOIN group_members gm ON gm.group_id = g.id
+JOIN mailbox_members mm ON mm.user_id = gm.user_id AND mm.permission = 'owner'
+JOIN mailboxes m ON m.id = mm.mailbox_id AND m.type = 'personal'
+WHERE g.domain_id = @domain_id AND g.address = @address::text AND g.members_send
+  AND gm.user_id = @user_id AND (sqlc.narg(mailbox_id)::uuid IS NULL OR mm.mailbox_id = sqlc.narg(mailbox_id)::uuid)
+ORDER BY m.created_at LIMIT 1;
+
 -- name: ResolveCatchAll :one
 SELECT mailbox_id FROM aliases WHERE domain_id = $1 AND is_catch_all;
 

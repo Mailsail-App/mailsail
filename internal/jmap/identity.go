@@ -15,7 +15,10 @@ var identityProps = []string{"id", "name", "email", "replyTo", "bcc", "textSigna
 // identity is an address the account can send from: its own (id = the
 // mailbox id), an alias (id = the alias id), or either of those at a domain
 // alias of their domain (id derived from theirs and the alias domain's),
-// unless the alias domain gives that address to someone of its own.
+// unless the alias domain gives that address to someone of its own; and,
+// for a personal mailbox, the address of each group its owner belongs to
+// that lets members send as it (id derived from the group's and the
+// mailbox's).
 type identity struct {
 	ID            uuid.UUID
 	Email         string
@@ -44,6 +47,12 @@ func loadIdentities(ctx context.Context, tx pgx.Tx, a *Account) ([]identity, err
 			) src JOIN domains d ON d.alias_of = src.domain_id AND d.verified_at IS NOT NULL
 			WHERE NOT EXISTS (SELECT 1 FROM mailboxes o WHERE o.domain_id = d.id AND o.address = split_part(src.address, '@', 1) || '@' || d.name)
 			  AND NOT EXISTS (SELECT 1 FROM aliases o WHERE o.domain_id = d.id AND NOT o.is_catch_all AND o.address = split_part(src.address, '@', 1) || '@' || d.name)
+			UNION ALL
+			SELECT domain_alias_identity_id(g.id, mm.mailbox_id), g.address, g.name, 3
+			FROM groups g JOIN group_members gm ON gm.group_id = g.id
+			JOIN mailbox_members mm ON mm.user_id = gm.user_id AND mm.permission = 'owner' AND mm.mailbox_id = $1
+			JOIN mailboxes pm ON pm.id = mm.mailbox_id AND pm.type = 'personal'
+			WHERE g.members_send AND g.address IS NOT NULL
 		) x LEFT JOIN identity_settings s ON s.id = x.id
 		ORDER BY x.ord, x.address`, a.ID)
 	if err != nil {

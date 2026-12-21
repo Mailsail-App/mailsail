@@ -63,6 +63,9 @@ type Recipient struct {
 	// the message is read as reports for DomainID and filed nowhere.
 	Report   string    `json:"report,omitempty"`
 	DomainID uuid.UUID `json:"domain_id,omitzero"`
+	// GroupID is set for a group's address: the message is filed in each
+	// member's personal mailbox, if the group takes mail from the sender.
+	GroupID uuid.UUID `json:"group_id,omitzero"`
 }
 
 // RelayVerdicts carries what a relay already decided about a message it
@@ -138,7 +141,7 @@ func (s *Service) Register(w *river.Workers) {
 func (s *Service) SetQueue(c *queue.Client) { s.queue = c }
 
 // Resolve finds the mailbox that receives mail for address: a mailbox or
-// alias of that exact address, the same without a "+tag", or the domain's
+// alias of that exact address (or a group's, for its members), the same without a "+tag", or the domain's
 // catch-all. For a domain alias, the same address at the domain it stands
 // for comes before the alias domain's own catch-all, and that domain's
 // catch-all after it. Only verified domains receive mail.
@@ -166,6 +169,15 @@ func (s *Service) Resolve(ctx context.Context, address string) (Recipient, error
 				id, err := q.ResolveAddress(ctx, dbgen.ResolveAddressParams{DomainID: domainID, Address: l + "@" + domainName})
 				if err == nil {
 					out = Recipient{Address: address, TenantID: d.TenantID, MailboxID: id}
+					return true, nil
+				}
+				if !errors.Is(err, pgx.ErrNoRows) {
+					return false, err
+				}
+				// A group's address, after mailboxes and aliases.
+				groupID, err := q.ResolveGroup(ctx, dbgen.ResolveGroupParams{DomainID: &domainID, Address: ptr(l + "@" + domainName)})
+				if err == nil {
+					out = Recipient{Address: address, TenantID: d.TenantID, GroupID: groupID}
 					return true, nil
 				}
 				if !errors.Is(err, pgx.ErrNoRows) {
@@ -317,3 +329,5 @@ func (s *Service) acceptForTenant(ctx context.Context, tenantID uuid.UUID, env E
 // BlobKey is where a workspace's object with the given SHA-256 lives.
 // Content addressing makes storing the same bytes twice harmless.
 func BlobKey(tenantID uuid.UUID, sum []byte) string { return store.BlobKey(tenantID, sum) }
+
+func ptr[T any](v T) *T { return &v }

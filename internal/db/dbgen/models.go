@@ -449,6 +449,27 @@ type FolderThread struct {
 	Unread   int32
 }
 
+type Group struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	DomainID    *uuid.UUID
+	Address     *string
+	WhoCanPost  string
+	MembersSend bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type GroupMember struct {
+	GroupID   uuid.UUID
+	UserID    uuid.UUID
+	TenantID  uuid.UUID
+	Role      string
+	CreatedAt time.Time
+}
+
 type IdentitySetting struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID
@@ -459,6 +480,14 @@ type IdentitySetting struct {
 	TextSignature string
 	HtmlSignature string
 	UpdatedAt     time.Time
+}
+
+type ImapFolderUid struct {
+	FolderID    uuid.UUID
+	TenantID    uuid.UUID
+	UidNext     int64
+	ModseqNext  int64
+	Uidvalidity int64
 }
 
 type InboundDelivery struct {
@@ -674,6 +703,8 @@ type Message struct {
 	CreatedAt     time.Time
 	BccAddrs      []byte
 	SentAtOffset  *int16
+	Uid           int64
+	Modseq        int64
 }
 
 type OauthClient struct {
@@ -785,6 +816,21 @@ type SenderProvider struct {
 	CreatedAt time.Time
 	Outbound  bool
 	Platform  bool
+}
+
+type SenderSorting struct {
+	MailboxID  uuid.UUID
+	TenantID   uuid.UUID
+	Address    string
+	Promotions bool
+	UpdatedAt  time.Time
+}
+
+type SentRecipient struct {
+	MailboxID  uuid.UUID
+	TenantID   uuid.UUID
+	Address    string
+	LastSentAt time.Time
 }
 
 type Session struct {

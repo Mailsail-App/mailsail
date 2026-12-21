@@ -260,6 +260,11 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 		}
 		mb, err := q.ResolveSender(ctx, dbgen.ResolveSenderParams{DomainID: dom.ID, Address: from.Address})
 		if errors.Is(err, pgx.ErrNoRows) {
+			// A group that lets its members send as it: the message is
+			// filed in the sender's own mailbox.
+			mb, err = q.GroupSenderMailbox(ctx, dbgen.GroupSenderMailboxParams{DomainID: &dom.ID, Address: from.Address, UserID: id.UserID})
+		}
+		if errors.Is(err, pgx.ErrNoRows) {
 			return errSenderNotAllowed
 		}
 		if err != nil {

@@ -282,6 +282,9 @@ func (a *app) routes() []Route {
 	if a.d.Push != nil {
 		list = append(list, a.webPushRoutes()...)
 	}
+	if a.d.Directory != nil {
+		list = append(list, a.groupRoutes()...)
+	}
 	return list
 }
 

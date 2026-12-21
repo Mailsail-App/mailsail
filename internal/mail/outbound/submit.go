@@ -91,6 +91,9 @@ func (s *Service) Submit(ctx context.Context, id *auth.Identity, in SubmitInput)
 			return err
 		}
 		mb, err := q.ResolveSender(ctx, dbgen.ResolveSenderParams{DomainID: dom.ID, Address: mailFrom})
+		if errors.Is(err, pgx.ErrNoRows) {
+			mb, err = q.GroupSenderMailbox(ctx, dbgen.GroupSenderMailboxParams{DomainID: &dom.ID, Address: mailFrom, UserID: id.UserID, MailboxID: &in.MailboxID})
+		}
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && mb != in.MailboxID) {
 			return errSenderNotAllowed
 		}

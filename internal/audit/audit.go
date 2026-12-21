@@ -73,6 +73,12 @@ const (
 	WebhookDelete     = "webhook.delete"
 	WebhookRotate     = "webhook.rotate_secret"
 	WebhookDisabled   = "webhook.disabled"
+	GroupCreate       = "group.create"
+	GroupUpdate       = "group.update"
+	GroupDelete       = "group.delete"
+	GroupMemberSet    = "group.member_set"
+	GroupMemberDel    = "group.member_remove"
+	GroupPostRefused  = "group.post_refused"
 )
 
 // Entry is one audit record. Detail must never hold secrets.
