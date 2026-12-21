@@ -20,3 +20,4 @@ docs/releases/README.md.
 - [mac, ios] Replies from the apps join the conversation of the message they answer.
 - [ios] The message screen is restyled: the subject on a tinted background with a blue folder chip, the message on a rounded card, Reply and ⋯ beside the sender, Archive with Trash, Mark as unread and Labels at the top, and Reply / Reply all / Forward as floating buttons (Liquid Glass on iOS 26).
 - [mac] The reader shows the conversation on a rounded card over a tinted background, with filled Reply, Reply All and Forward buttons.
+- Web: the reader is restyled to match the apps: the subject on a tinted background with a blue folder chip and a star, the actions in one rounded bar, the conversation on a rounded card, and Reply, Reply all and Forward as filled buttons that stay at the bottom while you scroll.

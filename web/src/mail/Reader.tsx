@@ -150,10 +150,12 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
   const threadKeywords: Record<string, boolean> = Object.assign({}, ...emails.map((e) => e.keywords));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line-subtle px-4">
+    <div className="flex min-h-0 flex-1 flex-col bg-ground">
+      <div className="flex h-14 shrink-0 items-center gap-2 px-4">
         <Tooltip>
-          <TooltipTrigger render={<IconButton aria-label={t("mail.actions.back")} className="lg:hidden" onClick={onClose} />}>
+          <TooltipTrigger
+            render={<IconButton aria-label={t("mail.actions.back")} className="rounded-full border border-line-subtle bg-surface shadow-2xs lg:hidden" onClick={onClose} />}
+          >
             <ArrowLeft className="size-4" aria-hidden="true" />
           </TooltipTrigger>
           <TooltipContent>{t("mail.actions.back")}</TooltipContent>
@@ -161,6 +163,8 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
         {accounts.some((a) => a.id === accountId && a.isReadOnly) && (
           <span className="truncate text-xs text-text2">{t("mail.errors.accountReadOnly")}</span>
         )}
+        {/* The actions in one rounded pill, as in the phone apps. */}
+        <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full border border-line-subtle bg-surface px-1.5 py-1 shadow-2xs">
         {!readOnly && (
           <>
             {roles.inbox && mailboxId && (mailboxId === roles.archive || mailboxId === roles.trash) && (
@@ -208,14 +212,6 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
               </TooltipTrigger>
               <TooltipContent>{t("mail.actions.markUnread")}</TooltipContent>
             </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={<IconButton aria-pressed={starred} aria-label={starred ? t("mail.actions.unstar") : t("mail.actions.star")} onClick={() => void run("star")} />}
-              >
-                <Star className={cx("size-4", starred && "fill-amber-400 text-amber-500")} aria-hidden="true" />
-              </TooltipTrigger>
-              <TooltipContent>{`${starred ? t("mail.actions.unstar") : t("mail.actions.star")} (s)`}</TooltipContent>
-            </Tooltip>
             <LabelButton accountId={accountId} threadId={threadId} emails={emails} onError={setError} />
             <Tooltip>
               <TooltipTrigger render={<IconButton aria-label={t("mail.actions.block")} onClick={() => void run("block")} />}>
@@ -234,22 +230,40 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
             <TooltipContent>{t("ai.summarize")}</TooltipContent>
           </Tooltip>
         )}
+        </div>
         <span className="ml-auto text-xs text-text2">{emails.length > 1 && t("mail.inConversation", { count: emails.length })}</span>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <article className="mx-auto flex max-w-[860px] flex-col gap-5 px-6 py-6 sm:px-8">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="min-w-0 text-xl font-semibold leading-snug tracking-tight text-ink sm:text-[22px]">{latest.subject || t("mail.noSubject")}</h2>
-            {currentMailbox && (
-              <span className="inline-flex items-center rounded-md bg-surface-muted px-2 py-0.5 text-xs font-medium text-text2">
-                {folderName(t, currentMailbox)}
-              </span>
+        <article className="mx-auto flex min-h-full max-w-[880px] flex-col gap-4 px-3 pt-2 pb-4 sm:px-5">
+          <div className="flex items-start gap-3 px-3">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+              <h2 className="min-w-0 text-xl leading-snug text-ink sm:text-2xl">{latest.subject || t("mail.noSubject")}</h2>
+              {currentMailbox && (
+                <span className="inline-flex items-center rounded-md bg-sail-tint px-2 py-0.5 text-xs font-medium text-sail-deep">{folderName(t, currentMailbox)}</span>
+              )}
+              <LabelChips keywords={threadKeywords} labels={labels.data} max={20} className="flex-wrap" />
+            </div>
+            {!readOnly && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <IconButton
+                      aria-pressed={starred}
+                      aria-label={starred ? t("mail.actions.unstar") : t("mail.actions.star")}
+                      className="shrink-0 rounded-full"
+                      onClick={() => void run("star")}
+                    />
+                  }
+                >
+                  <Star className={cx("size-5", starred && "fill-amber-400 text-amber-500")} aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent>{`${starred ? t("mail.actions.unstar") : t("mail.actions.star")} (s)`}</TooltipContent>
+              </Tooltip>
             )}
-            <LabelChips keywords={threadKeywords} labels={labels.data} max={20} className="flex-wrap" />
           </div>
           {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-danger">{error}</p>}
           <ThreadNotices accountId={accountId} emails={emails} roles={roles} readOnly={readOnly} onGone={onGone} onEdit={(e) => void loadBody(accountId, e).then((full) => compose.open(draftFrom(full, accountId, identities.data?.[0]?.id ?? "")))} />
-          <div className="divide-y divide-line-subtle">
+          <div className="flex-1 divide-y divide-line-subtle rounded-[28px] border border-line-subtle bg-surface px-4 py-2 shadow-2xs sm:px-6">
             {emails.map((e, i) => (
               <Message
                 key={e.id}
@@ -263,16 +277,18 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
             ))}
           </div>
           {!readOnly && (
-            <div className="flex flex-wrap gap-2 pt-2">
-              <Button variant="secondary" size="sm" onClick={() => void run("reply")} className="h-9 rounded-full px-4">
+            // Floating at the bottom of the reader while the message scrolls.
+            // On a phone Reply is a round icon, so the three fit on one line.
+            <div className="sticky bottom-3 z-10 flex justify-center gap-2 pt-1">
+              <Button onClick={() => void run("reply")} aria-label={t("mail.actions.reply")} className="h-11 w-11 shrink-0 rounded-full px-0 shadow-lg sm:w-auto sm:px-5">
                 <Reply className="size-4" aria-hidden="true" />
-                {t("mail.actions.reply")}
+                <span className="hidden sm:inline">{t("mail.actions.reply")}</span>
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => void run("replyAll")} className="h-9 rounded-full px-4">
+              <Button onClick={() => void run("replyAll")} className="h-11 rounded-full px-5 shadow-lg">
                 <ReplyAll className="size-4" aria-hidden="true" />
                 {t("mail.actions.replyAll")}
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => void run("forward")} className="h-9 rounded-full px-4">
+              <Button onClick={() => void run("forward")} className="h-11 rounded-full px-5 shadow-lg">
                 <Forward className="size-4" aria-hidden="true" />
                 {t("mail.actions.forward")}
               </Button>
