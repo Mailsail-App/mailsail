@@ -31,7 +31,7 @@ func TestJMAPInlineImages(t *testing.T) {
 			t.Fatalf("%v", res)
 		}
 		return c.call("Email/get", map[string]any{"accountId": acct, "ids": []any{made["id"]}, "fetchHTMLBodyValues": true,
-			"properties":     []string{"attachments", "htmlBody", "bodyValues", "bodyStructure"},
+			"properties":     []string{"id", "attachments", "htmlBody", "bodyValues", "bodyStructure"},
 			"bodyProperties": []string{"partId", "blobId", "type", "name", "cid", "disposition", "subParts"}})["list"].([]any)[0].(map[string]any)
 	}
 	byName := func(e map[string]any) map[string]map[string]any {
@@ -66,5 +66,26 @@ func TestJMAPInlineImages(t *testing.T) {
 	got := c.get(fmt.Sprintf("!/jmap/download/%s/%s/a.png?accept=image/png", acct, reply["a.png"]["blobId"])).want(200)
 	if string(got.Body) != png {
 		t.Errorf("quoted image content: %q", got.Body)
+	}
+
+	// A draft opened from the server names its files by their place in its
+	// last copy. Saving it replaces that copy in the same request; the file
+	// comes along and can be read from the new one.
+	res := c.call("Email/set", map[string]any{"accountId": acct, "destroy": []any{first["id"]}, "create": map[string]any{"d": map[string]any{
+		"mailboxIds":  map[string]any{drafts: true},
+		"keywords":    map[string]any{"$draft": true},
+		"textBody":    []any{map[string]any{"type": "text/plain", "partId": "1"}},
+		"bodyValues":  map[string]any{"1": map[string]any{"value": "again"}},
+		"attachments": []any{map[string]any{"blobId": parts["plan.pdf"]["blobId"], "type": "application/pdf", "name": "plan.pdf", "disposition": "attachment"}},
+	}}})
+	made, ok := res["created"].(map[string]any)["d"].(map[string]any)
+	if !ok || len(res["destroyed"].([]any)) != 1 || made["threadId"] == nil {
+		t.Fatalf("%v", res)
+	}
+	saved := byName(c.call("Email/get", map[string]any{"accountId": acct, "ids": []any{made["id"]}, "properties": []string{"attachments"},
+		"bodyProperties": []string{"blobId", "name", "size"}})["list"].([]any)[0].(map[string]any))["plan.pdf"]
+	got = c.get(fmt.Sprintf("!/jmap/download/%s/%s/plan.pdf", acct, saved["blobId"])).want(200)
+	if string(got.Body) != "%PDF plan" {
+		t.Errorf("file of the saved draft: %q", got.Body)
 	}
 }

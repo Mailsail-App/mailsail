@@ -269,6 +269,10 @@ struct MailView: View {
             }
         }
         .environment(\.avatarLoader, account.avatars)
+        .overlay(alignment: .bottom) { UndoBar() }
+        .sheet(item: Bindable(model).reopened) { r in
+            ComposeView(account: ownerAccount(for: r.accountId), accountId: r.draft.item.accountId, draft: r.draft)
+        }
         .sheet(isPresented: $settings) { SettingsView(account: account) }
         .sheet(isPresented: $accountSheet, onDismiss: runAfterAccountSheet) {
             AccountSwitcherSheet(
@@ -992,6 +996,7 @@ struct GmailMessageList: View {
     @State private var listHeight: CGFloat = 0
     @State var limit = 200
     @State var composing = false
+    @State private var editing: EditedDraft?
     @State private var fabCollapsed = false
     @State private var scrollAnchor: CGFloat = 0
 
@@ -1232,6 +1237,7 @@ struct GmailMessageList: View {
         .sheet(isPresented: $composing) {
             ComposeView(account: account, accountId: mailbox?.accountId ?? "")
         }
+        .sheet(item: $editing) { DraftView(edited: $0) }
         .task(id: "\(mailbox?.id ?? "")-\(limit)") {
             guard let id = mailbox?.id else { return }
             let request = Store.emailRequest(mailbox: id, limit: limit)
@@ -1371,7 +1377,7 @@ struct GmailMessageList: View {
 
     private func row(_ e: Email) -> some View {
         Button {
-            onOpenMessage(e)
+            if e.isDraft { editing = EditedDraft(account: account, email: e) } else { onOpenMessage(e) }
         } label: {
             GmailMessageRow(email: e, labels: groups.first { $0.accountId == e.accountId }?.labels ?? []) {
                 Task { await act { try await account.sync.setFlagged(e, !e.isFlagged) } }
@@ -1416,6 +1422,7 @@ struct GmailAllInboxesList: View {
     @State private var groupsByAccount: [String: [MailboxGroup]] = [:]
     @State private var limit = 200
     @State private var composing = false
+    @State private var editing: EditedDraft?
     @State private var fabCollapsed = false
     @State private var scrollAnchor: CGFloat = 0
 
@@ -1559,6 +1566,7 @@ struct GmailAllInboxesList: View {
         .sheet(isPresented: $composing) {
             ComposeView(account: account, accountId: defaultComposeAccountId)
         }
+        .sheet(item: $editing) { DraftView(edited: $0) }
         .task(id: "\(accounts.map(\.id).joined(separator: ","))-\(limit)") {
             let currentLimit = limit
             let targets = accounts.map { (id: $0.id, db: $0.store.db, stream: MailboxGroup.observe($0)) }
@@ -1677,6 +1685,7 @@ struct GmailAllInboxesList: View {
         let e = item.email
         let acct = item.account
         return Button {
+            if e.isDraft { return editing = EditedDraft(account: acct, email: e) }
             onOpenMessage(SelectedMessage(loginAccountId: acct.id, email: e, folderName: item.accountLabel))
         } label: {
             GmailMessageRow(email: e, labels: groupsByAccount[acct.id]?.first { $0.accountId == e.accountId }?.labels ?? []) {
@@ -1851,9 +1860,8 @@ struct GmailMessageRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 headerLayout {
-                    Text(email.from?.display ?? String(localized: "(no sender)"))
+                    sender
                         .font(.callout.weight(email.isUnread ? .semibold : .regular))
-                        .foregroundStyle(.primary)
                         .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -1902,6 +1910,16 @@ struct GmailMessageRow: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+    }
+
+    /// Who it is from; for a draft "Draft" in red, and who it is to.
+    private var sender: Text {
+        guard email.isDraft else {
+            return Text(email.from?.display ?? String(localized: "(no sender)")).foregroundStyle(.primary)
+        }
+        let draft = Text("Draft").foregroundStyle(Color.red)
+        let to = (email.to + email.cc).map(\.display).joined(separator: ", ")
+        return to.isEmpty ? draft : Text(verbatim: to + ", ").foregroundStyle(.primary) + draft
     }
 
     private var subject: some View {
@@ -2102,7 +2120,7 @@ struct MessageView: View {
                 if let archive = archiveMailbox(for: e) {
                     Button {
                         Task {
-                            await act { try await account.sync.move(e, to: archive) }
+                            await act { try await model.archive(e, to: archive, in: account) }
                             dismiss()
                         }
                     } label: {
@@ -2114,7 +2132,7 @@ struct MessageView: View {
 
                 Button {
                     Task {
-                        await act { try await account.sync.trash(e) }
+                        await act { try await model.trash(e, in: account) }
                         dismiss()
                     }
                 } label: {
@@ -2297,11 +2315,14 @@ struct ComposeView: View {
     var replyAll = false
     /// The message forwarded: its files go with the new one.
     var forwarding: Email? = nil
+    /// A draft to go on writing.
+    var draft: OutboxDraft? = nil
     @Environment(AccountModel.self) var model
     @Environment(\.dismiss) var dismiss
-    @State private var inReplyTo: String?
+    @State var inReplyTo: String?
     @State var to = ""
     @State var cc = ""
+    @State var bcc = ""
     @State var showCc = false
     @State var subject = ""
     /// The text to start with.
@@ -2314,6 +2335,14 @@ struct ComposeView: View {
     /// Fetching what the message quotes and forwards; sending waits for it.
     @State var loading: Task<Void, Never>?
     @State var started = false
+    /// Names the draft: the same one is saved again and again.
+    @State var draftId = UUID().uuidString.lowercased()
+    /// The message as it was when nothing had been written.
+    @State var baseline: Snapshot?
+    /// Sent or discarded: nothing is left to keep.
+    @State var finished = false
+    @State var scheduling = false
+    @Environment(\.scenePhase) var scenePhase
     @State var attachments: [OutboxAttachment] = []
     @State var pickingPhotos = false
     @State var pickingFiles = false
@@ -2352,7 +2381,7 @@ struct ComposeView: View {
         .buttonStyle(.plain)
         .padding(.trailing, -12)
         .padding(.vertical, -10)
-        .accessibilityLabel("Cc")
+        .accessibilityLabel("Cc and Bcc")
     }
 
     /// An address that wraps after "@" and "." instead of being hyphenated
@@ -2361,7 +2390,7 @@ struct ComposeView: View {
         address.replacingOccurrences(of: "@", with: "@\u{200B}").replacingOccurrences(of: ".", with: ".\u{200B}")
     }
 
-    private var canSend: Bool { !sending && !MessageText.addresses(to).isEmpty }
+    private var canSend: Bool { !sending && !(MessageText.addresses(to) + MessageText.addresses(cc) + MessageText.addresses(bcc)).isEmpty }
 
     @ViewBuilder private var fields: some View {
         fieldLayout {
@@ -2398,6 +2427,16 @@ struct ComposeView: View {
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+            }
+            .composeField()
+
+            fieldLayout {
+                Text("Bcc").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
+                TextField("", text: $bcc, axis: typeSize.isAccessibilitySize ? .vertical : .horizontal)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("bcc")
             }
             .composeField()
         }
@@ -2445,6 +2484,60 @@ struct ComposeView: View {
         }
     }
 
+    @ToolbarContentBuilder private var tools: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button { dismiss() } label: { Image(systemName: "xmark") }
+                .accessibilityLabel("Close")
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                Button { pickingPhotos = true } label: { Label("Photo Library", systemImage: "photo.on.rectangle") }
+                    .accessibilityIdentifier("attachPhoto")
+                Button { pickingFiles = true } label: { Label("Choose File", systemImage: "folder") }
+                    .accessibilityIdentifier("attachFile")
+            } label: {
+                Image(systemName: "paperclip")
+            }
+            .accessibilityLabel("Attach")
+            .accessibilityIdentifier("attach")
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                if canSchedule {
+                    Button { scheduling = true } label: { Label("Schedule Send", systemImage: "calendar.badge.clock") }
+                        .disabled(!canSend)
+                        .accessibilityIdentifier("scheduleSend")
+                }
+                Button(role: .destructive, action: discard) { Label("Discard Draft", systemImage: "trash") }
+                    .accessibilityIdentifier("discardDraft")
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+            .accessibilityLabel("More")
+            .accessibilityIdentifier("composeMore")
+        }
+        ToolbarItem(placement: .confirmationAction) {
+            Button {
+                Task { await send() }
+            } label: {
+                if sending {
+                    ProgressView()
+                } else {
+                    Image(systemName: "paperplane.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(canSend ? GmailPalette.onAccent : Color.secondary)
+                        .frame(width: 34, height: 34)
+                        .background(canSend ? GmailPalette.accent : Color.clear, in: Circle())
+                        .contentShape(Circle())
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(!canSend)
+            .accessibilityLabel("Send")
+            .accessibilityIdentifier("send")
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -2455,46 +2548,9 @@ struct ComposeView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(GmailPalette.canvas)
-            .navigationTitle(replyTo == nil ? String(localized: "Compose") : String(localized: "Reply"))
+            .navigationTitle(replyTo == nil && draft?.item.replyEmailId == nil ? String(localized: "Compose") : String(localized: "Reply"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel("Close")
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button { pickingPhotos = true } label: { Label("Photo Library", systemImage: "photo.on.rectangle") }
-                            .accessibilityIdentifier("attachPhoto")
-                        Button { pickingFiles = true } label: { Label("Choose File", systemImage: "folder") }
-                            .accessibilityIdentifier("attachFile")
-                    } label: {
-                        Image(systemName: "paperclip")
-                    }
-                    .accessibilityLabel("Attach")
-                    .accessibilityIdentifier("attach")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        Task { await send() }
-                    } label: {
-                        if sending {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "paperplane.fill")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(canSend ? GmailPalette.onAccent : Color.secondary)
-                                .frame(width: 34, height: 34)
-                                .background(canSend ? GmailPalette.accent : Color.clear, in: Circle())
-                                .contentShape(Circle())
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!canSend)
-                    .accessibilityLabel("Send")
-                    .accessibilityIdentifier("send")
-                }
-            }
+            .toolbar { tools }
             .attachmentPickers($attachments, editor: editor, photos: $pickingPhotos, files: $pickingFiles, error: $error)
             // Wrapping address fields would take Return as a line break; addresses are separated by spaces instead.
             .onChange(of: to) { _, new in if new.contains("\n") { to = new.replacingOccurrences(of: "\n", with: " ") } }
@@ -2506,13 +2562,30 @@ struct ComposeView: View {
                 }
                 Button("Remove", role: .destructive) { editor.remove(id) }
             }
+            .sheet(isPresented: $scheduling) {
+                ScheduleSheet { date in Task { await send(at: date) } }
+            }
             .onAppear(perform: start)
+            // Kept a moment after writing stops, when the app is left, and
+            // when compose is closed in any way.
+            .task(id: snapshot) {
+                guard changed else { return }
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { save() }
+            }
+            .onChange(of: scenePhase) { _, phase in if phase != .active { save() } }
+            .onDisappear { save() }
         }
     }
 
     private func start() {
         guard !started else { return }
         started = true
+        if let draft {
+            resume(draft)
+            baseline = snapshot
+            return
+        }
         editor.append(text)
         editor.view.selectedRange = NSRange(location: 0, length: 0)
         if let r = replyTo {
@@ -2529,6 +2602,7 @@ struct ComposeView: View {
         } else {
             focusTo = true
         }
+        baseline = snapshot
         if let source = replyTo ?? forwarding {
             loading = Task { await quote(source) }
         }
@@ -2552,10 +2626,12 @@ struct ComposeView: View {
 
         let text = forward ? MessageText.forwardBody(e) : MessageText.replyBody(e)
         let header = forward ? MessageText.forwardHeader(e) : [MessageText.replyHeader(e)]
-        if let html, let doc {
-            original = ComposeOriginal(email: e, html: html, quote: ComposeBody.Quote(doc, parts: [], header: header, barred: !forward, text: text))
-        } else {
-            editor.append(text)
+        untouched {
+            if let html, let doc {
+                original = ComposeOriginal(email: e, html: html, quote: ComposeBody.Quote(doc, parts: [], header: header, barred: !forward, text: text))
+            } else {
+                editor.append(text)
+            }
         }
 
         guard forward || !(doc?.cids.isEmpty ?? true) else { return }
@@ -2567,11 +2643,11 @@ struct ComposeView: View {
             }
             if forward {
                 let shown = Set((doc?.cids ?? []).map { $0.lowercased() })
-                attachments += parts.filter { p in
+                let files = parts.filter { p in
                     guard let cid = p.cid else { return true }
                     return doc == nil ? p.disposition != "inline" : !shown.contains(cid.lowercased())
                 }
-                .map(OutboxAttachment.init(forwarding:))
+                untouched { attachments += files.map { OutboxAttachment(forwarding: $0) } }
             }
         } catch {
             self.error = forward
@@ -2580,7 +2656,99 @@ struct ComposeView: View {
         }
     }
 
-    func send() async {
+    // MARK: Draft
+
+    /// What is written, to tell whether it changed.
+    struct Snapshot: Equatable {
+        var to, cc, bcc, subject, text: String
+        var images, attachments: [String]
+        var quoted: Bool
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(to: to, cc: cc, bcc: bcc, subject: subject, text: editor.text, images: editor.images.map(\.id),
+                 attachments: attachments.map(\.id), quoted: original != nil)
+    }
+
+    private var changed: Bool { baseline != nil && snapshot != baseline }
+
+    /// Makes a change of the app's own, which is not writing.
+    private func untouched(_ change: () -> Void) {
+        let before = changed
+        change()
+        if !before { baseline = snapshot }
+    }
+
+    private func resume(_ d: OutboxDraft) {
+        draftId = d.item.id
+        subject = d.item.subject
+        inReplyTo = d.item.inReplyTo
+        to = d.item.compose?.to ?? d.item.to.map(\.email).joined(separator: ", ")
+        cc = d.item.compose?.cc ?? d.item.cc.map(\.email).joined(separator: ", ")
+        bcc = d.item.compose?.bcc ?? d.item.bcc.map(\.email).joined(separator: ", ")
+        showCc = !cc.isEmpty || !bcc.isEmpty
+        original = d.item.compose?.original
+        let placed = d.item.compose?.images ?? []
+        let images = placed.compactMap { p in
+            d.attachments.first { $0.id == p.id }.map { ComposeBody.InlineImage(file: $0, width: p.width) }
+        }
+        editor.restore(d.item.compose?.text ?? d.item.body, images: images)
+        let elsewhere = Set(placed.map(\.id) + (original?.quote.files.map(\.id) ?? []))
+        attachments = d.attachments.filter { !elsewhere.contains($0.id) }.map { a in
+            var file = a
+            file.cid = nil
+            return file
+        }
+    }
+
+    /// The message as it is now, with its files.
+    private func message() -> (OutboxItem, [OutboxAttachment]) {
+        let quote = original?.quote
+        // An image copied within the text is sent once.
+        var inline: [OutboxAttachment] = []
+        for file in editor.images.map(\.file) + (quote?.files ?? []) where !inline.contains(where: { $0.id == file.id }) {
+            inline.append(file)
+        }
+        let state = ComposeState(to: to, cc: cc, bcc: bcc, text: editor.text, images: editor.images.map { .init(id: $0.id, width: $0.width) },
+                                 original: original)
+        let item = OutboxItem(id: draftId, account: accountId, to: MessageText.addresses(to), cc: MessageText.addresses(cc), bcc: MessageText.addresses(bcc),
+                              subject: subject, body: ComposeBody.text(editor.text, images: editor.images, quote: quote),
+                              bodyHTML: ComposeBody.html(editor.text, images: editor.images, quote: quote), inReplyTo: inReplyTo,
+                              replyEmailId: replyTo?.id ?? draft?.item.replyEmailId, draftEmailId: draft?.item.draftEmailId, compose: state)
+        return (item, attachments + inline)
+    }
+
+    /// Keeps what is written as a draft, unless nothing changed.
+    private func save() {
+        guard !finished, !sending, changed else { return }
+        baseline = snapshot
+        let (item, files) = message()
+        let model = model, account = account
+        // Everything was taken out again: there is nothing to keep.
+        let empty = [to, cc, bcc, subject, editor.text].allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            && editor.images.isEmpty && attachments.isEmpty && original == nil
+        Task {
+            if empty {
+                await model.discardDraft(item, in: account)
+            } else {
+                await model.saveDraft(item, attachments: files, in: account)
+            }
+        }
+    }
+
+    private func discard() {
+        finished = true
+        let (item, _) = message()
+        let model = model, account = account
+        Task { await model.discardDraft(item, in: account) }
+        dismiss()
+    }
+
+    private var canSchedule: Bool {
+        ((try? account.store.mailboxes(account: accountId)) ?? []).contains { $0.role == "scheduled" }
+    }
+
+    func send(at date: Date? = nil) async {
         sending = true
         defer { sending = false }
         let shown = error
@@ -2588,21 +2756,81 @@ struct ComposeView: View {
         // Files or images that could not be fetched meanwhile: say so
         // rather than send without them.
         if error != nil, error != shown { return }
-        let quote = original?.quote
-        // An image copied within the text is sent once.
-        var inline: [OutboxAttachment] = []
-        for file in editor.images.map(\.file) + (quote?.files ?? []) where !inline.contains(where: { $0.id == file.id }) {
-            inline.append(file)
-        }
+        let (built, files) = message()
+        var item = built
+        item.sendAt = date
         do {
-            try await model.send(account: accountId, loginAccountId: account.id, to: MessageText.addresses(to), cc: MessageText.addresses(cc), subject: subject,
-                                 body: ComposeBody.text(editor.text, images: editor.images, quote: quote),
-                                 bodyHTML: ComposeBody.html(editor.text, images: editor.images, quote: quote),
-                                 inReplyTo: inReplyTo, replyTo: replyTo, attachments: attachments + inline)
+            finished = true
+            let model = model, account = account, ready = item
+            // Sending goes on after compose is closed.
+            try model.queue(ready, attachments: files, from: account)
             dismiss()
         } catch {
+            finished = false
             self.error = error.localizedDescription
         }
+    }
+}
+
+/// When to send: a few usual times, or any other.
+struct ScheduleSheet: View {
+    var schedule: (Date) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var date = Calendar.current.date(byAdding: .hour, value: 1, to: Date()) ?? Date()
+
+    private struct Choice: Identifiable {
+        var title: LocalizedStringKey
+        var date: Date
+        var id: Date { date }
+    }
+
+    private var choices: [Choice] {
+        let cal = Calendar.current, now = Date()
+        guard let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)) else { return [] }
+        var out: [Choice] = []
+        if let d = cal.date(bySettingHour: 8, minute: 0, second: 0, of: tomorrow) { out.append(Choice(title: "Tomorrow morning", date: d)) }
+        if let d = cal.date(bySettingHour: 13, minute: 0, second: 0, of: tomorrow) { out.append(Choice(title: "Tomorrow afternoon", date: d)) }
+        if let d = cal.nextDate(after: tomorrow, matching: DateComponents(hour: 8, minute: 0, weekday: 2), matchingPolicy: .nextTime),
+           !out.contains(where: { $0.date == d }) {
+            out.append(Choice(title: "Monday morning", date: d))
+        }
+        return out
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ForEach(choices) { c in
+                        Button { pick(c.date) } label: {
+                            HStack {
+                                Text(c.title).foregroundStyle(Color.primary)
+                                Spacer()
+                                Text(c.date, format: .dateTime.weekday().month().day().hour().minute()).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    DatePicker("Date and time", selection: $date, in: Date()...)
+                    Button("Schedule Send") { pick(date) }
+                        .disabled(date <= Date())
+                }
+            }
+            .navigationTitle("Schedule Send")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func pick(_ d: Date) {
+        dismiss()
+        schedule(d)
     }
 }
 

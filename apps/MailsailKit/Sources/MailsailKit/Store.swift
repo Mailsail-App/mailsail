@@ -54,6 +54,8 @@ public struct Email: Codable, Sendable, Hashable, Identifiable, FetchableRecord,
     /// Where the sender asks for replies to go (the Reply-To header).
     /// Empty when there is none, and for mail stored before it was synced.
     public var replyTo: [Address] = []
+    /// Being written, not sent (the `$draft` keyword).
+    public var isDraft: Bool = false
 
     public var from: Address? { fromEmail.map { Address(name: fromName, email: $0) } }
 }
@@ -107,10 +109,35 @@ public struct OutboxItem: Codable, Sendable, Equatable, Identifiable, FetchableR
     public var createdAt: Date
     public var attempts: Int
     public var lastError: String?
+    public var bcc: [Address] = []
+    /// Still being written: kept here, not sent.
+    public var isDraft: Bool = false
+    /// The draft's copy on the server, replaced when it is saved again and
+    /// deleted when it is sent.
+    public var draftEmailId: String? = nil
+    /// What compose needs to open it again.
+    public var compose: ComposeState? = nil
+    /// Counts the saves here; `pushedRevision` is the last the server has.
+    public var revision: Int = 0
+    public var pushedRevision: Int = 0
+    /// Seconds the server waits before it sends, so sending can be undone.
+    public var hold: Int = 0
+    /// When to send it; nil for now. Until then it waits in Scheduled, on
+    /// the server.
+    public var sendAt: Date? = nil
 
     /// The Message-ID it is sent with: lets a retry find a send that went
     /// through although the answer was lost.
     public var messageId: String { "\(id)@app.mailsail" }
+}
+
+extension OutboxItem {
+    /// A message being written.
+    public init(id: String, account: String, to: [Address], cc: [Address], bcc: [Address], subject: String, body: String, bodyHTML: String?,
+                inReplyTo: String?, replyEmailId: String?, draftEmailId: String?, compose: ComposeState?) {
+        self.init(id: id, accountId: account, to: to, cc: cc, subject: subject, body: body, bodyHTML: bodyHTML, inReplyTo: inReplyTo,
+                  replyEmailId: replyEmailId, createdAt: Date(), attempts: 0, lastError: nil, bcc: bcc, draftEmailId: draftEmailId, compose: compose)
+    }
 }
 
 /// A file sent with an outbox message. A new file is kept here, in the
@@ -282,6 +309,25 @@ public final class Store: Sendable {
                 t.add(column: "cid", .text)
             }
         }
+        m.registerMigration("v8-drafts") { db in
+            try db.alter(table: "email") { t in
+                t.add(column: "isDraft", .boolean).notNull().defaults(to: false)
+            }
+            try db.execute(sql: """
+                UPDATE email SET isDraft = 1 WHERE id IN
+                (SELECT emailId FROM emailMailbox JOIN mailbox ON mailbox.id = emailMailbox.mailboxId WHERE mailbox.role = 'drafts')
+                """)
+            try db.alter(table: "outbox") { t in
+                t.add(column: "bcc", .jsonText).notNull().defaults(to: "[]")
+                t.add(column: "isDraft", .boolean).notNull().defaults(to: false)
+                t.add(column: "draftEmailId", .text)
+                t.add(column: "compose", .jsonText)
+                t.add(column: "revision", .integer).notNull().defaults(to: 0)
+                t.add(column: "pushedRevision", .integer).notNull().defaults(to: 0)
+                t.add(column: "hold", .integer).notNull().defaults(to: 0)
+                t.add(column: "sendAt", .datetime)
+            }
+        }
         return m
     }
 
@@ -364,7 +410,8 @@ public final class Store: Sendable {
     }
 
     public func thread(account: String, threadId: String) throws -> [Email] {
-        try db.read { try Email.filter(Column("accountId") == account && Column("threadId") == threadId).order(Column("receivedAt")).fetchAll($0) }
+        try db.read { try Email.filter(Column("accountId") == account && Column("threadId") == threadId)
+            .order(Column("receivedAt")).fetchAll($0) }.filter { !$0.id.hasPrefix(Self.localDraftPrefix) }
     }
 
     // MARK: Reads for the UI
@@ -430,8 +477,8 @@ public final class Store: Sendable {
     /// the person sends as stay.
     public func clearMail() throws {
         try db.write { db in
-            try db.execute(sql: "DELETE FROM emailMailbox")
-            try db.execute(sql: "DELETE FROM email")
+            try db.execute(sql: "DELETE FROM emailMailbox WHERE emailId NOT LIKE 'draft:%'")
+            try db.execute(sql: "DELETE FROM email WHERE id NOT LIKE 'draft:%'")
             try db.execute(sql: "DELETE FROM syncState WHERE key LIKE 'email:%' OR key LIKE 'backfilled:%'")
         }
         try db.writeWithoutTransaction { db in
@@ -447,14 +494,7 @@ public final class Store: Sendable {
                         replyEmailId: String? = nil, attachments: [OutboxAttachment] = []) throws -> OutboxItem {
         let item = OutboxItem(id: UUID().uuidString.lowercased(), accountId: account, to: to, cc: cc, subject: subject, body: body, bodyHTML: bodyHTML,
                               inReplyTo: inReplyTo, replyEmailId: replyEmailId, createdAt: Date(), attempts: 0, lastError: nil)
-        try db.write { db in
-            try item.insert(db)
-            for (i, var a) in attachments.enumerated() {
-                a.outboxId = item.id
-                a.position = i
-                try a.insert(db)
-            }
-        }
+        try db.write { db in try put(db, item, attachments) }
         return item
     }
 
@@ -463,7 +503,8 @@ public final class Store: Sendable {
         try db.read { try OutboxAttachment.filter(Column("outboxId") == id).order(Column("position")).fetchAll($0) }
     }
 
+    /// The messages waiting to be sent.
     public func outbox() throws -> [OutboxItem] {
-        try db.read { try OutboxItem.order(Column("createdAt")).fetchAll($0) }
+        try db.read { try OutboxItem.filter(Column("isDraft") == false).order(Column("createdAt")).fetchAll($0) }
     }
 }

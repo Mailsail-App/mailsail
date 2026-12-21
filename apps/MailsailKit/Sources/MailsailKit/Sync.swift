@@ -17,6 +17,12 @@ public actor Sync {
     let store: Store
     var session: JMAPSession?
     var running = false
+    /// Drafts being saved on the server, by outbox id.
+    var pushing: [String: Task<Void, Error>] = [:]
+    /// Outbox messages being sent.
+    var sending: Set<String> = []
+    /// Messages sent with a hold, until the app takes them to offer Undo.
+    var held: [String: Held] = [:]
 
     public init(client: JMAPClient, store: Store) {
         self.client = client
@@ -262,9 +268,13 @@ public actor Sync {
 
     /// The attachments (inline images included) of a message.
     public func attachments(of email: Email) async throws -> [Part] {
+        try await attachments(account: email.accountId, email: email.id)
+    }
+
+    func attachments(account: String, email id: String) async throws -> [Part] {
         let s = try await currentSession()
         let g = try client.result(try await client.call(s, [Invocation("Email/get", [
-            "accountId": .string(email.accountId), "ids": [.string(email.id)], "properties": ["attachments"],
+            "accountId": .string(account), "ids": [.string(id)], "properties": ["attachments"],
             "bodyProperties": ["blobId", "type", "name", "cid", "disposition", "size"],
         ], id: "a")]), "a")
         let list = g["list"]?.array?.first?["attachments"]?.array ?? []
@@ -284,7 +294,7 @@ public actor Sync {
 
     // MARK: Changes
 
-    private func refreshMailboxes(account: String) async throws {
+    func refreshMailboxes(account: String) async throws {
         let s = try await currentSession()
         let mailboxes = try client.result(try await client.call(s, [
             Invocation("Mailbox/get", ["accountId": .string(account)], id: "m"),
@@ -328,9 +338,16 @@ public actor Sync {
                 return
             }
             let destroyed = (c["destroyed"]?.array ?? []).compactMap(\.string)
+            let saving = !pushing.isEmpty
             try await store.db.write { db in
                 try self.store.save(db, created + updated)
-                for id in destroyed { try Email.deleteOne(db, key: id) }
+                for id in destroyed {
+                    try Email.deleteOne(db, key: id)
+                    // A draft sent or deleted elsewhere, with nothing newer here.
+                    if !saving {
+                        try db.execute(sql: "DELETE FROM outbox WHERE isDraft AND draftEmailId = ? AND revision = pushedRevision", arguments: [id])
+                    }
+                }
                 try self.store.setState(db, "email:\(account)", c["newState"]?.string)
             }
             since = c["hasMoreChanges"]?.bool == true ? c["newState"]?.string : nil
@@ -341,7 +358,7 @@ public actor Sync {
     /// Starts an account over: the server cannot tell what changed.
     func resync(account: String) async throws {
         try await store.db.write { db in
-            try Email.filter(Column("accountId") == account).deleteAll(db)
+            try db.execute(sql: "DELETE FROM email WHERE accountId = ? AND id NOT LIKE 'draft:%'", arguments: [account])
             try self.store.setState(db, "email:\(account)", nil)
             try self.store.setState(db, "backfilled:\(account)", nil)
         }
@@ -495,6 +512,13 @@ public actor Sync {
 
     /// Moves to Trash (or deletes for good when already there).
     public func trash(_ email: Email) async throws {
+        // A draft goes from this device too; one never saved on the server
+        // is only here.
+        if let local = try store.localDraft(for: email) {
+            if email.id.hasPrefix(Store.localDraftPrefix) { return try await discardDraft(local.item) }
+            await waitForDraft(local.id)
+            try store.forgetDraft(local.id)
+        }
         let s = try await currentSession()
         let trash = try await store.db.read { db in
             try String.fetchOne(db, sql: "SELECT id FROM mailbox WHERE accountId = ? AND role = 'trash'", arguments: [email.accountId])
@@ -575,7 +599,7 @@ public actor Sync {
                      isUnread: keywords?["$seen"]?.bool != true, isFlagged: keywords?["$flagged"]?.bool == true,
                      mailboxIds: mailboxIds, bodyText: nil, bodyHTML: nil, labels: labels,
                      avatar: e["avatar"]?.string, isAnswered: keywords?["$answered"]?.bool == true,
-                     replyTo: addresses(e["replyTo"]))
+                     replyTo: addresses(e["replyTo"]), isDraft: keywords?["$draft"]?.bool == true)
     }
 
     static func body(_ e: JSON, _ key: String) -> String? {

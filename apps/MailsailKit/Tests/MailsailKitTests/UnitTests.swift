@@ -194,6 +194,55 @@ import Testing
         #expect(try store.attachments(ofOutbox: item.id).first?.cid == image.file.cid)
     }
 
+    @Test func draftsAreKeptListedAndQueued() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 5, count: 32))
+        try store.db.write { db in
+            try Mailbox(id: "drafts", accountId: "a", name: "Drafts", role: "drafts", parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: 0).save(db)
+        }
+        let state = ComposeState(to: "x@example.org, unfinis", cc: "", bcc: "b@example.org", text: "Hi", images: [], original: nil)
+        var item = OutboxItem(id: "d1", account: "a", to: [Address(email: "x@example.org")], cc: [], bcc: [Address(email: "b@example.org")],
+                              subject: "Plan", body: "Hi", bodyHTML: nil, inReplyTo: nil, replyEmailId: nil, draftEmailId: nil, compose: state)
+        var file = OutboxAttachment(name: "a.txt", type: "text/plain", data: Data([1, 2, 3]))
+        try store.saveDraft(item, attachments: [file])
+        // Listed in Drafts, not in what is waiting to be sent.
+        #expect(try store.outbox().isEmpty)
+        let row = try #require(try store.emails(mailbox: "drafts").first)
+        #expect(row.isDraft && row.subject == "Plan" && row.hasAttachment)
+        #expect(try store.localDraft(for: row)?.item.compose == state)
+        #expect(try store.unsavedDrafts() == ["d1"])
+        // Saved again: one draft, and an upload already made is kept.
+        try store.db.write { try $0.execute(sql: "UPDATE outboxAttachment SET blobId = 'up'") }
+        item.subject = "Plan B"
+        file.blobId = nil
+        try store.saveDraft(item, attachments: [file])
+        #expect(try store.emails(mailbox: "drafts").map(\.subject) == ["Plan B"])
+        #expect(try store.attachments(ofOutbox: "d1").map(\.blobId) == ["up"])
+        // Clearing the cache does not lose it.
+        try store.clearMail()
+        #expect(try store.emails(mailbox: "drafts").count == 1)
+        try store.queue(item, attachments: [file])
+        #expect(try store.outbox().map(\.bcc) == [[Address(email: "b@example.org")]])
+        #expect(try store.emails(mailbox: "drafts").isEmpty)
+        // On its way out: a late save changes nothing.
+        try store.saveDraft(item, attachments: [])
+        #expect(try store.outboxItem("d1")?.isDraft == false)
+        #expect(try store.attachments(ofOutbox: "d1").count == 1)
+    }
+
+    @Test func aDiscardedDraftIsGone() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 6, count: 32))
+        try store.db.write { db in
+            try Mailbox(id: "drafts", accountId: "a", name: "Drafts", role: "drafts", parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: 0).save(db)
+        }
+        let item = OutboxItem(id: "d2", account: "a", to: [], cc: [], bcc: [], subject: "", body: "x", bodyHTML: nil, inReplyTo: nil,
+                              replyEmailId: nil, draftEmailId: "server1", compose: nil)
+        try store.saveDraft(item, attachments: [])
+        #expect(try store.emails(mailbox: "drafts").map(\.id) == ["server1"])
+        #expect(try store.forgetDraft("d2")?.draftEmailId == "server1")
+        #expect(try store.emails(mailbox: "drafts").isEmpty)
+        #expect(try store.outboxItem("d2") == nil)
+    }
+
     @Test func conversationLeavesOutTrashJunkAndDrafts() throws {
         let store = try Store(url: tempURL(), key: Data(repeating: 2, count: 32))
         let now = Date()

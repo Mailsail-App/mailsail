@@ -65,6 +65,11 @@ public final class AccountModel {
     public private(set) var online = true
     public private(set) var lastError: String?
     public private(set) var outboxCount = 0
+    /// What can be taken back right now.
+    public private(set) var undoOffer: UndoOffer?
+    @ObservationIgnored var undoAction: (@MainActor () async throws -> Void)?
+    /// A message whose sending was undone: the app opens it and clears this.
+    public var reopened: ReopenedDraft?
     /// Unread mail in every account's inbox, while keepUnreadBadge runs.
     public internal(set) var unreadTotal = 0
     var showBadge: (@MainActor (Int) -> Void)?
@@ -359,6 +364,7 @@ public final class AccountModel {
             try? await acct.sync.refreshLabels(api: acct.api)
             if acct.id == account?.id { lastError = nil }
             try await acct.sync.flushOutbox()
+            try await acct.sync.pushDrafts()
             if acct.id == account?.id { updateOutboxCount() }
         } catch {
             handle(error, for: acct)
@@ -446,6 +452,10 @@ public final class AccountModel {
         guard let target = (loginAccountId.flatMap { id in accounts.first { $0.id == id } }) ?? account else { return }
         try target.store.enqueue(account: accountID, to: to, cc: cc, subject: subject, body: body, bodyHTML: bodyHTML, inReplyTo: inReplyTo, replyEmailId: replyTo?.id,
                                  attachments: attachments)
+        await flush(target)
+    }
+
+    private func flush(_ target: Account) async {
         if target.id == account?.id { updateOutboxCount() }
         do {
             try await target.sync.flushOutbox()
@@ -453,6 +463,98 @@ public final class AccountModel {
             handle(error, for: target)
         }
         if target.id == account?.id { updateOutboxCount() }
+    }
+
+    /// How long sending can be undone.
+    public static let undoSendSeconds = 10
+
+    /// Sends a message written in compose. The server holds it for a few
+    /// seconds, in which `undoOffer` can take it back.
+    public func queue(_ message: OutboxItem, attachments: [OutboxAttachment], from target: Account) throws {
+        var item = message
+        item.hold = item.sendAt == nil ? Self.undoSendSeconds : 0
+        try target.store.queue(item, attachments: attachments)
+        let id = item.id
+        Task { await sendQueued(id, from: target) }
+    }
+
+    private func sendQueued(_ id: String, from target: Account) async {
+        await flush(target)
+        guard let held = await target.sync.takeHeld(id) else { return }
+        offerUndo(.sent, seconds: Self.undoSendSeconds - 1) { [weak self] in
+            let draft = try await target.sync.undoSend(held)
+            self?.reopened = ReopenedDraft(accountId: target.id, draft: draft)
+        }
+    }
+
+    // MARK: Drafts
+
+    /// Keeps a message being written on the device, then on the server.
+    public func saveDraft(_ item: OutboxItem, attachments: [OutboxAttachment], in target: Account) async {
+        do {
+            try target.store.saveDraft(item, attachments: attachments)
+            try await target.sync.pushDraft(item.id)
+        } catch let e as JMAPError {
+            log.error("draft not saved on the server: \(e.localizedDescription, privacy: .public)")
+        } catch {
+            handle(error, for: target)
+        }
+    }
+
+    public func discardDraft(_ draft: OutboxItem, in target: Account) async {
+        do { try await target.sync.discardDraft(draft) } catch { handle(error, for: target) }
+    }
+
+    /// A message whose sending was undone, to open in compose again.
+    public struct ReopenedDraft: Identifiable, Sendable {
+        public var accountId: String
+        public var draft: OutboxDraft
+        public var id: String { draft.id }
+    }
+
+    // MARK: Undo
+
+    public struct UndoOffer: Identifiable, Equatable, Sendable {
+        public enum Kind: Sendable { case archived, trashed, sent }
+        public let id = UUID()
+        public var kind: Kind
+    }
+
+    func offerUndo(_ kind: UndoOffer.Kind, seconds: Int, _ action: @escaping @MainActor () async throws -> Void) {
+        let offer = UndoOffer(kind: kind)
+        undoOffer = offer
+        undoAction = action
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            if self?.undoOffer?.id == offer.id { self?.dismissUndo() }
+        }
+    }
+
+    public func dismissUndo() {
+        undoOffer = nil
+        undoAction = nil
+    }
+
+    /// Takes back what `undoOffer` names.
+    public func undo() async {
+        guard let action = undoAction, let target = account else { return }
+        dismissUndo()
+        do { try await action() } catch { handle(error, for: target) }
+    }
+
+    /// Moves an email to the Archive mailbox, and offers to undo it.
+    public func archive(_ email: Email, to mailboxId: String, in target: Account) async throws {
+        try await target.sync.move(email, to: mailboxId)
+        offerUndo(.archived, seconds: 6) { try await target.sync.putBack(email) }
+    }
+
+    /// Moves an email to Trash, and offers to undo it unless it was there
+    /// already (then it is gone) or is a draft.
+    public func trash(_ email: Email, in target: Account) async throws {
+        let bin = try target.store.mailboxes(account: email.accountId).first { $0.role == "trash" }?.id
+        try await target.sync.trash(email)
+        guard let bin, !email.mailboxIds.contains(bin), !email.isDraft else { return }
+        offerUndo(.trashed, seconds: 6) { try await target.sync.putBack(email) }
     }
 
     // MARK: Push

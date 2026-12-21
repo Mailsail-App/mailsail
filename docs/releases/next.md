@@ -18,3 +18,6 @@ docs/releases/README.md.
 - [ios, mac, android] Messages can carry attachments: the paperclip in compose adds photos, videos or any file, up to 18 MB in all; on the Mac files can also be dropped on the window (⇧⌘A opens the picker). A forward takes the original message's attachments along. Files wait in the outbox with their message when offline.
 - [ios] Replies and forwards keep the original's formatting and images: it shows below your text as it came, and is sent as HTML with a plain-text copy. ⋯ beside it turns it into editable text or removes it.
 - [ios] Photos picked in compose show in the text where the cursor is; tap one to send it as an attachment instead or remove it. Attachments are listed at the end of the message.
+- [ios] Drafts: a message being written is kept on the device a moment after you stop typing and when compose closes, offline too, and saved to Drafts on the server, so it can be finished on the web. Drafts show "Draft" in red; tapping one goes on writing.
+- [ios] Archive, trash and send can be undone from the bar that appears at the bottom; sent mail is held for 10 seconds.
+- [ios] Compose has Bcc, Schedule Send and Discard Draft.

@@ -44,6 +44,7 @@ struct MessageSwipeActions: ViewModifier {
     /// The message's account's Archive mailbox, if it has one.
     let archiveId: String?
     let onError: (Error) -> Void
+    @Environment(AccountModel.self) private var model
 
     @AppStorage(SwipeAction.leftKey) private var left = SwipeAction.leftDefault
     @AppStorage(SwipeAction.rightKey) private var right = SwipeAction.rightDefault
@@ -51,12 +52,13 @@ struct MessageSwipeActions: ViewModifier {
     func body(content: Content) -> some View {
         content
             .swipeActions(edge: .leading, allowsFullSwipe: true) { button(right) }
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) { button(left) }
+            // A draft cannot be archived: it is deleted instead.
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) { button(email.isDraft ? .trash : left) }
     }
 
     /// The Archive mailbox to move to, unless the message is already there.
     private var archiveTarget: String? {
-        guard let archiveId, !email.mailboxIds.contains(archiveId) else { return nil }
+        guard let archiveId, !email.isDraft, !email.mailboxIds.contains(archiveId) else { return nil }
         return archiveId
     }
 
@@ -66,7 +68,7 @@ struct MessageSwipeActions: ViewModifier {
         case .archive:
             if let target = archiveTarget {
                 Button {
-                    run { try await sync.move(e, to: target) }
+                    run { try await model.archive(e, to: target, in: account) }
                 } label: {
                     Label("Move to Archive", systemImage: "archivebox")
                 }
@@ -75,7 +77,7 @@ struct MessageSwipeActions: ViewModifier {
             }
         case .trash:
             Button(role: .destructive) {
-                run { try await sync.trash(e) }
+                run { try await model.trash(e, in: account) }
             } label: {
                 Label("Trash", systemImage: "trash")
             }
