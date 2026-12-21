@@ -93,4 +93,12 @@
     <string name="sign_out_all_hint">이 기기에 저장된 모든 계정의 메일이 삭제됩니다. 계정과 메일은 서버에 그대로 남아 있습니다.</string>
     <string name="sign_out_all">모든 계정에서 로그아웃</string>
     <string name="sign_out_all_q">모든 계정에서 로그아웃하시겠습니까?</string>
+    <string name="swipe_title">스와이프 동작</string>
+    <string name="swipe_left">왼쪽으로 스와이프</string>
+    <string name="swipe_right">오른쪽으로 스와이프</string>
+    <string name="swipe_archive">보관처리</string>
+    <string name="swipe_trash">휴지통으로 이동</string>
+    <string name="swipe_read_unread">읽음 또는 읽지 않음으로 표시</string>
+    <string name="swipe_star">별표 표시 또는 해제</string>
+    <string name="swipe_none">없음</string>
 </resources>

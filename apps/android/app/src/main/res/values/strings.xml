@@ -94,4 +94,12 @@
     <string name="sign_out_all_hint">Mail stored on this device for every account will be erased. Your accounts and mail stay on the server.</string>
     <string name="sign_out_all">Sign out of all accounts</string>
     <string name="sign_out_all_q">Sign out of all accounts?</string>
+    <string name="swipe_title">Swipe actions</string>
+    <string name="swipe_left">Swipe left</string>
+    <string name="swipe_right">Swipe right</string>
+    <string name="swipe_archive">Archive</string>
+    <string name="swipe_trash">Move to Trash</string>
+    <string name="swipe_read_unread">Mark as read or unread</string>
+    <string name="swipe_star">Star or unstar</string>
+    <string name="swipe_none">None</string>
 </resources>

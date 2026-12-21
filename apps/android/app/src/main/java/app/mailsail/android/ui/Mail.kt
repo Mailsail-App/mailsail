@@ -123,6 +123,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.mailsail.android.MainActivity
+import app.mailsail.android.mailsail
+import app.mailsail.android.SwipeAction
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
 import app.mailsail.android.R
 import app.mailsail.android.core.Account
 import app.mailsail.android.core.AccountModel
@@ -279,6 +283,7 @@ fun GmailHomeScreen(
     val activeMailbox = mailboxes.firstOrNull { it.id == activeMailboxId }
         ?: labels.firstOrNull { it.listId == activeMailboxId }?.asMailbox()
     val labelsByAccount = remember(labels) { labels.groupBy { it.accountId } }
+    val archiveByAccount = remember(mailboxes) { mailboxes.filter { it.role == "archive" }.associate { it.accountId to it.id } }
     val emails by remember(activeMailboxId) {
         if (activeMailboxId != null) account.mail.emails(activeMailboxId, 500)
         else kotlinx.coroutines.flow.flowOf(null)
@@ -538,7 +543,7 @@ fun GmailHomeScreen(
                             }
                         }
                         items(list, key = { it.id }) { e ->
-                            SwipeRow(e, model, labelsByAccount[e.accountId].orEmpty()) { nav.navigate("message/${e.id}") }
+                            SwipeRow(e, model, labelsByAccount[e.accountId].orEmpty(), archiveByAccount[e.accountId]) { nav.navigate("message/${e.id}") }
                         }
                     }
                 }
@@ -773,33 +778,63 @@ private fun GmailSearchBar(
     }
 }
 
-/** Swipe right to mark read or unread, left to move to Trash. */
+/**
+ * A message row with the swipe actions chosen in Settings: by default left
+ * archives and right marks read or unread. Archive needs the account's
+ * Archive mailbox ([archiveId]) and is off where there is none or the
+ * message is already there.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SwipeRow(e: Email, model: AccountModel, labels: List<Label> = emptyList(), open: () -> Unit) {
-    val state = rememberSwipeToDismissBoxState(confirmValueChange = {
-        when (it) {
-            SwipeToDismissBoxValue.StartToEnd -> { model.act { a -> a.sync.setUnread(e, !e.isUnread) }; false }
-            SwipeToDismissBoxValue.EndToStart -> { model.act { a -> a.sync.trash(e) }; true }
+fun SwipeRow(e: Email, model: AccountModel, labels: List<Label> = emptyList(), archiveId: String? = null, open: () -> Unit) {
+    val swipe = LocalContext.current.mailsail.swipe
+    val leftChoice by swipe.left.collectAsState()
+    val rightChoice by swipe.right.collectAsState()
+    val canArchive = archiveId != null && archiveId !in e.mailboxIds
+    fun usable(a: SwipeAction) = a != SwipeAction.NONE && (a != SwipeAction.ARCHIVE || canArchive)
+    // Returns whether the row leaves the list, so it stays swiped away.
+    fun perform(a: SwipeAction): Boolean = when (a) {
+        SwipeAction.ARCHIVE -> { model.act { acct -> acct.sync.archive(e) }; true }
+        SwipeAction.TRASH -> { model.act { acct -> acct.sync.trash(e) }; true }
+        SwipeAction.READ_UNREAD -> { model.act { acct -> acct.sync.setUnread(e, !e.isUnread) }; false }
+        SwipeAction.STAR -> { model.act { acct -> acct.sync.setFlagged(e, !e.isFlagged) }; false }
+        SwipeAction.NONE -> false
+    }
+    // The state keeps its first callback, so it reads the current message and choices through this.
+    val onSwipe by rememberUpdatedState { value: SwipeToDismissBoxValue ->
+        when (value) {
+            SwipeToDismissBoxValue.StartToEnd -> perform(rightChoice)
+            SwipeToDismissBoxValue.EndToStart -> perform(leftChoice)
             SwipeToDismissBoxValue.Settled -> false
         }
-    })
-    SwipeToDismissBox(state, backgroundContent = {
-        val left = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(if (left) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                .padding(horizontal = 24.dp),
-            contentAlignment = if (left) Alignment.CenterEnd else Alignment.CenterStart,
-        ) {
-            Icon(
-                if (left) Icons.Default.Delete else if (e.isUnread) Icons.Default.MarkEmailRead else Icons.Default.MarkEmailUnread,
-                null,
-                tint = Color.White,
-            )
-        }
-    }) {
+    }
+    val state = rememberSwipeToDismissBoxState(confirmValueChange = { onSwipe(it) })
+    SwipeToDismissBox(
+        state,
+        enableDismissFromStartToEnd = usable(rightChoice),
+        enableDismissFromEndToStart = usable(leftChoice),
+        backgroundContent = {
+            val left = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
+            val action = if (left) leftChoice else rightChoice
+            val (color, icon) = when (action) {
+                SwipeAction.ARCHIVE -> Color(0xFF188038) to Icons.Default.Archive
+                SwipeAction.TRASH -> MaterialTheme.colorScheme.error to Icons.Default.Delete
+                SwipeAction.READ_UNREAD -> MaterialTheme.colorScheme.primary to
+                    (if (e.isUnread) Icons.Default.MarkEmailRead else Icons.Default.MarkEmailUnread)
+                SwipeAction.STAR -> Color(0xFFE37400) to Icons.Default.Star
+                SwipeAction.NONE -> Color.Transparent to null
+            }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(color)
+                    .padding(horizontal = 24.dp),
+                contentAlignment = if (left) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                if (icon != null) Icon(icon, null, tint = Color.White)
+            }
+        },
+    ) {
         MessageRow(
             e = e,
             labels = labels,

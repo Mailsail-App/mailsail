@@ -93,4 +93,12 @@
     <string name="sign_out_all_hint">Bu cihazda depolanan tüm hesapların postaları silinecek. Hesaplarınız ve postalarınız sunucuda kalır.</string>
     <string name="sign_out_all">Tüm hesaplardan çıkış yap</string>
     <string name="sign_out_all_q">Tüm hesaplardan çıkış yapılsın mı?</string>
+    <string name="swipe_title">Kaydırma eylemleri</string>
+    <string name="swipe_left">Sola kaydır</string>
+    <string name="swipe_right">Sağa kaydır</string>
+    <string name="swipe_archive">Arşivle</string>
+    <string name="swipe_trash">Çöp kutusuna taşı</string>
+    <string name="swipe_read_unread">Okundu veya okunmadı olarak işaretle</string>
+    <string name="swipe_star">Yıldız ekle veya kaldır</string>
+    <string name="swipe_none">Yok</string>
 </resources>

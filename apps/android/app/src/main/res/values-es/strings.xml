@@ -93,4 +93,12 @@
     <string name="sign_out_all_hint">Se borrará el correo de todas las cuentas guardado en este dispositivo. Tus cuentas y tu correo se mantienen en el servidor.</string>
     <string name="sign_out_all">Cerrar sesión en todas las cuentas</string>
     <string name="sign_out_all_q">¿Cerrar sesión en todas las cuentas?</string>
+    <string name="swipe_title">Acciones al deslizar</string>
+    <string name="swipe_left">Deslizar a la izquierda</string>
+    <string name="swipe_right">Deslizar a la derecha</string>
+    <string name="swipe_archive">Archivar</string>
+    <string name="swipe_trash">Mover a la papelera</string>
+    <string name="swipe_read_unread">Marcar como leído o no leído</string>
+    <string name="swipe_star">Destacar o quitar destacado</string>
+    <string name="swipe_none">Ninguna</string>
 </resources>

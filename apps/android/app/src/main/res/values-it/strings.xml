@@ -93,4 +93,12 @@
     <string name="sign_out_all_hint">La posta di tutti gli account salvata su questo dispositivo verrà cancellata. I tuoi account e la tua posta restano sul server.</string>
     <string name="sign_out_all">Esci da tutti gli account</string>
     <string name="sign_out_all_q">Uscire da tutti gli account?</string>
+    <string name="swipe_title">Azioni di scorrimento</string>
+    <string name="swipe_left">Scorri a sinistra</string>
+    <string name="swipe_right">Scorri a destra</string>
+    <string name="swipe_archive">Archivia</string>
+    <string name="swipe_trash">Sposta nel cestino</string>
+    <string name="swipe_read_unread">Segna come letto o da leggere</string>
+    <string name="swipe_star">Aggiungi o rimuovi stella</string>
+    <string name="swipe_none">Nessuna</string>
 </resources>

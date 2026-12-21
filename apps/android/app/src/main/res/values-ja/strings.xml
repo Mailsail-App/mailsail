@@ -93,4 +93,12 @@
     <string name="sign_out_all_hint">このデバイスに保存されたすべてのアカウントのメールは消去されます。アカウントとメールはサーバーに残ります。</string>
     <string name="sign_out_all">すべてのアカウントからサインアウト</string>
     <string name="sign_out_all_q">すべてのアカウントからサインアウトしますか？</string>
+    <string name="swipe_title">スワイプ操作</string>
+    <string name="swipe_left">左にスワイプ</string>
+    <string name="swipe_right">右にスワイプ</string>
+    <string name="swipe_archive">アーカイブ</string>
+    <string name="swipe_trash">ゴミ箱に移動</string>
+    <string name="swipe_read_unread">既読または未読にする</string>
+    <string name="swipe_star">スターを付ける／外す</string>
+    <string name="swipe_none">なし</string>
 </resources>

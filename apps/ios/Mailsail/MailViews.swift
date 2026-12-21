@@ -1379,27 +1379,8 @@ struct GmailMessageList: View {
         }
         .buttonStyle(RowPressStyle())
         .accessibilityIdentifier("message")
-        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            Button {
-                Task { await act { try await account.sync.setUnread(e, !e.isUnread) } }
-            } label: {
-                Label(e.isUnread ? "Read" : "Unread", systemImage: e.isUnread ? "envelope.open" : "envelope.badge")
-            }
-            .tint(GmailPalette.accent)
-        }
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button(role: .destructive) {
-                Task { await act { try await account.sync.trash(e) } }
-            } label: {
-                Label("Trash", systemImage: "trash")
-            }
-            Button {
-                Task { await act { try await account.sync.setFlagged(e, !e.isFlagged) } }
-            } label: {
-                Label(e.isFlagged ? "Unstar" : "Star", systemImage: e.isFlagged ? "star.slash" : "star.fill")
-            }
-            .tint(.orange)
-        }
+        // What each swipe does is chosen in Settings › Swipe actions.
+        .messageSwipeActions(e, account: account, groups: groups) { model.handle($0) }
         .onAppear {
             if e.id == emails.last?.id, emails.count >= limit { limit += 200 }
         }
@@ -1705,27 +1686,8 @@ struct GmailAllInboxesList: View {
         }
         .buttonStyle(RowPressStyle())
         .accessibilityIdentifier("message")
-        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            Button {
-                Task { await act { try await acct.sync.setUnread(e, !e.isUnread) } }
-            } label: {
-                Label(e.isUnread ? "Read" : "Unread", systemImage: e.isUnread ? "envelope.open" : "envelope.badge")
-            }
-            .tint(GmailPalette.accent)
-        }
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button(role: .destructive) {
-                Task { await act { try await acct.sync.trash(e) } }
-            } label: {
-                Label("Trash", systemImage: "trash")
-            }
-            Button {
-                Task { await act { try await acct.sync.setFlagged(e, !e.isFlagged) } }
-            } label: {
-                Label(e.isFlagged ? "Unstar" : "Star", systemImage: e.isFlagged ? "star.slash" : "star.fill")
-            }
-            .tint(.orange)
-        }
+        // What each swipe does is chosen in Settings › Swipe actions.
+        .messageSwipeActions(e, account: acct, groups: groupsByAccount[acct.id] ?? []) { model.handle($0) }
         .onAppear {
             if item.id == lastId, totalCount >= limit { limit += 200 }
         }

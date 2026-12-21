@@ -93,4 +93,12 @@
     <string name="sign_out_all_hint">儲存在此裝置上所有帳號的郵件都將被清除。你的帳號和郵件仍會保留在伺服器上。</string>
     <string name="sign_out_all">登出所有帳號</string>
     <string name="sign_out_all_q">要登出所有帳號嗎？</string>
+    <string name="swipe_title">滑動操作</string>
+    <string name="swipe_left">向左滑動</string>
+    <string name="swipe_right">向右滑動</string>
+    <string name="swipe_archive">封存</string>
+    <string name="swipe_trash">移到垃圾桶</string>
+    <string name="swipe_read_unread">標為已讀或未讀</string>
+    <string name="swipe_star">加上或移除星號</string>
+    <string name="swipe_none">無</string>
 </resources>

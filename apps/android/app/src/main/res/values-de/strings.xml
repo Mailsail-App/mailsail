@@ -93,4 +93,12 @@
     <string name="sign_out_all_hint">Die auf diesem Gerät gespeicherte Mail aller Konten wird gelöscht. Deine Konten und deine Mail bleiben auf dem Server.</string>
     <string name="sign_out_all">Von allen Konten abmelden</string>
     <string name="sign_out_all_q">Von allen Konten abmelden?</string>
+    <string name="swipe_title">Wischaktionen</string>
+    <string name="swipe_left">Nach links wischen</string>
+    <string name="swipe_right">Nach rechts wischen</string>
+    <string name="swipe_archive">Archivieren</string>
+    <string name="swipe_trash">In den Papierkorb</string>
+    <string name="swipe_read_unread">Als gelesen oder ungelesen markieren</string>
+    <string name="swipe_star">Mit Stern markieren oder entfernen</string>
+    <string name="swipe_none">Keine</string>
 </resources>
