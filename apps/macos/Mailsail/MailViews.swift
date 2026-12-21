@@ -1810,7 +1810,7 @@ struct MessageView: View {
         .environment(\.avatarLoader, account.avatars)
         .task {
             if email.isUnread { act { try await account.sync.setUnread(email, false) } }
-            if MessageText.plain(email) == nil { try? await account.sync.fetchBodies(account: email.accountId) }
+            if MessageText.plain(email) == nil { try? await account.sync.fetchBody(email) }
         }
     }
 
@@ -2031,10 +2031,19 @@ struct ComposeWindow: View {
             (to, cc, subject, text) = (m.to, m.cc, m.subject, m.body)
             return
         }
-        guard let id = draft.replyTo, let r = try? owningAccount?.store.email(id) else { return }
-        to = r.fromEmail ?? ""
+        guard let id = draft.replyTo, let owner = owningAccount, let r = try? owner.store.email(id) else { return }
+        to = Reply.recipients(r, mine: (try? owner.store.myAddresses()) ?? [], all: false).to.map(\.email).joined(separator: ", ")
         subject = MessageText.replySubject(r.subject)
         text = MessageText.replyBody(r)
+        if MessageText.plain(r) == nil {
+            // Older than what is kept offline: fetch the body to quote it,
+            // unless writing has started.
+            let start = text
+            Task {
+                try? await owner.sync.fetchBody(r)
+                if text == start, let fresh = try? owner.store.email(id) { text = MessageText.replyBody(fresh) }
+            }
+        }
     }
 
     func send() async {
@@ -2042,7 +2051,7 @@ struct ComposeWindow: View {
         defer { sending = false }
         do {
             try await model.send(account: draft.accountId, loginAccountId: draft.loginAccountId, to: MessageText.addresses(to), cc: MessageText.addresses(cc),
-                                 subject: subject, body: text, inReplyTo: nil)
+                                 subject: subject, body: text, replyTo: draft.replyTo.flatMap { try? owningAccount?.store.email($0) })
             dismissWindow()
         } catch {
             self.error = error.localizedDescription

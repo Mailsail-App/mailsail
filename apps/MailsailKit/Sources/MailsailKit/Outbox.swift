@@ -79,9 +79,13 @@ extension Sync {
                 o["cc"] = try JSON.from(item.cc)
                 email = .object(o)
             }
-            if let reply = item.inReplyTo, case .object(var o) = email {
-                o["inReplyTo"] = [.string(reply)]
-                o["references"] = [.string(reply)]
+            var thread = ReplyThread(inReplyTo: item.inReplyTo.map { [$0] } ?? [], references: item.inReplyTo.map { [$0] } ?? [])
+            if let original = item.replyEmailId, let headers = try await replyThread(original, account: account, session: s) {
+                thread = headers
+            }
+            if !thread.inReplyTo.isEmpty, case .object(var o) = email {
+                o["inReplyTo"] = .array(thread.inReplyTo.map { .string($0) })
+                o["references"] = .array(thread.references.map { .string($0) })
                 email = .object(o)
             }
             calls.append(Invocation("Email/set", ["accountId": .string(account), "create": ["e": email]], id: "c"))
@@ -98,5 +102,43 @@ extension Sync {
             try Sync.checkSet(c, "e")
         }
         try Sync.checkSet(try client.result(answers, "s"), "s")
+    }
+
+    /// The In-Reply-To and References a reply carries (RFC 5322 §3.6.4).
+    struct ReplyThread: Equatable {
+        var inReplyTo: [String]
+        var references: [String]
+
+        /// A reply to a message with these Message-IDs and References: it
+        /// answers the message, and its References are the message's own
+        /// followed by the message, without repeats.
+        init(replyingTo messageIds: [String], references: [String]) {
+            inReplyTo = messageIds
+            var seen = Set<String>()
+            self.references = (references + messageIds).filter { seen.insert($0).inserted }
+        }
+
+        init(inReplyTo: [String], references: [String]) {
+            self.inReplyTo = inReplyTo
+            self.references = references
+        }
+    }
+
+    /// The thread headers for a reply to the message `id`, from the server.
+    /// nil when the message is gone or has no Message-ID: the reply is sent
+    /// all the same, as a message of its own.
+    func replyThread(_ id: String, account: String, session s: JMAPSession) async throws -> ReplyThread? {
+        let g: JSON
+        do {
+            g = try client.result(try await client.call(s, [Invocation("Email/get", [
+                "accountId": .string(account), "ids": [.string(id)], "properties": ["id", "messageId", "references"],
+            ], id: "r")]), "r")
+        } catch is JMAPError {
+            return nil
+        }
+        guard let e = g["list"]?.array?.first else { return nil }
+        let ids = (e["messageId"]?.array ?? []).compactMap(\.string)
+        if ids.isEmpty { return nil }
+        return ReplyThread(replyingTo: ids, references: (e["references"]?.array ?? []).compactMap(\.string))
     }
 }

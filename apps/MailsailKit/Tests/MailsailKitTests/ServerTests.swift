@@ -183,6 +183,39 @@ struct ServerTests {
         #expect(sent.first?.mailboxIds == [sentBox!])
     }
 
+    /// A reply carries In-Reply-To and References read from the message
+    /// answered, so it joins the sender's conversation.
+    @Test func replyJoinsTheThread() async throws {
+        let (_, hsync, hstore) = try await signedIn("owner@northquay.co")
+        let (_, async_, astore) = try await signedIn("ana@northquay.co")
+        let hacct = try #require(try await hsync.accounts().first?.id)
+        let aacct = try #require(try await async_.accounts().first?.id)
+        try await hsync.sync()
+        try await async_.sync()
+        let subject = "Thread \(UUID().uuidString.prefix(8))"
+        try hstore.enqueue(account: hacct, to: [Address(email: "ana@northquay.co")], subject: subject, body: "Lunch on Friday?")
+        #expect(try await hsync.flushOutbox() == 1)
+
+        var original: Email?
+        try await eventually("Ana gets the question") {
+            try await async_.sync()
+            original = try await astore.db.read { try Email.filter(Column("subject") == subject).fetchOne($0) }
+            return original != nil
+        }
+        try astore.enqueue(account: aacct, to: [Address(email: "owner@northquay.co")], subject: "Re: \(subject)",
+                           body: "Yes.", replyEmailId: original!.id)
+        #expect(try await async_.flushOutbox() == 1)
+
+        try await eventually("The reply lands in the owner's conversation") {
+            try await hsync.sync()
+            return try await hstore.db.read { db in
+                let sent = try Email.filter(Column("subject") == subject).fetchOne(db)
+                let reply = try Email.filter(Column("subject") == "Re: \(subject)").fetchOne(db)
+                return sent != nil && reply?.threadId == sent?.threadId
+            }
+        }
+    }
+
     /// Recent mail has its body stored, so it reads without a network, and
     /// later changes arrive incrementally.
     @Test func offlineBodiesAndChanges() async throws {

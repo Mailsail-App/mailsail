@@ -24,9 +24,9 @@ public actor Sync {
     }
 
     static let summaryProps: JSON = ["id", "threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "cc",
-                                     "subject", "preview", "hasAttachment", "avatar"]
+                                     "replyTo", "subject", "preview", "hasAttachment", "avatar"]
     static let summaryPropsWithoutAvatar: JSON = ["id", "threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "cc",
-                                                  "subject", "preview", "hasAttachment"]
+                                                  "replyTo", "subject", "preview", "hasAttachment"]
 
     /// Servers before sender pictures reject "avatar" as an unknown property.
     var serverHasAvatars = true
@@ -183,24 +183,34 @@ public actor Sync {
                     """, arguments: [account, since, Self.bodyBatch])
             }
             if ids.isEmpty { return }
-            let g = try client.result(try await client.call(s, [Invocation("Email/get", [
-                "accountId": .string(account), "ids": .array(ids.map { .string($0) }),
-                "properties": ["id", "textBody", "htmlBody", "bodyValues"],
-                "fetchTextBodyValues": true, "fetchHTMLBodyValues": true, "maxBodyValueBytes": 262_144,
-            ], id: "b")]), "b")
-            let found = g["list"]?.array ?? []
-            try await store.db.write { db in
-                for e in found {
-                    guard let id = e["id"]?.string else { continue }
-                    let text = Self.body(e, "textBody") ?? ""
-                    let html = Self.body(e, "htmlBody")
-                    try db.execute(sql: "UPDATE email SET bodyText = ?, bodyHTML = ? WHERE id = ?",
-                                   arguments: [text, html == text ? nil : html, id])
-                }
-                // Gone on the server: mark them so the loop ends.
-                let missing = Set(ids).subtracting(found.compactMap { $0["id"]?.string })
-                for id in missing { try Email.deleteOne(db, key: id) }
+            try await downloadBodies(ids, account: account, session: s)
+        }
+    }
+
+    /// Downloads one message's body whatever its age, for mail older than
+    /// what is kept offline: to read it, or to quote it in a reply.
+    public func fetchBody(_ email: Email) async throws {
+        try await downloadBodies([email.id], account: email.accountId, session: try await currentSession())
+    }
+
+    func downloadBodies(_ ids: [String], account: String, session s: JMAPSession) async throws {
+        let g = try client.result(try await client.call(s, [Invocation("Email/get", [
+            "accountId": .string(account), "ids": .array(ids.map { .string($0) }),
+            "properties": ["id", "textBody", "htmlBody", "bodyValues"],
+            "fetchTextBodyValues": true, "fetchHTMLBodyValues": true, "maxBodyValueBytes": 262_144,
+        ], id: "b")]), "b")
+        let found = g["list"]?.array ?? []
+        try await store.db.write { db in
+            for e in found {
+                guard let id = e["id"]?.string else { continue }
+                let text = Self.body(e, "textBody") ?? ""
+                let html = Self.body(e, "htmlBody")
+                try db.execute(sql: "UPDATE email SET bodyText = ?, bodyHTML = ? WHERE id = ?",
+                               arguments: [text, html == text ? nil : html, id])
             }
+            // Gone on the server: mark them so the loop ends.
+            let missing = Set(ids).subtracting(found.compactMap { $0["id"]?.string })
+            for id in missing { try Email.deleteOne(db, key: id) }
         }
     }
 
@@ -531,7 +541,7 @@ public actor Sync {
                      hasAttachment: e["hasAttachment"]?.bool ?? false,
                      isUnread: keywords?["$seen"]?.bool != true, isFlagged: keywords?["$flagged"]?.bool == true,
                      mailboxIds: mailboxIds, bodyText: nil, bodyHTML: nil, labels: labels,
-                     avatar: e["avatar"]?.string)
+                     avatar: e["avatar"]?.string, replyTo: addresses(e["replyTo"]))
     }
 
     static func body(_ e: JSON, _ key: String) -> String? {

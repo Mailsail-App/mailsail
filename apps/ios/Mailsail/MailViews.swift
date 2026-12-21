@@ -1949,6 +1949,7 @@ struct MessageView: View {
     @Environment(\.dismiss) var dismiss
     @State var current: Email?
     @State var replying = false
+    @State var replyingAll = false
     @State var showDetails = false
     @State var mailto: MailtoDraft?
     @State var labels: [MailLabel] = []
@@ -2115,41 +2116,11 @@ struct MessageView: View {
         }
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
-                Button {
-                    replying = true
-                } label: {
-                    Label {
-                        Text("Reply").foregroundStyle(.primary)
-                    } icon: {
-                        Image(systemName: "arrowshape.turn.up.left").foregroundStyle(GmailPalette.accent)
-                    }
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: 48)
-                    .background(GmailPalette.canvas, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color(uiColor: .separator), lineWidth: 1))
-                    .contentShape(Capsule())
+                replyButton("Reply", systemImage: "arrowshape.turn.up.left", id: "reply") { replying = true }
+                if Reply.hasOthers(e, mine: (try? account.store.myAddresses()) ?? []) {
+                    replyButton("Reply all", systemImage: "arrowshape.turn.up.left.2", id: "replyAll") { replyingAll = true }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("reply")
-
-                Button {
-                    forwarding = true
-                } label: {
-                    Label {
-                        Text("Forward").foregroundStyle(.primary)
-                    } icon: {
-                        Image(systemName: "arrowshape.turn.up.right").foregroundStyle(GmailPalette.accent)
-                    }
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: 48)
-                    .background(GmailPalette.canvas, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color(uiColor: .separator), lineWidth: 1))
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("forward")
+                replyButton("Forward", systemImage: "arrowshape.turn.up.right", id: "forward") { forwarding = true }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -2160,6 +2131,9 @@ struct MessageView: View {
         }
         .sheet(isPresented: $replying) {
             ComposeView(account: account, accountId: e.accountId, replyTo: e)
+        }
+        .sheet(isPresented: $replyingAll) {
+            ComposeView(account: account, accountId: e.accountId, replyTo: e, replyAll: true)
         }
         .sheet(isPresented: $forwarding) {
             ComposeView(account: account, accountId: e.accountId, subject: MessageText.forwardSubject(e.subject), text: MessageText.forwardBody(e))
@@ -2183,7 +2157,9 @@ struct MessageView: View {
         }
         .task(id: email.id) {
             if email.isUnread { await act { try await account.sync.setUnread(email, false) } }
-            if MessageText.plain(email) == nil { try? await account.sync.fetchBodies(account: email.accountId) }
+            // One message, whatever its age: mail older than what is kept
+            // offline is fetched when it is opened.
+            if MessageText.plain(email) == nil { try? await account.sync.fetchBody(email) }
         }
         // Watched from the start, not after the body is fetched: labels,
         // stars and the like change meanwhile.
@@ -2194,6 +2170,25 @@ struct MessageView: View {
                 }
             } catch {}
         }
+    }
+
+    /// One of the buttons under a message: reply, reply all, forward.
+    private func replyButton(_ title: LocalizedStringKey, systemImage: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label {
+                Text(title).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.75)
+            } icon: {
+                Image(systemName: systemImage).foregroundStyle(GmailPalette.accent)
+            }
+            .font(.body.weight(.semibold))
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 48)
+            .background(GmailPalette.canvas, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color(uiColor: .separator), lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
     }
 
     private func detailRow(_ label: String, _ value: String) -> some View {
@@ -2215,6 +2210,8 @@ struct ComposeView: View {
     let account: Account
     let accountId: String
     var replyTo: Email?
+    /// With `replyTo`: copy everyone else the message went to.
+    var replyAll = false
     @Environment(AccountModel.self) var model
     @Environment(\.dismiss) var dismiss
     @State var to = ""
@@ -2224,6 +2221,8 @@ struct ComposeView: View {
     @State var text = ""
     @State var error: String?
     @State var sending = false
+    /// The reply's starting text, to tell whether writing has started.
+    @State var quoted = ""
     @FocusState var focusTo: Bool
     @ScaledMetric(relativeTo: .body) var labelWidth: CGFloat = 64
     @Environment(\.dynamicTypeSize) var typeSize
@@ -2379,11 +2378,25 @@ struct ComposeView: View {
                     focusTo = true
                     return
                 }
-                to = r.fromEmail ?? ""
+                // The stored copy has the body and Reply-To even if this
+                // one was passed in before they were fetched.
+                let original = (try? account.store.email(r.id)) ?? r
+                let who = Reply.recipients(original, mine: (try? account.store.myAddresses()) ?? [], all: replyAll)
+                to = who.to.map(\.email).joined(separator: ", ")
+                cc = who.cc.map(\.email).joined(separator: ", ")
+                showCc = !who.cc.isEmpty
                 subject = MessageText.replySubject(r.subject)
-                // The stored copy has the body even if this one was passed
-                // in before it was fetched.
-                text = MessageText.replyBody((try? account.store.email(r.id)) ?? r)
+                text = MessageText.replyBody(original)
+                quoted = text
+            }
+            // Mail older than what is kept offline has no body yet: fetch
+            // it, then quote it unless writing has started.
+            .task {
+                guard let r = replyTo, MessageText.plain((try? account.store.email(r.id)) ?? r) == nil else { return }
+                try? await account.sync.fetchBody(r)
+                guard let fresh = try? account.store.email(r.id), text == quoted else { return }
+                text = MessageText.replyBody(fresh)
+                quoted = text
             }
         }
     }
@@ -2393,7 +2406,7 @@ struct ComposeView: View {
         defer { sending = false }
         do {
             try await model.send(account: accountId, loginAccountId: account.id, to: MessageText.addresses(to), cc: MessageText.addresses(cc), subject: subject, body: text,
-                                 inReplyTo: nil)
+                                 replyTo: replyTo)
             dismiss()
         } catch {
             self.error = error.localizedDescription
