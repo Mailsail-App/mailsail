@@ -93,4 +93,12 @@
     <string name="sign_out_all_hint">Сохранённая на устройстве почта всех аккаунтов будет удалена. Аккаунты и почта останутся на сервере.</string>
     <string name="sign_out_all">Выйти из всех аккаунтов</string>
     <string name="sign_out_all_q">Выйти из всех аккаунтов?</string>
+    <string name="swipe_title">Действия при смахивании</string>
+    <string name="swipe_left">Смахивание влево</string>
+    <string name="swipe_right">Смахивание вправо</string>
+    <string name="swipe_archive">Архивировать</string>
+    <string name="swipe_trash">Переместить в корзину</string>
+    <string name="swipe_read_unread">Отметить как прочитанное или непрочитанное</string>
+    <string name="swipe_star">Отметить звёздочкой или снять</string>
+    <string name="swipe_none">Нет</string>
 </resources>

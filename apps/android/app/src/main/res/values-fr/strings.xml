@@ -93,4 +93,12 @@
     <string name="sign_out_all_hint">Les e-mails de tous les comptes enregistrés sur cet appareil seront effacés. Vos comptes et vos e-mails restent sur le serveur.</string>
     <string name="sign_out_all">Se déconnecter de tous les comptes</string>
     <string name="sign_out_all_q">Se déconnecter de tous les comptes ?</string>
+    <string name="swipe_title">Actions de balayage</string>
+    <string name="swipe_left">Balayer vers la gauche</string>
+    <string name="swipe_right">Balayer vers la droite</string>
+    <string name="swipe_archive">Archiver</string>
+    <string name="swipe_trash">Placer dans la corbeille</string>
+    <string name="swipe_read_unread">Marquer comme lu ou non lu</string>
+    <string name="swipe_star">Ajouter ou retirer l\'étoile</string>
+    <string name="swipe_none">Aucune</string>
 </resources>

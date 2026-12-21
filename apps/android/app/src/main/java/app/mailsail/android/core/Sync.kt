@@ -349,6 +349,14 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         }
     }
 
+    /** Moves into the account's Archive mailbox. */
+    suspend fun archive(email: Email) {
+        val archive = dao.roleId(email.accountId, "archive") ?: return
+        if (archive in email.mailboxIds) return
+        update(email, mapOf("mailboxIds" to mapOf(archive to true)))
+        db.withTransaction { dao.save(listOf(email.copy(mailboxIds = listOf(archive)))) }
+    }
+
     /** Moves to Trash (or deletes for good when already there). */
     suspend fun trash(email: Email) {
         val s = currentSession()

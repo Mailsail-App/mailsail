@@ -93,4 +93,12 @@
     <string name="sign_out_all_hint">本设备上为所有账户保存的邮件都将被清除。你的账户和邮件仍保留在服务器上。</string>
     <string name="sign_out_all">退出全部账户</string>
     <string name="sign_out_all_q">确定退出全部账户吗？</string>
+    <string name="swipe_title">滑动操作</string>
+    <string name="swipe_left">向左滑动</string>
+    <string name="swipe_right">向右滑动</string>
+    <string name="swipe_archive">归档</string>
+    <string name="swipe_trash">移到废纸篓</string>
+    <string name="swipe_read_unread">标为已读或未读</string>
+    <string name="swipe_star">加星标或取消星标</string>
+    <string name="swipe_none">无</string>
 </resources>

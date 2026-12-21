@@ -93,4 +93,12 @@
     <string name="sign_out_all_hint">Os e-mails de todas as contas armazenados neste dispositivo serão apagados. Suas contas e seus e-mails continuam no servidor.</string>
     <string name="sign_out_all">Sair de todas as contas</string>
     <string name="sign_out_all_q">Sair de todas as contas?</string>
+    <string name="swipe_title">Ações de deslizar</string>
+    <string name="swipe_left">Deslizar para a esquerda</string>
+    <string name="swipe_right">Deslizar para a direita</string>
+    <string name="swipe_archive">Arquivar</string>
+    <string name="swipe_trash">Mover para a lixeira</string>
+    <string name="swipe_read_unread">Marcar como lida ou não lida</string>
+    <string name="swipe_star">Adicionar ou remover estrela</string>
+    <string name="swipe_none">Nenhuma</string>
 </resources>

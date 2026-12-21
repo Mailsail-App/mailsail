@@ -1,5 +1,6 @@
 package app.mailsail.android.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -44,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import app.mailsail.android.MainActivity
+import app.mailsail.android.SwipeAction
 import app.mailsail.android.R
 import app.mailsail.android.core.Account
 import app.mailsail.android.core.AccountModel
@@ -59,6 +62,11 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
     var confirmSignOut by remember { mutableStateOf(false) }
     var confirmSignOutAll by remember { mutableStateOf(false) }
     val accounts by model.accounts.collectAsState()
+    val swipe = activity.mailsail.swipe
+    val swipeLeft by swipe.left.collectAsState()
+    val swipeRight by swipe.right.collectAsState()
+    // Which direction's picker is open: "left", "right" or none.
+    var picking by remember { mutableStateOf<String?>(null) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -144,6 +152,34 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                Column {
+                    Text(
+                        stringResource(R.string.swipe_title),
+                        Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    ListItem(
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        headlineContent = { Text(stringResource(R.string.swipe_left), fontWeight = FontWeight.Medium) },
+                        supportingContent = { Text(stringResource(swipeLabel(swipeLeft))) },
+                        modifier = Modifier.clickable { picking = "left" }.testTag("swipeLeft"),
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    ListItem(
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        headlineContent = { Text(stringResource(R.string.swipe_right), fontWeight = FontWeight.Medium) },
+                        supportingContent = { Text(stringResource(swipeLabel(swipeRight))) },
+                        modifier = Modifier.clickable { picking = "right" }.testTag("swipeRight"),
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Column(Modifier.padding(vertical = 4.dp)) {
                     TextButton(
                         { confirmSignOut = true },
@@ -171,6 +207,35 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
                 }
             }
         }
+    }
+    picking?.let { side ->
+        val current = if (side == "left") swipeLeft else swipeRight
+        AlertDialog(
+            onDismissRequest = { picking = null },
+            title = { Text(stringResource(if (side == "left") R.string.swipe_left else R.string.swipe_right)) },
+            text = {
+                Column {
+                    SwipeAction.entries.forEach { action ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (side == "left") swipe.setLeft(action) else swipe.setRight(action)
+                                    picking = null
+                                }
+                                .padding(vertical = 4.dp)
+                                .testTag("swipe_${action.name}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = action == current, onClick = null)
+                            Text(stringResource(swipeLabel(action)), Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton({ picking = null }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
     if (confirmSignOutAll) {
         AlertDialog(
@@ -263,4 +328,12 @@ fun DeleteAccountScreen(model: AccountModel, nav: NavHostController) {
             dismissButton = { TextButton({ confirm = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+private fun swipeLabel(action: SwipeAction) = when (action) {
+    SwipeAction.ARCHIVE -> R.string.swipe_archive
+    SwipeAction.TRASH -> R.string.swipe_trash
+    SwipeAction.READ_UNREAD -> R.string.swipe_read_unread
+    SwipeAction.STAR -> R.string.swipe_star
+    SwipeAction.NONE -> R.string.swipe_none
 }

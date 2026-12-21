@@ -23,6 +23,7 @@ class MailsailApp : Application() {
     lateinit var model: AccountModel
         private set
     lateinit var lock: AppLock
+    lateinit var swipe: SwipeSettings
         private set
     lateinit var secrets: KeystoreSecrets
         private set
@@ -35,6 +36,7 @@ class MailsailApp : Application() {
         // The mail cache lives in no-backup storage: it is a cache, and its key stays on this device.
         model = AccountModel(this, deviceInput(this), secrets, File(noBackupFilesDir, "mail"))
         lock = AppLock(this)
+        swipe = SwipeSettings(this)
         createChannel()
         badge = UnreadBadge(this)
         badge.keep(model)
@@ -97,4 +99,27 @@ class AppLock(context: Context) {
     fun unlocked() {
         locked.value = false
     }
+}
+
+/** What swiping a message in the list does; each direction is chosen in Settings. */
+enum class SwipeAction { ARCHIVE, TRASH, READ_UNREAD, STAR, NONE }
+
+/** The swipe actions chosen in Settings: left archives and right marks read or unread until changed. */
+class SwipeSettings(context: Context) {
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    val left = MutableStateFlow(read("swipe.left", SwipeAction.ARCHIVE))
+    val right = MutableStateFlow(read("swipe.right", SwipeAction.READ_UNREAD))
+
+    fun setLeft(action: SwipeAction) {
+        prefs.edit().putString("swipe.left", action.name).apply()
+        left.value = action
+    }
+
+    fun setRight(action: SwipeAction) {
+        prefs.edit().putString("swipe.right", action.name).apply()
+        right.value = action
+    }
+
+    private fun read(key: String, default: SwipeAction) =
+        prefs.getString(key, null)?.let { name -> SwipeAction.entries.firstOrNull { it.name == name } } ?: default
 }
