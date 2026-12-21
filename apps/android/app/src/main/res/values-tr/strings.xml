@@ -101,4 +101,11 @@
     <string name="swipe_read_unread">Okundu veya okunmadı olarak işaretle</string>
     <string name="swipe_star">Yıldız ekle veya kaldır</string>
     <string name="swipe_none">Yok</string>
+    <string name="attach">Ekle</string>
+    <string name="attach_photos">Fotoğraflar ve videolar</string>
+    <string name="attach_file">Dosya seç</string>
+    <string name="attach_remove">%1$s kaldır</string>
+    <string name="attach_unreadable">Dosya okunamadı.</string>
+    <string name="attach_too_big">Ekler toplamda en fazla %1$s olabilir.</string>
+    <string name="attach_forward_failed">İletilen iletinin ekleri yüklenemedi.</string>
 </resources>

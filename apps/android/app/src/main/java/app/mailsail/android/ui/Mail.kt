@@ -92,6 +92,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -129,6 +130,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import app.mailsail.android.R
 import app.mailsail.android.core.Account
+import app.mailsail.android.core.OutboxAttachment
 import app.mailsail.android.core.AccountModel
 import app.mailsail.android.core.Address
 import app.mailsail.android.core.Email
@@ -1320,6 +1322,15 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
     var subject by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
     var filled by rememberSaveable { mutableStateOf(false) }
+    val attachments = remember { mutableStateListOf<OutboxAttachment>() }
+    var attachError by remember { mutableStateOf<String?>(null) }
+    var attachMenu by remember { mutableStateOf(false) }
+    val forwardFailed = stringResource(R.string.attach_forward_failed)
+    val (pickMedia, pickFiles) = rememberAttachmentPickers(
+        current = { attachments.toList() },
+        onAdd = { attachments += it; attachError = null },
+        onError = { attachError = it },
+    )
     LaunchedEffect(replyId) {
         if (filled || replyId == null) return@LaunchedEffect
         val r = account.mail.emailNow(replyId) ?: return@LaunchedEffect
@@ -1333,6 +1344,14 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
         filled = true
         subject = forwardSubject(f.subject)
         body = forwardBody(f)
+        // The message's files go along; they stay on the server.
+        try {
+            attachments.addAll(0, account.sync.attachments(f).filter { it.disposition != "inline" || it.cid == null }.map(OutboxAttachment::forwarding))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            attachError = forwardFailed
+        }
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -1344,10 +1363,28 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = { BackButton(nav) },
                 actions = {
+                    Box {
+                        IconButton({ attachMenu = true }, Modifier.testTag("attach")) {
+                            Icon(Icons.Default.AttachFile, stringResource(R.string.attach))
+                        }
+                        DropdownMenu(attachMenu, { attachMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.attach_photos)) },
+                                onClick = { attachMenu = false; pickMedia() },
+                                modifier = Modifier.testTag("attachPhoto"),
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.attach_file)) },
+                                onClick = { attachMenu = false; pickFiles() },
+                                modifier = Modifier.testTag("attachFile"),
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = {
                             val recipients = parseAddresses(to)
-                            model.scope.launch { model.send(accountId, recipients, parseAddresses(cc), subject, body) }
+                            val files = attachments.toList()
+                            model.scope.launch { model.send(accountId, recipients, parseAddresses(cc), subject, body, attachments = files) }
                             nav.popBackStack()
                         },
                         enabled = parseAddresses(to).isNotEmpty(),
@@ -1436,6 +1473,19 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
                 )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            if (attachments.isNotEmpty()) {
+                AttachmentChips(attachments) { attachments.remove(it) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            attachError?.let {
+                Text(
+                    it,
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
 
             Box(
                 Modifier.fillMaxWidth().padding(16.dp),

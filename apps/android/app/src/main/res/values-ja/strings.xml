@@ -101,4 +101,11 @@
     <string name="swipe_read_unread">既読または未読にする</string>
     <string name="swipe_star">スターを付ける／外す</string>
     <string name="swipe_none">なし</string>
+    <string name="attach">添付</string>
+    <string name="attach_photos">写真と動画</string>
+    <string name="attach_file">ファイルを選択</string>
+    <string name="attach_remove">%1$s を削除</string>
+    <string name="attach_unreadable">ファイルを読み込めませんでした。</string>
+    <string name="attach_too_big">添付ファイルは合計 %1$s までです。</string>
+    <string name="attach_forward_failed">転送するメッセージの添付ファイルを読み込めませんでした。</string>
 </resources>

@@ -183,6 +183,48 @@ struct ServerTests {
         #expect(sent.first?.mailboxIds == [sentBox!])
     }
 
+    /// A file picked on the device is uploaded and arrives as an attachment;
+    /// forwarding that message passes the file on without downloading it.
+    @Test func attachmentsAreSentAndForwarded() async throws {
+        let (_, sync, store) = try await signedIn("ana@northquay.co")
+        try await sync.sync()
+        let account = try #require(try await sync.accounts().first?.id)
+        let subject = "Files \(UUID().uuidString.prefix(8))"
+        let pdf = Data("%PDF-1.4 plan".utf8)
+        try store.enqueue(account: account, to: [Address(email: "harriet@northquay.co")], subject: subject, body: "The plan.",
+                          attachments: [OutboxAttachment(name: "plan.pdf", type: "application/pdf", data: pdf)])
+        #expect(try await sync.flushOutbox() == 1)
+
+        let (_, hsync, hstore) = try await signedIn("owner@northquay.co")
+        let hacct = try #require(try await hsync.accounts().first?.id)
+        var got: Email?
+        try await eventually("Harriet gets the file") {
+            try await hsync.sync()
+            got = try await hstore.db.read { try Email.filter(Column("subject") == subject).fetchOne($0) }
+            return got != nil
+        }
+        let received = try #require(got)
+        #expect(received.hasAttachment)
+        let parts = try await hsync.attachments(of: received)
+        #expect(parts.map(\.name) == ["plan.pdf"])
+        #expect(try await hsync.download(parts[0], accountId: received.accountId) == pdf)
+
+        // Harriet forwards it on: the file goes with it.
+        let fwd = "Fwd: \(subject)"
+        try hstore.enqueue(account: hacct, to: [Address(email: "ana@northquay.co")], subject: fwd, body: "See below.",
+                           attachments: parts.map(OutboxAttachment.init(forwarding:)))
+        #expect(try await hsync.flushOutbox() == 1)
+        var forwarded: Email?
+        try await eventually("Ana gets the forward") {
+            try await sync.sync()
+            forwarded = try await store.db.read { try Email.filter(Column("subject") == fwd).fetchOne($0) }
+            return forwarded != nil
+        }
+        let again = try await sync.attachments(of: try #require(forwarded))
+        #expect(again.map(\.name) == ["plan.pdf"])
+        #expect(try await sync.download(again[0], accountId: forwarded!.accountId) == pdf)
+    }
+
     /// A reply carries In-Reply-To and References read from the message
     /// answered, so it joins the sender's conversation.
     @Test func replyJoinsTheThread() async throws {

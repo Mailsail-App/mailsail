@@ -101,4 +101,11 @@
     <string name="swipe_read_unread">Marcar como leído o no leído</string>
     <string name="swipe_star">Destacar o quitar destacado</string>
     <string name="swipe_none">Ninguna</string>
+    <string name="attach">Adjuntar</string>
+    <string name="attach_photos">Fotos y vídeos</string>
+    <string name="attach_file">Elegir archivo</string>
+    <string name="attach_remove">Quitar %1$s</string>
+    <string name="attach_unreadable">No se pudo leer el archivo.</string>
+    <string name="attach_too_big">Los adjuntos pueden sumar como máximo %1$s.</string>
+    <string name="attach_forward_failed">No se pudieron cargar los adjuntos del mensaje reenviado.</string>
 </resources>

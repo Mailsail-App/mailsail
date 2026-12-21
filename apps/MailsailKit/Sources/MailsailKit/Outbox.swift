@@ -63,6 +63,7 @@ extension Sync {
         if let draft = found.first?["id"]?.string {
             emailRef = draft // created before, never submitted
         } else {
+            let files = try await uploadAttachments(of: item, session: s)
             let from: JSON = ["email": .string(try store.state("identityEmail:\(account)") ?? ""),
                               "name": .string(try store.state("identityName:\(account)") ?? "")]
             var email: JSON = [
@@ -72,9 +73,19 @@ extension Sync {
                 "to": try JSON.from(item.to),
                 "subject": .string(item.subject),
                 "messageId": [.string(item.messageId)],
-                "bodyStructure": ["type": "text/plain", "partId": "1"],
                 "bodyValues": ["1": ["value": .string(item.body)]],
             ]
+            if case .object(var o) = email {
+                if files.isEmpty {
+                    o["bodyStructure"] = ["type": "text/plain", "partId": "1"]
+                } else {
+                    o["textBody"] = [["type": "text/plain", "partId": "1"]]
+                    o["attachments"] = .array(files.map { a -> JSON in
+                        ["blobId": .string(a.blobId ?? ""), "type": .string(a.type), "name": .string(a.name), "disposition": "attachment"]
+                    })
+                }
+                email = .object(o)
+            }
             if !item.cc.isEmpty, case .object(var o) = email {
                 o["cc"] = try JSON.from(item.cc)
                 email = .object(o)
@@ -99,9 +110,32 @@ extension Sync {
         let answers = try await client.call(s, calls)
         if emailRef == "#e" {
             let c = try client.result(answers, "c")
+            if c["notCreated"]?["e"]?["type"]?.string == "blobNotFound" {
+                // An upload the server no longer keeps: send the files again next time.
+                try await store.db.write { db in
+                    try db.execute(sql: "UPDATE outboxAttachment SET blobId = NULL WHERE outboxId = ? AND data IS NOT NULL", arguments: [item.id])
+                }
+            }
             try Sync.checkSet(c, "e")
         }
         try Sync.checkSet(try client.result(answers, "s"), "s")
+    }
+
+    /// The message's files, each uploaded unless the server has it already;
+    /// a blobId is kept as soon as it is known, so a retry does not upload
+    /// the file again.
+    func uploadAttachments(of item: OutboxItem, session s: JMAPSession) async throws -> [OutboxAttachment] {
+        var files = try store.attachments(ofOutbox: item.id)
+        for i in files.indices where files[i].blobId == nil {
+            guard let data = files[i].data else { continue }
+            let blobId = try await client.upload(s, accountId: item.accountId, data: data, type: files[i].type)
+            files[i].blobId = blobId
+            let id = files[i].id
+            try await store.db.write { db in
+                try db.execute(sql: "UPDATE outboxAttachment SET blobId = ? WHERE id = ?", arguments: [blobId, id])
+            }
+        }
+        return files.filter { $0.blobId != nil }
     }
 
     /// The In-Reply-To and References a reply carries (RFC 5322 §3.6.4).

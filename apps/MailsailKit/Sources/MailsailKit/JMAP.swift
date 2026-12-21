@@ -152,6 +152,26 @@ public final class JMAPClient: Sendable {
         return answers
     }
 
+    /// Uploads a file (RFC 8620 §6.1) to the session's upload URL, on the
+    /// user's own server. Returns its blobId.
+    public func upload(_ session: JMAPSession, accountId: String, data: Data, type: String) async throws -> String {
+        let enc = accountId.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? ""
+        guard let url = URL(string: session.uploadUrl.replacingOccurrences(of: "{accountId}", with: enc), relativeTo: sessionURL)?.absoluteURL else {
+            throw JMAPError(type: "invalidResponse", description: "Bad upload URL")
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 300
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue(type.isEmpty ? "application/octet-stream" : type, forHTTPHeaderField: "Content-Type")
+        let (out, res) = try await http.upload(for: req, from: data)
+        try check(res, out)
+        guard let blobId = try JSONDecoder().decode(JSON.self, from: out)["blobId"]?.string else {
+            throw JMAPError(type: "invalidResponse", description: "The upload has no blobId")
+        }
+        return blobId
+    }
+
     /// Downloads a blob (RFC 8620 §6.2) from the session's download URL,
     /// which is on the user's own server.
     public func download(_ session: JMAPSession, accountId: String, blobId: String, name: String, type: String) async throws -> Data {

@@ -101,4 +101,11 @@
     <string name="swipe_read_unread">Als gelesen oder ungelesen markieren</string>
     <string name="swipe_star">Mit Stern markieren oder entfernen</string>
     <string name="swipe_none">Keine</string>
+    <string name="attach">Anhängen</string>
+    <string name="attach_photos">Fotos und Videos</string>
+    <string name="attach_file">Datei auswählen</string>
+    <string name="attach_remove">%1$s entfernen</string>
+    <string name="attach_unreadable">Die Datei konnte nicht gelesen werden.</string>
+    <string name="attach_too_big">Anhänge dürfen insgesamt höchstens %1$s groß sein.</string>
+    <string name="attach_forward_failed">Die Anhänge der weitergeleiteten Nachricht konnten nicht geladen werden.</string>
 </resources>

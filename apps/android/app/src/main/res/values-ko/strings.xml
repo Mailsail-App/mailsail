@@ -101,4 +101,11 @@
     <string name="swipe_read_unread">읽음 또는 읽지 않음으로 표시</string>
     <string name="swipe_star">별표 표시 또는 해제</string>
     <string name="swipe_none">없음</string>
+    <string name="attach">첨부</string>
+    <string name="attach_photos">사진 및 동영상</string>
+    <string name="attach_file">파일 선택</string>
+    <string name="attach_remove">%1$s 제거</string>
+    <string name="attach_unreadable">파일을 읽을 수 없습니다.</string>
+    <string name="attach_too_big">첨부 파일은 합계 %1$s까지 가능합니다.</string>
+    <string name="attach_forward_failed">전달할 메일의 첨부 파일을 불러올 수 없습니다.</string>
 </resources>

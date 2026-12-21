@@ -101,4 +101,11 @@
     <string name="swipe_read_unread">標為已讀或未讀</string>
     <string name="swipe_star">加上或移除星號</string>
     <string name="swipe_none">無</string>
+    <string name="attach">加入附件</string>
+    <string name="attach_photos">照片和影片</string>
+    <string name="attach_file">選擇檔案</string>
+    <string name="attach_remove">移除 %1$s</string>
+    <string name="attach_unreadable">無法讀取這個檔案。</string>
+    <string name="attach_too_big">附件總大小不能超過 %1$s。</string>
+    <string name="attach_forward_failed">無法載入被轉寄郵件的附件。</string>
 </resources>

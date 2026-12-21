@@ -138,6 +138,22 @@ import Testing
         #expect(item.messageId.hasSuffix("@app.mailsail"))
     }
 
+    /// Files wait with their message in the outbox, in order, and go
+    /// with it once it is sent.
+    @Test func outboxKeepsAttachmentsWithTheirMessage() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 3, count: 32))
+        let photo = OutboxAttachment(name: "photo.jpg", type: "image/jpeg", data: Data(repeating: 7, count: 1200))
+        let part = Sync.Part(blobId: "b1", type: "application/pdf", name: "plan.pdf", cid: nil, disposition: "attachment", size: 4096)
+        let item = try store.enqueue(account: "a", to: [Address(email: "x@example.org")], subject: "Files", body: "Here.",
+                                     attachments: [photo, OutboxAttachment(forwarding: part)])
+        let files = try store.attachments(ofOutbox: item.id)
+        #expect(files.map(\.name) == ["photo.jpg", "plan.pdf"])
+        #expect(files[0].size == 1200 && files[0].data?.count == 1200 && files[0].blobId == nil)
+        #expect(files[1].data == nil && files[1].blobId == "b1" && files[1].size == 4096)
+        _ = try store.db.write { try OutboxItem.deleteOne($0, key: item.id) }
+        #expect(try store.attachments(ofOutbox: item.id).isEmpty)
+    }
+
     @Test func conversationLeavesOutTrashJunkAndDrafts() throws {
         let store = try Store(url: tempURL(), key: Data(repeating: 2, count: 32))
         let now = Date()

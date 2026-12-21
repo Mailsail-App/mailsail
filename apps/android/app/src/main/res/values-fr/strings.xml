@@ -101,4 +101,11 @@
     <string name="swipe_read_unread">Marquer comme lu ou non lu</string>
     <string name="swipe_star">Ajouter ou retirer l\'étoile</string>
     <string name="swipe_none">Aucune</string>
+    <string name="attach">Joindre</string>
+    <string name="attach_photos">Photos et vidéos</string>
+    <string name="attach_file">Choisir un fichier</string>
+    <string name="attach_remove">Retirer %1$s</string>
+    <string name="attach_unreadable">Impossible de lire le fichier.</string>
+    <string name="attach_too_big">Les pièces jointes ne peuvent pas dépasser %1$s au total.</string>
+    <string name="attach_forward_failed">Impossible de charger les pièces jointes du message transféré.</string>
 </resources>

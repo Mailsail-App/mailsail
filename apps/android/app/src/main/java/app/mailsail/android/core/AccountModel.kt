@@ -410,9 +410,12 @@ class AccountModel(
     // Sending
 
     /** Puts a message in the outbox and sends it if the network allows. */
-    suspend fun send(accountId: String, to: List<Address>, cc: List<Address>, subject: String, body: String, inReplyTo: String? = null) {
+    suspend fun send(
+        accountId: String, to: List<Address>, cc: List<Address>, subject: String, body: String, inReplyTo: String? = null,
+        attachments: List<OutboxAttachment> = emptyList(),
+    ) {
         val a = account.value ?: return
-        a.sync.enqueue(accountId, to, cc, subject, body, inReplyTo)
+        a.sync.enqueue(accountId, to, cc, subject, body, inReplyTo, attachments)
         try {
             a.sync.flushOutbox()
         } catch (e: Throwable) {

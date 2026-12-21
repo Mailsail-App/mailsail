@@ -110,6 +110,49 @@ public struct OutboxItem: Codable, Sendable, Equatable, Identifiable, FetchableR
     public var messageId: String { "\(id)@app.mailsail" }
 }
 
+/// A file sent with an outbox message. A new file is kept here, in the
+/// encrypted store, until it is sent; one forwarded from another message
+/// only names that message's part by its blobId.
+public struct OutboxAttachment: Codable, Sendable, Equatable, Identifiable, FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "outboxAttachment"
+    /// The most a message's files may add up to: the server takes messages
+    /// up to 25 MB, and base64 makes files about a third larger.
+    public static let maxTotalSize = 18 * 1024 * 1024
+
+    public var id: String
+    public var outboxId: String
+    public var position: Int
+    public var name: String
+    public var type: String
+    public var size: Int
+    /// The file, for one picked on the device.
+    public var data: Data?
+    /// The server's blob: set once the file is uploaded, or from the start
+    /// for a file forwarded from another message.
+    public var blobId: String?
+
+    /// A file picked on the device.
+    public init(name: String, type: String, data: Data) {
+        self.init(id: UUID().uuidString.lowercased(), outboxId: "", position: 0, name: name, type: type, size: data.count, data: data, blobId: nil)
+    }
+
+    /// A file of another message, forwarded without downloading it.
+    public init(forwarding part: Sync.Part) {
+        self.init(id: UUID().uuidString.lowercased(), outboxId: "", position: 0, name: part.name, type: part.type, size: part.size, data: nil, blobId: part.blobId)
+    }
+
+    public init(id: String, outboxId: String, position: Int, name: String, type: String, size: Int, data: Data?, blobId: String?) {
+        self.id = id
+        self.outboxId = outboxId
+        self.position = position
+        self.name = name
+        self.type = type
+        self.size = size
+        self.data = data
+        self.blobId = blobId
+    }
+}
+
 /// The local cache: an SQLCipher database, so mail on the device is
 /// encrypted at rest with a key kept in the Keychain.
 public final class Store: Sendable {
@@ -211,6 +254,18 @@ public final class Store: Sendable {
             }
             try db.alter(table: "outbox") { t in
                 t.add(column: "replyEmailId", .text)
+            }
+        }
+        m.registerMigration("v6-attachments") { db in
+            try db.create(table: "outboxAttachment") { t in
+                t.primaryKey("id", .text)
+                t.column("outboxId", .text).notNull().indexed().references("outbox", onDelete: .cascade)
+                t.column("position", .integer).notNull()
+                t.column("name", .text).notNull()
+                t.column("type", .text).notNull()
+                t.column("size", .integer).notNull()
+                t.column("data", .blob)
+                t.column("blobId", .text)
             }
         }
         return m
@@ -375,11 +430,23 @@ public final class Store: Sendable {
 
     @discardableResult
     public func enqueue(account: String, to: [Address], cc: [Address] = [], subject: String, body: String, inReplyTo: String? = nil,
-                        replyEmailId: String? = nil) throws -> OutboxItem {
+                        replyEmailId: String? = nil, attachments: [OutboxAttachment] = []) throws -> OutboxItem {
         let item = OutboxItem(id: UUID().uuidString.lowercased(), accountId: account, to: to, cc: cc, subject: subject, body: body,
                               inReplyTo: inReplyTo, replyEmailId: replyEmailId, createdAt: Date(), attempts: 0, lastError: nil)
-        try db.write { try item.insert($0) }
+        try db.write { db in
+            try item.insert(db)
+            for (i, var a) in attachments.enumerated() {
+                a.outboxId = item.id
+                a.position = i
+                try a.insert(db)
+            }
+        }
         return item
+    }
+
+    /// The files of an outbox message, in the order they were added.
+    public func attachments(ofOutbox id: String) throws -> [OutboxAttachment] {
+        try db.read { try OutboxAttachment.filter(Column("outboxId") == id).order(Column("position")).fetchAll($0) }
     }
 
     public func outbox() throws -> [OutboxItem] {

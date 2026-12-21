@@ -12,11 +12,17 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Serializable
 data class JmapSession(
     val apiUrl: String,
+    val uploadUrl: String = "",
     val accounts: Map<String, Account>,
     val primaryAccounts: Map<String, String> = emptyMap(),
     val username: String = "",
@@ -72,6 +78,21 @@ open class JmapClient(val sessionUrl: String, private val token: String, private
             throw JmapError("invalidResponse", "Bad avatar URL")
         }
         return http.fetchBytes(url, token)
+    }
+
+    /** Uploads a file (RFC 8620 §6.1) to the session's upload URL, on the user's own server. Returns its blobId. */
+    open suspend fun upload(session: JmapSession, accountId: String, data: ByteArray, type: String): String = withContext(Dispatchers.IO) {
+        val url = sessionUrl.toHttpUrl().resolve(session.uploadUrl.replace("{accountId}", accountId))
+            ?: throw JmapError("invalidResponse", "Bad upload URL")
+        val req = Request.Builder().url(url)
+            .post(data.toRequestBody((type.ifEmpty { "application/octet-stream" }).toMediaTypeOrNull()))
+            .header("Authorization", "Bearer $token")
+            .build()
+        http.newCall(req).await().use { res ->
+            val text = res.body?.string() ?: ""
+            if (!res.isSuccessful) throw ApiError.from(res.code, text)
+            plainJson.parseToJsonElement(text).jsonObject.str("blobId") ?: throw JmapError("invalidResponse", "The upload has no blobId")
+        }
     }
 
     /** The arguments of a call's answer, or its error. */

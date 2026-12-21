@@ -101,4 +101,11 @@
     <string name="swipe_read_unread">Segna come letto o da leggere</string>
     <string name="swipe_star">Aggiungi o rimuovi stella</string>
     <string name="swipe_none">Nessuna</string>
+    <string name="attach">Allega</string>
+    <string name="attach_photos">Foto e video</string>
+    <string name="attach_file">Scegli file</string>
+    <string name="attach_remove">Rimuovi %1$s</string>
+    <string name="attach_unreadable">Impossibile leggere il file.</string>
+    <string name="attach_too_big">Gli allegati possono arrivare al massimo a %1$s in totale.</string>
+    <string name="attach_forward_failed">Impossibile caricare gli allegati del messaggio inoltrato.</string>
 </resources>
