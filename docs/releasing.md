@@ -15,7 +15,10 @@ To release X.Y.Z:
    `README.md`, `README.zh-CN.md`, `deploy/helm/mailsail/Chart.yaml` and its
    README, `docs/zenavo.md` and the image tag in
    `deploy/cloudflare/Dockerfile` (the Deploy to Cloudflare button uses it).
-   The release fails if `docs/releases/vX.Y.Z.md` is missing.
+   The CI job **Release pins match VERSION** (`scripts/check-release-pins.sh`)
+   fails until every one of these names the version in `VERSION`, so none
+   is left behind. The release fails if `docs/releases/vX.Y.Z.md` is
+   missing.
 2. Merge `dev` into `main`. Once CI passes on `main`, the Release workflow
    tags `vX.Y.Z` and publishes the image (`X.Y.Z`, `X.Y`, `latest`), the
    push relay image `ghcr.io/mailsail-app/pushrelay`, binaries, the Helm

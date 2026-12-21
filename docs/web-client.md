@@ -12,6 +12,7 @@ every device, except the language, which each browser keeps.
 | Group | Tab | What it holds |
 | --- | --- | --- |
 | Mail | **General** | Theme, language, time zone, undo send, conversation view, keyboard shortcuts, new-mail notifications in this browser |
+| Mail | **Signature** | A plain-text signature for each address you send from |
 | Mail | **Auto-reply** | An away message with a first and optional last day |
 | Mail | **Delegation** | Letting a colleague read or send from your mailbox ([groups.md](groups.md#delegation)); shown when you have a personal mailbox of your own |
 | Mail | **Rules** | Sorting incoming mail |
@@ -48,9 +49,15 @@ links, booking pages) have their own language switch.
   morning, tomorrow afternoon, Monday morning, or a date and time of your
   own. The message waits in the **Scheduled** folder until then; open it
   there and choose **Edit** or **Cancel send**.
-- **Signatures.** The composer adds the signature of the identity you
-  send from. The web client has no screen to set one yet; set the
-  identity's `textSignature` over [JMAP](jmap.md) (`Identity/set`).
+- **Signatures.** **Settings → Signature** keeps a plain-text signature
+  for each address you send from; pick the address, write it and save. New
+  messages, replies and forwards from that address start with it, below a
+  `-- ` line. Switching the From address while writing swaps in the other
+  address's signature, unless you have edited it. The signature is the
+  sending identity's `textSignature` in [JMAP](jmap.md), so other JMAP
+  apps see it too. Saving it from the web also sets the identity's
+  `htmlSignature` to the same text, replacing an HTML signature another
+  app set. The phone and Mac apps don't add signatures yet.
 
 ## Reading and organising
 
