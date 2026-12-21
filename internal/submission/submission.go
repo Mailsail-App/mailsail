@@ -100,10 +100,13 @@ var (
 	errAuthFailed  = smtpErr(535, smtp.EnhancedCode{5, 7, 8}, "Sign in with your email address and an app password (Settings, Security)")
 	errAuthLimited = smtpErr(454, smtp.EnhancedCode{4, 7, 0}, "Too many failed attempts, try again in a minute")
 	errTryLater    = smtpErr(451, smtp.EnhancedCode{4, 3, 0}, "Temporary failure, try again later")
-	errNoMailFrom  = smtpErr(503, smtp.EnhancedCode{5, 5, 1}, "Send MAIL FROM first")
-	errNoRcpt      = smtpErr(554, smtp.EnhancedCode{5, 5, 1}, "No valid recipients")
-	errBadRcpt     = smtpErr(553, smtp.EnhancedCode{5, 1, 3}, "That is not an email address")
-	errBadMessage  = smtpErr(554, smtp.EnhancedCode{5, 6, 0}, "The message has no valid From address")
+	// errSecondFactor answers a right app password whose owner's workspace
+	// requires two-step sign-in they have not set up.
+	errSecondFactor = smtpErr(535, smtp.EnhancedCode{5, 7, 8}, "Your workspace requires two-step sign-in. Turn it on in the web app (Settings, Password & 2FA), then sign in again")
+	errNoMailFrom   = smtpErr(503, smtp.EnhancedCode{5, 5, 1}, "Send MAIL FROM first")
+	errNoRcpt       = smtpErr(554, smtp.EnhancedCode{5, 5, 1}, "No valid recipients")
+	errBadRcpt      = smtpErr(553, smtp.EnhancedCode{5, 1, 3}, "That is not an email address")
+	errBadMessage   = smtpErr(554, smtp.EnhancedCode{5, 6, 0}, "The message has no valid From address")
 )
 
 func (b *backend) NewSession(c *smtp.Conn) (smtp.Session, error) {
@@ -138,6 +141,8 @@ func (s *session) Auth(mech string) (sasl.Server, error) {
 			return errAuthLimited
 		case errors.Is(err, auth.ErrInvalidCredentials):
 			return errAuthFailed
+		case errors.Is(err, auth.ErrSecondFactor):
+			return errSecondFactor
 		case err != nil:
 			s.b.o.Logger.Error("submission: sign in", "error", err)
 			return errTryLater

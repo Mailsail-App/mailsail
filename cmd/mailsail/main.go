@@ -373,6 +373,11 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	go mail.Hub().Run(ctx)
 	go mail.Maintain(ctx)
 
+	// Every way in honours the workspace's two-step sign-in policy, so set
+	// it before the mail servers start taking sign-ins.
+	policies := policy.New(dbStore)
+	authSvc.SetSecondFactorPolicy(policies.SecondFactor)
+
 	imapSrv, err := startIMAP(ctx, cfg.IMAP, dbStore, mail, authSvc, logger)
 	if err != nil {
 		return err
@@ -430,7 +435,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	if cfg.MultiTenant {
 		deps.AI.SetMultiTenant()
 	}
-	deps.Policy = policy.New(dbStore)
+	deps.Policy = policies
 	mailboxes.SetDelegationPolicy(deps.Policy.DelegationAllowed)
 	files.SetLinkPolicy(deps.Policy.LinksAllowed)
 	sender.SetContentCheck(contentCheck(deps.Policy))
@@ -443,6 +448,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 		deps.SSO.SetMultiTenant()
 	}
 	authSvc.SetSSOPolicy(deps.SSO.Required)
+	deps.Policy.SetSSOPolicy(deps.SSO.Required)
 	deps.MCP = mcp.New(mcp.Options{Auth: authSvc, Tools: toolbox, Logger: logger, PublicURL: cfg.PublicURL, ClientIP: deps.ClientIP, WorkspaceHost: tenants.IsWorkspaceHost})
 	if web, ok := webui.FS(); ok {
 		deps.Web = web

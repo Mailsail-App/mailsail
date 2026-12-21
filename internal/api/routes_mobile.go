@@ -74,7 +74,9 @@ func (a *app) identifyDevice(r *http.Request) (*auth.Identity, error) {
 	if !strings.HasPrefix(token, auth.DeviceKeyPrefix) {
 		return nil, apperr.ErrUnauthorized
 	}
-	id, err := a.d.Auth.VerifyAPIKey(r.Context(), token, a.meta(r))
+	// The route check applies the two-step sign-in policy, so that a
+	// device can still sign out.
+	id, err := a.d.Auth.VerifyKeyBeforePolicy(r.Context(), token, a.meta(r))
 	if errors.Is(err, auth.ErrInvalidCredentials) {
 		// The app wipes its data when it sees this.
 		return nil, errSignedOut

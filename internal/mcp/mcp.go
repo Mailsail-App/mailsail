@@ -157,6 +157,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			rpcFail(w, http.StatusTooManyRequests, nil, codeInvalidRequest, ae.Message)
 			return
 		}
+		if errors.Is(err, auth.ErrSecondFactor) {
+			// The key or token is good; signing in again would not help.
+			rpcFail(w, http.StatusForbidden, nil, codeInvalidRequest, ae.Message)
+			return
+		}
 		if !errors.As(err, &ae) {
 			h.o.Logger.ErrorContext(r.Context(), "mcp: sign-in", "error", err)
 			rpcFail(w, http.StatusInternalServerError, nil, codeInvalidRequest, "Something went wrong. Try again.")

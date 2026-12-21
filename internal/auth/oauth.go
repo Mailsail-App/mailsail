@@ -554,7 +554,13 @@ func (s *Service) VerifyOAuthToken(ctx context.Context, token string) (*Identity
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrInvalidCredentials
 	}
-	return id, err
+	if err != nil {
+		return nil, err
+	}
+	if err := s.CheckSecondFactor(ctx, id); err != nil {
+		return nil, err
+	}
+	return id, nil
 }
 
 // purgeOAuth deletes what has expired: tokens and codes, approvals with no

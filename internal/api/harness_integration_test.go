@@ -314,6 +314,8 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.vault.SetClock(e.clock)
 	deps.Vault = e.vault
 	deps.Policy = policy.New(e.store)
+	deps.Policy.SetSSOPolicy(e.sso.Required)
+	e.auth.SetSecondFactorPolicy(deps.Policy.SecondFactor)
 	dir.SetDelegationPolicy(deps.Policy.DelegationAllowed)
 	e.drive.SetLinkPolicy(deps.Policy.LinksAllowed)
 	e.sender.SetContentCheck(func(ctx context.Context, tenantID uuid.UUID, m outbound.Outgoing) error {
