@@ -1134,8 +1134,10 @@
       "calendar": "行事曆"
     },
     "nav": {
+      "delegation": "信箱委派",
       "security": "密碼與兩步驟驗證",
       "devices": "裝置與應用程式",
+      "mailApps": "郵件用戶端",
       "apiKeys": "API 金鑰"
     },
     "mailbox": "信箱",

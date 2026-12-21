@@ -1134,8 +1134,10 @@
       "calendar": "캘린더"
     },
     "nav": {
+      "delegation": "위임",
       "security": "비밀번호 및 2단계 인증",
       "devices": "기기 및 앱",
+      "mailApps": "메일 앱",
       "apiKeys": "API 키"
     },
     "mailbox": "메일함",

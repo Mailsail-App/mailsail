@@ -1150,8 +1150,10 @@
       "calendar": "Calendar"
     },
     "nav": {
+      "delegation": "Delegation",
       "security": "Password & 2FA",
       "devices": "Devices & apps",
+      "mailApps": "Mail apps",
       "apiKeys": "API keys"
     },
     "mailbox": "Mailbox",

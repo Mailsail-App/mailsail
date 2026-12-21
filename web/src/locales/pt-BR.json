@@ -1166,8 +1166,10 @@
       "calendar": "Agenda"
     },
     "nav": {
+      "delegation": "Delegação",
       "security": "Senha e 2FA",
       "devices": "Dispositivos e apps",
+      "mailApps": "Apps de e-mail",
       "apiKeys": "Chaves de API"
     },
     "mailbox": "Caixa de correio",

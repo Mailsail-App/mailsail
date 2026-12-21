@@ -1134,8 +1134,10 @@
       "calendar": "日历"
     },
     "nav": {
+      "delegation": "邮箱委派",
       "security": "密码与两步验证",
       "devices": "设备与应用密码",
+      "mailApps": "邮件客户端",
       "apiKeys": "API 密钥"
     },
     "mailbox": "邮箱",
