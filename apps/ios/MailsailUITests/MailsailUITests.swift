@@ -159,7 +159,8 @@ final class MailsailUITests: XCTestCase {
         let first = app.buttons["message"].firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 15))
         let newLabel = app.textFields["newLabel"]
-        tap(first, until: app.buttons["labels"])
+        tap(first, until: app.buttons["readerMore"])
+        tap(app.buttons["readerMore"], until: app.buttons["labels"])
         tap(app.buttons["labels"], until: newLabel)
         let name = "Trip \(UUID().uuidString.prefix(4))"
         newLabel.tap()

@@ -362,6 +362,7 @@ public final class AccountModel {
             online = true
             // Labels come from the REST API; mail still works without them.
             try? await acct.sync.refreshLabels(api: acct.api)
+            try? await acct.sync.refreshIdentities()
             if acct.id == account?.id { lastError = nil }
             try await acct.sync.flushOutbox()
             try await acct.sync.pushDrafts()
@@ -515,7 +516,7 @@ public final class AccountModel {
     // MARK: Undo
 
     public struct UndoOffer: Identifiable, Equatable, Sendable {
-        public enum Kind: Sendable { case archived, trashed, sent }
+        public enum Kind: Sendable { case archived, trashed, sent, snoozed, junk, notJunk }
         public let id = UUID()
         public var kind: Kind
     }

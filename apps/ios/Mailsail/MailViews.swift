@@ -1001,6 +1001,8 @@ struct GmailMessageList: View {
     @State var limit = 200
     @State var composing = false
     @State private var editing: EditedDraft?
+    @State private var selected: Set<String> = []
+    @State private var snoozing = false
     @State private var fabCollapsed = false
     @State private var scrollAnchor: CGFloat = 0
 
@@ -1118,7 +1120,7 @@ struct GmailMessageList: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             VStack(spacing: 0) {
-                searchBar
+                topBar
                     .padding(.horizontal, 14)
                     .padding(.top, 8)
                     .padding(.bottom, 8)
@@ -1254,6 +1256,12 @@ struct GmailMessageList: View {
             ComposeView(account: account, accountId: mailbox?.accountId ?? "")
         }
         .sheet(item: $editing) { DraftView(edited: $0) }
+        .sheet(isPresented: $snoozing) {
+            ScheduleSheet(title: "Snooze") { date in
+                onSelected { a, emails in try await model.snooze(emails, until: date, in: a) }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: selected)
         .task(id: "\(mailbox?.id ?? "")-\(limit)") {
             guard let id = mailbox?.id else { return }
             let limit = limit
@@ -1272,6 +1280,7 @@ struct GmailMessageList: View {
         .onChange(of: mailbox?.id) { old, _ in
             fabCollapsed = false
             scrollAnchor = 0
+            selected = []
             // Another folder: start over (a cached one is ready at once and skips the skeleton).
             // The first mailbox arriving during the first sync keeps the skeleton where it is.
             if old != nil, phase == .content { phase = .waiting(since: .now) }
@@ -1393,12 +1402,48 @@ struct GmailMessageList: View {
         .background(GmailPalette.searchPill, in: Capsule())
     }
 
+    /// Search, or what to do with the selected messages.
+    @ViewBuilder private var topBar: some View {
+        if selected.isEmpty {
+            searchBar
+        } else {
+            SelectionBar(count: selected.count, unread: selection.isUnread, inJunk: mailbox?.role == "junk", canArchive: mailbox?.role != "archive",
+                         cancel: { selected = [] },
+                         archive: {
+                             onSelected { a, emails in
+                                 if let id = Selection.archiveId(a, emails) { try await model.archive(emails, to: id, in: a) }
+                             }
+                         },
+                         trash: { onSelected { a, emails in try await model.trash(emails, in: a) } },
+                         toggleRead: {
+                             let unread = !selection.isUnread
+                             onSelected { a, emails in try await a.sync.setUnread(emails, unread) }
+                         },
+                         snooze: { snoozing = true },
+                         junk: { onSelected { a, emails in try await model.markJunk(emails, !(mailbox?.role == "junk"), in: a) } },
+                         selectAll: { selected = Set(rows.map(\.id)) })
+        }
+    }
+
+    private var selection: Selection {
+        Selection(rows: rows.filter { selected.contains($0.id) }.map { (account, $0) })
+    }
+
+    /// Does something with what is selected, and ends the selection.
+    private func onSelected(_ f: @escaping @MainActor (Account, [Email]) async throws -> Void) {
+        let chosen = selection
+        selected = []
+        Task { await act { try await chosen.each(f) } }
+    }
+
     private func row(_ c: Conversation) -> some View {
         let e = c.email
         return Button {
+            if !selected.isEmpty { return toggle(c.id) }
             if e.isDraft { editing = EditedDraft(account: account, email: e) } else { onOpenMessage(e) }
         } label: {
-            GmailMessageRow(conversation: c, mine: mine, labels: groups.first { $0.accountId == e.accountId }?.labels ?? []) {
+            GmailMessageRow(conversation: c, mine: mine, labels: groups.first { $0.accountId == e.accountId }?.labels ?? [],
+                            selected: selected.contains(c.id), onSelect: { toggle(c.id) }) {
                 Task { await act { try await account.sync.setFlagged(c.isFlagged ? account.store.conversation(of: e) : [e], !c.isFlagged) } }
             }
         }
@@ -1413,6 +1458,10 @@ struct GmailMessageList: View {
             }
             if c.id == emails.last?.id, loaded >= limit { limit += 200 }
         }
+    }
+
+    private func toggle(_ id: String) {
+        if selected.remove(id) == nil { selected.insert(id) }
     }
 
     func act(_ f: () async throws -> Void) async {
@@ -1448,6 +1497,8 @@ struct GmailAllInboxesList: View {
     @State private var limit = 200
     @State private var composing = false
     @State private var editing: EditedDraft?
+    @State private var selected: Set<String> = []
+    @State private var snoozing = false
     @State private var fabCollapsed = false
     @State private var scrollAnchor: CGFloat = 0
 
@@ -1487,7 +1538,7 @@ struct GmailAllInboxesList: View {
         let items = mergedItems
         ZStack(alignment: .bottomTrailing) {
             VStack(spacing: 0) {
-                searchBar
+                topBar
                     .padding(.horizontal, 14)
                     .padding(.top, 8)
                     .padding(.bottom, 8)
@@ -1597,6 +1648,12 @@ struct GmailAllInboxesList: View {
             ComposeView(account: account, accountId: defaultComposeAccountId)
         }
         .sheet(item: $editing) { DraftView(edited: $0) }
+        .sheet(isPresented: $snoozing) {
+            ScheduleSheet(title: "Snooze") { date in
+                onSelected { a, emails in try await model.snooze(emails, until: date, in: a) }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: selected)
         .task(id: searchKey) { await search.run(query, in: searchTargets) }
         .onAppear {
             mine = Set(accounts.flatMap { (try? $0.store.myAddresses()) ?? [] }.map { $0.lowercased() })
@@ -1714,15 +1771,51 @@ struct GmailAllInboxesList: View {
         .background(GmailPalette.searchPill, in: Capsule())
     }
 
+    /// Search, or what to do with the selected messages.
+    @ViewBuilder private var topBar: some View {
+        if selected.isEmpty {
+            searchBar
+        } else {
+            SelectionBar(count: selected.count, unread: selection.isUnread, inJunk: false, canArchive: true,
+                         cancel: { selected = [] },
+                         archive: {
+                             onSelected { a, emails in
+                                 if let id = Selection.archiveId(a, emails) { try await model.archive(emails, to: id, in: a) }
+                             }
+                         },
+                         trash: { onSelected { a, emails in try await model.trash(emails, in: a) } },
+                         toggleRead: {
+                             let unread = !selection.isUnread
+                             onSelected { a, emails in try await a.sync.setUnread(emails, unread) }
+                         },
+                         snooze: { snoozing = true },
+                         junk: { onSelected { a, emails in try await model.markJunk(emails, !(false), in: a) } },
+                         selectAll: { selected = Set(mergedItems.map(\.id)) })
+        }
+    }
+
+    private var selection: Selection {
+        Selection(rows: mergedItems.filter { selected.contains($0.id) }.map { ($0.account, $0.conversation) })
+    }
+
+    /// Does something with what is selected, and ends the selection.
+    private func onSelected(_ f: @escaping @MainActor (Account, [Email]) async throws -> Void) {
+        let chosen = selection
+        selected = []
+        Task { await act { try await chosen.each(f) } }
+    }
+
     private func row(_ item: IOSUnifiedInboxItem, lastId: String?) -> some View {
         let c = item.conversation
         let e = c.email
         let acct = item.account
         return Button {
+            if !selected.isEmpty { return toggle(item.id) }
             if e.isDraft { return editing = EditedDraft(account: acct, email: e) }
             onOpenMessage(SelectedMessage(loginAccountId: acct.id, email: e, folderName: item.accountLabel))
         } label: {
-            GmailMessageRow(conversation: c, mine: mine, labels: groupsByAccount[acct.id]?.first { $0.accountId == e.accountId }?.labels ?? []) {
+            GmailMessageRow(conversation: c, mine: mine, labels: groupsByAccount[acct.id]?.first { $0.accountId == e.accountId }?.labels ?? [],
+                            selected: selected.contains(item.id), onSelect: { toggle(item.id) }) {
                 Task { await act { try await acct.sync.setFlagged(c.isFlagged ? acct.store.conversation(of: e) : [e], !c.isFlagged) } }
             }
             .environment(\.avatarLoader, acct.avatars)
@@ -1739,6 +1832,10 @@ struct GmailAllInboxesList: View {
                 limit += 200
             }
         }
+    }
+
+    private func toggle(_ id: String) {
+        if selected.remove(id) == nil { selected.insert(id) }
     }
 
     private func act(_ f: () async throws -> Void) async {
@@ -1879,6 +1976,9 @@ struct GmailMessageRow: View {
     var accountBadge: String? = nil
     /// The account's labels, to show the ones the message carries.
     var labels: [MailLabel] = []
+    /// Chosen in a selection; tapping the picture adds or removes it.
+    var selected = false
+    var onSelect: () -> Void = {}
     let onToggleStar: () -> Void
     @Environment(\.dynamicTypeSize) var typeSize
 
@@ -1893,12 +1993,25 @@ struct GmailMessageRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            SenderAvatar(
-                name: email.fromName ?? "",
-                email: email.fromEmail ?? email.from?.display ?? "",
-                size: 40,
-                picture: email.avatar
-            )
+            Button(action: onSelect) {
+                if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .resizable()
+                        .foregroundStyle(GmailPalette.accent)
+                        .frame(width: 40, height: 40)
+                } else {
+                    SenderAvatar(
+                        name: email.fromName ?? "",
+                        email: email.fromEmail ?? email.from?.display ?? "",
+                        size: 40,
+                        picture: email.avatar
+                    )
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Select")
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("select")
             .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -1960,6 +2073,7 @@ struct GmailMessageRow: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+        .background(selected ? GmailPalette.drawerActive.opacity(0.5) : Color.clear)
     }
 
     /// Who wrote in it, and "Draft" in red when a reply is being written;
@@ -2029,6 +2143,12 @@ struct MessageView: View {
     @State private var open: Set<String> = []
     @State private var replying: ReplyTarget?
     @State private var editing: EditedDraft?
+    @State private var snoozing = false
+    /// How to leave the list the message came from, if it is one.
+    @State private var subscription: MailSubscription?
+    @State private var unsubscribing = false
+    @State private var unsubscribed = false
+    @Environment(\.openURL) private var openURL
     @State var mailto: MailtoDraft?
     @State var labels: [MailLabel] = []
     @State var labeling = false
@@ -2142,15 +2262,32 @@ struct MessageView: View {
                 }
                 .accessibilityLabel("Mark as unread")
 
-                if !labels.isEmpty || model.online {
-                    Button {
-                        labeling = true
-                    } label: {
-                        Image(systemName: "tag")
+                Menu {
+                    if !labels.isEmpty || model.online {
+                        Button { labeling = true } label: { Label("Labels", systemImage: "tag") }
+                            .accessibilityIdentifier("labels")
                     }
-                    .accessibilityLabel("Labels")
-                    .accessibilityIdentifier("labels")
+                    Button { snoozing = true } label: { Label("Snooze", systemImage: "alarm") }
+                        .accessibilityIdentifier("snooze")
+                    let inJunk = role(of: e) == "junk"
+                    Button {
+                        Task {
+                            await act { try await model.markJunk(members, !inJunk, in: account) }
+                            dismiss()
+                        }
+                    } label: {
+                        Label(inJunk ? "Not junk" : "Mark as junk", systemImage: inJunk ? "tray" : "xmark.bin")
+                    }
+                    .accessibilityIdentifier("junk")
+                    if let subscription, subscription.unsubscribedAt == nil {
+                        Button { unsubscribing = true } label: { Label("Unsubscribe", systemImage: "bell.slash") }
+                            .accessibilityIdentifier("unsubscribe")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
                 }
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("readerMore")
             }
         }
         // Floating over the message, Gmail-style: no bar behind them.
@@ -2175,6 +2312,27 @@ struct MessageView: View {
             ComposeView(account: account, accountId: m.accountId, forwarding: m, subject: MessageText.forwardSubject(m.subject))
         }
         .sheet(item: $editing) { DraftView(edited: $0) }
+        .sheet(isPresented: $snoozing) {
+            ScheduleSheet(title: "Snooze") { date in
+                Task {
+                    await act { try await model.snooze(members, until: date, in: account) }
+                    dismiss()
+                }
+            }
+        }
+        .confirmationDialog("Unsubscribe from \(latest.from?.display ?? "")?", isPresented: $unsubscribing, titleVisibility: .visible) {
+            Button("Unsubscribe", role: .destructive) { Task { await act(unsubscribe) } }
+        }
+        .alert("Unsubscribed", isPresented: $unsubscribed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("It can take a few days until no more mail arrives.")
+        }
+        .task(id: email.id) {
+            let sender = email.fromEmail?.lowercased()
+            guard sender != nil, let all = try? await account.api.subscriptions(mailbox: email.accountId) else { return }
+            subscription = all.first { $0.sender.lowercased() == sender }
+        }
         .sheet(isPresented: $labeling) {
             LabelPickerSheet(account: account, email: e, labels: labels)
                 .presentationDetents([.medium, .large])
@@ -2223,6 +2381,22 @@ struct MessageView: View {
                     thread = list
                 }
             } catch {}
+        }
+    }
+
+    private func role(of e: Email) -> String? {
+        (try? account.store.mailboxes(account: e.accountId))?.first { e.mailboxIds.contains($0.id) }?.role
+    }
+
+    /// Leaves the list, or opens the sender's page when it has to be done there.
+    private func unsubscribe() async throws {
+        guard let subscription else { return }
+        let r = try await account.api.unsubscribe(mailbox: email.accountId, subscription.id)
+        if r.method == "browser" {
+            if let u = r.url.flatMap(URL.init(string:)), u.scheme == "https" || u.scheme == "http" { openURL(u) }
+        } else {
+            self.subscription?.unsubscribedAt = Date()
+            unsubscribed = true
         }
     }
 
@@ -2314,6 +2488,8 @@ struct ComposeView: View {
     /// Sent or discarded: nothing is left to keep.
     @State var finished = false
     @State var scheduling = false
+    /// The signature it started with.
+    @State var signature = ""
     @Environment(\.scenePhase) var scenePhase
     @State var attachments: [OutboxAttachment] = []
     @State var pickingPhotos = false
@@ -2392,6 +2568,8 @@ struct ComposeView: View {
             .composeField()
         }
 
+        RecipientSuggestions(account: account, field: $to)
+
         if showCc {
             fieldLayout {
                 Text("Cc").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
@@ -2401,6 +2579,7 @@ struct ComposeView: View {
                     .autocorrectionDisabled()
             }
             .composeField()
+            RecipientSuggestions(account: account, field: $cc)
 
             fieldLayout {
                 Text("Bcc").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
@@ -2411,6 +2590,7 @@ struct ComposeView: View {
                     .accessibilityIdentifier("bcc")
             }
             .composeField()
+            RecipientSuggestions(account: account, field: $bcc)
         }
 
         TextField("Subject", text: $subject)
@@ -2535,7 +2715,7 @@ struct ComposeView: View {
                 Button("Remove", role: .destructive) { editor.remove(id) }
             }
             .sheet(isPresented: $scheduling) {
-                ScheduleSheet { date in Task { await send(at: date) } }
+                ScheduleSheet(title: "Schedule Send") { date in Task { await send(at: date) } }
             }
             .onAppear(perform: start)
             // Kept a moment after writing stops, when the app is left, and
@@ -2558,7 +2738,8 @@ struct ComposeView: View {
             baseline = snapshot
             return
         }
-        editor.append(text)
+        signature = account.store.signatureBlock(account: accountId)
+        editor.append(text + signature)
         editor.view.selectedRange = NSRange(location: 0, length: 0)
         if let r = replyTo {
             // The stored copy has the body and Reply-To even if this
@@ -2674,7 +2855,7 @@ struct ComposeView: View {
     }
 
     /// The message as it is now, with its files.
-    private func message() -> (OutboxItem, [OutboxAttachment]) {
+    private func composed() -> (OutboxItem, [OutboxAttachment]) {
         let quote = original?.quote
         // An image copied within the text is sent once.
         var inline: [OutboxAttachment] = []
@@ -2694,10 +2875,11 @@ struct ComposeView: View {
     private func save() {
         guard !finished, !sending, changed else { return }
         baseline = snapshot
-        let (item, files) = message()
+        let (item, files) = composed()
         let model = model, account = account
         // Everything was taken out again: there is nothing to keep.
-        let empty = [to, cc, bcc, subject, editor.text].allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let empty = [to, cc, bcc, subject, editor.text == signature ? "" : editor.text]
+            .allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             && editor.images.isEmpty && attachments.isEmpty && original == nil
         Task {
             if empty {
@@ -2710,7 +2892,7 @@ struct ComposeView: View {
 
     private func discard() {
         finished = true
-        let (item, _) = message()
+        let (item, _) = composed()
         let model = model, account = account
         Task { await model.discardDraft(item, in: account) }
         dismiss()
@@ -2728,7 +2910,7 @@ struct ComposeView: View {
         // Files or images that could not be fetched meanwhile: say so
         // rather than send without them.
         if error != nil, error != shown { return }
-        let (built, files) = message()
+        let (built, files) = composed()
         var item = built
         item.sendAt = date
         do {
@@ -2746,6 +2928,7 @@ struct ComposeView: View {
 
 /// When to send: a few usual times, or any other.
 struct ScheduleSheet: View {
+    var title: LocalizedStringKey
     var schedule: (Date) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var date = Calendar.current.date(byAdding: .hour, value: 1, to: Date()) ?? Date()
@@ -2785,11 +2968,11 @@ struct ScheduleSheet: View {
                 }
                 Section {
                     DatePicker("Date and time", selection: $date, in: Date()...)
-                    Button("Schedule Send") { pick(date) }
+                    Button(title) { pick(date) }
                         .disabled(date <= Date())
                 }
             }
-            .navigationTitle("Schedule Send")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

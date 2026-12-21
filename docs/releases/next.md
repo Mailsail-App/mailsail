@@ -24,3 +24,7 @@ docs/releases/README.md.
 - [ios] Conversations: a list shows one row per conversation with who wrote in it, how many messages it has and the files that came with it. Opening one shows all of it, replies in Sent included, with read messages folded.
 - [ios] Attachments of received mail open in the app, and can be saved or shared from there.
 - [ios] Search asks the server, so it finds all mail and its text, not only what the list had loaded. Offline it searches the mail on the device.
+- [ios] Tap a sender's picture to select messages, then archive, delete, snooze or mark them together.
+- [ios] Snooze, "Mark as junk" and Unsubscribe are in a message's ⋯ menu, and meeting invitations can be answered in the message.
+- [ios] Compose completes recipients from your contacts and mail, and adds your signature. Settings › Signature changes it, on the web too.
+- Mobile API: device keys may also complete recipients (`/contacts/suggest`), list and leave subscriptions (`/mailboxes/{id}/subscriptions`) and answer invitations (`/messages/{id}/invitation`).

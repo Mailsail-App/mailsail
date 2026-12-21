@@ -216,6 +216,11 @@ enum MessageText {
         return s.replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// A whole address, with nothing left to complete.
+    static func isAddress(_ s: String) -> Bool {
+        s.range(of: #"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$"#, options: .regularExpression) != nil
+    }
+
     /// Addresses typed in a To or Cc field.
     static func addresses(_ s: String) -> [Address] {
         s.split(whereSeparator: { $0 == "," || $0 == ";" || $0 == " " })

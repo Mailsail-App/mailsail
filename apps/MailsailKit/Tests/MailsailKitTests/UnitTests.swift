@@ -304,6 +304,34 @@ import Testing
         #expect(try store.db.read { try Store.conversationWithDrafts($0, of: asked) }.map(\.id) == ["asked", "reply", "again", "draft"])
     }
 
+    @Test func suggestsPeopleWrittenTo() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 9, count: 32))
+        var sent = email("s", mailbox: "sent", at: Date())
+        sent.fromName = "Me"
+        sent.fromEmail = "me@example.org"
+        sent.to = [Address(name: "Paula Dean", email: "Paula@example.org")]
+        try store.db.write { db in
+            try Mailbox(id: "sent", accountId: "a", name: "Sent", role: "sent", parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: 0).save(db)
+            try store.save(db, [sent, self.email("p", mailbox: "inbox", at: Date())])
+            try store.setState(db, "signature:a", "Me, Northquay")
+        }
+        #expect(try store.people(matching: "pa").map(\.email) == ["paula@example.org", "pat@example.org"])
+        #expect(try store.people(matching: "dea").map(\.email) == ["paula@example.org"])
+        #expect(try store.people(matching: "%").isEmpty)
+        #expect(store.signatureBlock(account: "a") == "\n\n-- \nMe, Northquay")
+        #expect(store.signatureBlock(account: "b").isEmpty)
+    }
+
+    @Test func readsAnInvitation() throws {
+        let json = """
+            {"method":"REQUEST","uid":"u","summary":"Plan","location":"","description":"","start":"2026-12-22T10:00:00Z","end":null,"all_day":false,
+             "time_zone":"UTC","recurring":false,"organizer":{"name":"","email":"pat@example.org"},"attendees":[],"me":"me@example.org",
+             "status":"NEEDS-ACTION","in_calendar":false,"calendar_id":null,"cancelled":false,"outdated":false}
+            """
+        let v = try Coding.decoder.decode(Invitation.self, from: Data(json.utf8))
+        #expect(v.canAnswer && v.organizer.display == "pat@example.org" && v.start != nil)
+    }
+
     @Test func searchesStoredMail() throws {
         let store = try Store(url: tempURL(), key: Data(repeating: 8, count: 32))
         var body = email("body", mailbox: "inbox", at: Date())

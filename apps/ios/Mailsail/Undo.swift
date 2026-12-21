@@ -39,6 +39,9 @@ struct UndoBar: View {
         case .archived: String(localized: "Archived")
         case .trashed: String(localized: "Moved to Trash")
         case .sent: String(localized: "Message sent")
+        case .snoozed: String(localized: "Snoozed")
+        case .junk: String(localized: "Moved to Junk")
+        case .notJunk: String(localized: "Moved to Inbox")
         }
     }
 }

@@ -170,3 +170,38 @@ func TestMobileLabels(t *testing.T) {
 	o.get(base).wantError(404, "not_found")
 	d.get("/mail/mailboxes/" + box.ID.String() + "/labels").want(401)
 }
+
+// Completing recipients, unsubscribing and answering invitations work with
+// a device key too, and only for what its user may see.
+func TestMobileWebRoutes(t *testing.T) {
+	w := newJMAPWorld(t)
+	e := w.e
+	anaWeb, ana := e.member(w.owner, "ana@northquay.co", "member")
+	var box directory.MailboxView
+	w.owner.post("/admin/mailboxes", map[string]any{"address": "ana@northquay.co", "type": "personal", "user_id": ana.ID}).want(200).decode(&box)
+	var books []struct {
+		ID string `json:"id"`
+	}
+	anaWeb.get("/addressbooks").want(200).decode(&books)
+	if len(books) == 0 {
+		t.Fatal("no address book")
+	}
+	anaWeb.post("/addressbooks/"+books[0].ID+"/contacts", map[string]any{"full_name": "Pat Lee", "emails": []map[string]any{{"value": "pat@example.org", "type": "work"}}}).want(200)
+
+	d := e.signInDevice("ana@northquay.co", "Ana's phone")
+	var found []struct{ Name, Email string }
+	d.get(MobilePrefix + "/contacts/suggest?q=pat").want(200).decode(&found)
+	if len(found) != 1 || found[0].Email != "pat@example.org" {
+		t.Fatalf("found = %+v", found)
+	}
+	d.get(MobilePrefix + "/mailboxes/" + box.ID.String() + "/subscriptions").want(200)
+	d.get(MobilePrefix + "/messages/00000000-0000-7000-8000-000000000001/invitation").want(404)
+
+	o := e.signInDevice("owner@northquay.co", "phone")
+	o.get(MobilePrefix + "/contacts/suggest?q=pat").want(200).decode(&found)
+	if len(found) != 0 {
+		t.Errorf("another user's contacts: %+v", found)
+	}
+	o.get(MobilePrefix + "/mailboxes/" + box.ID.String() + "/subscriptions").want(404)
+	d.get("/contacts/suggest?q=pat").want(401)
+}

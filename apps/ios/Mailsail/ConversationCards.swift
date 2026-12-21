@@ -39,6 +39,7 @@ struct MessageCard: View {
             } else {
                 header
                 if showDetails { details }
+                InvitationCard(account: account, email: email)
                 content
                 ReceivedAttachments(account: account, email: email)
             }
