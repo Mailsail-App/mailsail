@@ -41,7 +41,10 @@
 **Beyond mail**
 - Calendars with invitations, shared calendars and reminders; contacts.
   Both sync with any CalDAV / CardDAV app.
-- Drive: files with share links and a trash.
+- Drive: files and folders shared with people and groups as viewers or
+  editors, a "Shared with me" view, share links and a trash.
+- Groups that double as mailing lists, and mailbox delegation with a
+  `Sender:` line naming who wrote.
 
 **Clients**
 - A fast web client in 12 languages: English, Simplified and Traditional
@@ -59,7 +62,13 @@
 
 **For administrators**
 - Workspaces, members, domains with DNS checks, mailboxes and aliases.
-- Sign-in with passwords, two-step codes, passkeys and app passwords.
+- Sign-in with passwords, two-step codes, passkeys and app passwords, or
+  single sign-on through any OpenID Connect provider, with SCIM 2.0
+  provisioning of people and groups.
+- Security policies: required two-step sign-in, workspace-wide switches
+  for share links and delegation, content rules that stop outgoing card
+  and ID numbers, and signing a member out everywhere.
+- Retention rules and legal holds, with mbox export of held mail.
 - Built-in backup and restore, workspace export, an audit log,
   Prometheus metrics and traces.
 - A single Go binary with PostgreSQL. A mailbox of a million messages lists
@@ -107,7 +116,8 @@ need a PostgreSQL database, a master key and a few steps after deploying.
 | --- | --- |
 | Running it | [Self-hosting](docs/self-hosting.md) · [Configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) · [Performance](docs/performance.md) |
 | Platforms | [Zenavo](docs/zenavo.md) · [Cloudflare](docs/cloudflare.md) · [Kubernetes](deploy/helm/mailsail/README.md) |
-| Using it | [Importing mail](docs/importing.md) · [Calendars and contacts](docs/calendars.md) · [Drive](docs/drive.md) · [Phone and Mac apps](docs/mobile.md) · [Mail apps (IMAP and SMTP)](docs/imap.md) · [Webhooks](docs/webhooks.md) |
+| Using it | [Importing mail](docs/importing.md) · [Calendars and contacts](docs/calendars.md) · [Drive](docs/drive.md) · [Groups and delegation](docs/groups.md) · [Phone and Mac apps](docs/mobile.md) · [Mail apps (IMAP and SMTP)](docs/imap.md) · [Webhooks](docs/webhooks.md) |
+| Administering it | [Single sign-on and SCIM](docs/sso.md) · [Security policies](docs/security-policies.md) · [Retention and legal holds](docs/compliance.md) |
 | Building on it | [JMAP for apps and scripts](docs/jmap.md) · [Hosted service and control-plane API](docs/hosting.md) |
 
 ## Development
