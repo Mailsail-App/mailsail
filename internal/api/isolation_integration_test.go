@@ -273,6 +273,8 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 		VALUES ($1, 'https://idp.'||$2, 'mailsail', sha256(convert_to($2, 'UTF8')), 'abcd')`, tenantID, domainName); err != nil {
 		e.t.Fatal(err)
 	}
+	owner.do("PUT", "/admin/security", map[string]any{"external_links": true, "delegation": true,
+		"dlp_rules": []map[string]any{{"name": "Cards", "detector": "credit_card"}}}).want(200)
 	var keep vault.Rule
 	owner.do("PUT", "/admin/retention", map[string]any{"days": 3650, "mailbox_id": w.mailbox.ID}).want(200).decode(&keep)
 	w.retention = keep.ID.String()
@@ -447,7 +449,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 
 	// Lists contain nothing of B's.
 	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
-		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/mail/mailboxes/" + a.mailbox.ID.String() + "/subscriptions", "/mail/mailboxes/" + a.mailbox.ID.String() + "/rule-events", "/admin/ai", "/admin/ai/usage", "/ai/status", "/booking", "/booking/bookings", "/admin/webhooks", "/mail/templates", "/groups", "/people", "/drive/shared", "/admin/retention", "/admin/legal-holds", "/admin/sso"} {
+		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/mail/mailboxes/" + a.mailbox.ID.String() + "/subscriptions", "/mail/mailboxes/" + a.mailbox.ID.String() + "/rule-events", "/admin/ai", "/admin/ai/usage", "/ai/status", "/booking", "/booking/bookings", "/admin/webhooks", "/mail/templates", "/groups", "/people", "/drive/shared", "/admin/retention", "/admin/legal-holds", "/admin/sso", "/admin/security"} {
 		body := string(a.owner.get(path).want(200).Body)
 		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.label, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.sub, b.webhook, b.hookDelivery, b.template, b.group, b.grant} {
 			if strings.Contains(strings.ToLower(body), secret) {

@@ -62,6 +62,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/templates"
 	"github.com/mailsail-app/mailsail/internal/mcp"
 	"github.com/mailsail-app/mailsail/internal/obs"
+	"github.com/mailsail-app/mailsail/internal/policy"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/queue"
 	"github.com/mailsail-app/mailsail/internal/recovery"
@@ -429,6 +430,10 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	if cfg.MultiTenant {
 		deps.AI.SetMultiTenant()
 	}
+	deps.Policy = policy.New(dbStore)
+	mailboxes.SetDelegationPolicy(deps.Policy.DelegationAllowed)
+	files.SetLinkPolicy(deps.Policy.LinksAllowed)
+	sender.SetContentCheck(contentCheck(deps.Policy))
 	deps.Vault = vault.New(dbStore, store, logger)
 	go deps.Vault.Maintain(ctx)
 	deps.SSO = sso.New(dbStore, box, authSvc, cfg.PublicURL, logger)
@@ -779,5 +784,12 @@ func purgeRecoveryLinks(ctx context.Context, svc *recovery.Service, logger *slog
 			return
 		case <-ticker.C:
 		}
+	}
+}
+
+// contentCheck runs the workspace's outgoing-mail rules.
+func contentCheck(p *policy.Service) outbound.ContentCheck {
+	return func(ctx context.Context, tenantID uuid.UUID, m outbound.Outgoing) error {
+		return p.CheckOutgoing(ctx, tenantID, policy.Outgoing(m))
 	}
 }

@@ -482,6 +482,19 @@ type GroupMember struct {
 	CreatedAt time.Time
 }
 
+type HeldMessage struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	MailboxID      uuid.UUID
+	MailboxAddress string
+	RawBlobID      uuid.UUID
+	Subject        string
+	FromAddr       string
+	Size           int64
+	ReceivedAt     time.Time
+	DeletedAt      time.Time
+}
+
 type IdentitySetting struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID
@@ -549,6 +562,18 @@ type JmapUpload struct {
 	TenantID  uuid.UUID
 	Type      string
 	CreatedAt time.Time
+}
+
+type LegalHold struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	Name           string
+	MailboxID      *uuid.UUID
+	MailboxAddress string
+	CreatedBy      *uuid.UUID
+	CreatedAt      time.Time
+	ReleasedAt     *time.Time
+	ReleasedBy     *uuid.UUID
 }
 
 type MailImport struct {
@@ -816,6 +841,25 @@ type RecoveryToken struct {
 	CreatedAt time.Time
 }
 
+type RetentionRule struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	MailboxID *uuid.UUID
+	Days      int32
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type SecurityPolicy struct {
+	TenantID      uuid.UUID
+	Require2fa    bool
+	ExternalLinks bool
+	Delegation    bool
+	DlpRules      []byte
+	UpdatedAt     time.Time
+}
+
 type SenderProvider struct {
 	ID        uuid.UUID
 	TenantID  uuid.UUID
@@ -855,6 +899,7 @@ type Session struct {
 	UserAgent  string
 	CreatedAt  time.Time
 	LastSeenAt time.Time
+	Method     string
 }
 
 type SignInLink struct {

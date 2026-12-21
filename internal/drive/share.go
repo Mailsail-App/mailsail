@@ -211,6 +211,9 @@ func (s *Service) CreateShare(ctx context.Context, id *auth.Identity, itemID uui
 	if in.ExpiresAt != nil && !in.ExpiresAt.After(s.now()) {
 		return ShareCreated{}, apperr.Invalid("invalid_expiry", "Choose an expiry time in the future.")
 	}
+	if err := s.checkLinks(ctx, id.TenantID); err != nil {
+		return ShareCreated{}, err
+	}
 	var hash *string
 	if in.Password != "" {
 		if len(in.Password) > 256 {
@@ -304,6 +307,12 @@ func (s *Service) open(ctx context.Context, token string) (link, error) {
 	})
 	if err != nil {
 		return link{}, apperr.From(err)
+	}
+	// While the workspace does not allow links, they are not found.
+	if err := s.checkLinks(ctx, l.tenantID); errors.Is(err, errLinksOff) {
+		return link{}, apperr.ErrNotFound
+	} else if err != nil {
+		return link{}, err
 	}
 	err = s.store.TenantTx(ctx, l.tenantID, func(tx pgx.Tx) error {
 		items, err := queryItems(ctx, tx, `i.id = $1`, l.item.ID)

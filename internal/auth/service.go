@@ -392,6 +392,7 @@ func (s *Service) createSession(ctx context.Context, q *dbgen.Queries, tenantID,
 		ExpiresAt: s.now().Add(SessionTTL),
 		Ip:        m.IP,
 		UserAgent: ua,
+		Method:    method,
 	}); err != nil {
 		return "", err
 	}

@@ -83,7 +83,7 @@ type HoldInput struct {
 }
 
 var (
-	errInvalidDays = apperr.Invalid("invalid_days", fmt.Sprintf("Keep mail for 1 to %d days.", MaxDays))
+	errInvalidDays = apperr.Invalid("invalid_days", "Keep mail for 1 to %d days.", MaxDays)
 	errNoMailbox   = apperr.Invalid("unknown_mailbox", "That mailbox is not in this workspace.")
 	errName        = apperr.Invalid("invalid_name", "Give the hold a name of up to 200 characters.")
 	errReleased    = apperr.Conflict("hold_released", "This hold was already released.")

@@ -1,6 +1,6 @@
 -- name: CreateSession :exec
-INSERT INTO sessions (id, tenant_id, user_id, token_hash, expires_at, ip, user_agent)
-VALUES ($1, $2, $3, $4, $5, $6, $7);
+INSERT INTO sessions (id, tenant_id, user_id, token_hash, expires_at, ip, user_agent, method)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
 -- name: GetSessionByTokenHash :one
 SELECT * FROM sessions WHERE token_hash = $1 AND expires_at > now();

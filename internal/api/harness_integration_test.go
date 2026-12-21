@@ -55,6 +55,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/mail/templates"
 	"github.com/mailsail-app/mailsail/internal/mcp"
 	"github.com/mailsail-app/mailsail/internal/obs"
+	"github.com/mailsail-app/mailsail/internal/policy"
 	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/internal/queue"
 	"github.com/mailsail-app/mailsail/internal/recovery"
@@ -312,6 +313,12 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.vault = vault.New(e.store, blobs, logger)
 	e.vault.SetClock(e.clock)
 	deps.Vault = e.vault
+	deps.Policy = policy.New(e.store)
+	dir.SetDelegationPolicy(deps.Policy.DelegationAllowed)
+	e.drive.SetLinkPolicy(deps.Policy.LinksAllowed)
+	e.sender.SetContentCheck(func(ctx context.Context, tenantID uuid.UUID, m outbound.Outgoing) error {
+		return deps.Policy.CheckOutgoing(ctx, tenantID, policy.Outgoing(m))
+	})
 	deps.Control = control.NewHandler(e.control, testControlKey, deps.ClientIP)
 	e.deps = deps
 	e.routes = (&app{d: deps}).routes()

@@ -93,6 +93,9 @@ const (
 	HoldCreate        = "legal_hold.create"
 	HoldRelease       = "legal_hold.release"
 	HoldExport        = "legal_hold.export"
+	PolicyChange      = "policy.change"
+	PolicyBlocked     = "policy.message_blocked"
+	UserSignOut       = "user.sign_out"
 )
 
 // Entry is one audit record. Detail must never hold secrets.

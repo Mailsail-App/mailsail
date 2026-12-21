@@ -97,6 +97,27 @@ type Service struct {
 	now    func() time.Time
 	// unlocks limits wrong share-link passwords per link and address.
 	unlocks *auth.Limiter
+	// linksAllowed tells whether a workspace allows public links.
+	linksAllowed func(ctx context.Context, tenantID uuid.UUID) (bool, error)
+}
+
+// SetLinkPolicy makes public links follow the workspace's policy: while
+// it does not allow them, none can be made and existing ones do not open.
+func (s *Service) SetLinkPolicy(f func(ctx context.Context, tenantID uuid.UUID) (bool, error)) {
+	s.linksAllowed = f
+}
+
+var errLinksOff = apperr.New(http.StatusForbidden, "links_off", "Your workspace does not allow sharing files by public link.")
+
+func (s *Service) checkLinks(ctx context.Context, tenantID uuid.UUID) error {
+	if s.linksAllowed == nil {
+		return nil
+	}
+	ok, err := s.linksAllowed(ctx, tenantID)
+	if err == nil && !ok {
+		return errLinksOff
+	}
+	return err
 }
 
 // New returns the drive service.

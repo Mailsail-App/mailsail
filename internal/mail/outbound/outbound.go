@@ -66,6 +66,8 @@ type Service struct {
 	multiTenant bool
 	receiveOnly string // parent of domains that cannot send
 	abuse       Abuse
+	// contentCheck runs before each message is sent; nil checks nothing.
+	contentCheck ContentCheck
 	// system, when set, sends Mailsail's own messages from systemFrom
 	// instead of through each workspace's relay.
 	system     provider.Sender
@@ -75,6 +77,22 @@ type Service struct {
 
 // SetEvents reports sent and bounced messages (webhooks).
 func (s *Service) SetEvents(sink events.Sink) { s.events = sink }
+
+// Outgoing is a message about to be sent, for a content check.
+type Outgoing struct {
+	UserID     uuid.UUID
+	Recipients []string
+	Subject    string
+	Text       string
+	Names      []string
+}
+
+// ContentCheck refuses a message whose content the workspace does not
+// allow out (an error stops the send).
+type ContentCheck func(ctx context.Context, tenantID uuid.UUID, m Outgoing) error
+
+// SetContentCheck checks every message before it is sent.
+func (s *Service) SetContentCheck(f ContentCheck) { s.contentCheck = f }
 
 // SetSystemSender sends Mailsail's own messages, such as password reset
 // links, through one account from one address, for every workspace.
@@ -325,6 +343,19 @@ func (s *Service) Send(ctx context.Context, id *auth.Identity, in SendInput) (Se
 	}
 	if len(rcpts) == 0 {
 		return res, apperr.Invalid("all_recipients_suppressed", "Every recipient is on the suppression list, so nothing was sent. An admin can review the list under Admin → Suppressions.")
+	}
+
+	if s.contentCheck != nil {
+		out := Outgoing{UserID: id.UserID, Subject: in.Subject, Text: in.Text + "\n" + in.HTML}
+		for _, r := range rcpts {
+			out.Recipients = append(out.Recipients, r.addr.Address)
+		}
+		for _, a := range in.Attachments {
+			out.Names = append(out.Names, a.Filename)
+		}
+		if err := s.contentCheck(ctx, id.TenantID, out); err != nil {
+			return res, err
+		}
 	}
 
 	// Build the message.

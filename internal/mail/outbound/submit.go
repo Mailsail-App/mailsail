@@ -18,6 +18,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/auth"
 	"github.com/mailsail-app/mailsail/internal/db/dbgen"
 	"github.com/mailsail-app/mailsail/internal/mail/folders"
+	mailmime "github.com/mailsail-app/mailsail/internal/mail/mime"
 	"github.com/mailsail-app/mailsail/internal/mail/store"
 )
 
@@ -155,6 +156,16 @@ func (s *Service) Submit(ctx context.Context, id *auth.Identity, in SubmitInput)
 	}
 	if raw, err = withoutHeader(raw, "Bcc"); err != nil {
 		return res, apperr.Invalid("unreadable_message", "This message cannot be sent: its header could not be read.")
+	}
+	if s.contentCheck != nil {
+		m := mailmime.ParseBytes(raw)
+		out := Outgoing{UserID: id.UserID, Recipients: rcpts, Subject: m.Subject, Text: m.Text + "\n" + m.HTML}
+		for _, a := range m.Attachments {
+			out.Names = append(out.Names, a.Filename)
+		}
+		if err := s.contentCheck(ctx, id.TenantID, out); err != nil {
+			return res, err
+		}
 	}
 	if delegate {
 		if raw, err = withoutHeader(raw, "Sender"); err != nil {
