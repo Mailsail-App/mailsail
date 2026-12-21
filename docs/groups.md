@@ -52,10 +52,8 @@ mailboxes are a separate feature that belongs to the workspace.
 
 **To add a delegate**
 
-1. In the web client, open the Settings page at
-   `https://<your Mailsail address>/settings` and find **Mailbox
-   delegation**. (It is not in the Settings dialog behind the gear button
-   yet.)
+1. In the web client, open **Settings** (the gear button) →
+   **Delegation**.
 2. If you own more than one personal mailbox, pick the mailbox.
 3. Pick the person (active members of the workspace, not yourself), choose
    the access and select **Add**.

@@ -13,6 +13,7 @@ every device, except the language, which each browser keeps.
 | --- | --- | --- |
 | Mail | **General** | Theme, language, time zone, undo send, conversation view, keyboard shortcuts, new-mail notifications in this browser |
 | Mail | **Auto-reply** | An away message with a first and optional last day |
+| Mail | **Delegation** | Letting a colleague read or send from your mailbox ([groups.md](groups.md#delegation)); shown when you have a personal mailbox of your own |
 | Mail | **Rules** | Sorting incoming mail |
 | Mail | **Subscriptions** | Newsletters and mailing lists, and the Promotions folder |
 | Mail | **Templates** | Saved messages to start from |
@@ -21,10 +22,11 @@ every device, except the language, which each browser keeps.
 | Calendar | **Booking page** | A public page where people book time with you ([calendars.md](calendars.md#booking-pages)) |
 | Account | **Password & 2FA** | Password, recovery email, two-step codes and passkeys |
 | Account | **Devices & apps** | Signed-in phones and computers, and app passwords for [mail apps](imap.md) |
+| Account | **Mail apps** | IMAP and SMTP settings and the Apple configuration profile ([imap.md](imap.md)); shown when the server has IMAP turned on |
 | Account | **API keys** | Keys for scripts ([JMAP](jmap.md)) and AI tools ([MCP](mcp.md)), and connected apps |
 
-Mailbox delegation is on the Settings page at `/settings`, not in this
-dialog yet: see [delegation](groups.md#delegation).
+Each tab can be opened directly with `?settings=<tab>` in the address, for
+example `?settings=delegation`.
 
 ## Languages
 

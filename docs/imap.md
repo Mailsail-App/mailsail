@@ -17,13 +17,12 @@ on port 465 (implicit TLS) or 587 (STARTTLS).
 2. In the mail app, add an account with your email address and the app
    password. Thunderbird, Outlook, Apple Mail and most others find the
    settings by themselves (see [Automatic setup](#automatic-setup)).
-   On iPhone, iPad or Mac you can instead download a profile from the
-   **Mail apps** section of the account page,
-   `https://<your Mailsail address>/account/security` (it is not in the
-   Settings dialog yet), install it and enter the app password when Mail
-   asks.
-3. If the app asks for the settings, the same **Mail apps** section lists
-   them, and they are:
+   On iPhone, iPad or Mac you can instead download a profile from
+   **Settings → Mail apps**, install it and enter the app password when
+   Mail asks. (**Mail apps** is shown once your administrator has turned
+   IMAP on.)
+3. If the app asks for the settings, **Settings → Mail apps** lists them,
+   and they are:
 
    | Setting | Incoming (IMAP) | Outgoing (SMTP) |
    | --- | --- | --- |
@@ -49,8 +48,8 @@ answers in each, for the verified domains on the server:
 - **Outlook** posts to `https://autodiscover.<domain>/autodiscover/autodiscover.xml`.
 - **Apple Mail** and others read the DNS SRV records `_imaps._tcp`,
   `_submissions._tcp` and `_submission._tcp` (RFC 6186 and 8314).
-- **iPhone, iPad and Mac** can install a configuration profile from the
-  **Mail apps** section of `/account/security`. It holds the server, port and user
+- **iPhone, iPad and Mac** can install a configuration profile from
+  **Settings → Mail apps**. It holds the server, port and user
   name, never a password.
 
 The domain's page in the admin settings lists these records under
