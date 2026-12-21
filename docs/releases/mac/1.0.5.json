@@ -3,51 +3,99 @@
   "notes": {
     "en": [
       "Opening a message shows its whole conversation, your replies included, without going to Sent. Earlier messages fold to one line; click one to open it.",
-      "Replied messages show an arrow in the list, and your replies now join the conversation they answer."
+      "Replied messages show an arrow in the list, and your replies now join the conversation they answer.",
+      "Reply All and Forward: in the toolbar, under the message, in the list's context menu and in the Message menu (⇧⌘R, ⇧⌘F). Replies go to the Reply-To address when there is one, and join the conversation in the recipient's mail app too.",
+      "Mail older than the 30 days kept offline shows its body when opened, and can be quoted in a reply.",
+      "Settings shows how much mail is stored on the Mac and can clear it; recent mail then downloads again, and messages waiting to be sent are kept.",
+      "The reader has a new look: the conversation on a rounded card over a tinted background, with filled Reply, Reply All and Forward buttons."
     ],
     "de": [
       "Eine geöffnete Nachricht zeigt die ganze Unterhaltung, auch deine Antworten, ohne Umweg über „Gesendet“. Frühere Nachrichten sind auf eine Zeile eingeklappt; ein Klick öffnet sie.",
-      "Beantwortete Nachrichten tragen in der Liste einen Pfeil, und deine Antworten landen jetzt in der Unterhaltung, auf die sie antworten."
+      "Beantwortete Nachrichten tragen in der Liste einen Pfeil, und deine Antworten landen jetzt in der Unterhaltung, auf die sie antworten.",
+      "Allen antworten und Weiterleiten: in der Symbolleiste, unter der Nachricht, im Kontextmenü der Liste und im Menü „Nachricht“ (⇧⌘R, ⇧⌘F). Antworten gehen an die Reply-To-Adresse, wenn es eine gibt, und landen auch in der Mail-App des Empfängers in derselben Unterhaltung.",
+      "E-Mails, die älter sind als die 30 offline gespeicherten Tage, zeigen beim Öffnen ihren Text und lassen sich in einer Antwort zitieren.",
+      "Die Einstellungen zeigen, wie viel Mail auf dem Mac gespeichert ist, und können sie löschen; neue Mail wird dann erneut geladen, und noch nicht gesendete Nachrichten bleiben erhalten.",
+      "Neues Aussehen der Leseansicht: die Unterhaltung auf einer abgerundeten Karte vor getöntem Hintergrund, mit gefüllten Schaltflächen für Antworten, Allen antworten und Weiterleiten."
     ],
     "es": [
       "Al abrir un mensaje ves toda la conversación, tus respuestas incluidas, sin ir a Enviados. Los mensajes anteriores se pliegan en una línea; haz clic para abrirlos.",
-      "Los mensajes respondidos muestran una flecha en la lista, y tus respuestas ahora se unen a la conversación que responden."
+      "Los mensajes respondidos muestran una flecha en la lista, y tus respuestas ahora se unen a la conversación que responden.",
+      "Responder a todos y Reenviar: en la barra de herramientas, debajo del mensaje, en el menú contextual de la lista y en el menú Mensaje (⇧⌘R, ⇧⌘F). Las respuestas van a la dirección Reply-To si la hay y se unen a la conversación también en la app de correo del destinatario.",
+      "El correo anterior a los 30 días guardados sin conexión muestra su contenido al abrirlo y se puede citar en una respuesta.",
+      "Ajustes muestra cuánto correo hay guardado en el Mac y permite borrarlo; el correo reciente se vuelve a descargar y los mensajes pendientes de envío se conservan.",
+      "El lector tiene un nuevo aspecto: la conversación en una tarjeta redondeada sobre un fondo tintado, con botones rellenos de Responder, Responder a todos y Reenviar."
     ],
     "fr": [
       "Un message ouvert affiche toute la conversation, vos réponses comprises, sans passer par Envoyés. Les messages précédents sont repliés sur une ligne ; un clic les ouvre.",
-      "Les messages auxquels vous avez répondu portent une flèche dans la liste, et vos réponses rejoignent désormais la conversation concernée."
+      "Les messages auxquels vous avez répondu portent une flèche dans la liste, et vos réponses rejoignent désormais la conversation concernée.",
+      "Répondre à tous et Transférer : dans la barre d’outils, sous le message, dans le menu contextuel de la liste et dans le menu Message (⇧⌘R, ⇧⌘F). Les réponses vont à l’adresse Reply-To s’il y en a une et rejoignent aussi la conversation dans l’app de messagerie du destinataire.",
+      "Les e-mails plus anciens que les 30 jours gardés hors ligne affichent leur contenu à l’ouverture et peuvent être cités dans une réponse.",
+      "Les Réglages indiquent la quantité de courrier stockée sur le Mac et permettent de l’effacer ; le courrier récent se télécharge à nouveau et les messages en attente d’envoi sont conservés.",
+      "Le lecteur change d’allure : la conversation sur une carte arrondie sur fond teinté, avec des boutons pleins Répondre, Répondre à tous et Transférer."
     ],
     "it": [
       "Aprendo un messaggio vedi tutta la conversazione, risposte tue comprese, senza passare da Inviati. I messaggi precedenti sono ridotti a una riga; un clic li apre.",
-      "I messaggi a cui hai risposto mostrano una freccia nell’elenco, e le tue risposte ora entrano nella conversazione a cui rispondono."
+      "I messaggi a cui hai risposto mostrano una freccia nell’elenco, e le tue risposte ora entrano nella conversazione a cui rispondono.",
+      "Rispondi a tutti e Inoltra: nella barra degli strumenti, sotto il messaggio, nel menu contestuale dell’elenco e nel menu Messaggio (⇧⌘R, ⇧⌘F). Le risposte vanno all’indirizzo Reply-To se c’è e si uniscono alla conversazione anche nell’app di posta del destinatario.",
+      "La posta più vecchia dei 30 giorni conservati offline mostra il testo quando la apri e si può citare in una risposta.",
+      "Le Impostazioni mostrano quanta posta è salvata sul Mac e permettono di cancellarla; la posta recente viene poi riscaricata e i messaggi in attesa di invio restano.",
+      "Il lettore ha un nuovo aspetto: la conversazione su una scheda arrotondata su uno sfondo colorato, con pulsanti pieni Rispondi, Rispondi a tutti e Inoltra."
     ],
     "ja": [
       "メールを開くと、送信済みに移動しなくても、自分の返信を含む会話全体が表示されます。以前のメールは 1 行にまとめられ、クリックで開けます。",
-      "返信済みのメールにはリストに矢印が表示され、送った返信は元の会話にまとまるようになりました。"
+      "返信済みのメールにはリストに矢印が表示され、送った返信は元の会話にまとまるようになりました。",
+      "全員に返信と転送：ツールバー、メッセージの下、リストのコンテキストメニュー、メッセージメニュー（⇧⌘R、⇧⌘F）から使えます。Reply-To アドレスがあればそこに返信し、相手のメールアプリでも同じ会話にまとまります。",
+      "オフライン保存の 30 日より古いメールも、開くと本文が表示され、返信で引用できます。",
+      "設定で Mac に保存されているメールの量を確認して消去できます。最近のメールは再ダウンロードされ、送信待ちのメッセージは残ります。",
+      "メール表示が新しいデザインになりました。色付きの背景に角丸のカードで会話を表示し、返信・全員に返信・転送のボタンを配置しました。"
     ],
     "ko": [
       "메일을 열면 보낸편지함으로 가지 않아도 내 답장을 포함한 대화 전체가 보입니다. 이전 메일은 한 줄로 접히며, 클릭하면 열립니다.",
-      "답장한 메일은 목록에 화살표가 표시되고, 보낸 답장은 이제 원래 대화에 함께 묶입니다."
+      "답장한 메일은 목록에 화살표가 표시되고, 보낸 답장은 이제 원래 대화에 함께 묶입니다.",
+      "전체 답장과 전달: 도구 막대, 메일 아래, 목록의 컨텍스트 메뉴, 메시지 메뉴(⇧⌘R, ⇧⌘F)에서 사용할 수 있습니다. Reply-To 주소가 있으면 그 주소로 답장하고, 받는 사람의 메일 앱에서도 같은 대화로 묶입니다.",
+      "오프라인에 보관하는 30일보다 오래된 메일도 열면 본문이 보이고 답장에 인용할 수 있습니다.",
+      "설정에서 Mac에 저장된 메일 용량을 확인하고 지울 수 있습니다. 최근 메일은 다시 내려받고, 보내기 대기 중인 메일은 남습니다.",
+      "읽기 화면이 새로워졌습니다. 색이 들어간 배경 위 둥근 카드에 대화를 보여 주고, 답장·전체 답장·전달 버튼을 채워서 표시합니다."
     ],
     "pt-BR": [
       "Ao abrir uma mensagem, você vê toda a conversa, incluindo suas respostas, sem ir para Enviados. Mensagens anteriores ficam recolhidas em uma linha; clique para abri-las.",
-      "Mensagens respondidas mostram uma seta na lista, e suas respostas agora entram na conversa que respondem."
+      "Mensagens respondidas mostram uma seta na lista, e suas respostas agora entram na conversa que respondem.",
+      "Responder a todos e Encaminhar: na barra de ferramentas, abaixo da mensagem, no menu de contexto da lista e no menu Mensagem (⇧⌘R, ⇧⌘F). As respostas vão para o endereço Reply-To quando houver e entram na conversa também no app de e-mail de quem recebe.",
+      "E-mails mais antigos que os 30 dias guardados offline mostram o conteúdo ao abrir e podem ser citados em uma resposta.",
+      "Os Ajustes mostram quanto e-mail está guardado no Mac e podem apagá-lo; os e-mails recentes são baixados de novo e as mensagens aguardando envio são mantidas.",
+      "O leitor tem um novo visual: a conversa em um cartão arredondado sobre um fundo colorido, com botões preenchidos de Responder, Responder a todos e Encaminhar."
     ],
     "ru": [
       "Открытое письмо показывает всю переписку, включая ваши ответы, без перехода в «Отправленные». Более ранние письма свёрнуты в одну строку — откройте их щелчком.",
-      "У писем, на которые вы ответили, в списке появляется стрелка, а ваши ответы теперь попадают в ту же переписку."
+      "У писем, на которые вы ответили, в списке появляется стрелка, а ваши ответы теперь попадают в ту же переписку.",
+      "«Ответить всем» и «Переслать»: на панели инструментов, под письмом, в контекстном меню списка и в меню «Сообщение» (⇧⌘R, ⇧⌘F). Ответы уходят на адрес Reply-To, если он есть, и попадают в ту же переписку и в почтовом приложении получателя.",
+      "Письма старше 30 дней, хранящихся офлайн, показывают текст при открытии, и их можно цитировать в ответе.",
+      "В настройках видно, сколько почты хранится на Mac, и её можно очистить; недавняя почта затем загрузится снова, а письма, ожидающие отправки, сохранятся.",
+      "Новый вид окна чтения: переписка на скруглённой карточке на тонированном фоне, с заполненными кнопками «Ответить», «Ответить всем» и «Переслать»."
     ],
     "tr": [
       "Bir iletiyi açtığınızda, Gönderilenler'e gitmeden yanıtlarınız dahil tüm konuşmayı görürsünüz. Önceki iletiler tek satıra katlanır; açmak için tıklayın.",
-      "Yanıtladığınız iletiler listede bir okla gösterilir ve yanıtlarınız artık yanıtladıkları konuşmaya eklenir."
+      "Yanıtladığınız iletiler listede bir okla gösterilir ve yanıtlarınız artık yanıtladıkları konuşmaya eklenir.",
+      "Tümünü Yanıtla ve İlet: araç çubuğunda, iletinin altında, listenin bağlam menüsünde ve İleti menüsünde (⇧⌘R, ⇧⌘F). Yanıtlar varsa Reply-To adresine gider ve alıcının e-posta uygulamasında da aynı konuşmada yer alır.",
+      "Çevrimdışı saklanan 30 günden eski e-postalar açıldığında içeriğini gösterir ve yanıtta alıntılanabilir.",
+      "Ayarlar, Mac'te ne kadar e-posta saklandığını gösterir ve silebilir; yeni e-postalar yeniden indirilir, gönderilmeyi bekleyen iletiler korunur.",
+      "Okuma görünümü yenilendi: konuşma renkli bir arka plan üzerinde yuvarlatılmış bir kartta, dolgulu Yanıtla, Tümünü Yanıtla ve İlet düğmeleriyle."
     ],
     "zh-Hans": [
       "打开邮件即可看到整段对话，包括你的回复，不用再切到“已发送”。较早的邮件折叠成一行，点一下即可展开。",
-      "已回复的邮件在列表中显示箭头，你发出的回复也会归入原来的对话。"
+      "已回复的邮件在列表中显示箭头，你发出的回复也会归入原来的对话。",
+      "“全部回复”和“转发”：在工具栏、邮件下方、列表右键菜单和“邮件”菜单中（⇧⌘R、⇧⌘F）。有 Reply-To 地址时回复会发往该地址，在对方的邮件 App 里也会归入同一对话。",
+      "超过离线保存的 30 天的旧邮件，打开时也会显示正文，并可在回复中引用。",
+      "设置中可以查看 Mac 上存储了多少邮件并清除；之后会重新下载最近的邮件，待发送的邮件会保留。",
+      "阅读区换了新样式：对话显示在浅色背景上的圆角卡片中，“回复”“全部回复”“转发”为实心按钮。"
     ],
     "zh-Hant": [
       "打開郵件即可看到整段對話，包括你的回覆，不必再切到「寄件備份」。較早的郵件摺疊成一行，點一下即可展開。",
-      "已回覆的郵件在列表中顯示箭頭，你寄出的回覆也會歸入原本的對話。"
+      "已回覆的郵件在列表中顯示箭頭，你寄出的回覆也會歸入原本的對話。",
+      "「全部回覆」和「轉寄」：在工具列、郵件下方、列表右鍵選單和「郵件」選單中（⇧⌘R、⇧⌘F）。有 Reply-To 地址時回覆會寄往該地址，在對方的郵件 App 裡也會歸入同一對話。",
+      "超過離線保存 30 天的舊郵件，打開時也會顯示內文，並可在回覆中引用。",
+      "設定中可以查看 Mac 上儲存了多少郵件並清除；之後會重新下載最近的郵件，待寄出的郵件會保留。",
+      "閱讀區換了新樣式：對話顯示在淺色背景上的圓角卡片中，「回覆」「全部回覆」「轉寄」為實心按鈕。"
     ]
   }
 }
