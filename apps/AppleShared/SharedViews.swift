@@ -236,13 +236,18 @@ enum MessageText {
     /// The forwarded message below a blank line to write in, with the
     /// header lines mail apps use.
     static func forwardBody(_ e: Email) -> String {
+        "\n\n" + forwardHeader(e).joined(separator: "\n") + "\n\n" + (plain(e) ?? e.preview)
+    }
+
+    /// The lines above a forwarded message.
+    static func forwardHeader(_ e: Email) -> [String] {
         var head = ["---------- Forwarded message ---------"]
         if let from = e.fromEmail { head.append("From: " + (e.fromName.map { "\($0) <\(from)>" } ?? from)) }
         head.append("Date: " + e.receivedAt.formatted(date: .abbreviated, time: .shortened))
         head.append("Subject: " + e.subject)
         if !e.to.isEmpty { head.append("To: " + e.to.map(\.email).joined(separator: ", ")) }
         if !e.cc.isEmpty { head.append("Cc: " + e.cc.map(\.email).joined(separator: ", ")) }
-        return "\n\n" + head.joined(separator: "\n") + "\n\n" + (plain(e) ?? e.preview)
+        return head
     }
 
     /// A reply's starting text: blank lines to write in, then the message
@@ -250,8 +255,13 @@ enum MessageText {
     /// while the message's body has not been fetched.
     static func replyBody(_ r: Email) -> String {
         guard let body = plain(r) else { return "" }
+        return Reply.body(quoting: body, header: replyHeader(r))
+    }
+
+    /// The "On …, … wrote:" line above a quoted message.
+    static func replyHeader(_ r: Email) -> String {
         let who = r.from?.display ?? ""
-        return Reply.body(quoting: body, header: String(localized: "On \(r.receivedAt.formatted(date: .abbreviated, time: .shortened)), \(who) wrote:"))
+        return String(localized: "On \(r.receivedAt.formatted(date: .abbreviated, time: .shortened)), \(who) wrote:")
     }
 }
 

@@ -2165,7 +2165,7 @@ struct MessageView: View {
             ComposeView(account: account, accountId: e.accountId, replyTo: e, replyAll: true)
         }
         .sheet(isPresented: $forwarding) {
-            ComposeView(account: account, accountId: e.accountId, forwarding: e, subject: MessageText.forwardSubject(e.subject), text: MessageText.forwardBody(e))
+            ComposeView(account: account, accountId: e.accountId, forwarding: e, subject: MessageText.forwardSubject(e.subject))
         }
         .sheet(isPresented: $labeling) {
             LabelPickerSheet(account: account, email: e, labels: labels)
@@ -2304,11 +2304,16 @@ struct ComposeView: View {
     @State var cc = ""
     @State var showCc = false
     @State var subject = ""
-    @State var text = ""
+    /// The text to start with.
+    var text = ""
     @State var error: String?
     @State var sending = false
-    /// The reply's starting text, to tell whether writing has started.
-    @State var quoted = ""
+    @State var editor = ComposeEditor()
+    /// The message answered or forwarded, when it has formatting to keep.
+    @State var original: ComposeOriginal?
+    /// Fetching what the message quotes and forwards; sending waits for it.
+    @State var loading: Task<Void, Never>?
+    @State var started = false
     @State var attachments: [OutboxAttachment] = []
     @State var pickingPhotos = false
     @State var pickingFiles = false
@@ -2358,82 +2363,97 @@ struct ComposeView: View {
 
     private var canSend: Bool { !sending && !MessageText.addresses(to).isEmpty }
 
+    @ViewBuilder private var fields: some View {
+        fieldLayout {
+            Text("From").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
+            Text(verbatim: typeSize.isAccessibilitySize ? Self.breakable(account.user.email) : account.user.email)
+                .foregroundStyle(.primary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+        }
+        .composeField()
+
+        if typeSize.isAccessibilitySize {
+            // Label on its own line; the addresses wrap below it.
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text("To").foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    ccToggle
+                }
+                toField
+            }
+            .composeField()
+        } else {
+            HStack(spacing: 12) {
+                Text("To").foregroundStyle(.secondary).frame(width: labelWidth, alignment: .leading)
+                toField
+                ccToggle
+            }
+            .composeField()
+        }
+
+        if showCc {
+            fieldLayout {
+                Text("Cc").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
+                TextField("", text: $cc, axis: typeSize.isAccessibilitySize ? .vertical : .horizontal)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+            .composeField()
+        }
+
+        TextField("Subject", text: $subject)
+            .accessibilityIdentifier("subjectField")
+            .composeField()
+    }
+
+    /// What is written, then the message quoted, then the attachments.
+    @ViewBuilder private var message: some View {
+        if let error {
+            Text(error)
+                .font(.footnote)
+                .foregroundStyle(.red)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+        }
+
+        ZStack(alignment: .topLeading) {
+            if editor.text.isEmpty {
+                Text("Compose email")
+                    .font(.body)
+                    .foregroundStyle(.tertiary)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .allowsHitTesting(false)
+            }
+            ComposeTextView(editor: editor, text: editor.text, minHeight: original == nil && attachments.isEmpty ? 280 : 120)
+        }
+        .frame(maxWidth: .infinity)
+
+        if let original {
+            QuotedMessage(account: account, original: original) {
+                editor.append(original.quote.text)
+                self.original = nil
+            } remove: {
+                self.original = nil
+            }
+        }
+
+        if !attachments.isEmpty {
+            AttachmentCards(attachments: $attachments)
+        }
+    }
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                fieldLayout {
-                    Text("From").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
-                    Text(verbatim: typeSize.isAccessibilitySize ? Self.breakable(account.user.email) : account.user.email)
-                        .foregroundStyle(.primary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            ScrollView {
+                VStack(spacing: 0) {
+                    fields
+                    message
                 }
-                .composeField()
-
-                if typeSize.isAccessibilitySize {
-                    // Label on its own line; the addresses wrap below it.
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text("To").foregroundStyle(.secondary)
-                            Spacer(minLength: 0)
-                            ccToggle
-                        }
-                        toField
-                    }
-                    .composeField()
-                } else {
-                    HStack(spacing: 12) {
-                        Text("To").foregroundStyle(.secondary).frame(width: labelWidth, alignment: .leading)
-                        toField
-                        ccToggle
-                    }
-                    .composeField()
-                }
-
-                if showCc {
-                    fieldLayout {
-                        Text("Cc").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
-                        TextField("", text: $cc, axis: typeSize.isAccessibilitySize ? .vertical : .horizontal)
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                    }
-                    .composeField()
-                }
-
-                TextField("Subject", text: $subject)
-                    .accessibilityIdentifier("subjectField")
-                    .composeField()
-
-                if !attachments.isEmpty {
-                    AttachmentChips(attachments: $attachments)
-                }
-
-                if let error {
-                    Text(error)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 10)
-                }
-
-                ZStack(alignment: .topLeading) {
-                    if text.isEmpty {
-                        Text("Compose email")
-                            .font(.body)
-                            .foregroundStyle(.tertiary)
-                            .padding(.horizontal, 16)
-                            .padding(.top, 14)
-                            .allowsHitTesting(false)
-                    }
-                    TextEditor(text: $text)
-                        .font(.body)
-                        .scrollContentBackground(.hidden)
-                        .padding(.horizontal, 12)
-                        .padding(.top, 6)
-                        .accessibilityIdentifier("bodyField")
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(GmailPalette.canvas)
             .navigationTitle(replyTo == nil ? String(localized: "Compose") : String(localized: "Reply"))
             .navigationBarTitleDisplayMode(.inline)
@@ -2475,57 +2495,110 @@ struct ComposeView: View {
                     .accessibilityIdentifier("send")
                 }
             }
-            .attachmentPickers($attachments, photos: $pickingPhotos, files: $pickingFiles, error: $error)
+            .attachmentPickers($attachments, editor: editor, photos: $pickingPhotos, files: $pickingFiles, error: $error)
             // Wrapping address fields would take Return as a line break; addresses are separated by spaces instead.
             .onChange(of: to) { _, new in if new.contains("\n") { to = new.replacingOccurrences(of: "\n", with: " ") } }
             .onChange(of: cc) { _, new in if new.contains("\n") { cc = new.replacingOccurrences(of: "\n", with: " ") } }
-            .onAppear {
-                guard let r = replyTo, to.isEmpty else {
-                    focusTo = true
-                    return
+            .confirmationDialog("Image", isPresented: Binding(get: { editor.tapped != nil }, set: { if !$0 { editor.tapped = nil } }),
+                                titleVisibility: .hidden, presenting: editor.tapped) { id in
+                Button("Send as Attachment") {
+                    if let file = editor.remove(id) { attachments.append(file) }
                 }
-                // The stored copy has the body and Reply-To even if this
-                // one was passed in before they were fetched.
-                let original = (try? account.store.email(r.id)) ?? r
-                let who = Reply.recipients(original, mine: (try? account.store.myAddresses()) ?? [], all: replyAll)
-                to = who.to.map(\.email).joined(separator: ", ")
-                cc = who.cc.map(\.email).joined(separator: ", ")
-                showCc = !who.cc.isEmpty
-                subject = MessageText.replySubject(r.subject)
-                text = MessageText.replyBody(original)
-                quoted = text
-                let sync = account.sync
-                Task { inReplyTo = try? await sync.messageIdHeader(of: r) }
+                Button("Remove", role: .destructive) { editor.remove(id) }
             }
-            // Mail older than what is kept offline has no body yet: fetch
-            // it, then quote it unless writing has started.
-            // A forward takes the message's files along; they stay on the
-            // server and are not downloaded.
-            .task {
-                guard let f = forwarding, attachments.isEmpty else { return }
-                do {
-                    let parts = try await account.sync.attachments(of: f)
-                    attachments = parts.filter { $0.disposition != "inline" || $0.cid == nil }.map(OutboxAttachment.init(forwarding:))
-                } catch {
-                    self.error = String(localized: "The attachments of the forwarded message could not be loaded.")
+            .onAppear(perform: start)
+        }
+    }
+
+    private func start() {
+        guard !started else { return }
+        started = true
+        editor.append(text)
+        editor.view.selectedRange = NSRange(location: 0, length: 0)
+        if let r = replyTo {
+            // The stored copy has the body and Reply-To even if this
+            // one was passed in before they were fetched.
+            let stored = (try? account.store.email(r.id)) ?? r
+            let who = Reply.recipients(stored, mine: (try? account.store.myAddresses()) ?? [], all: replyAll)
+            to = who.to.map(\.email).joined(separator: ", ")
+            cc = who.cc.map(\.email).joined(separator: ", ")
+            showCc = !who.cc.isEmpty
+            subject = MessageText.replySubject(r.subject)
+            let sync = account.sync
+            Task { inReplyTo = try? await sync.messageIdHeader(of: r) }
+        } else {
+            focusTo = true
+        }
+        if let source = replyTo ?? forwarding {
+            loading = Task { await quote(source) }
+        }
+    }
+
+    /// Quotes the message answered or forwarded: below the text and as it
+    /// came when it is formatted, else as text to write around. A forward
+    /// also takes its files along; they stay on the server and are not
+    /// downloaded.
+    private func quote(_ source: Email) async {
+        let forward = forwarding != nil
+        var e = (try? account.store.email(source.id)) ?? source
+        // Mail older than what is kept offline has no body yet.
+        if MessageText.plain(e) == nil {
+            try? await account.sync.fetchBody(e)
+            e = (try? account.store.email(source.id)) ?? e
+        }
+        let html = MessageHTML.source(e)
+        var doc: EmailHTML.Result?
+        if let html { doc = await Task.detached(priority: .userInitiated) { EmailHTML.sanitize(html) }.value }
+
+        let text = forward ? MessageText.forwardBody(e) : MessageText.replyBody(e)
+        let header = forward ? MessageText.forwardHeader(e) : [MessageText.replyHeader(e)]
+        if let html, let doc {
+            original = ComposeOriginal(email: e, html: html, quote: ComposeBody.Quote(doc, parts: [], header: header, barred: !forward, text: text))
+        } else {
+            editor.append(text)
+        }
+
+        guard forward || !(doc?.cids.isEmpty ?? true) else { return }
+        do {
+            let parts = try await account.sync.attachments(of: e)
+            // Unless it was removed meanwhile: its images go with it.
+            if let doc, original != nil {
+                original?.quote = ComposeBody.Quote(doc, parts: parts, header: header, barred: !forward, text: text)
+            }
+            if forward {
+                let shown = Set((doc?.cids ?? []).map { $0.lowercased() })
+                attachments += parts.filter { p in
+                    guard let cid = p.cid else { return true }
+                    return doc == nil ? p.disposition != "inline" : !shown.contains(cid.lowercased())
                 }
+                .map(OutboxAttachment.init(forwarding:))
             }
-            .task {
-                guard let r = replyTo, MessageText.plain((try? account.store.email(r.id)) ?? r) == nil else { return }
-                try? await account.sync.fetchBody(r)
-                guard let fresh = try? account.store.email(r.id), text == quoted else { return }
-                text = MessageText.replyBody(fresh)
-                quoted = text
-            }
+        } catch {
+            self.error = forward
+                ? String(localized: "The attachments of the forwarded message could not be loaded.")
+                : String(localized: "The images of the quoted message could not be loaded.")
         }
     }
 
     func send() async {
         sending = true
         defer { sending = false }
+        let shown = error
+        await loading?.value
+        // Files or images that could not be fetched meanwhile: say so
+        // rather than send without them.
+        if error != nil, error != shown { return }
+        let quote = original?.quote
+        // An image copied within the text is sent once.
+        var inline: [OutboxAttachment] = []
+        for file in editor.images.map(\.file) + (quote?.files ?? []) where !inline.contains(where: { $0.id == file.id }) {
+            inline.append(file)
+        }
         do {
-            try await model.send(account: accountId, loginAccountId: account.id, to: MessageText.addresses(to), cc: MessageText.addresses(cc), subject: subject, body: text,
-                                 inReplyTo: inReplyTo, replyTo: replyTo, attachments: attachments)
+            try await model.send(account: accountId, loginAccountId: account.id, to: MessageText.addresses(to), cc: MessageText.addresses(cc), subject: subject,
+                                 body: ComposeBody.text(editor.text, images: editor.images, quote: quote),
+                                 bodyHTML: ComposeBody.html(editor.text, images: editor.images, quote: quote),
+                                 inReplyTo: inReplyTo, replyTo: replyTo, attachments: attachments + inline)
             dismiss()
         } catch {
             self.error = error.localizedDescription

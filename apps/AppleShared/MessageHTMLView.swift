@@ -121,6 +121,8 @@ struct HTMLMessageBody: View {
     let account: Account
     let email: Email
     let html: String
+    /// Show image attachments the HTML does not refer to under it.
+    var showsAttachments = true
     var onMailto: (URL) -> Void
     @Environment(\.colorScheme) private var colorScheme
     @State private var doc: EmailHTML.Result?
@@ -143,7 +145,7 @@ struct HTMLMessageBody: View {
                 // fades in and the placeholder goes in the same transaction, so nothing below jumps.
                 let visible = height > 0 && painted
                 ZStack(alignment: .topLeading) {
-                    MessageWebView(account: account, email: email, doc: doc, remote: remote, dark: colorScheme == .dark,
+                    MessageWebView(account: account, email: email, doc: doc, remote: remote, dark: colorScheme == .dark, showsAttachments: showsAttachments,
                                    height: $height, onMailto: onMailto, onPainted: { painted = true })
                         .frame(height: max(height, 1))
                         .clipShape(RoundedRectangle(cornerRadius: card ? 12 : 0, style: .continuous))
@@ -205,6 +207,7 @@ struct MessageWebView: PlatformViewRepresentable {
     let doc: EmailHTML.Result
     let remote: Bool
     let dark: Bool
+    var showsAttachments = true
     @Binding var height: CGFloat
     var onMailto: (URL) -> Void
     /// Called once the page has drawn at its measured height, so it can be shown without
@@ -255,6 +258,7 @@ struct MessageWebView: PlatformViewRepresentable {
         c.setHeight = { h in if abs(h - height) > 0.5 { height = h } }
         c.onMailto = onMailto
         c.onPainted = onPainted
+        c.showsAttachments = showsAttachments
         // Mail with its own canvas keeps its light design on the white card,
         // also when it has dark-mode styles of its own.
         // The view itself is always see-through, so nothing white shows before the page
@@ -286,6 +290,7 @@ struct MessageWebView: PlatformViewRepresentable {
 
         let parts: PartSchemeHandler
         let hasAttachment: Bool
+        var showsAttachments = true
         var setHeight: (CGFloat) -> Void = { _ in }
         var onMailto: (URL) -> Void = { _ in }
         var onPainted: () -> Void = {}
@@ -351,7 +356,7 @@ struct MessageWebView: PlatformViewRepresentable {
             Task {
                 // Image attachments not referenced by the HTML are shown under it.
                 var extra = ""
-                if hasAttachment || !content.doc.cids.isEmpty {
+                if showsAttachments, hasAttachment || !content.doc.cids.isEmpty {
                     let all = await parts.list()
                     for p in all where p.type.hasPrefix("image/") && !(p.cid.map(content.doc.cids.contains) ?? false) && p.size < 15 << 20 {
                         extra += "<img class=\"ms-attachment\" alt=\"\" src=\"\(PartSchemeHandler.url(blobId: p.blobId))\">"
