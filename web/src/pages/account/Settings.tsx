@@ -11,6 +11,7 @@ import { folderName } from "../../mail/Sidebar";
 import { Alert, Button, Card, Chip, cx, inputClass, LanguageSwitch, Modal, PageHeader, Select, SelectField, SettingRow, TextField, textareaClass } from "../../ui";
 import { Delegation } from "./Delegation";
 import { Imports } from "./Import";
+import { Signature } from "./Signature";
 import { Templates } from "./Templates";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,7 @@ export function Settings() {
     <main className="mx-auto flex max-w-[760px] flex-col gap-4 px-6 pb-10">
       <PageHeader title={t("settings.title")} description={t("settings.description")} />
       <General />
+      <Signature />
       <AutoReply />
       <Delegation />
       <Rules />

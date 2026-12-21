@@ -12,7 +12,7 @@ function label(key: string): unknown {
 describe("settingsNav", () => {
   it("lists delegation with the mail settings and mail apps with the account settings", () => {
     expect(ids(settingsNav({ delegation: true, mailApps: true }))).toEqual([
-      ["general", "auto-reply", "delegation", "rules", "subscriptions", "templates", "blocked", "import"],
+      ["general", "signature", "auto-reply", "delegation", "rules", "subscriptions", "templates", "blocked", "import"],
       ["booking"],
       ["security", "devices", "mail-apps", "api-keys"],
     ]);

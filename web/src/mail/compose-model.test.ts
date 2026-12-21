@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { prefixSubject, quote, replyDraft, replyRecipients } from "./compose-model";
+import { emptyDraft, prefixSubject, quote, replyDraft, replyRecipients, signatureHtml, swapSignature } from "./compose-model";
 import type { Email, Identity } from "./jmap";
 
 const email = (over: Partial<Email>): Email => ({
@@ -59,5 +59,32 @@ describe("compose", () => {
     expect(d.subject).toBe("Fwd: Plans");
     expect(d.to).toBe("");
     expect(d.attachments).toEqual([{ blobId: "b1", name: "a.pdf", type: "application/pdf", size: 3 }]);
+  });
+
+  it("swaps the signature when the sender changes", () => {
+    const work: Identity = { ...me, id: "w", email: "me@work.co", textSignature: "Me\nNorth Quay" };
+    const bare: Identity = { ...me, id: "b", email: "me@bare.co", textSignature: "" };
+    // A new message: the body is only the signature.
+    const d = emptyDraft("acct", me);
+    expect(swapSignature(d.body, me, work)).toBe("\n\n-- \nMe\nNorth Quay");
+    expect(swapSignature(d.body, me, bare)).toBe("");
+    expect(swapSignature("", bare, me)).toBe("\n\n-- \nMe");
+    // What the user wrote above it stays.
+    expect(swapSignature(`Hi Ana${d.body}`, me, work)).toBe("Hi Ana\n\n-- \nMe\nNorth Quay");
+    // A reply: the signature sits above the quote.
+    const r = replyDraft(email({}), "reply", "acct", bare, [], () => "On Monday, Ana wrote:");
+    expect(swapSignature(r.body, bare, me)).toBe(replyDraft(email({}), "reply", "acct", me, [], () => "On Monday, Ana wrote:").body);
+    // Text above the quote with no signature slot left: nothing is added.
+    expect(swapSignature("Thanks!\n\nOn Monday, Ana wrote:", bare, me)).toBe("Thanks!\n\nOn Monday, Ana wrote:");
+    // A signature the user edited is left alone.
+    expect(swapSignature("Hi\n\n-- \nMe, edited", me, work)).toBe("Hi\n\n-- \nMe, edited");
+    // Replacement text is literal, even with $ in it.
+    expect(swapSignature(d.body, me, { ...me, textSignature: "$& costs" })).toBe("\n\n-- \n$& costs");
+  });
+
+  it("writes the signature as HTML too", () => {
+    expect(signatureHtml("")).toBe("");
+    expect(signatureHtml("  \n")).toBe("");
+    expect(signatureHtml("Ana <ana@x.org>\nR&D")).toBe("<div>Ana &lt;ana@x.org&gt;<br>R&amp;D</div>");
   });
 });

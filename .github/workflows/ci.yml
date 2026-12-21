@@ -151,6 +151,15 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz)" = 200
 
 
+  release-pins:
+    name: Release pins match VERSION
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The Deploy to Cloudflare button, Zenavo, Helm and the READMEs name
+      # the released image; this fails when one of them is behind VERSION.
+      - run: ./scripts/check-release-pins.sh
+
   cloudflare:
     name: Cloudflare Workers (typecheck, build)
     runs-on: ubuntu-latest
