@@ -3,46 +3,46 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The files on a message being written, each with a button to take it off.
-struct AttachmentChips: View {
+/// The files on a message being written, one card each at the end of the
+/// message, with a button to take it off.
+struct AttachmentCards: View {
     @Binding var attachments: [OutboxAttachment]
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(attachments) { a in
-                    HStack(spacing: 6) {
-                        Image(systemName: Self.icon(a.type))
-                            .foregroundStyle(GmailPalette.accent)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(a.name).font(.subheadline).lineLimit(1).truncationMode(.middle)
-                            Text(Int64(a.size), format: .byteCount(style: .file))
-                                .font(.caption2).foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: 160, alignment: .leading)
-                        Button {
-                            withAnimation { attachments.removeAll { $0.id == a.id } }
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.secondary)
-                                .frame(width: 28, height: 28)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text("Remove \(a.name)"))
+        VStack(spacing: 8) {
+            ForEach(attachments) { a in
+                HStack(spacing: 12) {
+                    Image(systemName: Self.icon(a.type))
+                        .font(.title3)
+                        .foregroundStyle(GmailPalette.accent)
+                        .frame(width: 32)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(a.name).font(.subheadline).lineLimit(1).truncationMode(.middle)
+                        Text(Int64(a.size), format: .byteCount(style: .file))
+                            .font(.caption).foregroundStyle(.secondary)
                     }
-                    .padding(.leading, 10)
-                    .padding(.trailing, 2)
-                    .padding(.vertical, 4)
-                    .background(GmailPalette.searchPill, in: Capsule())
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("attachment")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        withAnimation { attachments.removeAll { $0.id == a.id } }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Remove \(a.name)"))
                 }
+                .padding(.leading, 12)
+                .padding(.vertical, 6)
+                .background(GmailPalette.searchPill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("attachment")
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
         }
-        .overlay(alignment: .bottom) { Divider().padding(.leading, 16) }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
     static func icon(_ type: String) -> String {
@@ -58,8 +58,10 @@ struct AttachmentChips: View {
 /// The photo library and Files pickers for a message being written. Each
 /// file is read into memory and kept with the message until it is sent;
 /// together they may come to at most `OutboxAttachment.maxTotalSize`.
+/// Photos go into the text; videos and files are attached.
 struct AttachmentPickers: ViewModifier {
     @Binding var attachments: [OutboxAttachment]
+    let editor: ComposeEditor
     @Binding var pickingPhotos: Bool
     @Binding var pickingFiles: Bool
     @Binding var error: String?
@@ -81,15 +83,20 @@ struct AttachmentPickers: ViewModifier {
             }
     }
 
-    private func add(_ a: OutboxAttachment) {
-        let total = attachments.reduce(0) { $0 + $1.size } + a.size
+    /// Attaches a file, or puts it in the text when it comes with the image to show.
+    private func add(_ a: OutboxAttachment, showing image: UIImage? = nil) {
+        let total = attachments.reduce(0) { $0 + $1.size } + editor.images.reduce(0) { $0 + $1.file.size } + a.size
         guard total <= OutboxAttachment.maxTotalSize else {
             let limit = Int64(OutboxAttachment.maxTotalSize).formatted(.byteCount(style: .file))
             error = String(localized: "Attachments can add up to \(limit) at most.")
             return
         }
         error = nil
-        attachments.append(a)
+        if let image {
+            editor.insert(a, image: image)
+        } else {
+            attachments.append(a)
+        }
     }
 
     private func addFiles(_ urls: [URL]) {
@@ -130,13 +137,15 @@ struct AttachmentPickers: ViewModifier {
             let ext = type.preferredFilenameExtension ?? "jpg"
             let stamp = Self.stamp.string(from: Date())
             let name = items.count > 1 ? "IMG_\(stamp)_\(i + 1).\(ext)" : "IMG_\(stamp).\(ext)"
-            add(OutboxAttachment(name: name, type: type.preferredMIMEType ?? "application/octet-stream", data: data))
+            // Only the formats every mail app shows go into the text.
+            let shown = [UTType.jpeg, .png, .gif].contains { type.conforms(to: $0) } ? UIImage(data: data) : nil
+            add(OutboxAttachment(name: name, type: type.preferredMIMEType ?? "application/octet-stream", data: data), showing: shown)
         }
     }
 }
 
 extension View {
-    func attachmentPickers(_ attachments: Binding<[OutboxAttachment]>, photos: Binding<Bool>, files: Binding<Bool>, error: Binding<String?>) -> some View {
-        modifier(AttachmentPickers(attachments: attachments, pickingPhotos: photos, pickingFiles: files, error: error))
+    func attachmentPickers(_ attachments: Binding<[OutboxAttachment]>, editor: ComposeEditor, photos: Binding<Bool>, files: Binding<Bool>, error: Binding<String?>) -> some View {
+        modifier(AttachmentPickers(attachments: attachments, editor: editor, pickingPhotos: photos, pickingFiles: files, error: error))
     }
 }

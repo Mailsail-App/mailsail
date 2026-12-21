@@ -66,6 +66,8 @@ extension Sync {
             let files = try await uploadAttachments(of: item, session: s)
             let from: JSON = ["email": .string(try store.state("identityEmail:\(account)") ?? ""),
                               "name": .string(try store.state("identityName:\(account)") ?? "")]
+            var values: [String: JSON] = ["1": ["value": .string(item.body)]]
+            if let html = item.bodyHTML { values["2"] = ["value": .string(html)] }
             var email: JSON = [
                 "mailboxIds": .object([drafts: true]),
                 "keywords": ["$draft": true, "$seen": true],
@@ -73,15 +75,22 @@ extension Sync {
                 "to": try JSON.from(item.to),
                 "subject": .string(item.subject),
                 "messageId": [.string(item.messageId)],
-                "bodyValues": ["1": ["value": .string(item.body)]],
+                "bodyValues": .object(values),
             ]
             if case .object(var o) = email {
-                if files.isEmpty {
+                if files.isEmpty, item.bodyHTML == nil {
                     o["bodyStructure"] = ["type": "text/plain", "partId": "1"]
                 } else {
                     o["textBody"] = [["type": "text/plain", "partId": "1"]]
+                    if item.bodyHTML != nil { o["htmlBody"] = [["type": "text/html", "partId": "2"]] }
                     o["attachments"] = .array(files.map { a -> JSON in
-                        ["blobId": .string(a.blobId ?? ""), "type": .string(a.type), "name": .string(a.name), "disposition": "attachment"]
+                        var part: [String: JSON] = ["blobId": .string(a.blobId ?? ""), "type": .string(a.type), "name": .string(a.name),
+                                                    "disposition": "attachment"]
+                        if let cid = a.cid {
+                            part["disposition"] = "inline"
+                            part["cid"] = .string(cid)
+                        }
+                        return .object(part)
                     })
                 }
                 email = .object(o)

@@ -96,6 +96,9 @@ public struct OutboxItem: Codable, Sendable, Equatable, Identifiable, FetchableR
     public var cc: [Address]
     public var subject: String
     public var body: String
+    /// The same as HTML, for a message with images among its text or a
+    /// formatted quote; nil when it is only plain text.
+    public var bodyHTML: String? = nil
     public var inReplyTo: String?
     /// The id of the message this replies to. Its Message-ID and
     /// References are read from the server when it is sent, so the reply
@@ -130,6 +133,8 @@ public struct OutboxAttachment: Codable, Sendable, Equatable, Identifiable, Fetc
     /// The server's blob: set once the file is uploaded, or from the start
     /// for a file forwarded from another message.
     public var blobId: String?
+    /// The Content-ID the HTML body shows it by; nil for an attachment.
+    public var cid: String?
 
     /// A file picked on the device.
     public init(name: String, type: String, data: Data) {
@@ -141,7 +146,7 @@ public struct OutboxAttachment: Codable, Sendable, Equatable, Identifiable, Fetc
         self.init(id: UUID().uuidString.lowercased(), outboxId: "", position: 0, name: part.name, type: part.type, size: part.size, data: nil, blobId: part.blobId)
     }
 
-    public init(id: String, outboxId: String, position: Int, name: String, type: String, size: Int, data: Data?, blobId: String?) {
+    public init(id: String, outboxId: String, position: Int, name: String, type: String, size: Int, data: Data?, blobId: String?, cid: String? = nil) {
         self.id = id
         self.outboxId = outboxId
         self.position = position
@@ -150,6 +155,7 @@ public struct OutboxAttachment: Codable, Sendable, Equatable, Identifiable, Fetc
         self.size = size
         self.data = data
         self.blobId = blobId
+        self.cid = cid
     }
 }
 
@@ -266,6 +272,14 @@ public final class Store: Sendable {
                 t.column("size", .integer).notNull()
                 t.column("data", .blob)
                 t.column("blobId", .text)
+            }
+        }
+        m.registerMigration("v7-html") { db in
+            try db.alter(table: "outbox") { t in
+                t.add(column: "bodyHTML", .text)
+            }
+            try db.alter(table: "outboxAttachment") { t in
+                t.add(column: "cid", .text)
             }
         }
         return m
@@ -429,9 +443,9 @@ public final class Store: Sendable {
     // MARK: Outbox
 
     @discardableResult
-    public func enqueue(account: String, to: [Address], cc: [Address] = [], subject: String, body: String, inReplyTo: String? = nil,
+    public func enqueue(account: String, to: [Address], cc: [Address] = [], subject: String, body: String, bodyHTML: String? = nil, inReplyTo: String? = nil,
                         replyEmailId: String? = nil, attachments: [OutboxAttachment] = []) throws -> OutboxItem {
-        let item = OutboxItem(id: UUID().uuidString.lowercased(), accountId: account, to: to, cc: cc, subject: subject, body: body,
+        let item = OutboxItem(id: UUID().uuidString.lowercased(), accountId: account, to: to, cc: cc, subject: subject, body: body, bodyHTML: bodyHTML,
                               inReplyTo: inReplyTo, replyEmailId: replyEmailId, createdAt: Date(), attempts: 0, lastError: nil)
         try db.write { db in
             try item.insert(db)

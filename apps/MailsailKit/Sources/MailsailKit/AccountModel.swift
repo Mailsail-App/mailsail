@@ -442,9 +442,9 @@ public final class AccountModel {
     /// Puts a message in the outbox and sends it if the network allows.
     /// `replyTo` is the message answered, so the reply joins its thread.
     public func send(account accountID: String, loginAccountId: String? = nil, to: [Address], cc: [Address] = [], subject: String, body: String,
-                     inReplyTo: String? = nil, replyTo: Email? = nil, attachments: [OutboxAttachment] = []) async throws {
+                     bodyHTML: String? = nil, inReplyTo: String? = nil, replyTo: Email? = nil, attachments: [OutboxAttachment] = []) async throws {
         guard let target = (loginAccountId.flatMap { id in accounts.first { $0.id == id } }) ?? account else { return }
-        try target.store.enqueue(account: accountID, to: to, cc: cc, subject: subject, body: body, inReplyTo: inReplyTo, replyEmailId: replyTo?.id,
+        try target.store.enqueue(account: accountID, to: to, cc: cc, subject: subject, body: body, bodyHTML: bodyHTML, inReplyTo: inReplyTo, replyEmailId: replyTo?.id,
                                  attachments: attachments)
         if target.id == account?.id { updateOutboxCount() }
         do {
