@@ -106,7 +106,16 @@ func (h *handler) identify(r *http.Request) (id *auth.Identity, cookie bool, err
 		return nil, false, apperr.ErrUnauthorized
 	}
 	id, err = h.o.Auth.Authenticate(r.Context(), c.Value)
-	return id, true, err
+	if err != nil {
+		return nil, true, err
+	}
+	// The web app's routes check the two-step sign-in policy themselves;
+	// JMAP must too, or the web session would reach mail without it. App
+	// passwords and keys were checked when they were verified.
+	if err := h.o.Auth.CheckSecondFactor(r.Context(), id); err != nil {
+		return nil, true, err
+	}
+	return id, true, nil
 }
 
 // sameOrigin rejects cross-site requests that ride on the session cookie.
@@ -138,6 +147,12 @@ func (h *handler) authed(next http.HandlerFunc) http.HandlerFunc {
 			if errors.As(err, &ae) && ae.Status == http.StatusTooManyRequests {
 				status = ae.Status
 				w.Header().Set("Retry-After", "60")
+			} else if errors.As(err, &ae) && ae.Status == http.StatusForbidden {
+				// Signed in, but the workspace's policy refuses them
+				// (two-step sign-in not set up): say why, and do not ask
+				// for other credentials.
+				h.problem(w, &Problem{Type: "about:blank", Status: ae.Status, Detail: ae.Message})
+				return
 			} else if !errors.As(err, &ae) {
 				h.s.logger.ErrorContext(r.Context(), "jmap: authenticate", "error", err)
 				status = http.StatusInternalServerError

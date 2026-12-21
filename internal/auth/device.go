@@ -122,6 +122,12 @@ func (s *Service) LoginDevice(ctx context.Context, email, password, code string,
 	if err != nil {
 		return DeviceSignIn{}, err
 	}
+	// The app could do nothing with the key until two-step sign-in is set
+	// up, so say so now.
+	if err := s.CheckSecondFactor(ctx, &Identity{UserID: user.ID, TenantID: user.TenantID, Email: user.Email,
+		Role: user.Role, TOTPEnabled: user.TotpEnabledAt != nil}); err != nil {
+		return DeviceSignIn{}, err
+	}
 	var out DeviceSignIn
 	err = s.store.Tenant(ctx, user.TenantID, func(q *dbgen.Queries) error {
 		if err := advanceTOTP(ctx, q, user.ID, counter); err != nil {

@@ -107,6 +107,8 @@ func (s *session) Login(username, password string) error {
 		return noErr(imap.ResponseCodeUnavailable, "Too many failed attempts, try again in a minute")
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		return noErr(imap.ResponseCodeAuthenticationFailed, "Sign in with your email address and an app password (Settings, Security)")
+	case errors.Is(err, auth.ErrSecondFactor):
+		return noErr(imap.ResponseCodeAuthorizationFailed, "Your workspace requires two-step sign-in. Turn it on in the web app (Settings, Password & 2FA), then sign in again")
 	case err != nil:
 		return s.fail("login", err)
 	}
