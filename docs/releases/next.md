@@ -21,3 +21,6 @@ docs/releases/README.md.
 - [ios] Drafts: a message being written is kept on the device a moment after you stop typing and when compose closes, offline too, and saved to Drafts on the server, so it can be finished on the web. Drafts show "Draft" in red; tapping one goes on writing.
 - [ios] Archive, trash and send can be undone from the bar that appears at the bottom; sent mail is held for 10 seconds.
 - [ios] Compose has Bcc, Schedule Send and Discard Draft.
+- [ios] Conversations: a list shows one row per conversation with who wrote in it, how many messages it has and the files that came with it. Opening one shows all of it, replies in Sent included, with read messages folded.
+- [ios] Attachments of received mail open in the app, and can be saved or shared from there.
+- [ios] Search asks the server, so it finds all mail and its text, not only what the list had loaded. Offline it searches the mail on the device.

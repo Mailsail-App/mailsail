@@ -544,17 +544,36 @@ public final class AccountModel {
 
     /// Moves an email to the Archive mailbox, and offers to undo it.
     public func archive(_ email: Email, to mailboxId: String, in target: Account) async throws {
-        try await target.sync.move(email, to: mailboxId)
-        offerUndo(.archived, seconds: 6) { try await target.sync.putBack(email) }
+        try await archive([email], to: mailboxId, in: target)
+    }
+
+    public func archive(_ emails: [Email], to mailboxId: String, in target: Account) async throws {
+        let moving = emails.filter { !$0.mailboxIds.contains(mailboxId) && !$0.isDraft }
+        guard !moving.isEmpty else { return }
+        try await target.sync.move(moving, to: mailboxId)
+        offerUndo(.archived, seconds: 6) {
+            for e in moving { try await target.sync.putBack(e) }
+        }
     }
 
     /// Moves an email to Trash, and offers to undo it unless it was there
     /// already (then it is gone) or is a draft.
     public func trash(_ email: Email, in target: Account) async throws {
-        let bin = try target.store.mailboxes(account: email.accountId).first { $0.role == "trash" }?.id
-        try await target.sync.trash(email)
-        guard let bin, !email.mailboxIds.contains(bin), !email.isDraft else { return }
-        offerUndo(.trashed, seconds: 6) { try await target.sync.putBack(email) }
+        try await trash([email], in: target)
+    }
+
+    public func trash(_ emails: [Email], in target: Account) async throws {
+        var back: [Email] = []
+        for (account, some) in Dictionary(grouping: emails, by: \.accountId) {
+            guard let bin = try target.store.mailboxes(account: account).first(where: { $0.role == "trash" })?.id else { continue }
+            back += some.filter { !$0.mailboxIds.contains(bin) && !$0.isDraft }
+        }
+        try await target.sync.trash(emails)
+        guard !back.isEmpty else { return }
+        let moved = back
+        offerUndo(.trashed, seconds: 6) {
+            for e in moved { try await target.sync.putBack(e) }
+        }
     }
 
     // MARK: Push

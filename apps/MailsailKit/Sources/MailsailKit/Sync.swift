@@ -184,7 +184,8 @@ public actor Sync {
         while true {
             let ids = try await store.db.read { db in
                 try String.fetchAll(db, sql: """
-                    SELECT id FROM email WHERE accountId = ? AND bodyText IS NULL AND bodyHTML IS NULL AND receivedAt >= ?
+                    SELECT id FROM email WHERE accountId = ? AND id NOT LIKE 'draft:%' AND receivedAt >= ?
+                    AND ((bodyText IS NULL AND bodyHTML IS NULL) OR (hasAttachment AND files IS NULL AND NOT isDraft))
                     ORDER BY receivedAt DESC LIMIT ?
                     """, arguments: [account, since, Self.bodyBatch])
             }
@@ -204,7 +205,8 @@ public actor Sync {
     func fetchBodies(account: String, ids: [String], session s: JMAPSession) async throws {
         let g = try client.result(try await client.call(s, [Invocation("Email/get", [
             "accountId": .string(account), "ids": .array(ids.map { .string($0) }),
-            "properties": ["id", "textBody", "htmlBody", "bodyValues"],
+            "properties": ["id", "textBody", "htmlBody", "bodyValues", "attachments"],
+            "bodyProperties": ["partId", "blobId", "type", "name", "cid", "disposition", "size"],
             "fetchTextBodyValues": true, "fetchHTMLBodyValues": true, "maxBodyValueBytes": 262_144,
         ], id: "b")]), "b")
         let found = g["list"]?.array ?? []
@@ -213,8 +215,10 @@ public actor Sync {
                 guard let id = e["id"]?.string else { continue }
                 let text = Self.body(e, "textBody") ?? ""
                 let html = Self.body(e, "htmlBody")
-                try db.execute(sql: "UPDATE email SET bodyText = ?, bodyHTML = ? WHERE id = ?",
-                               arguments: [text, html == text ? nil : html, id])
+                let files = (e["attachments"]?.array ?? []).compactMap(Self.part)
+                let json = String(decoding: try JSONEncoder().encode(files), as: UTF8.self)
+                try db.execute(sql: "UPDATE email SET bodyText = ?, bodyHTML = ?, files = ? WHERE id = ?",
+                               arguments: [text, html == text ? nil : html, json, id])
             }
             // Gone on the server: mark them so the loop ends.
             let missing = Set(ids).subtracting(found.compactMap { $0["id"]?.string })
@@ -256,7 +260,7 @@ public actor Sync {
     // MARK: Attachments
 
     /// An attachment or inline part of a message.
-    public struct Part: Sendable, Hashable {
+    public struct Part: Codable, Sendable, Hashable {
         public var blobId: String
         public var type: String
         public var name: String
@@ -264,6 +268,17 @@ public actor Sync {
         public var cid: String?
         public var disposition: String?
         public var size: Int
+
+        /// A file to open or save, rather than an image shown in the text.
+        public var isFile: Bool { cid == nil || disposition == "attachment" }
+    }
+
+    static func part(_ p: JSON) -> Part? {
+        guard let blob = p["blobId"]?.string else { return nil }
+        let cid = p["cid"]?.string?.trimmingCharacters(in: CharacterSet(charactersIn: "<> "))
+        return Part(blobId: blob, type: (p["type"]?.string ?? "application/octet-stream").lowercased(),
+                    name: p["name"]?.string ?? "", cid: cid?.isEmpty == false ? cid : nil,
+                    disposition: p["disposition"]?.string, size: p["size"]?.int ?? 0)
     }
 
     /// The attachments (inline images included) of a message.
@@ -278,13 +293,7 @@ public actor Sync {
             "bodyProperties": ["blobId", "type", "name", "cid", "disposition", "size"],
         ], id: "a")]), "a")
         let list = g["list"]?.array?.first?["attachments"]?.array ?? []
-        return list.compactMap { p in
-            guard let blob = p["blobId"]?.string else { return nil }
-            let cid = p["cid"]?.string?.trimmingCharacters(in: CharacterSet(charactersIn: "<> "))
-            return Part(blobId: blob, type: (p["type"]?.string ?? "application/octet-stream").lowercased(),
-                        name: p["name"]?.string ?? "", cid: cid?.isEmpty == false ? cid : nil,
-                        disposition: p["disposition"]?.string, size: p["size"]?.int ?? 0)
-        }
+        return list.compactMap(Self.part)
     }
 
     /// Downloads a part from the user's own server.

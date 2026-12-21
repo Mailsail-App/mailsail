@@ -56,6 +56,8 @@ public struct Email: Codable, Sendable, Hashable, Identifiable, FetchableRecord,
     public var replyTo: [Address] = []
     /// Being written, not sent (the `$draft` keyword).
     public var isDraft: Bool = false
+    /// Its attachments and inline parts, read with its body; nil before.
+    public var files: [Sync.Part]? = nil
 
     public var from: Address? { fromEmail.map { Address(name: fromName, email: $0) } }
 }
@@ -328,6 +330,12 @@ public final class Store: Sendable {
                 t.add(column: "sendAt", .datetime)
             }
         }
+        m.registerMigration("v9-conversations") { db in
+            try db.alter(table: "email") { t in
+                t.add(column: "files", .jsonText)
+            }
+            try db.create(index: "email_thread", on: "email", columns: ["threadId", "receivedAt"])
+        }
         return m
     }
 
@@ -366,6 +374,7 @@ public final class Store: Sendable {
                let old = try Email.fetchOne(db, key: e.id) {
                 e.bodyText = old.bodyText
                 e.bodyHTML = old.bodyHTML
+                e.files = old.files
             }
             try e.save(db)
             try db.execute(sql: "DELETE FROM emailMailbox WHERE emailId = ?", arguments: [e.id])
