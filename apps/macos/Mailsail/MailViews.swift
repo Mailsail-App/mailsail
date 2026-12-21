@@ -1511,6 +1511,13 @@ private struct DesktopMessageRow: View {
                     Spacer(minLength: 0)
                     ZStack(alignment: .trailing) {
                         HStack(spacing: 6) {
+                            if email.isAnswered {
+                                Image(systemName: "arrowshape.turn.up.left.fill")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(GmailPalette.secondaryText)
+                                    .help("Replied")
+                                    .accessibilityLabel("Replied")
+                            }
                             if email.hasAttachment {
                                 Image(systemName: "paperclip")
                                     .font(.system(size: 11))
@@ -1623,7 +1630,8 @@ struct MessageView: View {
     var mailboxName: String? = nil
     @Environment(AccountModel.self) var model
     @Environment(\.openWindow) var openWindow
-    @State private var showDetails = false
+    @State private var conversation: [Email] = []
+    @State private var expanded: Set<String> = []
 
     var body: some View {
         let e = email
@@ -1691,98 +1699,16 @@ struct MessageView: View {
                         .textSelection(.enabled)
                         .accessibilityIdentifier("subject")
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(alignment: .top, spacing: 11) {
-                            SenderAvatar(name: e.fromName ?? "", email: e.fromEmail ?? "", size: 38, picture: e.avatar)
-                            VStack(alignment: .leading, spacing: 4) {
-                                ViewThatFits(in: .horizontal) {
-                                    HStack(alignment: .firstTextBaseline, spacing: 6) { sender }
-                                    VStack(alignment: .leading, spacing: 3) { sender }
-                                }
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .textSelection(.enabled)
-
-                                Button {
-                                    withAnimation(.easeInOut(duration: 0.16)) { showDetails.toggle() }
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        Text(e.to.isEmpty
-                                             ? String(localized: "to me")
-                                             : String(localized: "To \(e.to.map(\.display).formatted(.list(type: .and)))"))
-                                            .font(.system(size: 12))
-                                            .foregroundStyle(GmailPalette.secondaryText)
-                                            .lineLimit(1)
-                                        Image(systemName: showDetails ? "chevron.up" : "chevron.down")
-                                            .font(.system(size: 9.5, weight: .semibold))
-                                            .foregroundStyle(GmailPalette.secondaryText)
-                                    }
-                                }
-                                .buttonStyle(.plain)
+                    // The conversation, oldest first: replies in Sent show
+                    // here too. Earlier messages fold to one line.
+                    ForEach(Array(messages.enumerated()), id: \.element.id) { i, m in
+                        if i > 0 { GmailPalette.hairline.frame(height: 1) }
+                        if messages.count == 1 || expanded.contains(m.id) {
+                            ConversationMessage(account: account, email: m)
+                        } else {
+                            FoldedMessage(email: m) {
+                                withAnimation(.easeInOut(duration: 0.16)) { _ = expanded.insert(m.id) }
                             }
-
-                            Spacer(minLength: 0)
-                            Text(e.receivedAt, format: MessageRow.dateStyle(e.receivedAt))
-                                .font(.system(size: 12))
-                                .monospacedDigit()
-                                .foregroundStyle(GmailPalette.secondaryText)
-                                .fixedSize()
-                                .help(e.receivedAt.formatted(date: .long, time: .shortened))
-                        }
-
-                        if showDetails {
-                            VStack(alignment: .leading, spacing: 6) {
-                                detailRow(label: String(localized: "From"), value: e.from.map { addr in
-                                    if let n = addr.name, !n.isEmpty { return "\(n) <\(addr.email)>" }
-                                    return addr.email
-                                } ?? "")
-                                if !e.to.isEmpty {
-                                    detailRow(label: String(localized: "To"), value: e.to.map(\.display).joined(separator: ", "))
-                                }
-                                if !e.cc.isEmpty {
-                                    detailRow(label: String(localized: "Cc"), value: e.cc.map(\.display).joined(separator: ", "))
-                                }
-                                detailRow(label: String(localized: "Date"), value: e.receivedAt.formatted(date: .long, time: .shortened))
-                            }
-                            .padding(12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(GmailPalette.surfaceSubtle)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                            .stroke(GmailPalette.border.opacity(0.7), lineWidth: 1)
-                                    )
-                            )
-                            .textSelection(.enabled)
-                        }
-                    }
-
-                    GmailPalette.hairline.frame(height: 1)
-                    if let html = MessageHTML.source(e) {
-                        HTMLMessageBody(account: account, email: e, html: html) { url in
-                            openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, mailto: url))
-                        }
-                    } else if let body = MessageText.plain(e) {
-                        Text(body)
-                            .font(.system(size: 14))
-                            .lineSpacing(5)
-                            .foregroundStyle(GmailPalette.ink)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("body")
-                    } else if model.online {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 24)
-                    } else {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(e.preview)
-                                .font(.system(size: 14))
-                                .foregroundStyle(GmailPalette.secondaryText)
-                            Text("The full message is not stored on this device.")
-                                .font(.footnote)
-                                .foregroundStyle(GmailPalette.secondaryText)
                         }
                     }
 
@@ -1808,22 +1734,34 @@ struct MessageView: View {
         }
         .background(GmailPalette.surface)
         .environment(\.avatarLoader, account.avatars)
-        .task {
+        .task(id: email.id) {
+            conversation = []
+            expanded = [email.id]
             if email.isUnread { act { try await account.sync.setUnread(email, false) } }
-            if MessageText.plain(email) == nil { try? await account.sync.fetchBodies(account: email.accountId) }
+            let e = email
+            let sync = account.sync
+            Task {
+                do {
+                    try await sync.loadConversation(e)
+                } catch {
+                    if MessageText.plain(e) == nil { try? await sync.fetchBodies(account: e.accountId) }
+                }
+            }
+            // Follows the conversation as mail arrives: a reply sent from
+            // here shows once it is in Sent. The newest and unread messages open.
+            do {
+                for try await list in ValueObservation.tracking({ try Store.conversation($0, of: e) }).values(in: account.store.db) {
+                    conversation = list
+                    if let last = list.last { expanded.insert(last.id) }
+                    for m in list where m.isUnread { expanded.insert(m.id) }
+                }
+            } catch {}
         }
     }
 
-    @ViewBuilder private var sender: some View {
-        Text(email.from?.display ?? String(localized: "(no sender)"))
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(GmailPalette.ink)
-        if let address = email.fromEmail, email.fromName?.isEmpty == false {
-            Text(verbatim: address)
-                .font(.system(size: 12))
-                .foregroundStyle(GmailPalette.secondaryText)
-                .help(address)
-        }
+    /// The messages to show, with the selected one as the list has it now.
+    private var messages: [Email] {
+        (conversation.isEmpty ? [email] : conversation).map { $0.id == email.id ? email : $0 }
     }
 
     private func readerToolbarButton(systemName: String, tint: Color? = nil, help: LocalizedStringKey, id: String? = nil, action: @escaping () -> Void) -> some View {
@@ -1839,6 +1777,130 @@ struct MessageView: View {
         .accessibilityIdentifier(id ?? systemName)
     }
 
+    func act(_ f: @escaping @MainActor () async throws -> Void) {
+        Task { do { try await f() } catch { model.handle(error) } }
+    }
+}
+
+/// One open message of a conversation: who sent it to whom, when, and its body.
+private struct ConversationMessage: View {
+    let account: Account
+    let email: Email
+    @Environment(AccountModel.self) var model
+    @Environment(\.openWindow) var openWindow
+    @State private var showDetails = false
+
+    var body: some View {
+        let e = email
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 11) {
+                    SenderAvatar(name: e.fromName ?? "", email: e.fromEmail ?? "", size: 38, picture: e.avatar)
+                    VStack(alignment: .leading, spacing: 4) {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) { sender }
+                            VStack(alignment: .leading, spacing: 3) { sender }
+                        }
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.16)) { showDetails.toggle() }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(e.to.isEmpty
+                                     ? String(localized: "to me")
+                                     : String(localized: "To \(e.to.map(\.display).formatted(.list(type: .and)))"))
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(GmailPalette.secondaryText)
+                                    .lineLimit(1)
+                                Image(systemName: showDetails ? "chevron.up" : "chevron.down")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundStyle(GmailPalette.secondaryText)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Spacer(minLength: 0)
+                    Text(e.receivedAt, format: MessageRow.dateStyle(e.receivedAt))
+                        .font(.system(size: 12))
+                        .monospacedDigit()
+                        .foregroundStyle(GmailPalette.secondaryText)
+                        .fixedSize()
+                        .help(e.receivedAt.formatted(date: .long, time: .shortened))
+                }
+
+                if showDetails {
+                    VStack(alignment: .leading, spacing: 6) {
+                        detailRow(label: String(localized: "From"), value: e.from.map { addr in
+                            if let n = addr.name, !n.isEmpty { return "\(n) <\(addr.email)>" }
+                            return addr.email
+                        } ?? "")
+                        if !e.to.isEmpty {
+                            detailRow(label: String(localized: "To"), value: e.to.map(\.display).joined(separator: ", "))
+                        }
+                        if !e.cc.isEmpty {
+                            detailRow(label: String(localized: "Cc"), value: e.cc.map(\.display).joined(separator: ", "))
+                        }
+                        detailRow(label: String(localized: "Date"), value: e.receivedAt.formatted(date: .long, time: .shortened))
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(GmailPalette.surfaceSubtle)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .stroke(GmailPalette.border.opacity(0.7), lineWidth: 1)
+                            )
+                    )
+                    .textSelection(.enabled)
+                }
+            }
+
+            if let html = MessageHTML.source(e) {
+                HTMLMessageBody(account: account, email: e, html: html) { url in
+                    openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, mailto: url))
+                }
+            } else if let body = MessageText.plain(e) {
+                Text(body)
+                    .font(.system(size: 14))
+                    .lineSpacing(5)
+                    .foregroundStyle(GmailPalette.ink)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("body")
+            } else if model.online {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(e.preview)
+                        .font(.system(size: 14))
+                        .foregroundStyle(GmailPalette.secondaryText)
+                    Text("The full message is not stored on this device.")
+                        .font(.footnote)
+                        .foregroundStyle(GmailPalette.secondaryText)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var sender: some View {
+        Text(email.from?.display ?? String(localized: "(no sender)"))
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(GmailPalette.ink)
+        if let address = email.fromEmail, email.fromName?.isEmpty == false {
+            Text(verbatim: address)
+                .font(.system(size: 12))
+                .foregroundStyle(GmailPalette.secondaryText)
+                .help(address)
+        }
+    }
+
     private func detailRow(label: String, value: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Text(label)
@@ -1851,9 +1913,37 @@ struct MessageView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+}
 
-    func act(_ f: @escaping @MainActor () async throws -> Void) {
-        Task { do { try await f() } catch { model.handle(error) } }
+/// An earlier message of a conversation, folded to one line; a click opens it.
+private struct FoldedMessage: View {
+    let email: Email
+    let onOpen: () -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            HStack(spacing: 11) {
+                SenderAvatar(name: email.fromName ?? "", email: email.fromEmail ?? "", size: 28, picture: email.avatar)
+                Text(email.from?.display ?? String(localized: "(no sender)"))
+                    .font(.system(size: 13, weight: email.isUnread ? .bold : .semibold))
+                    .foregroundStyle(GmailPalette.ink)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                Text(email.preview)
+                    .font(.system(size: 13))
+                    .foregroundStyle(GmailPalette.secondaryText)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(email.receivedAt, format: MessageRow.dateStyle(email.receivedAt))
+                    .font(.system(size: 12))
+                    .monospacedDigit()
+                    .foregroundStyle(GmailPalette.secondaryText)
+                    .fixedSize()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("foldedMessage")
     }
 }
 
@@ -1865,6 +1955,7 @@ struct ComposeWindow: View {
     let draft: Draft
     @Environment(AccountModel.self) var model
     @Environment(\.dismissWindow) var dismissWindow
+    @State private var inReplyTo: String?
     @State var to = ""
     @State var cc = ""
     @State var subject = ""
@@ -2032,6 +2123,9 @@ struct ComposeWindow: View {
             return
         }
         guard let id = draft.replyTo, let r = try? owningAccount?.store.email(id) else { return }
+        if let sync = owningAccount?.sync {
+            Task { inReplyTo = try? await sync.messageIdHeader(of: r) }
+        }
         to = r.fromEmail ?? ""
         subject = MessageText.replySubject(r.subject)
         if let body = MessageText.plain(r) {
@@ -2046,7 +2140,7 @@ struct ComposeWindow: View {
         defer { sending = false }
         do {
             try await model.send(account: draft.accountId, loginAccountId: draft.loginAccountId, to: MessageText.addresses(to), cc: MessageText.addresses(cc),
-                                 subject: subject, body: text, inReplyTo: nil)
+                                 subject: subject, body: text, inReplyTo: inReplyTo)
             dismissWindow()
         } catch {
             self.error = error.localizedDescription

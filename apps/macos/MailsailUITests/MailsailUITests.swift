@@ -175,6 +175,37 @@ final class MailsailUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["You signed out. The mail stored on this device was erased."].exists)
     }
 
+    /// A reply from the app shows under the message it answers, in the
+    /// inbox: the conversation reads as one, without going to Sent.
+    func testReplyShowsInConversation() throws {
+        let subject = "Dinner \(UUID().uuidString.prefix(8))"
+        let owner = try Web(server: server, email: "owner@northquay.co", password: password)
+        try owner.json("POST", "/api/v1/mail/send", ["from": "harriet@northquay.co", "to": ["ana@northquay.co"], "subject": subject,
+                                                      "text": "Are you free on Friday?"])
+        signIn("ana@northquay.co")
+        let message = row(subject)
+        XCTAssertTrue(message.waitForExistence(timeout: 20))
+        message.click()
+        el("reply").click()
+        XCTAssertTrue(el("bodyField").waitForExistence(timeout: 10))
+        el("bodyField").click()
+        app.typeKey(.upArrow, modifierFlags: .command)
+        el("bodyField").typeText("See you there.")
+        el("send").click()
+        XCTAssertTrue(el("to").waitForNonExistence(timeout: 10), "the compose window stays open")
+
+        // Still in the inbox, the reply shows below the question.
+        let reply = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@",
+                                                                          "See you there.", "See you there.")).firstMatch
+        let shown = reply.waitForExistence(timeout: 30)
+        shot("conversation")
+        XCTAssertTrue(shown, "the reply does not show in the conversation")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@",
+                                                                           "Are you free on Friday?", "Are you free on Friday?")).firstMatch.exists)
+        let replied = message.descendants(matching: .any).matching(NSPredicate(format: "label == 'Replied'")).firstMatch
+        XCTAssertTrue(replied.waitForExistence(timeout: 30) || message.label.contains("Replied"), "no replied mark in the list")
+    }
+
     /// Mail laid out in a table with align="left" (which floats it), as
     /// Foundation for Emails does, shows at its full height.
     func testFloatedLayoutTableShows() throws {

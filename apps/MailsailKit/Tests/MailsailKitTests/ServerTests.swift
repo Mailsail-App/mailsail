@@ -183,6 +183,40 @@ struct ServerTests {
         #expect(sent.first?.mailboxIds == [sentBox!])
     }
 
+    /// A reply from the app joins the conversation and marks the message it
+    /// answers; the conversation shows the reply next to the question.
+    @Test func replyJoinsConversationAndMarksAnswered() async throws {
+        let (_, osync, ostore) = try await signedIn("owner@northquay.co")
+        try await osync.sync()
+        let owner = try #require(try await osync.accounts().first?.id)
+        let subject = "Question \(UUID().uuidString.prefix(8))"
+        _ = try ostore.enqueue(account: owner, to: [Address(email: "ana@northquay.co")], subject: subject, body: "Are you coming?")
+        #expect(try await osync.flushOutbox() == 1)
+
+        let (_, sync, store) = try await signedIn("ana@northquay.co")
+        var asked: Email?
+        try await eventually("Ana gets the question") {
+            try await sync.sync()
+            asked = try await store.db.read { try Email.filter(Column("subject") == subject).fetchOne($0) }
+            return asked != nil
+        }
+        let question = try #require(asked)
+        #expect(!question.isAnswered)
+        let header = try #require(try await sync.messageIdHeader(of: question))
+        _ = try store.enqueue(account: question.accountId, to: [Address(email: "harriet@northquay.co")],
+                              subject: "Re: " + subject, body: "Yes.", inReplyTo: header)
+        #expect(try await sync.flushOutbox() == 1)
+        try await eventually("the question is marked answered") {
+            try await sync.sync()
+            return try store.email(question.id)?.isAnswered == true
+        }
+
+        try await sync.loadConversation(question)
+        let conversation = try store.conversation(of: question)
+        #expect(conversation.map(\.subject) == [subject, "Re: " + subject])
+        #expect(conversation.allSatisfy { $0.bodyText != nil })
+    }
+
     /// Recent mail has its body stored, so it reads without a network, and
     /// later changes arrive incrementally.
     @Test func offlineBodiesAndChanges() async throws {

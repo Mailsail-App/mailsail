@@ -2217,6 +2217,7 @@ struct ComposeView: View {
     var replyTo: Email?
     @Environment(AccountModel.self) var model
     @Environment(\.dismiss) var dismiss
+    @State private var inReplyTo: String?
     @State var to = ""
     @State var cc = ""
     @State var showCc = false
@@ -2381,6 +2382,8 @@ struct ComposeView: View {
                 }
                 to = r.fromEmail ?? ""
                 subject = MessageText.replySubject(r.subject)
+                let sync = account.sync
+                Task { inReplyTo = try? await sync.messageIdHeader(of: r) }
             }
         }
     }
@@ -2390,7 +2393,7 @@ struct ComposeView: View {
         defer { sending = false }
         do {
             try await model.send(account: accountId, loginAccountId: account.id, to: MessageText.addresses(to), cc: MessageText.addresses(cc), subject: subject, body: text,
-                                 inReplyTo: nil)
+                                 inReplyTo: inReplyTo)
             dismiss()
         } catch {
             self.error = error.localizedDescription

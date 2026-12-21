@@ -183,25 +183,62 @@ public actor Sync {
                     """, arguments: [account, since, Self.bodyBatch])
             }
             if ids.isEmpty { return }
-            let g = try client.result(try await client.call(s, [Invocation("Email/get", [
-                "accountId": .string(account), "ids": .array(ids.map { .string($0) }),
-                "properties": ["id", "textBody", "htmlBody", "bodyValues"],
-                "fetchTextBodyValues": true, "fetchHTMLBodyValues": true, "maxBodyValueBytes": 262_144,
-            ], id: "b")]), "b")
-            let found = g["list"]?.array ?? []
-            try await store.db.write { db in
-                for e in found {
-                    guard let id = e["id"]?.string else { continue }
-                    let text = Self.body(e, "textBody") ?? ""
-                    let html = Self.body(e, "htmlBody")
-                    try db.execute(sql: "UPDATE email SET bodyText = ?, bodyHTML = ? WHERE id = ?",
-                                   arguments: [text, html == text ? nil : html, id])
-                }
-                // Gone on the server: mark them so the loop ends.
-                let missing = Set(ids).subtracting(found.compactMap { $0["id"]?.string })
-                for id in missing { try Email.deleteOne(db, key: id) }
-            }
+            try await fetchBodies(account: account, ids: ids, session: s)
         }
+    }
+
+    /// Downloads the bodies of the given messages; those gone on the server
+    /// are removed.
+    func fetchBodies(account: String, ids: [String], session s: JMAPSession) async throws {
+        let g = try client.result(try await client.call(s, [Invocation("Email/get", [
+            "accountId": .string(account), "ids": .array(ids.map { .string($0) }),
+            "properties": ["id", "textBody", "htmlBody", "bodyValues"],
+            "fetchTextBodyValues": true, "fetchHTMLBodyValues": true, "maxBodyValueBytes": 262_144,
+        ], id: "b")]), "b")
+        let found = g["list"]?.array ?? []
+        try await store.db.write { db in
+            for e in found {
+                guard let id = e["id"]?.string else { continue }
+                let text = Self.body(e, "textBody") ?? ""
+                let html = Self.body(e, "htmlBody")
+                try db.execute(sql: "UPDATE email SET bodyText = ?, bodyHTML = ? WHERE id = ?",
+                               arguments: [text, html == text ? nil : html, id])
+            }
+            // Gone on the server: mark them so the loop ends.
+            let missing = Set(ids).subtracting(found.compactMap { $0["id"]?.string })
+            for id in missing { try Email.deleteOne(db, key: id) }
+        }
+    }
+
+    /// The Message-ID of `email`, for the In-Reply-To of a reply, so the
+    /// reply joins its conversation and marks it answered.
+    public func messageIdHeader(of email: Email) async throws -> String? {
+        let s = try await currentSession()
+        let g = try client.result(try await client.call(s, [Invocation("Email/get", [
+            "accountId": .string(email.accountId), "ids": [.string(email.id)], "properties": ["id", "messageId"],
+        ], id: "m")]), "m")
+        return g["list"]?.array?.first?["messageId"]?.array?.first?.string
+    }
+
+    /// Fetches the whole conversation of `email` from the server, replies
+    /// in Sent and older mail included, with the bodies it lacks here.
+    public func loadConversation(_ email: Email) async throws {
+        let s = try await currentSession()
+        let account = email.accountId
+        let emails = try await withAvatarFallback {
+            let answers = try await client.call(s, [
+                Invocation("Thread/get", ["accountId": .string(account), "ids": [.string(email.threadId)]], id: "t"),
+                Invocation("Email/get", ["accountId": .string(account), "properties": summaryProps,
+                                         "#ids": ["resultOf": "t", "name": "Thread/get", "path": "/list/*/emailIds"]], id: "g"),
+            ])
+            return try (client.result(answers, "g")["list"]?.array ?? []).map { try Self.email($0, account: account) }
+        }
+        try await store.db.write { db in try self.store.save(db, emails) }
+        let missing = try await store.db.read { db in
+            try String.fetchAll(db, sql: "SELECT id FROM email WHERE accountId = ? AND threadId = ? AND bodyText IS NULL AND bodyHTML IS NULL",
+                                arguments: [account, email.threadId])
+        }
+        if !missing.isEmpty { try await fetchBodies(account: account, ids: missing, session: s) }
     }
 
     // MARK: Attachments
@@ -531,7 +568,7 @@ public actor Sync {
                      hasAttachment: e["hasAttachment"]?.bool ?? false,
                      isUnread: keywords?["$seen"]?.bool != true, isFlagged: keywords?["$flagged"]?.bool == true,
                      mailboxIds: mailboxIds, bodyText: nil, bodyHTML: nil, labels: labels,
-                     avatar: e["avatar"]?.string)
+                     avatar: e["avatar"]?.string, isAnswered: keywords?["$answered"]?.bool == true)
     }
 
     static func body(_ e: JSON, _ key: String) -> String? {

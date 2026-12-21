@@ -137,6 +137,35 @@ import Testing
         #expect(try store.outbox().map(\.id) == [item.id])
         #expect(item.messageId.hasSuffix("@app.mailsail"))
     }
+
+    @Test func conversationLeavesOutTrashJunkAndDrafts() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 2, count: 32))
+        let now = Date()
+        func inThread(_ id: String, _ mailbox: String, _ minutes: Double) -> Email {
+            var e = email(id, mailbox: mailbox, at: now.addingTimeInterval(minutes * 60))
+            e.threadId = "t"
+            return e
+        }
+        let asked = inThread("asked", "inbox", 0)
+        try store.db.write { db in
+            for (id, role) in [("inbox", "inbox"), ("sent", "sent"), ("trash", "trash"), ("junk", "junk"), ("drafts", "drafts")] {
+                try Mailbox(id: id, accountId: "a", name: id, role: role, parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: 0).save(db)
+            }
+            try store.save(db, [asked, inThread("reply", "sent", 1), inThread("binned", "trash", 2),
+                                inThread("spam", "junk", 3), inThread("draft", "drafts", 4), inThread("again", "inbox", 5),
+                                self.email("other", mailbox: "inbox", at: now)])
+        }
+        #expect(try store.conversation(of: asked).map(\.id) == ["asked", "reply", "again"])
+        // Opened from Trash, the message itself still shows.
+        let binned = try #require(try store.email("binned"))
+        #expect(try store.conversation(of: binned).map(\.id) == ["asked", "reply", "binned", "again"])
+    }
+
+    @Test func readsAnswered() throws {
+        let json: JSON = ["id": "1", "receivedAt": "2026-12-21T10:00:00Z", "keywords": ["$seen": true, "$answered": true]]
+        #expect(try Sync.email(json, account: "a").isAnswered)
+        #expect(try !Sync.email(["id": "2", "receivedAt": "2026-12-21T10:00:00Z"], account: "a").isAnswered)
+    }
 }
 
 @MainActor
