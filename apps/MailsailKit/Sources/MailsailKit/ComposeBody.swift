@@ -24,7 +24,7 @@ public enum ComposeBody {
     }
 
     /// The message answered or forwarded, kept as HTML.
-    public struct Quote: Sendable, Equatable {
+    public struct Quote: Codable, Sendable, Equatable {
         /// The lines above it: "On …, … wrote:", or a forward's From, Date, ….
         public var header: [String]
         /// Set off with a bar, as in a reply; a forward shows it as is.

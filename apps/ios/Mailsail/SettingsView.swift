@@ -61,6 +61,12 @@ struct SettingsView: View {
                         Label("Swipe actions", systemImage: "hand.draw")
                     }
                     .accessibilityIdentifier("swipeSettings")
+                    NavigationLink {
+                        SignatureView(account: account)
+                    } label: {
+                        Label("Signature", systemImage: "signature")
+                    }
+                    .accessibilityIdentifier("signatureSettings")
                 }
 
                 Section {

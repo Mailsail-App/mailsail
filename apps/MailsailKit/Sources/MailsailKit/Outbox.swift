@@ -10,9 +10,12 @@ extension Sync {
     public func flushOutbox() async throws -> Int {
         var sent = 0
         for item in try store.outbox() {
+            // Another flush may be at it, or have sent it since the list was read.
+            guard try store.outboxItem(item.id) != nil, sending.insert(item.id).inserted else { continue }
+            defer { sending.remove(item.id) }
             do {
                 try await send(item)
-                _ = try await store.db.write { try OutboxItem.deleteOne($0, key: item.id) }
+                _ = try await store.db.write { try OutboxItem.filter(Column("id") == item.id && Column("isDraft") == false).deleteAll($0) }
                 sent += 1
             } catch let e as JMAPError {
                 // The server refused this message: keep it, with the reason,
@@ -29,14 +32,17 @@ extension Sync {
         return sent
     }
 
-    func send(_ item: OutboxItem) async throws {
+    func send(_ queued: OutboxItem) async throws {
+        // A save of it as a draft may be under way, and change its copy.
+        await waitForDraft(queued.id)
+        let item = try store.outboxItem(queued.id) ?? queued
         let s = try await currentSession()
         let account = item.accountId
         guard let identity = try store.state("identity:\(account)") else {
             throw JMAPError(type: "forbidden", description: String(localized: "This mailbox cannot send.", bundle: .module))
         }
         let roles = try await store.db.read { db in
-            try Row.fetchAll(db, sql: "SELECT id, role FROM mailbox WHERE accountId = ? AND role IN ('drafts', 'sent')", arguments: [account])
+            try Row.fetchAll(db, sql: "SELECT id, role FROM mailbox WHERE accountId = ? AND role IN ('drafts', 'sent', 'scheduled')", arguments: [account])
                 .reduce(into: [String: String]()) { $0[$1["role"]] = $1["id"] }
         }
         guard let drafts = roles["drafts"] else {
@@ -54,8 +60,13 @@ extension Sync {
             return // already sent
         }
 
+        // A time that passed while the device was offline means now.
+        let later = item.sendAt.flatMap { $0 > Date() ? $0 : nil }
+        if later != nil, roles["scheduled"] == nil {
+            throw JMAPError(type: "notFound", description: String(localized: "This mailbox cannot send at a set time.", bundle: .module))
+        }
         var onSuccess: JSON = ["keywords/$draft": .null, "mailboxIds/\(drafts)": .null]
-        if let sentBox = roles["sent"] {
+        if let sentBox = later == nil ? roles["sent"] : roles["scheduled"] {
             onSuccess = ["keywords/$draft": .null, "mailboxIds/\(drafts)": .null, "mailboxIds/\(sentBox)": true]
         }
         var calls: [Invocation] = []
@@ -64,70 +75,111 @@ extension Sync {
             emailRef = draft // created before, never submitted
         } else {
             let files = try await uploadAttachments(of: item, session: s)
-            let from: JSON = ["email": .string(try store.state("identityEmail:\(account)") ?? ""),
-                              "name": .string(try store.state("identityName:\(account)") ?? "")]
-            var values: [String: JSON] = ["1": ["value": .string(item.body)]]
-            if let html = item.bodyHTML { values["2"] = ["value": .string(html)] }
-            var email: JSON = [
-                "mailboxIds": .object([drafts: true]),
-                "keywords": ["$draft": true, "$seen": true],
-                "from": [from],
-                "to": try JSON.from(item.to),
-                "subject": .string(item.subject),
-                "messageId": [.string(item.messageId)],
-                "bodyValues": .object(values),
-            ]
-            if case .object(var o) = email {
-                if files.isEmpty, item.bodyHTML == nil {
-                    o["bodyStructure"] = ["type": "text/plain", "partId": "1"]
-                } else {
-                    o["textBody"] = [["type": "text/plain", "partId": "1"]]
-                    if item.bodyHTML != nil { o["htmlBody"] = [["type": "text/html", "partId": "2"]] }
-                    o["attachments"] = .array(files.map { a -> JSON in
-                        var part: [String: JSON] = ["blobId": .string(a.blobId ?? ""), "type": .string(a.type), "name": .string(a.name),
-                                                    "disposition": "attachment"]
-                        if let cid = a.cid {
-                            part["disposition"] = "inline"
-                            part["cid"] = .string(cid)
-                        }
-                        return .object(part)
-                    })
-                }
-                email = .object(o)
+            var made = try await message(item, files: files, drafts: drafts, session: s, final: true)
+            if let later, case .object(var o) = made {
+                // Dated when it goes out.
+                o["sentAt"] = .string(Self.utc(later))
+                o["receivedAt"] = .string(Self.utc(later))
+                made = .object(o)
             }
-            if !item.cc.isEmpty, case .object(var o) = email {
-                o["cc"] = try JSON.from(item.cc)
-                email = .object(o)
-            }
-            var thread = ReplyThread(inReplyTo: item.inReplyTo.map { [$0] } ?? [], references: item.inReplyTo.map { [$0] } ?? [])
-            if let original = item.replyEmailId, let headers = try await replyThread(original, account: account, session: s) {
-                thread = headers
-            }
-            if !thread.inReplyTo.isEmpty, case .object(var o) = email {
-                o["inReplyTo"] = .array(thread.inReplyTo.map { .string($0) })
-                o["references"] = .array(thread.references.map { .string($0) })
-                email = .object(o)
-            }
-            calls.append(Invocation("Email/set", ["accountId": .string(account), "create": ["e": email]], id: "c"))
+            var args: [String: JSON] = ["accountId": .string(account), "create": ["e": made]]
+            if let draft = item.draftEmailId { args["destroy"] = [.string(draft)] }
+            calls.append(Invocation("Email/set", .object(args), id: "c"))
             emailRef = "#e"
+        }
+        var submission: [String: JSON] = ["identityId": .string(identity), "emailId": .string(emailRef)]
+        if later != nil || item.hold > 0 {
+            let hold: JSON = later.map { ["HOLDUNTIL": .string(Self.utc($0))] } ?? ["HOLDFOR": .string(String(item.hold))]
+            var seen = Set<String>()
+            let rcpt = (item.to + item.cc + item.bcc).filter { seen.insert($0.email.lowercased()).inserted }
+            submission["envelope"] = [
+                "mailFrom": ["email": .string(try store.state("identityEmail:\(account)") ?? ""), "parameters": hold],
+                "rcptTo": .array(rcpt.map { ["email": .string($0.email)] }),
+            ]
         }
         calls.append(Invocation("EmailSubmission/set", [
             "accountId": .string(account),
-            "create": ["s": ["identityId": .string(identity), "emailId": .string(emailRef)]],
+            "create": ["s": .object(submission)],
             "onSuccessUpdateEmail": ["#s": onSuccess],
         ], id: "s"))
         let answers = try await client.call(s, calls)
         if emailRef == "#e" {
             let c = try client.result(answers, "c")
             if c["notCreated"]?["e"]?["type"]?.string == "blobNotFound" {
-                // An upload the server no longer keeps: send the files again next time.
-                try await store.db.write { db in
-                    try db.execute(sql: "UPDATE outboxAttachment SET blobId = NULL WHERE outboxId = ? AND data IS NOT NULL", arguments: [item.id])
-                }
+                try await forgetUploads(of: item.id)
             }
             try Sync.checkSet(c, "e")
         }
-        try Sync.checkSet(try client.result(answers, "s"), "s")
+        let sent = try client.result(answers, "s")
+        try Sync.checkSet(sent, "s")
+        if later == nil, item.hold > 0, let submissionId = sent["created"]?["s"]?["id"]?.string {
+            var made: String? = emailRef
+            if emailRef == "#e" { made = try client.result(answers, "c")["created"]?["e"]?["id"]?.string }
+            if let made {
+                held[item.id] = Held(draft: OutboxDraft(item: item, attachments: try store.attachments(ofOutbox: item.id)), submissionId: submissionId, emailId: made)
+            }
+        }
+    }
+
+    static func utc(_ d: Date) -> String { Date.ISO8601FormatStyle().format(d) }
+
+    /// An upload the server no longer keeps: send the files again next time.
+    func forgetUploads(of id: String) async throws {
+        try await store.db.write { db in
+            try db.execute(sql: "UPDATE outboxAttachment SET blobId = NULL WHERE outboxId = ? AND data IS NOT NULL", arguments: [id])
+        }
+    }
+
+    /// The JMAP Email for a message: a draft, or `final`, the one sent.
+    func message(_ item: OutboxItem, files: [OutboxAttachment], drafts: String, session s: JMAPSession, final: Bool) async throws -> JSON {
+        let account = item.accountId
+        let from: JSON = ["email": .string(try store.state("identityEmail:\(account)") ?? ""),
+                          "name": .string(try store.state("identityName:\(account)") ?? "")]
+        var values: [String: JSON] = ["1": ["value": .string(item.body)]]
+        if let html = item.bodyHTML { values["2"] = ["value": .string(html)] }
+        var email: JSON = [
+            "mailboxIds": .object([drafts: true]),
+            "keywords": ["$draft": true, "$seen": true],
+            "from": [from],
+            "subject": .string(item.subject),
+            "bodyValues": .object(values),
+        ]
+        if case .object(var o) = email {
+            if files.isEmpty, item.bodyHTML == nil {
+                o["bodyStructure"] = ["type": "text/plain", "partId": "1"]
+            } else {
+                o["textBody"] = [["type": "text/plain", "partId": "1"]]
+                if item.bodyHTML != nil { o["htmlBody"] = [["type": "text/html", "partId": "2"]] }
+                o["attachments"] = .array(files.map { a -> JSON in
+                    var part: [String: JSON] = ["blobId": .string(a.blobId ?? ""), "type": .string(a.type), "name": .string(a.name),
+                                                "disposition": "attachment"]
+                    if let cid = a.cid {
+                        part["disposition"] = "inline"
+                        part["cid"] = .string(cid)
+                    }
+                    return .object(part)
+                })
+            }
+            email = .object(o)
+        }
+        if case .object(var o) = email {
+            if !item.to.isEmpty { o["to"] = try JSON.from(item.to) }
+            if !item.cc.isEmpty { o["cc"] = try JSON.from(item.cc) }
+            if !item.bcc.isEmpty { o["bcc"] = try JSON.from(item.bcc) }
+            // Names the send, so only the message that is sent has it.
+            if final { o["messageId"] = [.string(item.messageId)] }
+            email = .object(o)
+        }
+        var thread = ReplyThread(inReplyTo: item.inReplyTo.map { [$0] } ?? [], references: item.inReplyTo.map { [$0] } ?? [])
+        if let original = item.replyEmailId, let headers = try await replyThread(original, account: account, session: s) {
+            thread = headers
+        }
+        if !thread.inReplyTo.isEmpty, case .object(var o) = email {
+            o["inReplyTo"] = .array(thread.inReplyTo.map { .string($0) })
+            o["references"] = .array(thread.references.map { .string($0) })
+            email = .object(o)
+        }
+        return email
     }
 
     /// The message's files, each uploaded unless the server has it already;

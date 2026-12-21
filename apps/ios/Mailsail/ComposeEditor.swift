@@ -54,22 +54,48 @@ import UIKit
 
     /// Puts an image at the cursor, on a line of its own.
     func insert(_ file: OutboxAttachment, image: UIImage) {
-        let pixels = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
-        let inline = ComposeBody.InlineImage(file: file, width: Int(pixels.width))
+        let inline = ComposeBody.InlineImage(file: file, width: Int(image.size.width * image.scale))
         known[inline.id] = inline
-        let shrink = min(1, 1200 / max(pixels.width, pixels.height, 1))
-        let preview = image.preparingThumbnail(of: CGSize(width: pixels.width * shrink, height: pixels.height * shrink)) ?? image
 
         let at = view.selectedRange
         let s = NSMutableAttributedString()
         if at.location > 0, (view.textStorage.string as NSString).character(at: at.location - 1) != 10 {
             s.append(NSAttributedString(string: "\n"))
         }
-        s.append(NSAttributedString(attachment: InlineImageAttachment(id: inline.id, preview: preview, size: pixels)))
+        s.append(NSAttributedString(attachment: attachment(inline.id, image)))
         s.append(NSAttributedString(string: "\n"))
         s.addAttributes(Self.style, range: NSRange(location: 0, length: s.length))
         view.textStorage.replaceCharacters(in: at, with: s)
         changed(selection: NSRange(location: at.location + s.length, length: 0))
+    }
+
+    /// Shows a draft again as it was left, its images in their places.
+    func restore(_ s: String, images: [ComposeBody.InlineImage]) {
+        var rest = images[...]
+        let all = NSMutableAttributedString()
+        var run = ""
+        for ch in s {
+            guard ch == ComposeBody.placeholder else {
+                run.append(ch)
+                continue
+            }
+            all.append(NSAttributedString(string: run))
+            run = ""
+            guard let image = rest.popFirst(), let data = image.file.data, let picture = UIImage(data: data) else { continue }
+            known[image.id] = image
+            all.append(NSAttributedString(attachment: attachment(image.id, picture)))
+        }
+        all.append(NSAttributedString(string: run))
+        all.addAttributes(Self.style, range: NSRange(location: 0, length: all.length))
+        view.textStorage.setAttributedString(all)
+        changed(selection: NSRange(location: 0, length: 0))
+    }
+
+    private func attachment(_ id: String, _ image: UIImage) -> InlineImageAttachment {
+        let pixels = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+        let shrink = min(1, 1200 / max(pixels.width, pixels.height, 1))
+        let preview = image.preparingThumbnail(of: CGSize(width: pixels.width * shrink, height: pixels.height * shrink)) ?? image
+        return InlineImageAttachment(id: id, preview: preview, size: pixels)
     }
 
     /// Takes an image out of the text and returns its file.
@@ -242,11 +268,4 @@ struct QuotedMessage: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
     }
-}
-
-/// The message a new one quotes: how it is shown, and how it is sent.
-struct ComposeOriginal {
-    var email: Email
-    var html: String
-    var quote: ComposeBody.Quote
 }

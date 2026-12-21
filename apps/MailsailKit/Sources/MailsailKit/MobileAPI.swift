@@ -180,8 +180,10 @@ public final class MobileAPI: Sendable {
 
     struct Empty: Decodable {}
 
-    func send<T: Decodable>(_ method: String, _ path: String, _ body: (some Encodable)? = Optional<Int>.none) async throws -> T {
-        var req = URLRequest(url: server.appending(path: "api/mobile/v1" + path))
+    func send<T: Decodable>(_ method: String, _ path: String, _ body: (some Encodable)? = Optional<Int>.none, query: [URLQueryItem] = []) async throws -> T {
+        var url = server.appending(path: "api/mobile/v1" + path)
+        if !query.isEmpty { url.append(queryItems: query) }
+        var req = URLRequest(url: url)
         req.httpMethod = method
         req.timeoutInterval = 30
         if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }

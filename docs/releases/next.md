@@ -18,3 +18,13 @@ docs/releases/README.md.
 - [ios, mac, android] Messages can carry attachments: the paperclip in compose adds photos, videos or any file, up to 18 MB in all; on the Mac files can also be dropped on the window (⇧⌘A opens the picker). A forward takes the original message's attachments along. Files wait in the outbox with their message when offline.
 - [ios] Replies and forwards keep the original's formatting and images: it shows below your text as it came, and is sent as HTML with a plain-text copy. ⋯ beside it turns it into editable text or removes it.
 - [ios] Photos picked in compose show in the text where the cursor is; tap one to send it as an attachment instead or remove it. Attachments are listed at the end of the message.
+- [ios] Drafts: a message being written is kept on the device a moment after you stop typing and when compose closes, offline too, and saved to Drafts on the server, so it can be finished on the web. Drafts show "Draft" in red; tapping one goes on writing.
+- [ios] Archive, trash and send can be undone from the bar that appears at the bottom; sent mail is held for 10 seconds.
+- [ios] Compose has Bcc, Schedule Send and Discard Draft.
+- [ios] Conversations: a list shows one row per conversation with who wrote in it, how many messages it has and the files that came with it. Opening one shows all of it, replies in Sent included, with read messages folded.
+- [ios] Attachments of received mail open in the app, and can be saved or shared from there.
+- [ios] Search asks the server, so it finds all mail and its text, not only what the list had loaded. Offline it searches the mail on the device.
+- [ios] Tap a sender's picture to select messages, then archive, delete, snooze or mark them together.
+- [ios] Snooze, "Mark as junk" and Unsubscribe are in a message's ⋯ menu, and meeting invitations can be answered in the message.
+- [ios] Compose completes recipients from your contacts and mail, and adds your signature. Settings › Signature changes it, on the web too.
+- Mobile API: device keys may also complete recipients (`/contacts/suggest`), list and leave subscriptions (`/mailboxes/{id}/subscriptions`) and answer invitations (`/messages/{id}/invitation`).

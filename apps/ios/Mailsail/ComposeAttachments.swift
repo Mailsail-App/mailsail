@@ -12,7 +12,7 @@ struct AttachmentCards: View {
         VStack(spacing: 8) {
             ForEach(attachments) { a in
                 HStack(spacing: 12) {
-                    Image(systemName: Self.icon(a.type))
+                    Image(systemName: FileIcon.name(a.type))
                         .font(.title3)
                         .foregroundStyle(GmailPalette.accent)
                         .frame(width: 32)
@@ -43,15 +43,6 @@ struct AttachmentCards: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-    }
-
-    static func icon(_ type: String) -> String {
-        if type.hasPrefix("image/") { return "photo" }
-        if type.hasPrefix("video/") { return "film" }
-        if type.hasPrefix("audio/") { return "waveform" }
-        if type == "application/pdf" { return "doc.richtext" }
-        if type.contains("zip") { return "doc.zipper" }
-        return "doc"
     }
 }
 

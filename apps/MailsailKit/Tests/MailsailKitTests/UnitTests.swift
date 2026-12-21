@@ -194,6 +194,55 @@ import Testing
         #expect(try store.attachments(ofOutbox: item.id).first?.cid == image.file.cid)
     }
 
+    @Test func draftsAreKeptListedAndQueued() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 5, count: 32))
+        try store.db.write { db in
+            try Mailbox(id: "drafts", accountId: "a", name: "Drafts", role: "drafts", parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: 0).save(db)
+        }
+        let state = ComposeState(to: "x@example.org, unfinis", cc: "", bcc: "b@example.org", text: "Hi", images: [], original: nil)
+        var item = OutboxItem(id: "d1", account: "a", to: [Address(email: "x@example.org")], cc: [], bcc: [Address(email: "b@example.org")],
+                              subject: "Plan", body: "Hi", bodyHTML: nil, inReplyTo: nil, replyEmailId: nil, draftEmailId: nil, compose: state)
+        var file = OutboxAttachment(name: "a.txt", type: "text/plain", data: Data([1, 2, 3]))
+        try store.saveDraft(item, attachments: [file])
+        // Listed in Drafts, not in what is waiting to be sent.
+        #expect(try store.outbox().isEmpty)
+        let row = try #require(try store.emails(mailbox: "drafts").first)
+        #expect(row.isDraft && row.subject == "Plan" && row.hasAttachment)
+        #expect(try store.localDraft(for: row)?.item.compose == state)
+        #expect(try store.unsavedDrafts() == ["d1"])
+        // Saved again: one draft, and an upload already made is kept.
+        try store.db.write { try $0.execute(sql: "UPDATE outboxAttachment SET blobId = 'up'") }
+        item.subject = "Plan B"
+        file.blobId = nil
+        try store.saveDraft(item, attachments: [file])
+        #expect(try store.emails(mailbox: "drafts").map(\.subject) == ["Plan B"])
+        #expect(try store.attachments(ofOutbox: "d1").map(\.blobId) == ["up"])
+        // Clearing the cache does not lose it.
+        try store.clearMail()
+        #expect(try store.emails(mailbox: "drafts").count == 1)
+        try store.queue(item, attachments: [file])
+        #expect(try store.outbox().map(\.bcc) == [[Address(email: "b@example.org")]])
+        #expect(try store.emails(mailbox: "drafts").isEmpty)
+        // On its way out: a late save changes nothing.
+        try store.saveDraft(item, attachments: [])
+        #expect(try store.outboxItem("d1")?.isDraft == false)
+        #expect(try store.attachments(ofOutbox: "d1").count == 1)
+    }
+
+    @Test func aDiscardedDraftIsGone() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 6, count: 32))
+        try store.db.write { db in
+            try Mailbox(id: "drafts", accountId: "a", name: "Drafts", role: "drafts", parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: 0).save(db)
+        }
+        let item = OutboxItem(id: "d2", account: "a", to: [], cc: [], bcc: [], subject: "", body: "x", bodyHTML: nil, inReplyTo: nil,
+                              replyEmailId: nil, draftEmailId: "server1", compose: nil)
+        try store.saveDraft(item, attachments: [])
+        #expect(try store.emails(mailbox: "drafts").map(\.id) == ["server1"])
+        #expect(try store.forgetDraft("d2")?.draftEmailId == "server1")
+        #expect(try store.emails(mailbox: "drafts").isEmpty)
+        #expect(try store.outboxItem("d2") == nil)
+    }
+
     @Test func conversationLeavesOutTrashJunkAndDrafts() throws {
         let store = try Store(url: tempURL(), key: Data(repeating: 2, count: 32))
         let now = Date()
@@ -215,6 +264,90 @@ import Testing
         // Opened from Trash, the message itself still shows.
         let binned = try #require(try store.email("binned"))
         #expect(try store.conversation(of: binned).map(\.id) == ["asked", "reply", "binned", "again"])
+    }
+
+    @Test func aListShowsConversations() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 7, count: 32))
+        let now = Date()
+        func made(_ id: String, _ thread: String, _ mailbox: String, _ minutes: Double, from: String) -> Email {
+            var e = email(id, mailbox: mailbox, at: now.addingTimeInterval(minutes * 60))
+            e.threadId = thread
+            e.fromName = from
+            e.fromEmail = "\(from.lowercased())@example.org"
+            e.isUnread = false
+            return e
+        }
+        var asked = made("asked", "t", "inbox", 0, from: "Ann")
+        asked.isUnread = true
+        asked.files = [Sync.Part(blobId: "b", type: "application/pdf", name: "plan.pdf", cid: nil, disposition: "attachment", size: 3),
+                       Sync.Part(blobId: "c", type: "image/png", name: "logo.png", cid: "x", disposition: "inline", size: 3)]
+        var draft = made("draft", "t", "drafts", 9, from: "Me")
+        draft.isDraft = true
+        let emails = [asked, made("reply", "t", "sent", 1, from: "Me"), made("again", "t", "inbox", 2, from: "Bob"),
+                      made("binned", "t", "trash", 3, from: "Eve"), draft, made("other", "u", "inbox", 1.5, from: "Cid")]
+        try store.db.write { db in
+            for (id, role) in [("inbox", "inbox"), ("sent", "sent"), ("trash", "trash"), ("drafts", "drafts")] {
+                try Mailbox(id: id, accountId: "a", name: id, role: role, parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: 0).save(db)
+            }
+            try store.save(db, emails)
+        }
+        let page = try store.page(mailbox: "inbox", limit: 10)
+        #expect(page.messages == 3)
+        #expect(page.conversations.map(\.email.id) == ["again", "other"])
+        let row = try #require(page.conversations.first)
+        #expect(row.count == 4 && row.isUnread && row.hasDraft)
+        #expect(row.memberIds == ["asked", "again"])
+        #expect(row.senders.map(\.display) == ["Ann", "Me", "Bob"])
+        #expect(row.files.map(\.name) == ["plan.pdf"])
+        // Drafts are rows of their own.
+        #expect(try store.page(mailbox: "drafts", limit: 10).conversations.map(\.count) == [1])
+        #expect(try store.db.read { try Store.conversationWithDrafts($0, of: asked) }.map(\.id) == ["asked", "reply", "again", "draft"])
+    }
+
+    @Test func suggestsPeopleWrittenTo() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 9, count: 32))
+        var sent = email("s", mailbox: "sent", at: Date())
+        sent.fromName = "Me"
+        sent.fromEmail = "me@example.org"
+        sent.to = [Address(name: "Paula Dean", email: "Paula@example.org")]
+        try store.db.write { db in
+            try Mailbox(id: "sent", accountId: "a", name: "Sent", role: "sent", parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: 0).save(db)
+            try store.save(db, [sent, self.email("p", mailbox: "inbox", at: Date())])
+            try store.setState(db, "signature:a", "Me, Northquay")
+        }
+        #expect(try store.people(matching: "pa").map(\.email) == ["paula@example.org", "pat@example.org"])
+        #expect(try store.people(matching: "dea").map(\.email) == ["paula@example.org"])
+        #expect(try store.people(matching: "%").isEmpty)
+        #expect(store.signatureBlock(account: "a") == "\n\n-- \nMe, Northquay")
+        #expect(store.signatureBlock(account: "b").isEmpty)
+    }
+
+    @Test func readsAnInvitation() throws {
+        let json = """
+            {"method":"REQUEST","uid":"u","summary":"Plan","location":"","description":"","start":"2026-12-22T10:00:00Z","end":null,"all_day":false,
+             "time_zone":"UTC","recurring":false,"organizer":{"name":"","email":"pat@example.org"},"attendees":[],"me":"me@example.org",
+             "status":"NEEDS-ACTION","in_calendar":false,"calendar_id":null,"cancelled":false,"outdated":false}
+            """
+        let v = try Coding.decoder.decode(Invitation.self, from: Data(json.utf8))
+        #expect(v.canAnswer && v.organizer.display == "pat@example.org" && v.start != nil)
+    }
+
+    @Test func searchesStoredMail() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 8, count: 32))
+        var body = email("body", mailbox: "inbox", at: Date())
+        body.bodyText = "The invoice is 100% paid"
+        var binned = email("binned", mailbox: "trash", at: Date())
+        binned.bodyText = body.bodyText
+        try store.db.write { db in
+            for id in ["inbox", "trash"] {
+                try Mailbox(id: id, accountId: "a", name: id, role: id, parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: 0).save(db)
+            }
+            try store.save(db, [body, binned])
+        }
+        #expect(try store.search(account: "a", text: "INVOICE").map(\.id) == ["body"])
+        #expect(try store.search(account: "a", text: "100%").map(\.id) == ["body"])
+        #expect(try store.search(account: "a", text: "1_0").isEmpty)
+        #expect(try store.search(account: "a", text: "invoice", folder: "trash").map(\.id) == ["binned"])
     }
 
     @Test func readsAnswered() throws {

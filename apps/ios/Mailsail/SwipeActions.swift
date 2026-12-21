@@ -39,11 +39,16 @@ enum SwipeAction: String, CaseIterable, Identifiable {
 
 /// Puts the swipe actions chosen in Settings on a message row.
 struct MessageSwipeActions: ViewModifier {
-    let email: Email
+    let conversation: Conversation
     let account: Account
     /// The message's account's Archive mailbox, if it has one.
     let archiveId: String?
     let onError: (Error) -> Void
+    @Environment(AccountModel.self) private var model
+
+    private var email: Email { conversation.email }
+    /// Its messages in the listed mailbox, as they are now.
+    private var members: [Email] { (try? account.store.emails(ids: conversation.memberIds)) ?? [email] }
 
     @AppStorage(SwipeAction.leftKey) private var left = SwipeAction.leftDefault
     @AppStorage(SwipeAction.rightKey) private var right = SwipeAction.rightDefault
@@ -51,22 +56,23 @@ struct MessageSwipeActions: ViewModifier {
     func body(content: Content) -> some View {
         content
             .swipeActions(edge: .leading, allowsFullSwipe: true) { button(right) }
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) { button(left) }
+            // A draft cannot be archived: it is deleted instead.
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) { button(email.isDraft ? .trash : left) }
     }
 
     /// The Archive mailbox to move to, unless the message is already there.
     private var archiveTarget: String? {
-        guard let archiveId, !email.mailboxIds.contains(archiveId) else { return nil }
+        guard let archiveId, !email.isDraft, !email.mailboxIds.contains(archiveId) else { return nil }
         return archiveId
     }
 
     @ViewBuilder private func button(_ action: SwipeAction) -> some View {
-        let e = email, sync = account.sync
+        let c = conversation, sync = account.sync
         switch action {
         case .archive:
             if let target = archiveTarget {
                 Button {
-                    run { try await sync.move(e, to: target) }
+                    run { try await model.archive(members, to: target, in: account) }
                 } label: {
                     Label("Move to Archive", systemImage: "archivebox")
                 }
@@ -75,24 +81,24 @@ struct MessageSwipeActions: ViewModifier {
             }
         case .trash:
             Button(role: .destructive) {
-                run { try await sync.trash(e) }
+                run { try await model.trash(members, in: account) }
             } label: {
                 Label("Trash", systemImage: "trash")
             }
             .accessibilityIdentifier("swipeTrash")
         case .readUnread:
             Button {
-                run { try await sync.setUnread(e, !e.isUnread) }
+                run { try await sync.setUnread(c.isUnread ? members : [c.email], !c.isUnread) }
             } label: {
-                Label(e.isUnread ? "Read" : "Unread", systemImage: e.isUnread ? "envelope.open" : "envelope.badge")
+                Label(c.isUnread ? "Read" : "Unread", systemImage: c.isUnread ? "envelope.open" : "envelope.badge")
             }
             .tint(.indigo)
             .accessibilityIdentifier("swipeReadUnread")
         case .star:
             Button {
-                run { try await sync.setFlagged(e, !e.isFlagged) }
+                run { try await sync.setFlagged(c.isFlagged ? account.store.conversation(of: c.email) : [c.email], !c.isFlagged) }
             } label: {
-                Label(e.isFlagged ? "Unstar" : "Star", systemImage: e.isFlagged ? "star.slash" : "star.fill")
+                Label(c.isFlagged ? "Unstar" : "Star", systemImage: c.isFlagged ? "star.slash" : "star.fill")
             }
             .tint(.orange)
             .accessibilityIdentifier("swipeStar")
@@ -109,10 +115,10 @@ struct MessageSwipeActions: ViewModifier {
 }
 
 extension View {
-    func messageSwipeActions(_ email: Email, account: Account, groups: [MailboxGroup], onError: @escaping (Error) -> Void) -> some View {
-        let archiveId = groups.first { $0.accountId == email.accountId }?
+    func messageSwipeActions(_ conversation: Conversation, account: Account, groups: [MailboxGroup], onError: @escaping (Error) -> Void) -> some View {
+        let archiveId = groups.first { $0.accountId == conversation.email.accountId }?
             .mailboxes.first { $0.role == "archive" }?.id
-        return modifier(MessageSwipeActions(email: email, account: account, archiveId: archiveId, onError: onError))
+        return modifier(MessageSwipeActions(conversation: conversation, account: account, archiveId: archiveId, onError: onError))
     }
 }
 
