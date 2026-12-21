@@ -1,55 +1,18 @@
-import { Ban, CalendarClock, CalendarPlus, KeyRound, LayoutTemplate, MailMinus, Route, ShieldCheck, SlidersHorizontal, Smartphone, Upload, X, type LucideIcon } from "lucide-react";
+import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { Session } from "../../api";
 import { BookingSettings } from "../../booking/BookingSettings";
 import { cx, IconButton } from "../../ui";
+import { Delegation, useOwnMailboxes } from "./Delegation";
 import { Imports } from "./Import";
-import { ApiKeys, AppPasswords, ConnectedApps, Devices, Passkeys, Password, RecoveryEmail, TwoStep } from "./Security";
+import { ApiKeys, AppPasswords, ConnectedApps, Devices, MailApps, Passkeys, Password, RecoveryEmail, TwoStep, useMailAppsInfo } from "./Security";
 import { AutoReply, Blocked, General, Rules, Subscriptions } from "./Settings";
+import { settingsNav, type SettingsTab } from "./settingsNav";
 import { Templates } from "./Templates";
 
-export type SettingsTab = "general" | "auto-reply" | "rules" | "templates" | "subscriptions" | "blocked" | "import" | "booking" | "security" | "devices" | "api-keys";
-
-const validTabs = new Set<SettingsTab>(["general", "auto-reply", "rules", "templates", "subscriptions", "blocked", "import", "booking", "security", "devices", "api-keys"]);
-
-export function parseSettingsTab(raw: string | null): SettingsTab | null {
-  if (raw === null) return null;
-  return validTabs.has(raw as SettingsTab) ? (raw as SettingsTab) : "general";
-}
-
-interface NavGroup {
-  labelKey: string;
-  items: { id: SettingsTab; labelKey: string; Icon: LucideIcon }[];
-}
-
-const navGroups: NavGroup[] = [
-  {
-    labelKey: "settings.groups.mail",
-    items: [
-      { id: "general", labelKey: "settings.general.title", Icon: SlidersHorizontal },
-      { id: "auto-reply", labelKey: "settings.autoReply.title", Icon: CalendarClock },
-      { id: "rules", labelKey: "settings.rules.title", Icon: Route },
-      { id: "subscriptions", labelKey: "settings.subscriptions.title", Icon: MailMinus },
-      { id: "templates", labelKey: "settings.templates.title", Icon: LayoutTemplate },
-      { id: "blocked", labelKey: "settings.blocked.title", Icon: Ban },
-      { id: "import", labelKey: "settings.import.title", Icon: Upload },
-    ],
-  },
-  {
-    labelKey: "settings.groups.calendar",
-    items: [{ id: "booking", labelKey: "booking.settings.nav", Icon: CalendarPlus }],
-  },
-  {
-    labelKey: "settings.groups.account",
-    items: [
-      { id: "security", labelKey: "settings.nav.security", Icon: ShieldCheck },
-      { id: "devices", labelKey: "settings.nav.devices", Icon: Smartphone },
-      { id: "api-keys", labelKey: "settings.nav.apiKeys", Icon: KeyRound },
-    ],
-  },
-];
+export { parseSettingsTab, type SettingsTab } from "./settingsNav";
 
 export function SettingsModal({
   tab,
@@ -66,6 +29,9 @@ export function SettingsModal({
   const user = session.user!;
   const open = tab !== null;
   const active = tab ?? "general";
+  const ownMailboxes = useOwnMailboxes();
+  const mailApps = useMailAppsInfo(open);
+  const navGroups = settingsNav({ delegation: ownMailboxes.length > 0, mailApps: !!mailApps.data?.enabled });
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -116,6 +82,7 @@ export function SettingsModal({
               <div className="mx-auto flex max-w-2xl flex-col gap-4">
                 {active === "general" && <General />}
                 {active === "auto-reply" && <AutoReply />}
+                {active === "delegation" && <Delegation />}
                 {active === "rules" && <Rules />}
                 {active === "subscriptions" && <Subscriptions />}
                 {active === "templates" && <Templates />}
@@ -136,6 +103,7 @@ export function SettingsModal({
                     <AppPasswords />
                   </>
                 )}
+                {active === "mail-apps" && <MailApps />}
                 {active === "api-keys" && (
                   <>
                     <ConnectedApps />
