@@ -1134,8 +1134,10 @@
       "calendar": "カレンダー"
     },
     "nav": {
+      "delegation": "委任",
       "security": "パスワードと 2 段階認証",
       "devices": "デバイスとアプリ",
+      "mailApps": "メールアプリ",
       "apiKeys": "API キー"
     },
     "mailbox": "メールボックス",

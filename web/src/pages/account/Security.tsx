@@ -539,10 +539,15 @@ export function ConnectedApps() {
   );
 }
 
+/** The server names and user names that IMAP and SMTP apps sign in with. */
+export function useMailAppsInfo(enabled = true) {
+  return useQuery({ queryKey: ["mail-apps"], queryFn: () => api<MailAppsInfo>("GET", "/account/mail-apps"), enabled });
+}
+
 /** Settings for Apple Mail, Outlook, Thunderbird and other IMAP apps. */
 export function MailApps() {
   const { t } = useTranslation();
-  const info = useQuery({ queryKey: ["mail-apps"], queryFn: () => api<MailAppsInfo>("GET", "/account/mail-apps") });
+  const info = useMailAppsInfo();
   const d = info.data;
   if (!d?.enabled) return null;
   const server = (s: MailAppServer) => (

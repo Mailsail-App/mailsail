@@ -1150,8 +1150,10 @@
       "calendar": "Takvim"
     },
     "nav": {
+      "delegation": "Yetkilendirme",
       "security": "Şifre ve 2FA",
       "devices": "Cihazlar ve uygulamalar",
+      "mailApps": "E-posta uygulamaları",
       "apiKeys": "API anahtarları"
     },
     "mailbox": "Posta kutusu",
