@@ -161,7 +161,25 @@ storage:
     secret_access_key: ...
 ```
 
+## Hosted service's sending relay
+
+Only for a hosted server (`MAILSAIL_MULTI_TENANT=true`): a shared Amazon SES
+relay for workspaces on free subdomains. Region, access key ID and secret
+go together, and so do the configuration set and the topic ARN. See
+[hosting.md](hosting.md) for what each one does.
+
+| Environment variable | YAML key |
+| --- | --- |
+| `MAILSAIL_PLATFORM_SES_REGION` | `platform_ses.region` |
+| `MAILSAIL_PLATFORM_SES_ACCESS_KEY_ID` | `platform_ses.access_key_id` |
+| `MAILSAIL_PLATFORM_SES_SECRET_ACCESS_KEY` / `…_FILE` | `platform_ses.secret_access_key` / `…_file` |
+| `MAILSAIL_PLATFORM_SES_CONFIGURATION_SET` | `platform_ses.configuration_set` |
+| `MAILSAIL_PLATFORM_SES_EVENTS_TOPIC_ARN` | `platform_ses.events_topic_arn` |
+
 ## Commands
+
+Every command takes `--config FILE` to read a YAML file as well as the
+environment.
 
 | Command | Purpose |
 | --- | --- |
@@ -170,4 +188,6 @@ storage:
 | `mailsail migrate status` | List migrations and whether each is applied |
 | `mailsail admin genkey [--out file] [--if-missing]` | Generate a master key |
 | `mailsail healthcheck [--url URL]` | Exit 0 if a running server's `/readyz` returns 200 |
+| `mailsail backup -o FILE [--no-objects] [--keep N]` | Write the database and stored files to one archive (`-` for standard output; `{time}` in the name becomes the time, and `--keep` keeps the newest N). See [self-hosting.md](self-hosting.md#backing-up) |
+| `mailsail restore [--force] [--other-key] FILE` | Restore an archive into an empty database. See [self-hosting.md](self-hosting.md#restoring) |
 | `mailsail version` | Print the version |

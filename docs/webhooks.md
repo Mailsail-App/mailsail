@@ -24,15 +24,17 @@ endpoint's own secret.
 | `webhook.test`     | Only when an admin presses **Send test**.                        |
 
 An endpoint can be limited to some mailboxes: it then hears the message
-events of those mailboxes only (the other events are not about a mailbox
-and always come).
+events of those mailboxes only. `mailbox.created` and `mailbox.deleted`
+count as events of the mailbox they name, so such an endpoint never hears
+of a new mailbox and hears of a deletion only for its own mailboxes. The
+other events are not about a mailbox and always come.
 
 ## The request
 
 ```http
 POST /your/path HTTP/1.1
 Content-Type: application/json
-User-Agent: Mailsail-Webhooks/0.0.10
+User-Agent: Mailsail-Webhooks/0.1.0
 Mailsail-Event: message.received
 Mailsail-Event-Id: 01938a5e-2f4c-7d1e-9a43-6c1b2e7f0a11
 Mailsail-Delivery-Id: 01938a5e-2f51-7a0c-8e6d-0b9f3c2d4e55

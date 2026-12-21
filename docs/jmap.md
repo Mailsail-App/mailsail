@@ -28,15 +28,22 @@ to answers `accountNotFound`.
 
 ## Signing in
 
-Create credentials under **Security** in the web client:
+Create credentials in **Settings** (the gear button) in the web client:
 
-- **API key** (`msak_…`), sent as `Authorization: Bearer <key>`. Choose
-  **Read and send**, **Read and draft** or **Read only** (the last two
-  cannot change mail over JMAP), and optionally limit it to some
-  mailboxes; the others are not listed. Best for scripts. The same keys
-  connect AI clients to the [MCP server](mcp.md).
-- **App password** (`msap_…`), sent as HTTP Basic with your email address
-  as the user name. For mail apps that only know user name and password.
+- **API key** (`msak_…`, under **API keys**), sent as
+  `Authorization: Bearer <key>`. Choose the mail access, **Read and send**,
+  **Read and draft**, **Read only** (the last two cannot change mail over
+  JMAP) or **No mail**, and optionally limit it to some mailboxes; the
+  others are not listed. Best for scripts. The same keys connect AI clients
+  to the [MCP server](mcp.md); their **Calendar** access (no calendar, read
+  only, or read and add events) is used only there. API keys do not work
+  for CalDAV or CardDAV.
+- **App password** (`msap_…`, under **Devices & apps**), sent as HTTP
+  Basic with your email address as the user name. For mail apps that only
+  know user name and password.
+
+Tokens of **Connected apps** (`msat_…`, made when an AI client signs in
+with OAuth) are for MCP only and do not work for JMAP.
 
 Both are shown once and stored hashed; delete one to revoke it at once.
 
