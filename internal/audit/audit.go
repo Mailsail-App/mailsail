@@ -94,6 +94,9 @@ const (
 	HoldRelease       = "legal_hold.release"
 	HoldExport        = "legal_hold.export"
 	PolicyChange      = "policy.change"
+	RoomCreate        = "room.create"
+	RoomUpdate        = "room.update"
+	RoomDelete        = "room.delete"
 	PolicyBlocked     = "policy.message_blocked"
 	UserSignOut       = "user.sign_out"
 )

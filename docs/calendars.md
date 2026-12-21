@@ -71,6 +71,42 @@ by email. Answers to your own invitations update the guest list.
 Invitations are only acted on when the message passed DMARC (or had no
 policy) and is not in Spam.
 
+## Free/busy
+
+In the web client, the event dialog shows when each guest is busy on the
+event's day, next to the time you picked, and **Find a time** moves the
+event to the next half hour, Monday to Friday between 8:00 and 18:00 in the
+event's time zone, when every guest and room is free, looking up to 14 days
+ahead.
+
+Only members of the workspace and rooms can be looked up, and only the
+times are shown: never what the events are called or who else is in them.
+A member's own calendars count (not subscriptions, and not calendars shared
+with them); events marked free and cancelled events do not. Addresses
+outside the workspace show as not shared. The API is
+`POST /api/v1/calendar/free-busy` with `emails` (up to 50), `from` and `to`
+(up to 62 days apart), and optionally `skip_uid`, an event to leave out
+when moving it.
+
+## Meeting rooms
+
+Admins add rooms under **Admin → Rooms**: a name, an address on one of the
+workspace's domains (such as `boardroom@example.com`), and optionally the
+number of seats, where it is and a description. The address cannot be one a
+mailbox, alias or group uses.
+
+To book a room, invite its address to an event, in the web client (pick it
+under **Room**) or in any calendar app. Nothing is emailed to the room: when
+the event is saved, the room accepts if it is free for every occurrence in
+the next year, and declines otherwise, and its answer shows in the guest
+list. Moving the event books it again; removing the room, cancelling or
+deleting the event frees it. Two people booking the same time at once get
+one acceptance and one decline.
+
+Rooms answer only to organizers inside the workspace: an invitation from
+outside to a room's address is not acted on. Deleting a room deletes its
+bookings; events that invited it keep it as a guest.
+
 ## Reminders
 
 Reminders are standard alarms, so phones and desktop apps show them. The

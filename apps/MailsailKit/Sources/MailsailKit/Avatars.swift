@@ -24,6 +24,12 @@ public final class AvatarLoader {
         self.now = now
     }
 
+    /// Forgets the pictures in memory; they load again when shown.
+    public func clear() {
+        images = [:]
+        missing = [:]
+    }
+
     /// The picture already in memory, if any (for drawing without a flash).
     public func cached(_ path: String) -> Data? { images[path] }
 

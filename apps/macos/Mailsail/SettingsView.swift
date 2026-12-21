@@ -11,6 +11,11 @@ struct SettingsView: View {
     @State var confirmSignOutAll = false
     @State var deleting = false
     @State var addingAccount = false
+    /// Bytes of mail stored on the Mac; nil until measured.
+    @State var cacheSize: Int64?
+    @State var confirmClear = false
+    @State var clearing = false
+    @State var clearError: String?
 
     var body: some View {
         @Bindable var lock = lock
@@ -113,6 +118,28 @@ struct SettingsView: View {
                             .monospacedDigit()
                             .foregroundStyle(GmailPalette.secondaryText)
                     }
+                    HStack {
+                        Text("Stored on this Mac")
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(GmailPalette.ink)
+                        Spacer()
+                        if let cacheSize, !clearing {
+                            Text(cacheSize, format: .byteCount(style: .file))
+                                .font(.system(size: 13, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(GmailPalette.secondaryText)
+                        } else {
+                            ProgressView().controlSize(.small)
+                        }
+                        Button("Clear Cache…") { confirmClear = true }
+                            .disabled(clearing)
+                            .accessibilityIdentifier("clearCache")
+                    }
+                    if let clearError {
+                        Text(clearError)
+                            .font(.system(size: 12))
+                            .foregroundStyle(GmailPalette.danger)
+                    }
                     Text("Mail from the last 30 days is kept on this Mac, encrypted, so you can read it offline.")
                         .font(.system(size: 12))
                         .foregroundStyle(GmailPalette.secondaryText)
@@ -190,6 +217,13 @@ struct SettingsView: View {
         .frame(width: 500)
         .background(GmailPalette.chrome)
         .fixedSize(horizontal: false, vertical: true)
+        .task { cacheSize = model.cacheSize() }
+        .confirmationDialog("Clear cache?", isPresented: $confirmClear) {
+            Button("Clear Cache", role: .destructive) { Task { await clearCache() } }
+                .accessibilityIdentifier("confirmClearCache")
+        } message: {
+            Text("Mail stored on this Mac for every account will be erased, then recent mail downloads again. Messages waiting to be sent are kept.")
+        }
         .confirmationDialog("Sign out?", isPresented: $confirmSignOut) {
             Button("Sign Out", role: .destructive) { Task { await model.signOut() } }
                 .accessibilityIdentifier("confirmSignOut")
@@ -217,6 +251,18 @@ struct SettingsView: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .stroke(GmailPalette.border, lineWidth: 1)
             )
+    }
+
+    func clearCache() async {
+        clearing = true
+        clearError = nil
+        do {
+            try await model.clearCache()
+        } catch {
+            clearError = error.localizedDescription
+        }
+        cacheSize = model.cacheSize()
+        clearing = false
     }
 
     static var lockName: String {

@@ -241,3 +241,42 @@ export function fromLocalInput(v: string, tz: string): Date {
 export function browserZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
+
+/** A busy stretch, as free/busy answers give it. */
+export interface Busy {
+  start: string;
+  end: string;
+}
+
+/** Whether [start, end) overlaps any busy stretch. */
+export function overlaps(busy: Busy[], start: Date, end: Date): boolean {
+  return busy.some((b) => new Date(b.start) < end && new Date(b.end) > start);
+}
+
+/**
+ * The first slot of a meeting's length, on a working day between the
+ * working hours in the zone, when nobody is busy: from `after`, in steps of
+ * half an hour, up to `until`. Null when there is none.
+ */
+export function findSlot(
+  busy: Busy[],
+  after: Date,
+  until: Date,
+  minutes: number,
+  tz: string,
+  hours: { from: number; to: number } = { from: 8, to: 18 },
+): Date | null {
+  const stepMs = 30 * 60_000;
+  let t = new Date(Math.ceil(after.getTime() / stepMs) * stepMs);
+  for (; t < until; t = new Date(t.getTime() + stepMs)) {
+    const p = zoned(t, tz);
+    const day = weekday(dayKey(p));
+    if (day === 0 || day === 6) continue;
+    const begin = p.hour * 60 + p.minute;
+    if (begin < hours.from * 60 || begin + minutes > hours.to * 60) continue;
+    const end = new Date(t.getTime() + minutes * 60_000);
+    if (end > until) break;
+    if (!overlaps(busy, t, end)) return t;
+  }
+  return null;
+}

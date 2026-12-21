@@ -112,7 +112,8 @@
       "groups": "Groups",
       "security": "Security policies",
       "sso": "Single sign-on",
-      "compliance": "Retention & holds"
+      "compliance": "Retention & holds",
+      "rooms": "Rooms"
     }
   },
   "members": {
@@ -934,7 +935,10 @@
     "two_factor_required": "Your workspace requires two-step sign-in. Turn it on under Password & 2FA.",
     "unknown_mailbox": "That mailbox is not in this workspace.",
     "unknown_person": "Nobody in this workspace signs in with that address.",
-    "view_only": "You can only view this."
+    "view_only": "You can only view this.",
+    "invalid_capacity": "Seats must be a number from 0 to 100,000.",
+    "invalid_time_range": "Ask for a time range of up to 62 days.",
+    "too_many_people": "Ask about at most 50 people and rooms at once."
   },
   "mail": {
     "folders": "Folders",
@@ -1475,6 +1479,21 @@
       "TENTATIVE": "Maybe",
       "NEEDS_ACTION": "No answer",
       "DELEGATED": "Delegated"
+    },
+    "availability": {
+      "title": "Availability",
+      "addRoom": "Room",
+      "chooseRoom": "Add a room…",
+      "clashes_one": "{{count}} busy",
+      "clashes_other": "{{count}} busy",
+      "allFree": "Everyone is free",
+      "findTime": "Find a time",
+      "noTime_one": "No time suits everyone in the next {{count}} day.",
+      "noTime_other": "No time suits everyone in the next {{count}} days.",
+      "unknown": "Outside the workspace: not shared",
+      "busyLabel": "{{name}} is busy then",
+      "freeLabel": "{{name}} is free then",
+      "hint": "Only when people are busy is shown, never what their events are. Rooms answer when you save."
     }
   },
   "invitation": {
@@ -2142,5 +2161,21 @@
     "why": "Turn on a code generator or add a passkey, then continue.",
     "continue": "Continue",
     "signOut": "Sign out"
+  },
+  "rooms": {
+    "title": "Meeting rooms",
+    "description": "Rooms and other things people book by inviting them to an event. A room accepts when it is free and declines when it is taken.",
+    "add": "Add room",
+    "edit": "Edit room",
+    "empty": "No rooms yet.",
+    "seats_one": "{{count}} seat",
+    "seats_other": "{{count}} seats",
+    "name": "Name",
+    "address": "Address",
+    "addressHint": "Invite this address to book the room. It must be on one of your domains and not used by a mailbox, alias or group.",
+    "capacity": "Seats",
+    "location": "Where",
+    "descriptionLabel": "Description",
+    "confirmDelete": "Delete {{name}}? Its bookings are dropped; events that invited it keep it as a guest."
   }
 }

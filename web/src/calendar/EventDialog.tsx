@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { api, errorText } from "../api";
 import { Alert, Button, Chip, Modal, SelectField, TextField, textareaClass, type ChipTone } from "../ui";
+import { AvailabilityPanel } from "./Availability";
 import { colorOf, eventPath, refreshCalendar, type CalEvent, type Calendar, type EventInput } from "./api";
 import { addDays, fromLocalInput, localInput, repeatOf, ruleOf, type Repeat } from "./model";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -69,6 +70,16 @@ export function EventDialog({ state, calendars, tz, onClose }: { state: DialogSt
     }
   };
 
+  const guestList = guests
+    .split(/[,;\s]+/)
+    .map((g) => g.trim())
+    .filter(Boolean);
+  const me = organizer ?? calendars.find((c) => c.id === calendarId)?.owner_email ?? "";
+  // The zone field is typed in: until it names a zone, the panel waits.
+  const zoneOK = validZone(timeZone);
+  const startAt = allDay || !zoneOK ? new Date(NaN) : fromLocalInput(start, timeZone);
+  const endAt = allDay || !zoneOK ? new Date(NaN) : fromLocalInput(end, timeZone);
+
   const input = (): EventInput => {
     let s: Date;
     let e: Date;
@@ -95,11 +106,7 @@ export function EventDialog({ state, calendars, tz, onClose }: { state: DialogSt
       all_day: allDay,
       time_zone: allDay ? "" : timeZone,
       rrule: ruleOf(repeat, event?.rrule ?? ""),
-      attendees: guests
-        .split(/[,;\s]+/)
-        .map((g) => g.trim())
-        .filter(Boolean)
-        .map((email) => ({ email })),
+      attendees: guestList.map((email) => ({ email })),
       alarms: reminder < 0 ? [] : [reminder],
     };
   };
@@ -229,6 +236,21 @@ export function EventDialog({ state, calendars, tz, onClose }: { state: DialogSt
           placeholder="name@example.com"
         />
         {event && <Attendees event={event} />}
+        {!allDay && zoneOK && (
+          <AvailabilityPanel
+            organizer={me}
+            guests={guestList}
+            start={startAt}
+            end={endAt}
+            timeZone={timeZone}
+            skipUid={event?.uid}
+            onAddGuest={(email) => setGuests((g) => (g.trim() ? `${g.trim().replace(/,$/, "")}, ${email}` : email))}
+            onMove={(s, e) => {
+              setStart(localInput(s, timeZone));
+              setEnd(localInput(e, timeZone));
+            }}
+          />
+        )}
         <SelectField label={t("calendar.field.reminder")} value={reminder} onChange={(e) => setReminder(Number(e.target.value))}>
           {reminderChoices.map((m) => (
             <option key={m} value={m}>
@@ -275,6 +297,15 @@ export function EventDialog({ state, calendars, tz, onClose }: { state: DialogSt
       </form>
     </Modal>
   );
+}
+
+function validZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function Attendees({ event }: { event: CalEvent }) {

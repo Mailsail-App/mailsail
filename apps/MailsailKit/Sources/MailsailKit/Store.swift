@@ -51,6 +51,9 @@ public struct Email: Codable, Sendable, Hashable, Identifiable, FetchableRecord,
     public var avatar: String? = nil
     /// Replied to (the `$answered` keyword).
     public var isAnswered: Bool = false
+    /// Where the sender asks for replies to go (the Reply-To header).
+    /// Empty when there is none, and for mail stored before it was synced.
+    public var replyTo: [Address] = []
 
     public var from: Address? { fromEmail.map { Address(name: fromName, email: $0) } }
 }
@@ -94,6 +97,10 @@ public struct OutboxItem: Codable, Sendable, Equatable, Identifiable, FetchableR
     public var subject: String
     public var body: String
     public var inReplyTo: String?
+    /// The id of the message this replies to. Its Message-ID and
+    /// References are read from the server when it is sent, so the reply
+    /// joins the conversation in every mail app.
+    public var replyEmailId: String? = nil
     public var createdAt: Date
     public var attempts: Int
     public var lastError: String?
@@ -198,6 +205,14 @@ public final class Store: Sendable {
                 t.add(column: "isAnswered", .boolean).notNull().defaults(to: false)
             }
         }
+        m.registerMigration("v5-replies") { db in
+            try db.alter(table: "email") { t in
+                t.add(column: "replyTo", .jsonText).notNull().defaults(to: "[]")
+            }
+            try db.alter(table: "outbox") { t in
+                t.add(column: "replyEmailId", .text)
+            }
+        }
         return m
     }
 
@@ -205,6 +220,14 @@ public final class Store: Sendable {
     public static func labelListId(account: String, keyword: String) -> String { "label:\(account):\(keyword)" }
 
     // MARK: Sync state
+
+    /// The addresses the person sends from in this store's mailboxes,
+    /// their own and shared ones: left out of the recipients of a reply.
+    public func myAddresses() throws -> [String] {
+        try db.read { db in
+            try String.fetchAll(db, sql: "SELECT value FROM syncState WHERE key LIKE 'identityEmail:%' AND value <> ''")
+        }
+    }
 
     public func state(_ key: String) throws -> String? {
         try db.read { try String.fetchOne($0, sql: "SELECT value FROM syncState WHERE key = ?", arguments: [key]) }
@@ -321,12 +344,40 @@ public final class Store: Sendable {
         try db.read { try Email.fetchCount($0) }
     }
 
+    // MARK: Cache
+
+    /// The bytes the store takes on disk, its write-ahead log included.
+    public func diskSize() -> Int64 {
+        ["", "-wal", "-shm"].reduce(into: Int64(0)) { total, suffix in
+            let path = url.path + suffix
+            if let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? NSNumber {
+                total += size.int64Value
+            }
+        }
+    }
+
+    /// Erases the stored mail and gives the space back, so the next sync
+    /// starts over. Messages waiting to be sent, mailboxes, labels and who
+    /// the person sends as stay.
+    public func clearMail() throws {
+        try db.write { db in
+            try db.execute(sql: "DELETE FROM emailMailbox")
+            try db.execute(sql: "DELETE FROM email")
+            try db.execute(sql: "DELETE FROM syncState WHERE key LIKE 'email:%' OR key LIKE 'backfilled:%'")
+        }
+        try db.writeWithoutTransaction { db in
+            try db.execute(sql: "VACUUM")
+            try db.execute(sql: "PRAGMA wal_checkpoint(TRUNCATE)")
+        }
+    }
+
     // MARK: Outbox
 
     @discardableResult
-    public func enqueue(account: String, to: [Address], cc: [Address] = [], subject: String, body: String, inReplyTo: String? = nil) throws -> OutboxItem {
+    public func enqueue(account: String, to: [Address], cc: [Address] = [], subject: String, body: String, inReplyTo: String? = nil,
+                        replyEmailId: String? = nil) throws -> OutboxItem {
         let item = OutboxItem(id: UUID().uuidString.lowercased(), accountId: account, to: to, cc: cc, subject: subject, body: body,
-                              inReplyTo: inReplyTo, createdAt: Date(), attempts: 0, lastError: nil)
+                              inReplyTo: inReplyTo, replyEmailId: replyEmailId, createdAt: Date(), attempts: 0, lastError: nil)
         try db.write { try item.insert($0) }
         return item
     }

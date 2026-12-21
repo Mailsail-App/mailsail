@@ -239,3 +239,101 @@ import Testing
         #expect(!EmailHTML.looksLikeHTML("a </ b"))
     }
 }
+
+@Suite struct ReplyTests {
+    func email(from: Address, to: [Address], cc: [Address] = [], replyTo: [Address] = []) -> Email {
+        Email(id: "1", accountId: "a", threadId: "t", receivedAt: Date(), fromName: from.name, fromEmail: from.email, to: to, cc: cc,
+              subject: "Plans", preview: "", hasAttachment: false, isUnread: false, isFlagged: false, mailboxIds: ["inbox"],
+              bodyText: nil, bodyHTML: nil, replyTo: replyTo)
+    }
+
+    let me = Address(name: "Ana", email: "ana@northquay.co")
+    let pat = Address(name: "Pat", email: "pat@example.org")
+    let lee = Address(email: "lee@example.org")
+    let kim = Address(email: "kim@example.org")
+
+    @Test func replyGoesToTheSender() {
+        let r = Reply.recipients(email(from: pat, to: [me, lee], cc: [kim]), mine: ["ANA@northquay.co"], all: false)
+        #expect(r.to.map(\.email) == ["pat@example.org"])
+        #expect(r.cc.isEmpty)
+    }
+
+    @Test func replyToHeaderWins() {
+        let list = Address(email: "list@example.org")
+        let r = Reply.recipients(email(from: pat, to: [me], replyTo: [list]), mine: [me.email], all: false)
+        #expect(r.to.map(\.email) == ["list@example.org"])
+    }
+
+    @Test func replyAllCopiesEveryoneElseOnce() {
+        let r = Reply.recipients(email(from: pat, to: [me, lee, pat], cc: [kim, lee]), mine: [me.email], all: true)
+        #expect(r.to.map(\.email) == ["pat@example.org"])
+        #expect(r.cc.map(\.email) == ["lee@example.org", "kim@example.org"])
+        #expect(Reply.hasOthers(email(from: pat, to: [me, lee]), mine: [me.email]))
+        #expect(!Reply.hasOthers(email(from: pat, to: [me]), mine: [me.email]))
+    }
+
+    @Test func replyingToYourOwnMessageGoesToItsRecipients() {
+        let r = Reply.recipients(email(from: me, to: [pat], cc: [lee]), mine: [me.email], all: true)
+        #expect(r.to.map(\.email) == ["pat@example.org"])
+        #expect(r.cc.map(\.email) == ["lee@example.org"])
+    }
+
+    @Test func quotes() {
+        #expect(Reply.quote("Hi\n\n> earlier\nBye\n\n") == "> Hi\n> \n>> earlier\n> Bye")
+        #expect(Reply.body(quoting: "Hi", header: "On Mon, Pat wrote:") == "\n\nOn Mon, Pat wrote:\n> Hi\n")
+        #expect(Reply.body(quoting: "  \n", header: "On Mon, Pat wrote:") == "")
+    }
+
+    @Test func threadHeaders() {
+        let t = Sync.ReplyThread(replyingTo: ["b@x"], references: ["a@x", "b@x"])
+        #expect(t.inReplyTo == ["b@x"])
+        #expect(t.references == ["a@x", "b@x"])
+        #expect(Sync.ReplyThread(replyingTo: ["a@x"], references: []).references == ["a@x"])
+    }
+
+    @Test func storesReplyToAndTheMessageAnswered() throws {
+        let store = try Store(url: FileManager.default.temporaryDirectory.appending(path: "mailsail-\(UUID().uuidString)/mail.sqlite"),
+                              key: Data(repeating: 2, count: 32))
+        let list = Address(name: "List", email: "list@example.org")
+        try store.db.write { db in
+            try store.save(db, [email(from: pat, to: [me], replyTo: [list])])
+            try store.setState(db, "identityEmail:a", "ana@northquay.co")
+            try store.setState(db, "identityEmail:shared", "team@northquay.co")
+        }
+        #expect(try store.email("1")?.replyTo == [list])
+        #expect(Set(try store.myAddresses()) == ["ana@northquay.co", "team@northquay.co"])
+        let item = try store.enqueue(account: "a", to: [pat], subject: "Re: Plans", body: "Yes.", replyEmailId: "1")
+        #expect(try store.outbox().first { $0.id == item.id }?.replyEmailId == "1")
+    }
+}
+
+@Suite struct CacheTests {
+    @Test func clearingKeepsWhatCannotBeDownloadedAgain() throws {
+        let store = try Store(url: FileManager.default.temporaryDirectory.appending(path: "mailsail-\(UUID().uuidString)/mail.sqlite"),
+                              key: Data(repeating: 3, count: 32))
+        let big = String(repeating: "Long message body. ", count: 20_000)
+        try store.db.write { db in
+            try Mailbox(id: "inbox", accountId: "a", name: "Inbox", role: "inbox", parentId: nil, sortOrder: 0, totalEmails: 50, unreadEmails: 1).save(db)
+            try store.save(db, (0..<50).map { i in
+                Email(id: "m\(i)", accountId: "a", threadId: "t\(i)", receivedAt: Date(), fromName: nil, fromEmail: "pat@example.org", to: [], cc: [],
+                      subject: "Subject \(i)", preview: "", hasAttachment: false, isUnread: false, isFlagged: false, mailboxIds: ["inbox"],
+                      bodyText: big, bodyHTML: nil)
+            })
+            try store.setState(db, "email:a", "s1")
+            try store.setState(db, "backfilled:a", "1")
+            try store.setState(db, "identity:a", "id1")
+        }
+        let item = try store.enqueue(account: "a", to: [Address(email: "pat@example.org")], subject: "Later", body: "Not sent yet.")
+        let before = store.diskSize()
+
+        try store.clearMail()
+
+        #expect(try store.emailCount() == 0)
+        #expect(try store.outbox().map(\.id) == [item.id])
+        #expect(try store.state("email:a") == nil)
+        #expect(try store.state("backfilled:a") == nil)
+        #expect(try store.state("identity:a") == "id1")
+        #expect(try store.mailboxes(account: "a").map(\.id) == ["inbox"])
+        #expect(store.diskSize() < before / 2)
+    }
+}

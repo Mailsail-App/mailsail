@@ -375,6 +375,32 @@ public final class AccountModel {
         }
     }
 
+    // MARK: Cache
+
+    /// The space mail stored on this device takes, for every account, with
+    /// what the system keeps of the app's downloads.
+    public func cacheSize() -> Int64 {
+        accounts.reduce(Int64(URLCache.shared.currentDiskUsage)) { $0 + $1.store.diskSize() }
+    }
+
+    /// Erases the mail stored on this device for every account, then
+    /// downloads recent mail again. Messages waiting to be sent are kept.
+    public func clearCache() async throws {
+        // A background download would put mail back while it is erased.
+        for (id, task) in backfillTasks {
+            task.cancel()
+            await task.value
+            backfillTasks[id] = nil
+        }
+        backfilling = false
+        for acct in accounts {
+            try acct.store.clearMail()
+            acct.avatars.clear()
+        }
+        URLCache.shared.removeAllCachedResponses()
+        await refreshAll()
+    }
+
     /// Refreshes all signed-in accounts.
     public func refreshAll() async {
         for acct in accounts {
@@ -414,9 +440,11 @@ public final class AccountModel {
     // MARK: Sending
 
     /// Puts a message in the outbox and sends it if the network allows.
-    public func send(account accountID: String, loginAccountId: String? = nil, to: [Address], cc: [Address] = [], subject: String, body: String, inReplyTo: String? = nil) async throws {
+    /// `replyTo` is the message answered, so the reply joins its thread.
+    public func send(account accountID: String, loginAccountId: String? = nil, to: [Address], cc: [Address] = [], subject: String, body: String,
+                     inReplyTo: String? = nil, replyTo: Email? = nil) async throws {
         guard let target = (loginAccountId.flatMap { id in accounts.first { $0.id == id } }) ?? account else { return }
-        try target.store.enqueue(account: accountID, to: to, cc: cc, subject: subject, body: body, inReplyTo: inReplyTo)
+        try target.store.enqueue(account: accountID, to: to, cc: cc, subject: subject, body: body, inReplyTo: inReplyTo, replyEmailId: replyTo?.id)
         if target.id == account?.id { updateOutboxCount() }
         do {
             try await target.sync.flushOutbox()

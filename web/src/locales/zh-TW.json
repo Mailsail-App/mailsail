@@ -112,7 +112,8 @@
       "groups": "群組",
       "security": "安全性政策",
       "sso": "單一登入",
-      "compliance": "保留與保存"
+      "compliance": "保留與保存",
+      "rooms": "會議室"
     }
   },
   "members": {
@@ -923,7 +924,10 @@
     "two_factor_required": "你的工作區要求使用兩步驟驗證。請在「密碼與兩步驟驗證」中開啟。",
     "unknown_mailbox": "該信箱不在此工作區中。",
     "unknown_person": "此工作區中沒有人使用該地址登入。",
-    "view_only": "你只能檢視此內容。"
+    "view_only": "你只能檢視此內容。",
+    "invalid_capacity": "座位數須為 0 到 100,000 之間的數字。",
+    "invalid_time_range": "查詢的時間範圍最多 62 天。",
+    "too_many_people": "一次最多查詢 50 個人和會議室。"
   },
   "mail": {
     "folders": "資料夾",
@@ -1452,6 +1456,19 @@
       "TENTATIVE": "可能參加",
       "NEEDS_ACTION": "未回覆",
       "DELEGATED": "已委派"
+    },
+    "availability": {
+      "title": "空閒狀態",
+      "addRoom": "會議室",
+      "chooseRoom": "新增會議室…",
+      "clashes_other": "{{count}} 位/間忙碌",
+      "allFree": "所有人都有空",
+      "findTime": "尋找空閒時間",
+      "noTime_other": "未來 {{count}} 天內沒有所有人都有空的時間。",
+      "unknown": "工作區外：無法查看",
+      "busyLabel": "{{name}} 此時忙碌",
+      "freeLabel": "{{name}} 此時有空",
+      "hint": "只顯示忙碌時段，不顯示活動內容。儲存後會議室會自動回覆。"
     }
   },
   "invitation": {
@@ -2109,5 +2126,20 @@
     "why": "請開啟驗證碼產生器或新增通行密鑰，然後繼續。",
     "continue": "繼續",
     "signOut": "登出"
+  },
+  "rooms": {
+    "title": "會議室",
+    "description": "會議室和其他可預訂的資源：把它的地址邀請進活動即可預訂。空閒時自動接受，已被占用時自動拒絕。",
+    "add": "新增會議室",
+    "edit": "編輯會議室",
+    "empty": "還沒有會議室。",
+    "seats_other": "{{count}} 個座位",
+    "name": "名稱",
+    "address": "地址",
+    "addressHint": "邀請這個地址即可預訂。地址必須在本工作區的網域下，且不能與信箱、別名或群組重複。",
+    "capacity": "座位數",
+    "location": "位置",
+    "descriptionLabel": "說明",
+    "confirmDelete": "刪除 {{name}}？它的預訂會一併刪除；已邀請它的活動仍保留它為參與者。"
   }
 }

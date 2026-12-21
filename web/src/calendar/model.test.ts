@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays, addMonths, daysCovered, fromLocalInput, fromZoned, inAllDayRow, layoutDay, localInput, rangeOf, repeatOf, ruleOf, startOfWeek, viewDays, zoned } from "./model";
+import { addDays, addMonths, daysCovered, findSlot, fromLocalInput, fromZoned, inAllDayRow, layoutDay, localInput, overlaps, rangeOf, repeatOf, ruleOf, startOfWeek, viewDays, zoned } from "./model";
 
 describe("zones", () => {
   it("converts wall-clock times both ways, across DST", () => {
@@ -67,5 +67,31 @@ describe("repeat", () => {
     expect(repeatOf("FREQ=WEEKLY;COUNT=3")).toBe("custom");
     expect(ruleOf("custom", "FREQ=WEEKLY;COUNT=3")).toBe("FREQ=WEEKLY;COUNT=3");
     expect(ruleOf("MONTHLY", "")).toBe("FREQ=MONTHLY");
+  });
+});
+
+describe("finding a time", () => {
+  const tz = "Europe/Berlin";
+  const at = (v: string) => fromLocalInput(v, tz);
+  const busy = (a: string, b: string) => ({ start: at(a).toISOString(), end: at(b).toISOString() });
+
+  it("skips busy stretches, evenings and weekends", () => {
+    const list = [busy("2025-06-06T09:00", "2025-06-06T12:15"), busy("2025-06-06T13:00", "2025-06-06T17:00")];
+    // Friday 9:00 is taken until 12:15; the hour from 12:30 is too long before 13:00.
+    expect(localInput(findSlot(list, at("2025-06-06T09:00"), at("2025-06-20T00:00"), 30, tz)!, tz)).toBe("2025-06-06T12:30");
+    // A full hour fits on Friday only from 17:00; an hour and a half not at all.
+    expect(localInput(findSlot(list, at("2025-06-06T09:00"), at("2025-06-20T00:00"), 60, tz)!, tz)).toBe("2025-06-06T17:00");
+    expect(localInput(findSlot(list, at("2025-06-06T09:00"), at("2025-06-20T00:00"), 90, tz)!, tz)).toBe("2025-06-09T08:00");
+    expect(findSlot(list, at("2025-06-06T09:00"), at("2025-06-06T12:00"), 30, tz)).toBeNull();
+  });
+
+  it("rounds up to the half hour", () => {
+    expect(localInput(findSlot([], at("2025-06-10T10:05"), at("2025-06-11T00:00"), 30, tz)!, tz)).toBe("2025-06-10T10:30");
+  });
+
+  it("tells overlap from touching", () => {
+    const list = [busy("2025-06-10T10:00", "2025-06-10T11:00")];
+    expect(overlaps(list, at("2025-06-10T11:00"), at("2025-06-10T12:00"))).toBe(false);
+    expect(overlaps(list, at("2025-06-10T10:59"), at("2025-06-10T12:00"))).toBe(true);
   });
 });

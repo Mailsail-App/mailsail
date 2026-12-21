@@ -112,7 +112,8 @@
       "groups": "그룹",
       "security": "보안 정책",
       "sso": "싱글 사인온",
-      "compliance": "보존 및 보존 조치"
+      "compliance": "보존 및 보존 조치",
+      "rooms": "회의실"
     }
   },
   "members": {
@@ -923,7 +924,10 @@
     "two_factor_required": "워크스페이스에서 2단계 인증을 요구합니다. 비밀번호 및 2단계 인증에서 켜세요.",
     "unknown_mailbox": "해당 메일함은 이 워크스페이스에 없습니다.",
     "unknown_person": "이 워크스페이스에 해당 주소로 로그인하는 사람이 없습니다.",
-    "view_only": "보기만 가능합니다."
+    "view_only": "보기만 가능합니다.",
+    "invalid_capacity": "좌석 수는 0에서 100,000 사이의 숫자여야 합니다.",
+    "invalid_time_range": "최대 62일 범위까지 조회할 수 있습니다.",
+    "too_many_people": "한 번에 최대 50명(회의실 포함)까지 조회할 수 있습니다."
   },
   "mail": {
     "folders": "폴더",
@@ -1452,6 +1456,19 @@
       "TENTATIVE": "미정",
       "NEEDS_ACTION": "응답 없음",
       "DELEGATED": "위임함"
+    },
+    "availability": {
+      "title": "참석 가능 여부",
+      "addRoom": "회의실",
+      "chooseRoom": "회의실 추가…",
+      "clashes_other": "{{count}}개 일정 겹침",
+      "allFree": "모두 참석 가능",
+      "findTime": "가능한 시간 찾기",
+      "noTime_other": "앞으로 {{count}}일 동안 모두 가능한 시간이 없습니다.",
+      "unknown": "워크스페이스 외부: 공개되지 않음",
+      "busyLabel": "{{name}}: 이 시간 바쁨",
+      "freeLabel": "{{name}}: 이 시간 가능",
+      "hint": "바쁜 시간만 표시되며 일정 내용은 보이지 않습니다. 회의실은 저장할 때 응답합니다."
     }
   },
   "invitation": {
@@ -2109,5 +2126,20 @@
     "why": "코드 생성기를 켜거나 패스키를 추가한 다음 계속하세요.",
     "continue": "계속",
     "signOut": "로그아웃"
+  },
+  "rooms": {
+    "title": "회의실",
+    "description": "일정에 주소를 초대해 예약하는 회의실 및 기타 자원입니다. 비어 있으면 수락하고, 이미 예약되어 있으면 거절합니다.",
+    "add": "회의실 추가",
+    "edit": "회의실 편집",
+    "empty": "아직 회의실이 없습니다.",
+    "seats_other": "{{count}}석",
+    "name": "이름",
+    "address": "주소",
+    "addressHint": "이 주소를 초대하면 회의실이 예약됩니다. 워크스페이스 도메인의 주소여야 하며 메일함, 별칭, 그룹과 겹치면 안 됩니다.",
+    "capacity": "좌석 수",
+    "location": "위치",
+    "descriptionLabel": "설명",
+    "confirmDelete": "{{name}}을(를) 삭제할까요? 예약도 삭제되며, 초대한 일정에는 참석자로 남습니다."
   }
 }

@@ -24,9 +24,9 @@ public actor Sync {
     }
 
     static let summaryProps: JSON = ["id", "threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "cc",
-                                     "subject", "preview", "hasAttachment", "avatar"]
+                                     "replyTo", "subject", "preview", "hasAttachment", "avatar"]
     static let summaryPropsWithoutAvatar: JSON = ["id", "threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "cc",
-                                                  "subject", "preview", "hasAttachment"]
+                                                  "replyTo", "subject", "preview", "hasAttachment"]
 
     /// Servers before sender pictures reject "avatar" as an unknown property.
     var serverHasAvatars = true
@@ -185,6 +185,12 @@ public actor Sync {
             if ids.isEmpty { return }
             try await fetchBodies(account: account, ids: ids, session: s)
         }
+    }
+
+    /// Downloads one message's body whatever its age, for mail older than
+    /// what is kept offline: to read it, or to quote it in a reply.
+    public func fetchBody(_ email: Email) async throws {
+        try await fetchBodies(account: email.accountId, ids: [email.id], session: try await currentSession())
     }
 
     /// Downloads the bodies of the given messages; those gone on the server
@@ -568,7 +574,8 @@ public actor Sync {
                      hasAttachment: e["hasAttachment"]?.bool ?? false,
                      isUnread: keywords?["$seen"]?.bool != true, isFlagged: keywords?["$flagged"]?.bool == true,
                      mailboxIds: mailboxIds, bodyText: nil, bodyHTML: nil, labels: labels,
-                     avatar: e["avatar"]?.string, isAnswered: keywords?["$answered"]?.bool == true)
+                     avatar: e["avatar"]?.string, isAnswered: keywords?["$answered"]?.bool == true,
+                     replyTo: addresses(e["replyTo"]))
     }
 
     static func body(_ e: JSON, _ key: String) -> String? {

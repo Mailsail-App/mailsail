@@ -227,6 +227,32 @@ enum MessageText {
     static func replySubject(_ subject: String) -> String {
         subject.lowercased().hasPrefix("re:") ? subject : "Re: \(subject)"
     }
+
+    static func forwardSubject(_ subject: String) -> String {
+        let l = subject.lowercased()
+        return l.hasPrefix("fwd:") || l.hasPrefix("fw:") ? subject : "Fwd: \(subject)"
+    }
+
+    /// The forwarded message below a blank line to write in, with the
+    /// header lines mail apps use.
+    static func forwardBody(_ e: Email) -> String {
+        var head = ["---------- Forwarded message ---------"]
+        if let from = e.fromEmail { head.append("From: " + (e.fromName.map { "\($0) <\(from)>" } ?? from)) }
+        head.append("Date: " + e.receivedAt.formatted(date: .abbreviated, time: .shortened))
+        head.append("Subject: " + e.subject)
+        if !e.to.isEmpty { head.append("To: " + e.to.map(\.email).joined(separator: ", ")) }
+        if !e.cc.isEmpty { head.append("Cc: " + e.cc.map(\.email).joined(separator: ", ")) }
+        return "\n\n" + head.joined(separator: "\n") + "\n\n" + (plain(e) ?? e.preview)
+    }
+
+    /// A reply's starting text: blank lines to write in, then the message
+    /// replied to, quoted with "> " under an "On …, … wrote:" line. Empty
+    /// while the message's body has not been fetched.
+    static func replyBody(_ r: Email) -> String {
+        guard let body = plain(r) else { return "" }
+        let who = r.from?.display ?? ""
+        return Reply.body(quoting: body, header: String(localized: "On \(r.receivedAt.formatted(date: .abbreviated, time: .shortened)), \(who) wrote:"))
+    }
 }
 
 extension AccountModel.SignedOutReason {

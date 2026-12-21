@@ -18,7 +18,8 @@ DELETE FROM mailboxes WHERE id = $1;
 -- name: AddressTaken :one
 SELECT (EXISTS (SELECT 1 FROM mailboxes m WHERE m.domain_id = $1 AND m.address = $2)
      OR EXISTS (SELECT 1 FROM aliases a WHERE a.domain_id = $1 AND a.address = $2)
-     OR EXISTS (SELECT 1 FROM groups g WHERE g.domain_id = $1 AND g.address = $2))::boolean AS taken;
+     OR EXISTS (SELECT 1 FROM groups g WHERE g.domain_id = $1 AND g.address = $2)
+     OR EXISTS (SELECT 1 FROM rooms r WHERE r.domain_id = $1 AND r.address = $2))::boolean AS taken;
 
 -- name: UpsertMailboxMember :exec
 INSERT INTO mailbox_members (mailbox_id, user_id, tenant_id, permission)

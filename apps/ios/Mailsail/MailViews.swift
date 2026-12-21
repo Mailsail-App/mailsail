@@ -20,6 +20,13 @@ enum GmailPalette {
     static let accent = dynamic(0x0B57D0, 0xA8C7FA)
     /// Text and icons drawn on a solid `accent` background.
     static let onAccent = dynamic(0xFFFFFF, 0x062E6F)
+    /// Behind a message: the subject sits on it, the message on a card.
+    static let readerBackground = dynamic(0xF0F4F9, 0x131314)
+    /// The message card in the reader.
+    static let readerCard = dynamic(0xFFFFFF, 0x1F1F1F)
+    /// The folder chip beside a subject.
+    static let folderChip = dynamic(0xD3E3FD, 0x0B305F)
+    static let folderChipInk = dynamic(0x0B57D0, 0xD3E3FD)
     /// The search bar's menu icon (Gmail grey, not the accent).
     static let menuIcon = dynamic(0x444746, 0xC4C7C5)
 
@@ -51,6 +58,20 @@ enum GmailPalette {
             hash = ((hash << 5) &+ hash) &+ UInt64(scalar.value)
         }
         return avatarTints[Int(hash % UInt64(avatarTints.count))]
+    }
+}
+
+extension View {
+    /// A floating control filled with the accent: tinted Liquid Glass on
+    /// iOS 26, a solid fill with a soft shadow before.
+    @ViewBuilder
+    func floatingAccent<S: Shape>(in shape: S) -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.tint(GmailPalette.accent).interactive(), in: shape)
+        } else {
+            self.background(GmailPalette.accent, in: shape)
+                .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+        }
     }
 }
 
@@ -1949,6 +1970,7 @@ struct MessageView: View {
     @Environment(\.dismiss) var dismiss
     @State var current: Email?
     @State var replying = false
+    @State var replyingAll = false
     @State var showDetails = false
     @State var mailto: MailtoDraft?
     @State var labels: [MailLabel] = []
@@ -1966,22 +1988,23 @@ struct MessageView: View {
     var body: some View {
         let e = current ?? email
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                // Subject + folder pill + star
+            VStack(alignment: .leading, spacing: 14) {
+                // Subject + folder pill + star, on the tinted background.
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(e.subject.isEmpty ? String(localized: "(no subject)") : e.subject)
-                            .font(.title2.weight(.semibold))
+                            .font(.title2)
+                            .foregroundStyle(.primary)
                             .textSelection(.enabled)
                             .accessibilityIdentifier("subject")
                         // A label's name shows with the other labels below.
                         if let folderName, !folderName.isEmpty, !labels.contains(where: { $0.name == folderName && e.labels.contains($0.keyword) }) {
                             Text(folderName)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.secondary)
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(GmailPalette.folderChipInk)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .background(GmailPalette.folderChip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         }
                         LabelChips(keywords: e.labels, labels: labels, max: 20)
                     }
@@ -2002,8 +2025,11 @@ struct MessageView: View {
                     .sensoryFeedback(.selection, trigger: e.isFlagged)
                     .accessibilityLabel(e.isFlagged ? "Unstar" : "Star")
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
 
-                // Sender header row (Gmail layout)
+                // The message, on a card: sender, details, body.
+                VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .center, spacing: 12) {
                     SenderAvatar(name: e.fromName ?? "", email: e.fromEmail ?? "", size: 42, picture: e.avatar)
                     VStack(alignment: .leading, spacing: 2) {
@@ -2034,6 +2060,18 @@ struct MessageView: View {
                         .buttonStyle(.plain)
                     }
                     Spacer(minLength: 0)
+                    headerIconButton("Reply", systemImage: "arrowshape.turn.up.left") { replying = true }
+                    Menu {
+                        messageMenu(e)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 40, height: 40)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("More")
+                    .accessibilityIdentifier("messageMore")
                 }
 
                 if showDetails {
@@ -2052,10 +2090,8 @@ struct MessageView: View {
                     .font(.caption)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(GmailPalette.subtleCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(GmailPalette.readerBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-
-                Divider()
 
                 if let html = MessageHTML.source(e) {
                     HTMLMessageBody(account: account, email: e, html: html) { mailto = MailtoDraft($0) }
@@ -2073,24 +2109,45 @@ struct MessageView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, minHeight: 320, alignment: .topLeading)
+                .background(GmailPalette.readerCard, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .padding(.horizontal, 8)
             }
-            .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
+            // Room for the floating reply buttons.
+            .padding(.bottom, 12)
         }
-        .background(GmailPalette.canvas)
+        .background(GmailPalette.readerBackground)
         .environment(\.avatarLoader, account.avatars)
         .navigationBarTitleDisplayMode(.inline)
+        // One group, so iOS 26 draws it as a single glass capsule next to
+        // the back button.
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if !labels.isEmpty || model.online {
+                if let archive = archiveMailbox(for: e) {
                     Button {
-                        labeling = true
+                        Task {
+                            await act { try await account.sync.move(e, to: archive) }
+                            dismiss()
+                        }
                     } label: {
-                        Image(systemName: "tag")
+                        Image(systemName: "archivebox")
                     }
-                    .accessibilityLabel("Labels")
-                    .accessibilityIdentifier("labels")
+                    .accessibilityLabel("Move to Archive")
+                    .accessibilityIdentifier("archive")
                 }
+
+                Button {
+                    Task {
+                        await act { try await account.sync.trash(e) }
+                        dismiss()
+                    }
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .accessibilityLabel("Move to Trash")
 
                 Button {
                     Task {
@@ -2102,64 +2159,37 @@ struct MessageView: View {
                 }
                 .accessibilityLabel("Mark as unread")
 
-                Button {
-                    Task {
-                        await act { try await account.sync.trash(e) }
-                        dismiss()
+                if !labels.isEmpty || model.online {
+                    Button {
+                        labeling = true
+                    } label: {
+                        Image(systemName: "tag")
                     }
-                } label: {
-                    Image(systemName: "trash")
+                    .accessibilityLabel("Labels")
+                    .accessibilityIdentifier("labels")
                 }
-                .accessibilityLabel("Move to Trash")
             }
         }
+        // Floating over the message, Gmail-style: no bar behind them.
         .safeAreaInset(edge: .bottom) {
-            HStack(spacing: 12) {
-                Button {
-                    replying = true
-                } label: {
-                    Label {
-                        Text("Reply").foregroundStyle(.primary)
-                    } icon: {
-                        Image(systemName: "arrowshape.turn.up.left").foregroundStyle(GmailPalette.accent)
-                    }
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: 48)
-                    .background(GmailPalette.canvas, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color(uiColor: .separator), lineWidth: 1))
-                    .contentShape(Capsule())
+            HStack(spacing: 10) {
+                if Reply.hasOthers(e, mine: (try? account.store.myAddresses()) ?? []) {
+                    replyCircle("Reply", systemImage: "arrowshape.turn.up.left", id: "reply") { replying = true }
+                    replyButton("Reply all", systemImage: "arrowshape.turn.up.left.2", id: "replyAll") { replyingAll = true }
+                } else {
+                    replyButton("Reply", systemImage: "arrowshape.turn.up.left", id: "reply") { replying = true }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("reply")
-
-                Button {
-                    forwarding = true
-                } label: {
-                    Label {
-                        Text("Forward").foregroundStyle(.primary)
-                    } icon: {
-                        Image(systemName: "arrowshape.turn.up.right").foregroundStyle(GmailPalette.accent)
-                    }
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: 48)
-                    .background(GmailPalette.canvas, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color(uiColor: .separator), lineWidth: 1))
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("forward")
+                replyButton("Forward", systemImage: "arrowshape.turn.up.right", id: "forward") { forwarding = true }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(GmailPalette.canvas)
-            .overlay(alignment: .top) {
-                Rectangle().fill(Color(uiColor: .separator)).frame(height: 0.5)
-            }
+            .padding(.top, 6)
+            .padding(.bottom, 8)
         }
         .sheet(isPresented: $replying) {
             ComposeView(account: account, accountId: e.accountId, replyTo: e)
+        }
+        .sheet(isPresented: $replyingAll) {
+            ComposeView(account: account, accountId: e.accountId, replyTo: e, replyAll: true)
         }
         .sheet(isPresented: $forwarding) {
             ComposeView(account: account, accountId: e.accountId, subject: MessageText.forwardSubject(e.subject), text: MessageText.forwardBody(e))
@@ -2183,7 +2213,9 @@ struct MessageView: View {
         }
         .task(id: email.id) {
             if email.isUnread { await act { try await account.sync.setUnread(email, false) } }
-            if MessageText.plain(email) == nil { try? await account.sync.fetchBodies(account: email.accountId) }
+            // One message, whatever its age: mail older than what is kept
+            // offline is fetched when it is opened.
+            if MessageText.plain(email) == nil { try? await account.sync.fetchBody(email) }
         }
         // Watched from the start, not after the body is fetched: labels,
         // stars and the like change meanwhile.
@@ -2194,6 +2226,79 @@ struct MessageView: View {
                 }
             } catch {}
         }
+    }
+
+    /// One of the floating buttons under a message: reply, reply all, forward.
+    private func replyButton(_ title: LocalizedStringKey, systemImage: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label {
+                Text(title).lineLimit(1).minimumScaleFactor(0.75)
+            } icon: {
+                Image(systemName: systemImage)
+            }
+            .font(.body.weight(.semibold))
+            .foregroundStyle(GmailPalette.onAccent)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 50)
+            .floatingAccent(in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
+    /// The round reply button beside Reply all.
+    private func replyCircle(_ title: LocalizedStringKey, systemImage: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(GmailPalette.onAccent)
+                .frame(width: 50, height: 50)
+                .floatingAccent(in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+        .accessibilityIdentifier(id)
+    }
+
+    /// A plain icon button in the sender row.
+    private func headerIconButton(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 40, height: 40)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+    }
+
+    /// The sender row's ⋯ menu.
+    @ViewBuilder
+    private func messageMenu(_ e: Email) -> some View {
+        Button { replying = true } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
+        if Reply.hasOthers(e, mine: (try? account.store.myAddresses()) ?? []) {
+            Button { replyingAll = true } label: { Label("Reply all", systemImage: "arrowshape.turn.up.left.2") }
+        }
+        Button { forwarding = true } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
+        Divider()
+        Button {
+            Task { await act { try await account.sync.setFlagged(e, !e.isFlagged) } }
+        } label: {
+            Label(e.isFlagged ? "Unstar" : "Star", systemImage: e.isFlagged ? "star.slash" : "star")
+        }
+        if !labels.isEmpty || model.online {
+            Button { labeling = true } label: { Label("Labels", systemImage: "tag") }
+        }
+    }
+
+    /// The account's Archive mailbox, unless the message is already there.
+    private func archiveMailbox(for e: Email) -> String? {
+        guard let id = (try? account.store.mailboxes(account: e.accountId))?.first(where: { $0.role == "archive" })?.id,
+              !e.mailboxIds.contains(id) else { return nil }
+        return id
     }
 
     private func detailRow(_ label: String, _ value: String) -> some View {
@@ -2215,6 +2320,8 @@ struct ComposeView: View {
     let account: Account
     let accountId: String
     var replyTo: Email?
+    /// With `replyTo`: copy everyone else the message went to.
+    var replyAll = false
     @Environment(AccountModel.self) var model
     @Environment(\.dismiss) var dismiss
     @State private var inReplyTo: String?
@@ -2225,6 +2332,8 @@ struct ComposeView: View {
     @State var text = ""
     @State var error: String?
     @State var sending = false
+    /// The reply's starting text, to tell whether writing has started.
+    @State var quoted = ""
     @FocusState var focusTo: Bool
     @ScaledMetric(relativeTo: .body) var labelWidth: CGFloat = 64
     @Environment(\.dynamicTypeSize) var typeSize
@@ -2380,10 +2489,27 @@ struct ComposeView: View {
                     focusTo = true
                     return
                 }
-                to = r.fromEmail ?? ""
+                // The stored copy has the body and Reply-To even if this
+                // one was passed in before they were fetched.
+                let original = (try? account.store.email(r.id)) ?? r
+                let who = Reply.recipients(original, mine: (try? account.store.myAddresses()) ?? [], all: replyAll)
+                to = who.to.map(\.email).joined(separator: ", ")
+                cc = who.cc.map(\.email).joined(separator: ", ")
+                showCc = !who.cc.isEmpty
                 subject = MessageText.replySubject(r.subject)
+                text = MessageText.replyBody(original)
+                quoted = text
                 let sync = account.sync
                 Task { inReplyTo = try? await sync.messageIdHeader(of: r) }
+            }
+            // Mail older than what is kept offline has no body yet: fetch
+            // it, then quote it unless writing has started.
+            .task {
+                guard let r = replyTo, MessageText.plain((try? account.store.email(r.id)) ?? r) == nil else { return }
+                try? await account.sync.fetchBody(r)
+                guard let fresh = try? account.store.email(r.id), text == quoted else { return }
+                text = MessageText.replyBody(fresh)
+                quoted = text
             }
         }
     }
@@ -2393,7 +2519,7 @@ struct ComposeView: View {
         defer { sending = false }
         do {
             try await model.send(account: accountId, loginAccountId: account.id, to: MessageText.addresses(to), cc: MessageText.addresses(cc), subject: subject, body: text,
-                                 inReplyTo: inReplyTo)
+                                 inReplyTo: inReplyTo, replyTo: replyTo)
             dismiss()
         } catch {
             self.error = error.localizedDescription
@@ -2512,24 +2638,5 @@ struct LabelPickerSheet: View {
             busy = false
             self.error = error.localizedDescription
         }
-    }
-}
-
-extension MessageText {
-    static func forwardSubject(_ subject: String) -> String {
-        let l = subject.lowercased()
-        return l.hasPrefix("fwd:") || l.hasPrefix("fw:") ? subject : "Fwd: \(subject)"
-    }
-
-    /// The forwarded message below a blank line to write in, with the
-    /// header lines mail apps use.
-    static func forwardBody(_ e: Email) -> String {
-        var head = ["---------- Forwarded message ---------"]
-        if let from = e.fromEmail { head.append("From: " + (e.fromName.map { "\($0) <\(from)>" } ?? from)) }
-        head.append("Date: " + e.receivedAt.formatted(date: .abbreviated, time: .shortened))
-        head.append("Subject: " + e.subject)
-        if !e.to.isEmpty { head.append("To: " + e.to.map(\.email).joined(separator: ", ")) }
-        if !e.cc.isEmpty { head.append("Cc: " + e.cc.map(\.email).joined(separator: ", ")) }
-        return "\n\n" + head.joined(separator: "\n") + "\n\n" + (plain(e) ?? e.preview)
     }
 }

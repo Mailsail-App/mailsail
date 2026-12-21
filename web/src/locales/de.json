@@ -112,7 +112,8 @@
       "groups": "Gruppen",
       "security": "Sicherheitsrichtlinien",
       "sso": "Single Sign-on",
-      "compliance": "Aufbewahrung & Sperren"
+      "compliance": "Aufbewahrung & Sperren",
+      "rooms": "Räume"
     }
   },
   "members": {
@@ -934,7 +935,10 @@
     "two_factor_required": "Dein Arbeitsbereich verlangt die Zwei-Faktor-Anmeldung. Schalte sie unter „Passwort & 2FA“ ein.",
     "unknown_mailbox": "Dieses Postfach gehört nicht zu diesem Arbeitsbereich.",
     "unknown_person": "Niemand in diesem Arbeitsbereich meldet sich mit dieser Adresse an.",
-    "view_only": "Du kannst das nur ansehen."
+    "view_only": "Du kannst das nur ansehen.",
+    "invalid_capacity": "Die Platzzahl muss zwischen 0 und 100.000 liegen.",
+    "invalid_time_range": "Fragen Sie nach einem Zeitraum von höchstens 62 Tagen.",
+    "too_many_people": "Fragen Sie nach höchstens 50 Personen und Räumen auf einmal."
   },
   "mail": {
     "folders": "Ordner",
@@ -1475,6 +1479,21 @@
       "TENTATIVE": "Vielleicht",
       "NEEDS_ACTION": "Keine Antwort",
       "DELEGATED": "Delegiert"
+    },
+    "availability": {
+      "title": "Verfügbarkeit",
+      "addRoom": "Raum",
+      "chooseRoom": "Raum hinzufügen…",
+      "clashes_one": "{{count}} belegt",
+      "clashes_other": "{{count}} belegt",
+      "allFree": "Alle haben Zeit",
+      "findTime": "Zeit finden",
+      "noTime_one": "Am nächsten {{count}} Tag passt keine Zeit für alle.",
+      "noTime_other": "In den nächsten {{count}} Tagen passt keine Zeit für alle.",
+      "unknown": "Außerhalb des Workspace: nicht freigegeben",
+      "busyLabel": "{{name}} ist dann beschäftigt",
+      "freeLabel": "{{name}} hat dann Zeit",
+      "hint": "Angezeigt wird nur, wann jemand beschäftigt ist, nie die Termine selbst. Räume antworten beim Speichern."
     }
   },
   "invitation": {
@@ -2142,5 +2161,21 @@
     "why": "Schalte einen Codegenerator ein oder füge einen Passkey hinzu und fahre dann fort.",
     "continue": "Weiter",
     "signOut": "Abmelden"
+  },
+  "rooms": {
+    "title": "Besprechungsräume",
+    "description": "Räume und andere Ressourcen, die man bucht, indem man sie zu einem Termin einlädt. Ein freier Raum sagt zu, ein belegter sagt ab.",
+    "add": "Raum hinzufügen",
+    "edit": "Raum bearbeiten",
+    "empty": "Noch keine Räume.",
+    "seats_one": "{{count}} Platz",
+    "seats_other": "{{count}} Plätze",
+    "name": "Name",
+    "address": "Adresse",
+    "addressHint": "Laden Sie diese Adresse ein, um den Raum zu buchen. Sie muss zu einer Ihrer Domains gehören und darf nicht von einem Postfach, Alias oder einer Gruppe belegt sein.",
+    "capacity": "Plätze",
+    "location": "Ort",
+    "descriptionLabel": "Beschreibung",
+    "confirmDelete": "{{name}} löschen? Die Buchungen entfallen; Termine, die ihn eingeladen haben, behalten ihn als Gast."
   }
 }
