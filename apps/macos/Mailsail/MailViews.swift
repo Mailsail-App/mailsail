@@ -1741,18 +1741,25 @@ struct MessageView: View {
                         .textSelection(.enabled)
                         .accessibilityIdentifier("subject")
 
-                    // The conversation, oldest first: replies in Sent show
-                    // here too. Earlier messages fold to one line.
-                    ForEach(Array(messages.enumerated()), id: \.element.id) { i, m in
-                        if i > 0 { GmailPalette.hairline.frame(height: 1) }
-                        if messages.count == 1 || expanded.contains(m.id) {
-                            ConversationMessage(account: account, email: m)
-                        } else {
-                            FoldedMessage(email: m) {
-                                withAnimation(.easeInOut(duration: 0.16)) { _ = expanded.insert(m.id) }
+                    // The conversation, oldest first, on a rounded card:
+                    // replies in Sent show here too. Earlier messages fold
+                    // to one line.
+                    VStack(alignment: .leading, spacing: 18) {
+                        ForEach(Array(messages.enumerated()), id: \.element.id) { i, m in
+                            if i > 0 { GmailPalette.hairline.frame(height: 1) }
+                            if messages.count == 1 || expanded.contains(m.id) {
+                                ConversationMessage(account: account, email: m)
+                            } else {
+                                FoldedMessage(email: m) {
+                                    withAnimation(.easeInOut(duration: 0.16)) { _ = expanded.insert(m.id) }
+                                }
                             }
                         }
                     }
+                    .padding(22)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(GmailPalette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(GmailPalette.hairline, lineWidth: 1))
 
                     HStack(spacing: 8) {
                         bottomReplyButton("Reply", systemImage: "arrowshape.turn.up.left") {
@@ -1775,7 +1782,7 @@ struct MessageView: View {
                 .frame(maxWidth: .infinity, alignment: .center)
             }
         }
-        .background(GmailPalette.surface)
+        .background(GmailPalette.chrome)
         .environment(\.avatarLoader, account.avatars)
         .task(id: email.id) {
             conversation = []
@@ -1811,12 +1818,13 @@ struct MessageView: View {
     private func bottomReplyButton(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: systemImage)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(GmailPalette.accent)
-                .padding(.horizontal, 16)
-                .frame(height: 34)
-                .background(GmailPalette.selectedRow, in: RoundedRectangle(cornerRadius: 9))
-                .contentShape(Rectangle())
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(GmailPalette.accentButtonText)
+                .padding(.horizontal, 18)
+                .frame(height: 36)
+                .background(GmailPalette.accent, in: Capsule())
+                .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }

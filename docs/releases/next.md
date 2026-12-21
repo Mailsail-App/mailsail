@@ -18,3 +18,5 @@ docs/releases/README.md.
 - When a reply goes out, the message it answers is marked as answered, in every app and over IMAP.
 - [mac] Opening a message shows its whole conversation, your replies included, without going to Sent. Earlier messages fold to one line; a click opens them. Replied messages show an arrow in the list.
 - [mac, ios] Replies from the apps join the conversation of the message they answer.
+- [ios] The message screen is restyled: the subject on a tinted background with a blue folder chip, the message on a rounded card, Reply and ⋯ beside the sender, Archive with Trash, Mark as unread and Labels at the top, and Reply / Reply all / Forward as floating buttons (Liquid Glass on iOS 26).
+- [mac] The reader shows the conversation on a rounded card over a tinted background, with filled Reply, Reply All and Forward buttons.
