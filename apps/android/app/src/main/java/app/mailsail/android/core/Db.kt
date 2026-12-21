@@ -5,6 +5,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -110,6 +111,43 @@ data class OutboxItem(
     /** The Message-ID it is sent with: lets a retry find a send that went through although the answer was lost. */
     val messageId get() = "$id@app.mailsail"
 }
+
+/**
+ * A file sent with an outbox message. A file picked on the device is kept
+ * here, in the encrypted store, until it is sent; one forwarded from another
+ * message only names that message's part by its blobId.
+ */
+@Entity(
+    tableName = "outboxAttachment",
+    foreignKeys = [ForeignKey(entity = OutboxItem::class, parentColumns = ["id"], childColumns = ["outboxId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("outboxId")],
+)
+class OutboxAttachment(
+    @PrimaryKey val id: String = java.util.UUID.randomUUID().toString(),
+    val outboxId: String = "",
+    val position: Int = 0,
+    val name: String,
+    val type: String,
+    val size: Long,
+    /** The file, for one picked on the device. */
+    val data: ByteArray? = null,
+    /** The server's blob: set once uploaded, or from the start for a forwarded file. */
+    val blobId: String? = null,
+) {
+    fun copy(outboxId: String = this.outboxId, position: Int = this.position, blobId: String? = this.blobId) =
+        OutboxAttachment(id, outboxId, position, name, type, size, data, blobId)
+
+    companion object {
+        /** The most a message's files may add up to: the server takes messages up to 25 MB, and base64 makes files about a third larger. */
+        const val MAX_TOTAL_SIZE = 18L * 1024 * 1024
+
+        /** A file of another message, forwarded without downloading it. */
+        fun forwarding(part: Part) = OutboxAttachment(name = part.name, type = part.type, size = part.size, blobId = part.blobId)
+    }
+}
+
+/** An attachment of a message on the server. */
+data class Part(val blobId: String, val type: String, val name: String, val cid: String?, val disposition: String?, val size: Long)
 
 @Entity(tableName = "syncState")
 data class SyncState(@PrimaryKey val key: String, val value: String)
@@ -256,11 +294,27 @@ interface MailDao {
     @Query("DELETE FROM outbox WHERE id = :id")
     suspend fun sent(id: String)
 
+    @Insert
+    suspend fun addAttachments(a: List<OutboxAttachment>)
+
+    @Query("SELECT * FROM outboxAttachment WHERE outboxId = :id ORDER BY position")
+    suspend fun attachments(id: String): List<OutboxAttachment>
+
+    @Query("UPDATE outboxAttachment SET blobId = :blobId WHERE id = :id")
+    suspend fun uploaded(id: String, blobId: String)
+
+    /** Uploads the server no longer keeps: the files go up again on the next try. */
+    @Query("UPDATE outboxAttachment SET blobId = NULL WHERE outboxId = :id AND data IS NOT NULL")
+    suspend fun forgetUploads(id: String)
+
+    @Query("DELETE FROM outboxAttachment WHERE outboxId = :id")
+    suspend fun dropAttachments(id: String)
+
     @Query("UPDATE outbox SET attempts = attempts + 1, lastError = :error WHERE id = :id")
     suspend fun failed(id: String, error: String?)
 }
 
-@Database(entities = [Mailbox::class, Email::class, EmailMailbox::class, OutboxItem::class, SyncState::class, Label::class], version = 3)
+@Database(entities = [Mailbox::class, Email::class, EmailMailbox::class, OutboxItem::class, SyncState::class, Label::class, OutboxAttachment::class], version = 4)
 @TypeConverters(Converters::class)
 abstract class MailDb : RoomDatabase() {
     abstract fun mail(): MailDao
@@ -281,7 +335,7 @@ abstract class MailDb : RoomDatabase() {
             val raw = "x'" + key.joinToString("") { "%02x".format(it) } + "'"
             return Room.databaseBuilder(context, MailDb::class.java, file.path)
                 .openHelperFactory(SupportOpenHelperFactory(raw.toByteArray()))
-                .addMigrations(LABELS, AVATAR)
+                .addMigrations(LABELS, AVATAR, ATTACHMENTS)
                 .build()
         }
 
@@ -301,6 +355,18 @@ abstract class MailDb : RoomDatabase() {
         val AVATAR = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `email` ADD COLUMN `avatar` TEXT")
+            }
+        }
+
+        /** Version 4: the files of outbox messages. */
+        val ATTACHMENTS = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `outboxAttachment` (`id` TEXT NOT NULL, `outboxId` TEXT NOT NULL, `position` INTEGER NOT NULL, " +
+                        "`name` TEXT NOT NULL, `type` TEXT NOT NULL, `size` INTEGER NOT NULL, `data` BLOB, `blobId` TEXT, PRIMARY KEY(`id`), " +
+                        "FOREIGN KEY(`outboxId`) REFERENCES `outbox`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_outboxAttachment_outboxId` ON `outboxAttachment` (`outboxId`)")
             }
         }
 

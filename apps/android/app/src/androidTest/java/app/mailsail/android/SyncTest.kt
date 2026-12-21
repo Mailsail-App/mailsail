@@ -5,11 +5,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.mailsail.android.core.Address
 import app.mailsail.android.core.ApiError
 import app.mailsail.android.core.DeviceInput
+import app.mailsail.android.core.Email
 import app.mailsail.android.core.JmapClient
 import app.mailsail.android.core.JmapError
 import app.mailsail.android.core.MailDb
 import app.mailsail.android.core.Mailbox
 import app.mailsail.android.core.MobileApi
+import app.mailsail.android.core.OutboxAttachment
 import app.mailsail.android.core.Sync
 import app.mailsail.android.core.mailAccounts
 import app.mailsail.android.core.str
@@ -179,6 +181,42 @@ class SyncTest {
             senderDb.close()
             MailDb.delete(senderFile)
         }
+    }
+
+    /** A picked file is uploaded and arrives as an attachment; a forward passes it on by its blobId. */
+    @Test fun attachmentsAreSentAndForwarded() = runBlocking {
+        val (sync, _) = signIn("ana@northquay.co")
+        sync.sync()
+        val account = sync.accounts().first()
+        val subject = "Files ${UUID.randomUUID().toString().take(8)}"
+        val pdf = "%PDF-1.4 plan".toByteArray()
+        val me = listOf(Address(email = "ana@northquay.co"))
+        val item = sync.enqueue(account, me, emptyList(), subject, "The plan.", null,
+            listOf(OutboxAttachment(name = "plan.pdf", type = "application/pdf", size = pdf.size.toLong(), data = pdf)))
+        assertEquals(1, db!!.mail().attachments(item.id).size)
+        assertEquals(1, sync.flushOutbox())
+        // Sent: the file leaves the device with its message.
+        assertTrue(db!!.mail().attachments(item.id).isEmpty())
+
+        suspend fun arrived(subject: String): Email {
+            val inbox = db!!.mail().roleId(account, "inbox")!!
+            repeat(30) {
+                sync.sync()
+                db!!.mail().emails(inbox, 50).first().firstOrNull { it.subject == subject }?.let { return it }
+                kotlinx.coroutines.delay(500)
+            }
+            fail("$subject did not arrive")
+            error("unreachable")
+        }
+        val got = arrived(subject)
+        assertTrue(got.hasAttachment)
+        val parts = sync.attachments(got)
+        assertEquals(listOf("plan.pdf"), parts.map { it.name })
+
+        val fwd = "Fwd: $subject"
+        sync.enqueue(account, me, emptyList(), fwd, "See below.", null, parts.map(OutboxAttachment::forwarding))
+        assertEquals(1, sync.flushOutbox())
+        assertEquals(listOf("plan.pdf"), sync.attachments(arrived(fwd)).map { it.name })
     }
 
     /** Offline mail waits in the outbox; a second flush never sends twice; a revoked device gets 401. */

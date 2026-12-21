@@ -2040,6 +2040,9 @@ struct ComposeWindow: View {
     @State var error: String?
     @State var sending = false
     @State var filled = false
+    @State var attachments: [OutboxAttachment] = []
+    @State var pickingFiles = false
+    @State var dropTargeted = false
 
     private var owningAccount: Account? {
         draft.loginAccountId.flatMap { id in model.accounts.first { $0.id == id } } ?? model.account
@@ -2099,6 +2102,11 @@ struct ComposeWindow: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
+            if !attachments.isEmpty {
+                composeDivider
+                AttachmentChips(attachments: $attachments)
+            }
+
             if let error {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.circle.fill")
@@ -2149,6 +2157,20 @@ struct ComposeWindow: View {
                     .font(.system(size: 11))
                     .foregroundStyle(GmailPalette.secondaryText)
 
+                Button {
+                    pickingFiles = true
+                } label: {
+                    Image(systemName: "paperclip")
+                        .font(.system(size: 14))
+                        .foregroundStyle(GmailPalette.secondaryText)
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(GmailIconHoverButtonStyle())
+                .keyboardShortcut("a", modifiers: [.command, .shift])
+                .help("Attach files")
+                .accessibilityLabel("Attach")
+                .accessibilityIdentifier("attach")
+
                 Spacer()
 
                 Button {
@@ -2167,6 +2189,27 @@ struct ComposeWindow: View {
             .background(GmailPalette.surface)
         }
         .background(GmailPalette.surface)
+        .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            switch result {
+            case let .success(urls): error = AttachmentChips.add(urls, to: &attachments)
+            case let .failure(e): error = e.localizedDescription
+            }
+        }
+        // Files dropped anywhere on the window are attached.
+        .dropDestination(for: URL.self) { urls, _ in
+            let files = urls.filter(\.isFileURL)
+            guard !files.isEmpty else { return false }
+            error = AttachmentChips.add(files, to: &attachments)
+            return true
+        } isTargeted: { dropTargeted = $0 }
+        .overlay {
+            if dropTargeted {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(GmailPalette.accent, style: StrokeStyle(lineWidth: 2, dash: [6]))
+                    .padding(6)
+                    .allowsHitTesting(false)
+            }
+        }
         .navigationTitle(subject.isEmpty ? (draft.replyTo == nil ? String(localized: "New Message") : String(localized: "Reply")) : subject)
         .onAppear(perform: fill)
         // Signed out while writing: the draft has nowhere to go.
@@ -2204,6 +2247,15 @@ struct ComposeWindow: View {
             subject = MessageText.forwardSubject(f.subject)
             text = MessageText.forwardBody(f)
             fetchBodyIfNeeded(f, owner: owner) { MessageText.forwardBody($0) }
+            // The message's files go along; they stay on the server.
+            Task {
+                do {
+                    let parts = try await owner.sync.attachments(of: f)
+                    attachments = parts.filter { $0.disposition != "inline" || $0.cid == nil }.map(OutboxAttachment.init(forwarding:)) + attachments
+                } catch {
+                    self.error = String(localized: "The attachments of the forwarded message could not be loaded.")
+                }
+            }
             return
         }
         guard let id = draft.replyTo, let r = try? owner.store.email(id) else { return }
@@ -2234,7 +2286,7 @@ struct ComposeWindow: View {
         do {
             try await model.send(account: draft.accountId, loginAccountId: draft.loginAccountId, to: MessageText.addresses(to), cc: MessageText.addresses(cc),
                                  subject: subject, body: text, inReplyTo: inReplyTo,
-                                 replyTo: draft.replyTo.flatMap { try? owningAccount?.store.email($0) })
+                                 replyTo: draft.replyTo.flatMap { try? owningAccount?.store.email($0) }, attachments: attachments)
             dismissWindow()
         } catch {
             self.error = error.localizedDescription

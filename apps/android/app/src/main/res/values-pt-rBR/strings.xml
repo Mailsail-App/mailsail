@@ -101,4 +101,11 @@
     <string name="swipe_read_unread">Marcar como lida ou não lida</string>
     <string name="swipe_star">Adicionar ou remover estrela</string>
     <string name="swipe_none">Nenhuma</string>
+    <string name="attach">Anexar</string>
+    <string name="attach_photos">Fotos e vídeos</string>
+    <string name="attach_file">Escolher arquivo</string>
+    <string name="attach_remove">Remover %1$s</string>
+    <string name="attach_unreadable">Não foi possível ler o arquivo.</string>
+    <string name="attach_too_big">Os anexos podem somar no máximo %1$s.</string>
+    <string name="attach_forward_failed">Não foi possível carregar os anexos da mensagem encaminhada.</string>
 </resources>

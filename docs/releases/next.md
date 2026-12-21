@@ -15,4 +15,4 @@ docs/releases/README.md.
 - [ios] Replies from the apps join the conversation of the message they answer.
 - [ios, android] The account switcher shows how much unread mail each other signed-in account has in its inbox, so there is no need to switch to see.
 - [ios, android] Swiping a message left archives it by default (it used to move it to Trash), and swiping right marks it read or unread. Settings › Swipe actions sets what each direction does: archive, trash, read or unread, star, or nothing.
-- [ios] Messages can carry attachments: the paperclip in compose adds photos and videos from the library or any file from Files, up to 18 MB in all. A forward takes the original message's attachments along. Files wait in the outbox with their message when offline.
+- [ios, mac, android] Messages can carry attachments: the paperclip in compose adds photos, videos or any file, up to 18 MB in all; on the Mac files can also be dropped on the window (⇧⌘A opens the picker). A forward takes the original message's attachments along. Files wait in the outbox with their message when offline.

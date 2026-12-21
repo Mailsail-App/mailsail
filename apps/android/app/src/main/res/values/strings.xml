@@ -102,4 +102,11 @@
     <string name="swipe_read_unread">Mark as read or unread</string>
     <string name="swipe_star">Star or unstar</string>
     <string name="swipe_none">None</string>
+    <string name="attach">Attach</string>
+    <string name="attach_photos">Photos and videos</string>
+    <string name="attach_file">Choose File</string>
+    <string name="attach_remove">Remove %1$s</string>
+    <string name="attach_unreadable">The file could not be read.</string>
+    <string name="attach_too_big">Attachments can add up to %1$s at most.</string>
+    <string name="attach_forward_failed">The attachments of the forwarded message could not be loaded.</string>
 </resources>

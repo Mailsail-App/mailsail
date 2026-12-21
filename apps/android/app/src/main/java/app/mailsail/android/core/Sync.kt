@@ -392,7 +392,10 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         for (item in dao.outbox()) {
             try {
                 send(item)
-                dao.sent(item.id)
+                db.withTransaction {
+                    dao.dropAttachments(item.id)
+                    dao.sent(item.id)
+                }
                 sent++
             } catch (e: JmapError) {
                 // The server refused this message: keep it, with the reason, and go on with the others.
@@ -404,11 +407,39 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         sent
     }
 
-    suspend fun enqueue(account: String, to: List<Address>, cc: List<Address>, subject: String, body: String, inReplyTo: String?): OutboxItem {
+    suspend fun enqueue(
+        account: String, to: List<Address>, cc: List<Address>, subject: String, body: String, inReplyTo: String?,
+        attachments: List<OutboxAttachment> = emptyList(),
+    ): OutboxItem {
         val item = OutboxItem(java.util.UUID.randomUUID().toString(), account, to, cc, subject, body, inReplyTo, System.currentTimeMillis())
-        dao.enqueue(item)
+        db.withTransaction {
+            dao.enqueue(item)
+            dao.addAttachments(attachments.mapIndexed { i, a -> a.copy(outboxId = item.id, position = i) })
+        }
         return item
     }
+
+    /** A message's attachments on the server: forwarded along without downloading them. */
+    suspend fun attachments(email: Email): List<Part> {
+        val s = currentSession()
+        val g = client.result(client.call(s, listOf(Invocation("Email/get", args(
+            "accountId" to email.accountId, "ids" to listOf(email.id), "properties" to listOf("attachments"),
+            "bodyProperties" to listOf("blobId", "type", "name", "cid", "disposition", "size"),
+        ), "g"))), "g")
+        return g.objects("list").firstOrNull()?.objects("attachments").orEmpty().mapNotNull { p ->
+            val blob = p.str("blobId") ?: return@mapNotNull null
+            Part(blob, (p.str("type") ?: "application/octet-stream").lowercase(), p.str("name") ?: "attachment",
+                p.str("cid"), p.str("disposition"), (p.int("size") ?: 0).toLong())
+        }
+    }
+
+    /** The message's files, each uploaded unless the server has it already; a blobId is kept as soon as it is known. */
+    private suspend fun uploadAttachments(item: OutboxItem, s: JmapSession): List<OutboxAttachment> =
+        dao.attachments(item.id).map { a ->
+            val data = a.data
+            if (a.blobId != null || data == null) a
+            else client.upload(s, item.accountId, data, a.type).also { dao.uploaded(a.id, it) }.let { a.copy(blobId = it) }
+        }.filter { it.blobId != null }
 
     private suspend fun send(item: OutboxItem) {
         val s = currentSession()
@@ -435,6 +466,7 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         val draft = found.firstOrNull()?.str("id")
         val emailRef = draft ?: "#e" // a draft created before, never submitted
         if (draft == null) {
+            val files = uploadAttachments(item, s)
             val addresses = ListSerializer(Address.serializer())
             val email = buildMap<String, Any?> {
                 put("mailboxIds", mapOf(drafts to true))
@@ -444,7 +476,12 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
                 if (item.cc.isNotEmpty()) put("cc", plainJson.encodeToJsonElement(addresses, item.cc))
                 put("subject", item.subject)
                 put("messageId", listOf(item.messageId))
-                put("bodyStructure", mapOf("type" to "text/plain", "partId" to "1"))
+                if (files.isEmpty()) {
+                    put("bodyStructure", mapOf("type" to "text/plain", "partId" to "1"))
+                } else {
+                    put("textBody", listOf(mapOf("type" to "text/plain", "partId" to "1")))
+                    put("attachments", files.map { mapOf("blobId" to it.blobId, "type" to it.type, "name" to it.name, "disposition" to "attachment") })
+                }
                 put("bodyValues", mapOf("1" to mapOf("value" to item.body)))
                 if (item.inReplyTo != null) {
                     put("inReplyTo", listOf(item.inReplyTo))
@@ -459,7 +496,11 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
             "onSuccessUpdateEmail" to mapOf("#s" to onSuccess),
         ), "s")
         val answers = client.call(s, calls)
-        if (draft == null) checkSet(client.result(answers, "c"), "e")
+        if (draft == null) {
+            val c = client.result(answers, "c")
+            if (c.obj("notCreated")?.obj("e")?.str("type") == "blobNotFound") dao.forgetUploads(item.id)
+            checkSet(c, "e")
+        }
         checkSet(client.result(answers, "s"), "s")
     }
 

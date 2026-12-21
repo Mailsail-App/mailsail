@@ -101,4 +101,11 @@
     <string name="swipe_read_unread">Отметить как прочитанное или непрочитанное</string>
     <string name="swipe_star">Отметить звёздочкой или снять</string>
     <string name="swipe_none">Нет</string>
+    <string name="attach">Прикрепить</string>
+    <string name="attach_photos">Фото и видео</string>
+    <string name="attach_file">Выбрать файл</string>
+    <string name="attach_remove">Убрать %1$s</string>
+    <string name="attach_unreadable">Не удалось прочитать файл.</string>
+    <string name="attach_too_big">Вложения могут занимать не более %1$s в сумме.</string>
+    <string name="attach_forward_failed">Не удалось загрузить вложения пересылаемого письма.</string>
 </resources>
