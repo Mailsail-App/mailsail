@@ -227,6 +227,16 @@ enum MessageText {
     static func replySubject(_ subject: String) -> String {
         subject.lowercased().hasPrefix("re:") ? subject : "Re: \(subject)"
     }
+
+    /// A reply's starting text: blank lines to write in, then the message
+    /// replied to, quoted with "> " under an "On …, … wrote:" line. Empty
+    /// while the message's body has not been fetched.
+    static func replyBody(_ r: Email) -> String {
+        guard let body = plain(r), !body.isEmpty else { return "" }
+        let who = r.from?.display ?? ""
+        return "\n\n" + String(localized: "On \(r.receivedAt.formatted(date: .abbreviated, time: .shortened)), \(who) wrote:") + "\n"
+            + body.split(separator: "\n", omittingEmptySubsequences: false).map { "> " + $0 }.joined(separator: "\n")
+    }
 }
 
 extension AccountModel.SignedOutReason {

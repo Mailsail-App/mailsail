@@ -2034,11 +2034,7 @@ struct ComposeWindow: View {
         guard let id = draft.replyTo, let r = try? owningAccount?.store.email(id) else { return }
         to = r.fromEmail ?? ""
         subject = MessageText.replySubject(r.subject)
-        if let body = MessageText.plain(r) {
-            let who = r.from?.display ?? ""
-            text = "\n\n" + String(localized: "On \(r.receivedAt.formatted(date: .abbreviated, time: .shortened)), \(who) wrote:") + "\n"
-                + body.split(separator: "\n", omittingEmptySubsequences: false).map { "> " + $0 }.joined(separator: "\n")
-        }
+        text = MessageText.replyBody(r)
     }
 
     func send() async {

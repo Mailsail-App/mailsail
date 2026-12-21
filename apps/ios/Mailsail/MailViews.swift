@@ -2381,6 +2381,9 @@ struct ComposeView: View {
                 }
                 to = r.fromEmail ?? ""
                 subject = MessageText.replySubject(r.subject)
+                // The stored copy has the body even if this one was passed
+                // in before it was fetched.
+                text = MessageText.replyBody((try? account.store.email(r.id)) ?? r)
             }
         }
     }
