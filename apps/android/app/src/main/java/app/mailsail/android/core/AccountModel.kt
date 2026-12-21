@@ -75,6 +75,11 @@ class AccountModel(
         DELETED,
     }
 
+    companion object {
+        /** How long sending can be undone. */
+        const val UNDO_SEND_SECONDS = 10
+    }
+
     private val tag = "Mailsail"
     /** Off the main thread: parsing and storing mail must not hold up drawing. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -360,7 +365,9 @@ class AccountModel(
             online.value = true
             // Labels come from the REST API; mail still works without them.
             runCatching { a.sync.refreshLabels(a.api) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            quietly { a.sync.refreshIdentities() }
             if (shown) lastError.value = null
+            a.sync.pushDrafts()
             a.sync.flushOutbox()
         } catch (e: Throwable) {
             handle(e, a)
@@ -409,18 +416,100 @@ class AccountModel(
 
     // Sending
 
-    /** Puts a message in the outbox and sends it if the network allows. */
-    suspend fun send(
-        accountId: String, to: List<Address>, cc: List<Address>, subject: String, body: String, inReplyTo: String? = null,
-        attachments: List<OutboxAttachment> = emptyList(),
-    ) {
-        val a = account.value ?: return
-        a.sync.enqueue(accountId, to, cc, subject, body, inReplyTo, attachments)
+    /**
+     * Sends a message written in compose. The server holds it for a few
+     * seconds, in which [undoOffer] can take it back.
+     */
+    suspend fun send(message: OutboxItem, attachments: List<OutboxAttachment>, from: Account) {
+        val item = message.copy(hold = if (message.sendAt == null) UNDO_SEND_SECONDS else 0)
+        from.sync.queue(item, attachments)
         try {
-            a.sync.flushOutbox()
+            from.sync.flushOutbox()
         } catch (e: Throwable) {
-            handle(e)
+            handle(e, from)
         }
+        val held = from.sync.takeHeld(item.id) ?: return
+        offerUndo(UndoKind.SENT, UNDO_SEND_SECONDS - 1) { reopened.value = held.draft.item.accountId to from.sync.undoSend(held) }
+    }
+
+    // Drafts
+
+    /** Keeps a message being written on the device, then on the server. */
+    suspend fun saveDraft(item: OutboxItem, attachments: List<OutboxAttachment>, account: Account) {
+        try {
+            account.sync.saveDraft(item, attachments)
+            account.sync.pushDraft(item.id)
+        } catch (e: JmapError) {
+            Log.w(tag, "draft not saved on the server: ${e.type}")
+        } catch (e: Throwable) {
+            handle(e, account)
+        }
+    }
+
+    // Undo
+
+    enum class UndoKind { ARCHIVED, TRASHED, SENT, SNOOZED, JUNK, NOT_JUNK }
+
+    /** Something just done that can be taken back. */
+    class UndoOffer(val kind: UndoKind, internal val account: Account?, internal val action: suspend () -> Unit)
+
+    val undoOffer = MutableStateFlow<UndoOffer?>(null)
+
+    /** A message whose sending was undone, for compose to open: its mail account and its row in Drafts. */
+    val reopened = MutableStateFlow<kotlin.Pair<String, String>?>(null)
+
+    private fun offerUndo(kind: UndoKind, seconds: Int = 6, action: suspend () -> Unit) {
+        val offer = UndoOffer(kind, account.value, action)
+        undoOffer.value = offer
+        scope.launch {
+            kotlinx.coroutines.delay(seconds * 1000L)
+            undoOffer.compareAndSet(offer, null)
+        }
+    }
+
+    /** Takes back what [undoOffer] names. */
+    fun undo() {
+        val offer = undoOffer.value ?: return
+        undoOffer.value = null
+        scope.launch {
+            try {
+                offer.action()
+            } catch (e: Throwable) {
+                handle(e, offer.account)
+            }
+        }
+    }
+
+    private suspend fun moveAway(a: Account, emails: List<Email>, box: String, kind: UndoKind) {
+        val moving = emails.filter { box !in it.mailboxIds && !it.isDraft }
+        if (moving.isEmpty()) return
+        a.sync.move(moving, box)
+        offerUndo(kind) { moving.forEach { a.sync.putBack(it) } }
+    }
+
+    /** Moves messages of one mailbox to its Archive. */
+    suspend fun archive(a: Account, emails: List<Email>) {
+        val box = a.mail.roleId(emails.firstOrNull()?.accountId ?: return, "archive") ?: return
+        moveAway(a, emails, box, UndoKind.ARCHIVED)
+    }
+
+    /** Files messages in Junk, or takes them out to the inbox, from which the server's filter learns. */
+    suspend fun markJunk(a: Account, emails: List<Email>, junk: Boolean) {
+        val box = a.mail.roleId(emails.firstOrNull()?.accountId ?: return, if (junk) "junk" else "inbox") ?: return
+        moveAway(a, emails, box, if (junk) UndoKind.JUNK else UndoKind.NOT_JUNK)
+    }
+
+    /** Moves messages to Trash; what was there already is deleted for good, with no undo. */
+    suspend fun trash(a: Account, emails: List<Email>) {
+        val bin = a.mail.roleId(emails.firstOrNull()?.accountId ?: return, "trash")
+        val moved = emails.filter { bin != null && bin !in it.mailboxIds && !it.isDraft }
+        a.sync.trash(emails)
+        if (moved.isNotEmpty()) offerUndo(UndoKind.TRASHED) { moved.forEach { a.sync.putBack(it) } }
+    }
+
+    suspend fun snooze(a: Account, emails: List<Email>, until: Long) {
+        a.sync.snooze(emails, until)
+        offerUndo(UndoKind.SNOOZED) { a.sync.snooze(emails, null) }
     }
 
     // Push

@@ -152,6 +152,18 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                ListItem(
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    headlineContent = { Text(stringResource(R.string.signature), fontWeight = FontWeight.Medium) },
+                    modifier = Modifier.clickable { nav.navigate("signature") }.testTag("openSignature"),
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Column {
                     Text(
                         stringResource(R.string.swipe_title),

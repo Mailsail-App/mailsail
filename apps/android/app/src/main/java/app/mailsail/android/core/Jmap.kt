@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 data class JmapSession(
     val apiUrl: String,
     val uploadUrl: String = "",
+    val downloadUrl: String = "",
     val accounts: Map<String, Account>,
     val primaryAccounts: Map<String, String> = emptyMap(),
     val username: String = "",
@@ -93,6 +94,18 @@ open class JmapClient(val sessionUrl: String, private val token: String, private
             if (!res.isSuccessful) throw ApiError.from(res.code, text)
             plainJson.parseToJsonElement(text).jsonObject.str("blobId") ?: throw JmapError("invalidResponse", "The upload has no blobId")
         }
+    }
+
+    /** Fetches a file of a message (RFC 8620 §6.2) from the user's own server. */
+    open suspend fun download(session: JmapSession, accountId: String, part: Part): ByteArray {
+        val base = sessionUrl.toHttpUrl()
+        val url = base.resolve(
+            session.downloadUrl.replace("{accountId}", EmailHtml.encode(accountId)).replace("{blobId}", EmailHtml.encode(part.blobId))
+                .replace("{name}", EmailHtml.encode(part.name.ifEmpty { "file" })).replace("{type}", EmailHtml.encode(part.type)),
+        )
+        // The key goes to the user's own server only.
+        if (url == null || url.host != base.host || url.port != base.port || url.scheme != base.scheme) throw JmapError("invalidResponse", "Bad download URL")
+        return http.fetchBytes(url, token) ?: throw JmapError("notFound", null)
     }
 
     /** The arguments of a call's answer, or its error. */

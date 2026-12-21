@@ -38,6 +38,8 @@ class MailsailApp : Application() {
         lock = AppLock(this)
         swipe = SwipeSettings(this)
         createChannel()
+        // Attachments opened before: decrypted copies nobody needs any more.
+        model.scope.launch { app.mailsail.android.ui.OpenedFiles.clear(this@MailsailApp) }
         badge = UnreadBadge(this)
         badge.keep(model)
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {

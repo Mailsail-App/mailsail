@@ -19,7 +19,7 @@ import java.time.temporal.ChronoUnit
  * then fills in the last 30 days (with bodies, for offline reading) page by
  * page. Later syncs ask only for changes (Mailbox/changes, Email/changes).
  */
-class Sync(private val client: JmapClient, private val db: MailDb) {
+class Sync(internal val client: JmapClient, internal val db: MailDb) {
     companion object {
         /** Messages marked read per request (the server takes up to 500). */
         const val READ_BATCH = 500
@@ -28,7 +28,8 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         const val PAGE_SIZE = 250
         const val BODY_BATCH = 40
         val SUMMARY_PROPS = listOf("id", "threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "cc",
-            "subject", "preview", "hasAttachment", "avatar")
+            "replyTo", "subject", "preview", "hasAttachment", "avatar")
+        val PART_PROPS = listOf("partId", "blobId", "type", "name", "cid", "disposition", "size")
         val SUMMARY_PROPS_WITHOUT_AVATAR = SUMMARY_PROPS - "avatar"
 
         fun parseDate(s: String): Long? =
@@ -38,9 +39,17 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         fun utcDate(ms: Long): String = Instant.ofEpochMilli(ms).truncatedTo(ChronoUnit.SECONDS).toString()
     }
 
-    private val dao = db.mail()
+    internal val dao = db.mail()
     private var session: JmapSession? = null
     private val running = Mutex()
+
+    /** Held while a draft is saved, sent or deleted: each changes its copy on the server. */
+    internal val drafting = Mutex()
+    private val flushing = Mutex()
+    private val held = java.util.concurrent.ConcurrentHashMap<String, Held>()
+
+    /** The held message just sent, once. */
+    fun takeHeld(id: String): Held? = held.remove(id)
 
     /** Servers before sender pictures reject "avatar" as an unknown property. */
     @Volatile private var serverHasAvatars = true
@@ -105,6 +114,9 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
             dao.setState("identity:$account", identity?.str("id"))
             dao.setState("identityEmail:$account", identity?.str("email"))
             dao.setState("identityName:$account", identity?.str("name"))
+            dao.setState("signature:$account", identity?.str("textSignature"))
+            // Drafts are kept over a fresh start.
+            dao.drafts(account).forEach { dao.listDraft(it) }
         }
         val inbox = dao.roleId(account, "inbox")
         // The newest 50 in the inbox first: these show at once.
@@ -135,6 +147,13 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
 
     private class Page(val emails: List<Email>, val total: Int, val state: String?)
 
+    /** One page of a query's mail, stored; and how many ids the server answered with. */
+    internal suspend fun query(account: String, filter: Map<String, Any?>, position: Int, limit: Int): kotlin.Pair<List<Email>, Int> {
+        val p = page(account, filter, position, limit)
+        db.withTransaction { dao.save(p.emails) }
+        return p.emails to p.emails.size
+    }
+
     private suspend fun page(account: String, filter: Map<String, Any?>, position: Int, limit: Int): Page =
         withAvatarFallback { pageOnce(account, filter, position, limit) }
 
@@ -160,7 +179,8 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
             val ids = dao.missingBodies(account, since, BODY_BATCH)
             if (ids.isEmpty()) return
             val g = client.result(client.call(s, listOf(Invocation("Email/get", args(
-                "accountId" to account, "ids" to ids, "properties" to listOf("id", "textBody", "htmlBody", "bodyValues"),
+                "accountId" to account, "ids" to ids, "properties" to listOf("id", "textBody", "htmlBody", "bodyValues", "attachments"),
+                "bodyProperties" to PART_PROPS,
                 "fetchTextBodyValues" to true, "fetchHTMLBodyValues" to true, "maxBodyValueBytes" to 262_144,
             ), "b"))), "b")
             val found = g.objects("list")
@@ -169,7 +189,7 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
                     val id = e.str("id") ?: continue
                     val text = body(e, "textBody") ?: ""
                     val html = body(e, "htmlBody")
-                    dao.setBody(id, text, if (html == text) null else html)
+                    dao.setBody(id, text, if (html == text) null else html, e.objects("attachments").mapNotNull(::part))
                 }
                 // Gone on the server: drop them so the loop ends.
                 dao.deleteEmails(ids - found.mapNotNull { it.str("id") }.toSet())
@@ -181,18 +201,19 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
     suspend fun fetchBody(email: Email) {
         val s = currentSession()
         val g = client.result(client.call(s, listOf(Invocation("Email/get", args(
-            "accountId" to email.accountId, "ids" to listOf(email.id), "properties" to listOf("id", "textBody", "htmlBody", "bodyValues"),
+            "accountId" to email.accountId, "ids" to listOf(email.id), "properties" to listOf("id", "textBody", "htmlBody", "bodyValues", "attachments"),
+                "bodyProperties" to PART_PROPS,
             "fetchTextBodyValues" to true, "fetchHTMLBodyValues" to true, "maxBodyValueBytes" to 262_144,
         ), "b"))), "b")
         val e = g.objects("list").firstOrNull() ?: return
         val text = body(e, "textBody") ?: ""
         val html = body(e, "htmlBody")
-        dao.setBody(email.id, text, if (html == text) null else html)
+        dao.setBody(email.id, text, if (html == text) null else html, e.objects("attachments").mapNotNull(::part))
     }
 
     // Changes
 
-    private suspend fun refreshMailboxes(account: String) {
+    internal suspend fun refreshMailboxes(account: String) {
         val s = currentSession()
         val mailboxes = client.result(client.call(s, listOf(Invocation("Mailbox/get", args("accountId" to account), "m"))), "m")
         db.withTransaction {
@@ -373,6 +394,65 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         }
     }
 
+    /** Applies one change to several messages. */
+    internal suspend fun setAll(emails: List<Email>, patch: Map<String, Any?>) {
+        val s = currentSession()
+        for ((account, some) in emails.groupBy { it.accountId }) {
+            val r = client.result(client.call(s, listOf(Invocation("Email/set",
+                args("accountId" to account, "update" to some.associate { it.id to patch }), "s"))), "s")
+            some.forEach { checkSet(r, it.id) }
+        }
+    }
+
+    /** Moves messages to a mailbox of their account. */
+    suspend fun move(emails: List<Email>, mailboxId: String) {
+        if (emails.isEmpty()) return
+        setAll(emails, mapOf("mailboxIds" to mapOf(mailboxId to true)))
+        db.withTransaction { dao.save(emails.map { it.copy(mailboxIds = listOf(mailboxId)) }) }
+        emails.map { it.accountId }.distinct().forEach { refreshMailboxes(it) }
+    }
+
+    /** Moves messages to Trash; those in Trash already are deleted, and drafts with what is kept of them here. */
+    suspend fun trash(emails: List<Email>) {
+        for ((account, some) in emails.groupBy { it.accountId }) {
+            val bin = dao.roleId(account, "trash")
+            val (movable, rest) = some.partition { bin != null && bin !in it.mailboxIds && !it.isDraft }
+            if (bin != null) move(movable, bin)
+            for (e in rest) {
+                val item = if (e.isDraft) (if (e.id.startsWith(LOCAL_DRAFT)) dao.outboxItem(e.id.removePrefix(LOCAL_DRAFT)) else dao.draftOf(e.id)) else null
+                if (item != null) discardDraft(item) else destroy(e)
+            }
+        }
+    }
+
+    private suspend fun destroy(e: Email) {
+        checkSet(client.result(client.call(currentSession(), listOf(Invocation("Email/set",
+            args("accountId" to e.accountId, "destroy" to listOf(e.id)), "s"))), "s"), e.id)
+        db.withTransaction { dao.deleteEmails(listOf(e.id)) }
+    }
+
+    suspend fun setUnread(emails: List<Email>, unread: Boolean) {
+        val changed = emails.filter { it.isUnread != unread && !it.id.startsWith(LOCAL_DRAFT) }
+        if (changed.isEmpty()) return
+        setAll(changed, mapOf("keywords/\$seen" to if (unread) null else true))
+        dao.setUnread(changed.map { it.id }, unread)
+        changed.map { it.accountId }.distinct().forEach { refreshMailboxes(it) }
+    }
+
+    suspend fun setFlagged(emails: List<Email>, flagged: Boolean) {
+        val changed = emails.filter { it.isFlagged != flagged && !it.id.startsWith(LOCAL_DRAFT) }
+        if (changed.isEmpty()) return
+        setAll(changed, mapOf("keywords/\$flagged" to if (flagged) true else null))
+        dao.setFlagged(changed.map { it.id }, flagged)
+    }
+
+    /** Puts an email back in the mailboxes it was in before it was moved. */
+    suspend fun putBack(email: Email) {
+        update(email, mapOf("mailboxIds" to email.mailboxIds.associateWith { true }))
+        db.withTransaction { dao.save(listOf(email)) }
+        refreshMailboxes(email.accountId)
+    }
+
     private suspend fun update(email: Email, patch: Map<String, Any?>) {
         val s = currentSession()
         val r = client.result(client.call(s, listOf(Invocation("Email/set",
@@ -389,9 +469,10 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
      */
     suspend fun flushOutbox(): Int = withContext(Dispatchers.Default) {
         var sent = 0
-        for (item in dao.outbox()) {
+        // One at a time: a message on its way must not be sent by two.
+        flushing.withLock { for (item in dao.outbox()) {
             try {
-                send(item)
+                drafting.withLock { send(dao.outboxItem(item.id) ?: item) }
                 db.withTransaction {
                     dao.dropAttachments(item.id)
                     dao.sent(item.id)
@@ -402,7 +483,7 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
                 dao.failed(item.id, e.message)
             }
             // Network and auth errors end the flush; the caller retries when the network returns.
-        }
+        } }
         if (sent > 0) runCatching { sync() }
         sent
     }
@@ -420,21 +501,26 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
     }
 
     /** A message's attachments on the server: forwarded along without downloading them. */
-    suspend fun attachments(email: Email): List<Part> {
-        val s = currentSession()
-        val g = client.result(client.call(s, listOf(Invocation("Email/get", args(
-            "accountId" to email.accountId, "ids" to listOf(email.id), "properties" to listOf("attachments"),
-            "bodyProperties" to listOf("blobId", "type", "name", "cid", "disposition", "size"),
+    suspend fun attachments(email: Email): List<Part> = attachments(email.accountId, email.id)
+
+    internal suspend fun attachments(account: String, emailId: String): List<Part> {
+        val g = client.result(client.call(currentSession(), listOf(Invocation("Email/get", args(
+            "accountId" to account, "ids" to listOf(emailId), "properties" to listOf("attachments"), "bodyProperties" to PART_PROPS - "partId",
         ), "g"))), "g")
-        return g.objects("list").firstOrNull()?.objects("attachments").orEmpty().mapNotNull { p ->
-            val blob = p.str("blobId") ?: return@mapNotNull null
-            Part(blob, (p.str("type") ?: "application/octet-stream").lowercase(), p.str("name") ?: "attachment",
-                p.str("cid"), p.str("disposition"), (p.int("size") ?: 0).toLong())
-        }
+        return g.objects("list").firstOrNull()?.objects("attachments").orEmpty().mapNotNull(::part)
     }
 
+    private fun part(p: JsonObject): Part? {
+        val blob = p.str("blobId") ?: return null
+        return Part(blob, (p.str("type") ?: "application/octet-stream").lowercase(), p.str("name") ?: "",
+            p.str("cid")?.trim('<', '>', ' ')?.takeIf { it.isNotEmpty() }, p.str("disposition"), (p.int("size") ?: 0).toLong())
+    }
+
+    /** A file of a message, from the server. */
+    suspend fun download(account: String, part: Part): ByteArray = client.download(currentSession(), account, part)
+
     /** The message's files, each uploaded unless the server has it already; a blobId is kept as soon as it is known. */
-    private suspend fun uploadAttachments(item: OutboxItem, s: JmapSession): List<OutboxAttachment> =
+    internal suspend fun uploadAttachments(item: OutboxItem, s: JmapSession): List<OutboxAttachment> =
         dao.attachments(item.id).map { a ->
             val data = a.data
             if (a.blobId != null || data == null) a
@@ -446,7 +532,6 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         val account = item.accountId
         val identity = dao.state("identity:$account") ?: throw JmapError("forbidden", "This mailbox cannot send.")
         val drafts = dao.roleId(account, "drafts") ?: throw JmapError("notFound", "The mailbox has no Drafts folder.")
-        val sentBox = dao.roleId(account, "sent")
 
         // Did an earlier try get through?
         val found = client.result(client.call(s, listOf(
@@ -457,56 +542,125 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         )), "g").objects("list")
         if (found.any { it.obj("keywords")?.bool("\$draft") != true }) return // already sent
 
+        // A time that passed while the device was offline means now.
+        val later = item.sendAt?.takeIf { it > System.currentTimeMillis() }
+        val target = dao.roleId(account, if (later != null) "scheduled" else "sent")
+        if (later != null && target == null) throw JmapError("notFound", "This mailbox cannot send at a set time.")
         val onSuccess = buildMap<String, Any?> {
             put("keywords/\$draft", null)
             put("mailboxIds/$drafts", null)
-            if (sentBox != null) put("mailboxIds/$sentBox", true)
+            if (target != null) put("mailboxIds/$target", true)
         }
         val calls = mutableListOf<Invocation>()
-        val draft = found.firstOrNull()?.str("id")
-        val emailRef = draft ?: "#e" // a draft created before, never submitted
+        val draft = found.firstOrNull()?.str("id") // created before, never submitted
         if (draft == null) {
             val files = uploadAttachments(item, s)
-            val addresses = ListSerializer(Address.serializer())
-            val email = buildMap<String, Any?> {
-                put("mailboxIds", mapOf(drafts to true))
-                put("keywords", mapOf("\$draft" to true, "\$seen" to true))
-                put("from", listOf(mapOf("email" to (dao.state("identityEmail:$account") ?: ""), "name" to (dao.state("identityName:$account") ?: ""))))
-                put("to", plainJson.encodeToJsonElement(addresses, item.to))
-                if (item.cc.isNotEmpty()) put("cc", plainJson.encodeToJsonElement(addresses, item.cc))
-                put("subject", item.subject)
-                put("messageId", listOf(item.messageId))
-                if (files.isEmpty()) {
-                    put("bodyStructure", mapOf("type" to "text/plain", "partId" to "1"))
-                } else {
-                    put("textBody", listOf(mapOf("type" to "text/plain", "partId" to "1")))
-                    put("attachments", files.map { mapOf("blobId" to it.blobId, "type" to it.type, "name" to it.name, "disposition" to "attachment") })
-                }
-                put("bodyValues", mapOf("1" to mapOf("value" to item.body)))
-                if (item.inReplyTo != null) {
-                    put("inReplyTo", listOf(item.inReplyTo))
-                    put("references", listOf(item.inReplyTo))
-                }
+            val email = message(item, files, drafts, s, final = true).toMutableMap()
+            if (later != null) {
+                // Dated when it goes out.
+                email["sentAt"] = utcDate(later)
+                email["receivedAt"] = utcDate(later)
             }
-            calls += Invocation("Email/set", args("accountId" to account, "create" to mapOf("e" to email)), "c")
+            calls += Invocation("Email/set", json(buildMap<String, Any?> {
+                put("accountId", account)
+                put("create", mapOf("e" to email))
+                item.draftEmailId?.let { put("destroy", listOf(it)) }
+            }) as JsonObject, "c")
+        }
+        val submission = buildMap<String, Any?> {
+            put("identityId", identity)
+            put("emailId", draft ?: "#e")
+            if (later != null || item.hold > 0) {
+                val hold = if (later != null) mapOf("HOLDUNTIL" to utcDate(later)) else mapOf("HOLDFOR" to item.hold.toString())
+                put("envelope", mapOf(
+                    "mailFrom" to mapOf("email" to (dao.state("identityEmail:$account") ?: ""), "parameters" to hold),
+                    "rcptTo" to (item.to + item.cc + item.bcc).distinctBy { it.email.lowercase() }.map { mapOf("email" to it.email) },
+                ))
+            }
         }
         calls += Invocation("EmailSubmission/set", args(
             "accountId" to account,
-            "create" to mapOf("s" to mapOf("identityId" to identity, "emailId" to emailRef)),
+            "create" to mapOf("s" to submission),
             "onSuccessUpdateEmail" to mapOf("#s" to onSuccess),
         ), "s")
         val answers = client.call(s, calls)
+        var made = draft
         if (draft == null) {
             val c = client.result(answers, "c")
             if (c.obj("notCreated")?.obj("e")?.str("type") == "blobNotFound") dao.forgetUploads(item.id)
             checkSet(c, "e")
+            made = c.obj("created")?.obj("e")?.str("id")
         }
-        checkSet(client.result(answers, "s"), "s")
+        val sent = client.result(answers, "s")
+        checkSet(sent, "s")
+        val submissionId = sent.obj("created")?.obj("s")?.str("id")
+        if (later == null && item.hold > 0 && submissionId != null && made != null) {
+            held[item.id] = Held(OutboxDraft(item, dao.attachments(item.id)), submissionId, made)
+        }
+    }
+
+    /** The JMAP Email for a message: a draft, or [final], the one sent. */
+    internal suspend fun message(item: OutboxItem, files: List<OutboxAttachment>, drafts: String, s: JmapSession, final: Boolean): Map<String, Any?> {
+        val account = item.accountId
+        val addresses = ListSerializer(Address.serializer())
+        val answered = item.replyEmailId?.let { replyThread(it, account, s) } ?: item.inReplyTo?.let { listOf(it) to listOf(it) }
+        return buildMap {
+            put("mailboxIds", mapOf(drafts to true))
+            put("keywords", mapOf("\$draft" to true, "\$seen" to true))
+            put("from", listOf(mapOf("email" to (dao.state("identityEmail:$account") ?: ""), "name" to (dao.state("identityName:$account") ?: ""))))
+            if (item.to.isNotEmpty()) put("to", plainJson.encodeToJsonElement(addresses, item.to))
+            if (item.cc.isNotEmpty()) put("cc", plainJson.encodeToJsonElement(addresses, item.cc))
+            if (item.bcc.isNotEmpty()) put("bcc", plainJson.encodeToJsonElement(addresses, item.bcc))
+            put("subject", item.subject)
+            // Names the send, so only the message that is sent has it.
+            if (final) put("messageId", listOf(item.messageId))
+            if (files.isEmpty() && item.bodyHtml == null) {
+                put("bodyStructure", mapOf("type" to "text/plain", "partId" to "1"))
+            } else {
+                put("textBody", listOf(mapOf("type" to "text/plain", "partId" to "1")))
+                if (item.bodyHtml != null) put("htmlBody", listOf(mapOf("type" to "text/html", "partId" to "2")))
+                put("attachments", files.map { f ->
+                    buildMap<String, Any?> {
+                        put("blobId", f.blobId)
+                        put("type", f.type)
+                        put("name", f.name)
+                        put("disposition", if (f.cid != null) "inline" else "attachment")
+                        if (f.cid != null) put("cid", f.cid)
+                    }
+                })
+            }
+            put("bodyValues", buildMap<String, Any?> {
+                put("1", mapOf("value" to item.body))
+                if (item.bodyHtml != null) put("2", mapOf("value" to item.bodyHtml))
+            })
+            if (answered != null) {
+                put("inReplyTo", answered.first)
+                put("references", answered.second)
+            }
+        }
+    }
+
+    /**
+     * The In-Reply-To and References of a reply to the message [id] (RFC
+     * 5322 §3.6.4), from the server. Null when it is gone or has no
+     * Message-ID: the reply is sent all the same, as a message of its own.
+     */
+    private suspend fun replyThread(id: String, account: String, s: JmapSession): kotlin.Pair<List<String>, List<String>>? {
+        val e = try {
+            client.result(client.call(s, listOf(Invocation("Email/get",
+                args("accountId" to account, "ids" to listOf(id), "properties" to listOf("id", "messageId", "references")), "r"))), "r")
+                .objects("list").firstOrNull()
+        } catch (_: JmapError) {
+            null
+        } ?: return null
+        fun strings(key: String) = e.list(key).mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+        val ids = strings("messageId")
+        return if (ids.isEmpty()) null else ids to (strings("references") + ids).distinct()
     }
 
     // Decoding
 
-    private fun checkSet(r: JsonObject, id: String) {
+    internal fun checkSet(r: JsonObject, id: String) {
         for (key in listOf("notUpdated", "notDestroyed", "notCreated")) {
             val e = r.obj(key)?.obj(id) ?: continue
             throw JmapError(e.str("type") ?: "serverFail", e.str("description"))
@@ -519,7 +673,7 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
         totalEmails = m.int("totalEmails") ?: 0, unreadEmails = m.int("unreadEmails") ?: 0,
     )
 
-    private fun addresses(e: JsonObject, key: String) =
+    internal fun addresses(e: JsonObject, key: String) =
         e.objects(key).mapNotNull { a -> a.str("email")?.let { Address(a.str("name"), it) } }
 
     private fun email(e: JsonObject, account: String): Email {
@@ -535,11 +689,11 @@ class Sync(private val client: JmapClient, private val db: MailDb) {
             isUnread = keywords?.bool("\$seen") != true, isFlagged = keywords?.bool("\$flagged") == true,
             mailboxIds = e.obj("mailboxIds")?.keys?.sorted() ?: emptyList(),
             labels = keywords?.keys?.filter { !it.startsWith("\$") }?.sorted() ?: emptyList(),
-            avatar = e.str("avatar"),
+            avatar = e.str("avatar"), replyTo = addresses(e, "replyTo"), isDraft = keywords?.bool("\$draft") == true,
         )
     }
 
-    private fun body(e: JsonObject, key: String): String? {
+    internal fun body(e: JsonObject, key: String): String? {
         val parts = e.objects(key)
         if (parts.isEmpty()) return null
         val values = parts.mapNotNull { p -> p.str("partId")?.let { e.obj("bodyValues")?.obj(it)?.str("value") } }

@@ -1,0 +1,165 @@
+package app.mailsail.android.core
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+
+/**
+ * A row of a message list: a conversation, named by its newest message in the
+ * listed mailbox, or one message on its own (drafts, search results).
+ */
+data class Conversation(
+    val id: String,
+    /** The newest message of it in the listed mailbox. */
+    val email: Email,
+    /** Its messages in the same mailbox, [email] among them: what archiving or deleting the row takes away. */
+    val memberIds: List<String> = listOf(email.id),
+    /** How many messages it has, replies in Sent and drafts included. */
+    val count: Int = 1,
+    val isUnread: Boolean = email.isUnread,
+    val isFlagged: Boolean = email.isFlagged,
+    /** A reply to it is being written. */
+    val hasDraft: Boolean = email.isDraft,
+    /** Who wrote in it, oldest first, each once. */
+    val senders: List<Address> = listOfNotNull(email.from),
+    val files: List<Part> = email.attachedFiles,
+    /** Label keywords any of its messages carries. */
+    val labels: List<String> = email.labels,
+)
+
+/** What a list shows of a mailbox. [messages] is how many were read for it: fewer than asked for means there are no more. */
+class MailPage(val conversations: List<Conversation>, val messages: Int)
+
+/** The newest messages of a mailbox, as conversations. */
+fun MailDao.page(mailbox: String, limit: Int): Flow<MailPage> = listed(mailbox, limit).map { emails ->
+    // Each draft and each message waiting for its time is a row of its own.
+    val role = mailbox(mailbox)?.role
+    val single = role == "drafts" || role == "scheduled"
+    MailPage(if (single) emails.map { Conversation(it.id, it) } else joined(emails), emails.size)
+}
+
+private suspend fun MailDao.joined(emails: List<Email>): List<Conversation> {
+    val newest = emails.distinctBy { it.accountId to it.threadId }
+    val members = newest.map { it.threadId }.distinct().chunked(500).flatMap { threads(it) }.groupBy { it.accountId to it.threadId }
+    return joinConversations(newest, members, awayIds().toSet())
+}
+
+/** Joins the [newest] message of each conversation with its other [members], leaving out those only in Trash or Junk ([away]). */
+internal fun joinConversations(newest: List<Email>, members: Map<kotlin.Pair<String, String>, List<Email>>, away: Set<String>): List<Conversation> =
+    newest.map { e ->
+        val id = "${e.accountId}/${e.threadId}"
+        val here = e.mailboxIds.toSet()
+        val all = members[e.accountId to e.threadId].orEmpty().filter { m ->
+            m.id == e.id || m.mailboxIds.any { it in here } || m.mailboxIds.any { it !in away }
+        }
+        if (all.size < 2) return@map Conversation(id, e)
+        val listed = all.filter { m -> m.mailboxIds.any { it in here } }
+        val sent = all.filter { !it.isDraft }
+        Conversation(
+            id, e, listed.map { it.id }, all.size, listed.any { it.isUnread }, all.any { it.isFlagged }, all.any { it.isDraft },
+            sent.mapNotNull { it.from }.distinctBy { it.email.lowercase() }, sent.flatMap { it.attachedFiles }, all.flatMap { it.labels }.distinct(),
+        )
+    }
+
+/** A conversation to read, oldest first, with the replies being written; mail in Trash or Junk only when [open] is. */
+fun MailDao.conversation(open: Email): Flow<List<Email>> = threadFlow(open.accountId, open.threadId).map { all ->
+    val away = awayIds().toSet()
+    all.filter { m -> m.id == open.id || m.mailboxIds.any { it in open.mailboxIds } || m.mailboxIds.any { it !in away } }
+}
+
+fun likePattern(text: String) = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+/**
+ * A page of the server's full-text search, which reads all mail and its
+ * text. What it finds is stored, so it opens like any message. Returns the
+ * mail and whether there is more.
+ */
+suspend fun Sync.search(account: String, text: String, folder: String?, position: Int, limit: Int = 50): kotlin.Pair<List<Email>, Boolean> {
+    val filter = buildMap<String, Any?> {
+        put("text", text)
+        if (folder != null) put("inMailbox", folder)
+    }
+    val (emails, count) = query(account, filter, position, limit)
+    val away = if (folder == null) dao.awayIds().toSet() else emptySet()
+    val shown = emails.filter { e -> e.mailboxIds.isEmpty() || e.mailboxIds.any { it !in away } }
+    return dao.light(shown.map { it.id }) to (count >= limit)
+}
+
+/** A search: what is stored here at once, then what the server finds. */
+class MailSearch(private val account: Account) {
+    val hits = MutableStateFlow<List<Email>>(emptyList())
+    /** Waiting for the server. */
+    val searching = MutableStateFlow(false)
+    /** The server could not be asked: only mail stored here was searched. */
+    val localOnly = MutableStateFlow(false)
+
+    private var text = ""
+    private var folder: String? = null
+    private var accounts = emptyList<String>()
+    private val next = mutableMapOf<String, Int>()
+    private var loading = false
+    /** Typing has paused: the server may be asked. */
+    private var settled = false
+
+    /** Searches again for what was typed; cancel it when that changes. */
+    suspend fun run(typed: String, accounts: List<String>, folder: String?) {
+        text = typed.trim()
+        this.accounts = accounts
+        this.folder = folder
+        next.clear()
+        loading = false
+        settled = false
+        localOnly.value = false
+        if (text.isEmpty()) {
+            hits.value = emptyList()
+            searching.value = false
+            return
+        }
+        searching.value = true
+        accounts.forEach { next[it] = 0 }
+        hits.value = accounts.flatMap { account.mail.search(it, likePattern(text), folder) }.sortedByDescending { it.receivedAt }
+        // Not for every letter typed.
+        delay(350)
+        settled = true
+        loadMore()
+    }
+
+    /** Asks the server for the next page. */
+    suspend fun loadMore() {
+        if (loading || !settled || next.isEmpty() || text.isEmpty()) return
+        loading = true
+        searching.value = true
+        val asked = text
+        try {
+            for (id in accounts) {
+                val position = next[id] ?: continue
+                try {
+                    val (found, more) = account.sync.search(id, asked, folder, position)
+                    if (asked != text) return
+                    if (more) next[id] = position + 50 else next.remove(id)
+                    hits.value = (found + hits.value).distinctBy { it.id }.sortedByDescending { it.receivedAt }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    next.remove(id)
+                    localOnly.value = true
+                }
+            }
+        } finally {
+            // Also when cancelled, as by scrolling away; a newer search has its own state.
+            if (asked == text) {
+                loading = false
+                searching.value = false
+            }
+        }
+    }
+
+    /** Reads the messages found again, after one was changed or deleted. */
+    suspend fun reload() {
+        val before = hits.value
+        if (before.isEmpty()) return
+        val fresh = before.map { it.id }.chunked(500).flatMap { account.mail.light(it) }.associateBy { it.id }
+        hits.value = hits.value.mapNotNull { fresh[it.id] }
+    }
+}

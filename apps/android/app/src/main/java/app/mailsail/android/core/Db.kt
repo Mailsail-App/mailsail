@@ -43,7 +43,7 @@ data class Address(val name: String? = null, val email: String) {
     val display get() = name?.takeIf { it.isNotEmpty() } ?: email
 }
 
-@Entity(tableName = "email", indices = [Index("receivedAt"), Index("accountId")])
+@Entity(tableName = "email", indices = [Index("receivedAt"), Index("accountId"), Index("threadId")])
 data class Email(
     @PrimaryKey val id: String,
     val accountId: String,
@@ -67,9 +67,24 @@ data class Email(
     @ColumnInfo(defaultValue = "[]") val labels: List<String> = emptyList(),
     /** Path on the server of the sender's picture (a contact photo or BIMI logo); null: draw initials. */
     val avatar: String? = null,
+    /** Where the sender wants replies, when not at their own address. */
+    @ColumnInfo(defaultValue = "[]") val replyTo: List<Address> = emptyList(),
+    @ColumnInfo(defaultValue = "0") val isDraft: Boolean = false,
+    /** Its attachments and inline images, known once its body is here. */
+    val files: List<Part>? = null,
 ) {
     val from get() = fromEmail?.let { Address(fromName, it) }
+
+    /** The files to offer for opening: not the images shown in the text. */
+    val attachedFiles get() = files.orEmpty().filter { it.isFile }
+
+    /** It carries a calendar part: ask for its [Invitation]. */
+    val mayInvite get() = files.orEmpty().any { it.type.startsWith("text/calendar") || it.type == "application/ics" }
 }
+
+/** Every column of email but the bodies, which a list does not need. */
+private const val LIGHT = "id, accountId, threadId, receivedAt, fromName, fromEmail, `to`, cc, subject, preview, hasAttachment, isUnread, isFlagged, " +
+    "mailboxIds, NULL AS bodyText, NULL AS bodyHtml, labels, avatar, replyTo, isDraft, files"
 
 /** A label of a mailbox: a name and colour for a keyword its messages carry. */
 @Entity(tableName = "label", indices = [Index("accountId")])
@@ -94,7 +109,10 @@ fun labelListId(account: String, keyword: String) = "label:$account:$keyword"
 @Entity(tableName = "emailMailbox", primaryKeys = ["mailboxId", "emailId"], indices = [Index("emailId")])
 data class EmailMailbox(val emailId: String, val mailboxId: String)
 
-/** A message written in the app, waiting to be sent. */
+/** Ids of drafts the server does not have yet, in the list of emails. */
+const val LOCAL_DRAFT = "draft:"
+
+/** A message written in the app: a draft, or one waiting to be sent. */
 @Entity(tableName = "outbox")
 data class OutboxItem(
     @PrimaryKey val id: String,
@@ -107,7 +125,29 @@ data class OutboxItem(
     val createdAt: Long,
     val attempts: Int = 0,
     val lastError: String? = null,
+    @ColumnInfo(defaultValue = "[]") val bcc: List<Address> = emptyList(),
+    val bodyHtml: String? = null,
+    /** The email this answers: the reply joins its thread. */
+    val replyEmailId: String? = null,
+    /** Still being written: kept, not sent. */
+    @ColumnInfo(defaultValue = "0") val isDraft: Boolean = false,
+    /** Its copy in the server's Drafts mailbox. */
+    val draftEmailId: String? = null,
+    /** Counts the saves of a draft; the server has [pushedRevision]. */
+    @ColumnInfo(defaultValue = "0") val revision: Int = 0,
+    @ColumnInfo(defaultValue = "0") val pushedRevision: Int = 0,
+    /** Seconds the server waits before sending, in which it can be undone. */
+    @ColumnInfo(defaultValue = "0") val hold: Int = 0,
+    /** When to send it, in milliseconds since 1970; null: now. */
+    val sendAt: Long? = null,
+    /** What compose showed, as JSON of [ComposeState]. */
+    val compose: String? = null,
 ) {
+    val composeState: ComposeState? get() = compose?.let { runCatching { plainJson.decodeFromString(ComposeState.serializer(), it) }.getOrNull() }
+
+    /** The id it is listed under in Drafts. */
+    val rowId: String get() = draftEmailId ?: (LOCAL_DRAFT + id)
+
     /** The Message-ID it is sent with: lets a retry find a send that went through although the answer was lost. */
     val messageId get() = "$id@app.mailsail"
 }
@@ -133,9 +173,11 @@ class OutboxAttachment(
     val data: ByteArray? = null,
     /** The server's blob: set once uploaded, or from the start for a forwarded file. */
     val blobId: String? = null,
+    /** The Content-ID the HTML shows it by; null: an attachment. */
+    val cid: String? = null,
 ) {
     fun copy(outboxId: String = this.outboxId, position: Int = this.position, blobId: String? = this.blobId) =
-        OutboxAttachment(id, outboxId, position, name, type, size, data, blobId)
+        OutboxAttachment(id, outboxId, position, name, type, size, data, blobId, cid)
 
     companion object {
         /** The most a message's files may add up to: the server takes messages up to 25 MB, and base64 makes files about a third larger. */
@@ -143,26 +185,38 @@ class OutboxAttachment(
 
         /** A file of another message, forwarded without downloading it. */
         fun forwarding(part: Part) = OutboxAttachment(name = part.name, type = part.type, size = part.size, blobId = part.blobId)
+
+        fun of(f: QuoteFile) = OutboxAttachment(id = f.id, name = f.name, type = f.type, size = f.size, blobId = f.blobId, cid = f.cid)
     }
 }
 
 /** An attachment of a message on the server. */
-data class Part(val blobId: String, val type: String, val name: String, val cid: String?, val disposition: String?, val size: Long)
+@Serializable
+data class Part(val blobId: String, val type: String, val name: String, val cid: String? = null, val disposition: String? = null, val size: Long = 0) {
+    /** A file to open or save, rather than an image shown in the text. */
+    val isFile get() = cid == null || disposition == "attachment"
+}
 
 @Entity(tableName = "syncState")
 data class SyncState(@PrimaryKey val key: String, val value: String)
 
 private val addressList = ListSerializer(Address.serializer())
 private val stringList = ListSerializer(String.serializer())
+private val partList = ListSerializer(Part.serializer())
 
 class Converters {
     @TypeConverter fun fromAddresses(v: List<Address>): String = plainJson.encodeToString(addressList, v)
     @TypeConverter fun toAddresses(v: String): List<Address> = plainJson.decodeFromString(addressList, v)
     @TypeConverter fun fromStrings(v: List<String>): String = plainJson.encodeToString(stringList, v)
     @TypeConverter fun toStrings(v: String): List<String> = plainJson.decodeFromString(stringList, v)
+    @TypeConverter fun fromParts(v: List<Part>?): String? = v?.let { plainJson.encodeToString(partList, it) }
+    @TypeConverter fun toParts(v: String?): List<Part>? = v?.let { plainJson.decodeFromString(partList, it) }
 }
 
-data class Bodies(val id: String, val bodyText: String?, val bodyHtml: String?)
+data class Bodies(val id: String, val bodyText: String?, val bodyHtml: String?, val files: List<Part>?)
+
+/** How much mail someone sent. */
+data class SenderCount(val name: String?, val email: String, val n: Int)
 
 @Dao
 interface MailDao {
@@ -194,6 +248,50 @@ interface MailDao {
     )
     fun emails(mailbox: String, limit: Int): Flow<List<Email>>
 
+    /** [emails] without their bodies, for a list. */
+    @Query(
+        "SELECT $LIGHT FROM email WHERE id IN (SELECT emailId FROM emailMailbox WHERE mailboxId = :mailbox) ORDER BY receivedAt DESC LIMIT :limit",
+    )
+    fun listed(mailbox: String, limit: Int): Flow<List<Email>>
+
+    @Query("SELECT $LIGHT FROM email WHERE threadId IN (:threads) ORDER BY receivedAt")
+    suspend fun threads(threads: List<String>): List<Email>
+
+    @Query("SELECT * FROM email WHERE accountId = :account AND threadId = :threadId ORDER BY receivedAt")
+    fun threadFlow(account: String, threadId: String): Flow<List<Email>>
+
+    /** Mail stored here that has [like] in it, newest first: in [folder], or anywhere but Trash and Junk. */
+    @Query(
+        "SELECT $LIGHT FROM email WHERE accountId = :account AND " +
+            "CASE WHEN :folder IS NULL THEN NOT EXISTS (SELECT 1 FROM emailMailbox em JOIN mailbox m ON m.id = em.mailboxId " +
+            "WHERE em.emailId = email.id AND m.role IN ('trash', 'junk')) " +
+            "ELSE EXISTS (SELECT 1 FROM emailMailbox em WHERE em.emailId = email.id AND em.mailboxId = :folder) END " +
+            "AND (subject LIKE :like ESCAPE '\\' OR fromName LIKE :like ESCAPE '\\' OR fromEmail LIKE :like ESCAPE '\\' OR `to` LIKE :like ESCAPE '\\' " +
+            "OR cc LIKE :like ESCAPE '\\' OR preview LIKE :like ESCAPE '\\' OR bodyText LIKE :like ESCAPE '\\') ORDER BY receivedAt DESC LIMIT 100",
+    )
+    suspend fun search(account: String, like: String, folder: String?): List<Email>
+
+    @Query("SELECT $LIGHT FROM email WHERE id IN (:ids) ORDER BY receivedAt DESC")
+    suspend fun light(ids: List<String>): List<Email>
+
+    @Query("SELECT MAX(fromName) AS name, fromEmail AS email, COUNT(*) AS n FROM email WHERE fromEmail IS NOT NULL GROUP BY LOWER(fromEmail) ORDER BY n DESC LIMIT 2000")
+    suspend fun senders(): List<SenderCount>
+
+    @Query("SELECT $LIGHT FROM email WHERE id IN (SELECT emailId FROM emailMailbox em JOIN mailbox m ON m.id = em.mailboxId WHERE m.role = 'sent') ORDER BY receivedAt DESC LIMIT 1000")
+    suspend fun sentMail(): List<Email>
+
+    @Query("SELECT value FROM syncState WHERE `key` LIKE 'identityEmail:%'")
+    suspend fun myAddresses(): List<String>
+
+    @Query("SELECT * FROM mailbox WHERE accountId = :account")
+    suspend fun mailboxesNow(account: String): List<Mailbox>
+
+    @Query("UPDATE email SET isUnread = :unread WHERE id IN (:ids)")
+    suspend fun setUnread(ids: List<String>, unread: Boolean)
+
+    @Query("UPDATE email SET isFlagged = :flagged WHERE id IN (:ids)")
+    suspend fun setFlagged(ids: List<String>, flagged: Boolean)
+
     @Query("SELECT * FROM email WHERE id = :id")
     fun email(id: String): Flow<Email?>
 
@@ -221,7 +319,7 @@ interface MailDao {
     @Query("SELECT * FROM email WHERE id = :id")
     suspend fun emailNow(id: String): Email?
 
-    @Query("SELECT id, bodyText, bodyHtml FROM email WHERE id IN (:ids)")
+    @Query("SELECT id, bodyText, bodyHtml, files FROM email WHERE id IN (:ids)")
     suspend fun bodies(ids: List<String>): List<Bodies>
 
     @Upsert
@@ -243,13 +341,13 @@ interface MailDao {
     suspend fun deleteAccountEmails(account: String)
 
     @Query(
-        """SELECT id FROM email WHERE accountId = :account AND bodyText IS NULL AND bodyHtml IS NULL
-           AND receivedAt >= :since ORDER BY receivedAt DESC LIMIT :limit""",
+        """SELECT id FROM email WHERE accountId = :account AND ((bodyText IS NULL AND bodyHtml IS NULL) OR files IS NULL)
+           AND id NOT LIKE 'draft:%' AND receivedAt >= :since ORDER BY receivedAt DESC LIMIT :limit""",
     )
     suspend fun missingBodies(account: String, since: Long, limit: Int): List<String>
 
-    @Query("UPDATE email SET bodyText = :text, bodyHtml = :html WHERE id = :id")
-    suspend fun setBody(id: String, text: String, html: String?)
+    @Query("UPDATE email SET bodyText = :text, bodyHtml = :html, files = :files WHERE id = :id")
+    suspend fun setBody(id: String, text: String, html: String?, files: List<Part>?)
 
     @Query("UPDATE email SET isUnread = :unread WHERE id = :id")
     suspend fun setUnread(id: String, unread: Boolean)
@@ -282,16 +380,32 @@ interface MailDao {
     @Query("DELETE FROM syncState WHERE `key` = :key")
     suspend fun clearState(key: String)
 
-    @Insert
+    @Upsert
     suspend fun enqueue(o: OutboxItem)
 
-    @Query("SELECT * FROM outbox ORDER BY createdAt")
+    @Query("SELECT * FROM outbox WHERE id = :id")
+    suspend fun outboxItem(id: String): OutboxItem?
+
+    @Query("SELECT * FROM outbox WHERE isDraft AND draftEmailId = :emailId LIMIT 1")
+    suspend fun draftOf(emailId: String): OutboxItem?
+
+    @Query("SELECT * FROM outbox WHERE isDraft AND accountId = :account")
+    suspend fun drafts(account: String): List<OutboxItem>
+
+    /** Drafts with changes the server does not have. */
+    @Query("SELECT id FROM outbox WHERE isDraft AND revision <> pushedRevision ORDER BY createdAt")
+    suspend fun unsavedDrafts(): List<String>
+
+    @Query("SELECT * FROM outbox WHERE NOT isDraft ORDER BY createdAt")
     suspend fun outbox(): List<OutboxItem>
 
-    @Query("SELECT COUNT(*) FROM outbox")
+    @Query("SELECT COUNT(*) FROM outbox WHERE NOT isDraft")
     fun outboxCount(): Flow<Int>
 
     @Query("DELETE FROM outbox WHERE id = :id")
+    suspend fun forget(id: String)
+
+    @Query("DELETE FROM outbox WHERE id = :id AND NOT isDraft")
     suspend fun sent(id: String)
 
     @Insert
@@ -299,6 +413,15 @@ interface MailDao {
 
     @Query("SELECT * FROM outboxAttachment WHERE outboxId = :id ORDER BY position")
     suspend fun attachments(id: String): List<OutboxAttachment>
+
+    @Query("SELECT id FROM outboxAttachment WHERE outboxId = :id")
+    suspend fun attachmentIds(id: String): List<String>
+
+    @Query("DELETE FROM outboxAttachment WHERE id IN (:ids)")
+    suspend fun removeAttachments(ids: List<String>)
+
+    @Query("UPDATE outboxAttachment SET position = :position WHERE id = :id")
+    suspend fun placeAttachment(id: String, position: Int)
 
     @Query("UPDATE outboxAttachment SET blobId = :blobId WHERE id = :id")
     suspend fun uploaded(id: String, blobId: String)
@@ -314,7 +437,7 @@ interface MailDao {
     suspend fun failed(id: String, error: String?)
 }
 
-@Database(entities = [Mailbox::class, Email::class, EmailMailbox::class, OutboxItem::class, SyncState::class, Label::class, OutboxAttachment::class], version = 4)
+@Database(entities = [Mailbox::class, Email::class, EmailMailbox::class, OutboxItem::class, SyncState::class, Label::class, OutboxAttachment::class], version = 5)
 @TypeConverters(Converters::class)
 abstract class MailDb : RoomDatabase() {
     abstract fun mail(): MailDao
@@ -335,7 +458,7 @@ abstract class MailDb : RoomDatabase() {
             val raw = "x'" + key.joinToString("") { "%02x".format(it) } + "'"
             return Room.databaseBuilder(context, MailDb::class.java, file.path)
                 .openHelperFactory(SupportOpenHelperFactory(raw.toByteArray()))
-                .addMigrations(LABELS, AVATAR, ATTACHMENTS)
+                .addMigrations(LABELS, AVATAR, ATTACHMENTS, DRAFTS)
                 .build()
         }
 
@@ -367,6 +490,28 @@ abstract class MailDb : RoomDatabase() {
                         "FOREIGN KEY(`outboxId`) REFERENCES `outbox`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_outboxAttachment_outboxId` ON `outboxAttachment` (`outboxId`)")
+            }
+        }
+
+        /** Version 5: drafts, and what replies and conversations need. */
+        val DRAFTS = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `email` ADD COLUMN `replyTo` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `email` ADD COLUMN `isDraft` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `email` ADD COLUMN `files` TEXT")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_email_threadId` ON `email` (`threadId`)")
+                db.execSQL("UPDATE email SET isDraft = 1 WHERE id IN (SELECT emailId FROM emailMailbox em JOIN mailbox m ON m.id = em.mailboxId WHERE m.role = 'drafts')")
+                db.execSQL("ALTER TABLE `outbox` ADD COLUMN `bcc` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `outbox` ADD COLUMN `bodyHtml` TEXT")
+                db.execSQL("ALTER TABLE `outbox` ADD COLUMN `replyEmailId` TEXT")
+                db.execSQL("ALTER TABLE `outbox` ADD COLUMN `isDraft` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `outbox` ADD COLUMN `draftEmailId` TEXT")
+                db.execSQL("ALTER TABLE `outbox` ADD COLUMN `revision` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `outbox` ADD COLUMN `pushedRevision` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `outbox` ADD COLUMN `hold` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `outbox` ADD COLUMN `sendAt` INTEGER")
+                db.execSQL("ALTER TABLE `outbox` ADD COLUMN `compose` TEXT")
+                db.execSQL("ALTER TABLE `outboxAttachment` ADD COLUMN `cid` TEXT")
             }
         }
 
@@ -402,7 +547,7 @@ suspend fun MailDao.forgetAccount(id: String) {
     deleteAccountEmails(id)
     deleteMailboxes(id)
     deleteLabels(id)
-    for (key in listOf("account", "mailbox", "email", "identity", "identityEmail", "identityName", "backfilled", "labels")) {
+    for (key in listOf("account", "mailbox", "email", "identity", "identityEmail", "identityName", "signature", "backfilled", "labels")) {
         clearState("$key:$id")
     }
 }
@@ -418,7 +563,11 @@ suspend fun MailDao.save(emails: List<Email>) {
     val old = ids.chunked(500).flatMap { bodies(it) }.associateBy { it.id }
     upsertEmails(emails.map { e ->
         val o = old[e.id]
-        if (e.bodyText == null && e.bodyHtml == null && o != null) e.copy(bodyText = o.bodyText, bodyHtml = o.bodyHtml) else e
+        when {
+            o == null -> e
+            e.bodyText == null && e.bodyHtml == null -> e.copy(bodyText = o.bodyText, bodyHtml = o.bodyHtml, files = e.files ?: o.files)
+            else -> if (e.files == null) e.copy(files = o.files) else e
+        }
     })
     ids.chunked(500).forEach { unlink(it) }
     // Labelled mail in Trash or Junk is not listed under its labels.
