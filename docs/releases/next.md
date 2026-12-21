@@ -11,3 +11,5 @@ docs/releases/README.md.
 - [ios, mac] Replies join the conversation in the recipient's mail app: they carry In-Reply-To and References.
 - [ios, mac] Mail older than the 30 days kept offline shows its body when opened, and can be quoted in a reply.
 - [ios] Settings → Storage shows how much mail is stored on the device and can clear it; recent mail then downloads again, and messages waiting to be sent are kept.
+- [mac] Reply All and Forward: in the message's toolbar, under the message, in the list's context menu and in Message menu (⇧⌘R, ⇧⌘F). Replies go to the Reply-To address when there is one.
+- [mac] Settings shows how much mail is stored on the Mac and can clear it; recent mail then downloads again, and messages waiting to be sent are kept.

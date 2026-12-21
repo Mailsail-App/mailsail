@@ -1113,6 +1113,18 @@ struct MessageList: View {
         } label: {
             Label("Reply", systemImage: "arrowshape.turn.up.left")
         }
+        if Reply.hasOthers(e, mine: (try? account.store.myAddresses()) ?? []) {
+            Button {
+                openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, replyTo: e.id, replyAll: true))
+            } label: {
+                Label("Reply All", systemImage: "arrowshape.turn.up.left.2")
+            }
+        }
+        Button {
+            openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, forward: e.id))
+        } label: {
+            Label("Forward", systemImage: "arrowshape.turn.up.right")
+        }
 
         Divider()
 
@@ -1371,6 +1383,18 @@ private struct AllInboxesMessageList: View {
             openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: acct.id, replyTo: e.id))
         } label: {
             Label("Reply", systemImage: "arrowshape.turn.up.left")
+        }
+        if Reply.hasOthers(e, mine: (try? acct.store.myAddresses()) ?? []) {
+            Button {
+                openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: acct.id, replyTo: e.id, replyAll: true))
+            } label: {
+                Label("Reply All", systemImage: "arrowshape.turn.up.left.2")
+            }
+        }
+        Button {
+            openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: acct.id, forward: e.id))
+        } label: {
+            Label("Forward", systemImage: "arrowshape.turn.up.right")
         }
 
         Divider()
@@ -1637,6 +1661,24 @@ struct MessageView: View {
                     openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, replyTo: e.id))
                 }
 
+                if Reply.hasOthers(e, mine: (try? account.store.myAddresses()) ?? []) {
+                    readerToolbarButton(
+                        systemName: "arrowshape.turn.up.left.2",
+                        help: "Reply All",
+                        id: "replyAll"
+                    ) {
+                        openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, replyTo: e.id, replyAll: true))
+                    }
+                }
+
+                readerToolbarButton(
+                    systemName: "arrowshape.turn.up.right",
+                    help: "Forward",
+                    id: "forward"
+                ) {
+                    openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, forward: e.id))
+                }
+
                 readerToolbarButton(
                     systemName: e.isUnread ? "envelope.open" : "envelope.badge",
                     help: e.isUnread ? "Mark as Read" : "Mark as Unread"
@@ -1786,18 +1828,19 @@ struct MessageView: View {
                         }
                     }
 
-                    Button {
-                        openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, replyTo: e.id))
-                    } label: {
-                        Label("Reply", systemImage: "arrowshape.turn.up.left")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(GmailPalette.accent)
-                            .padding(.horizontal, 16)
-                            .frame(height: 34)
-                            .background(GmailPalette.selectedRow, in: RoundedRectangle(cornerRadius: 9))
-                            .contentShape(Rectangle())
+                    HStack(spacing: 8) {
+                        bottomReplyButton("Reply", systemImage: "arrowshape.turn.up.left") {
+                            openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, replyTo: e.id))
+                        }
+                        if Reply.hasOthers(e, mine: (try? account.store.myAddresses()) ?? []) {
+                            bottomReplyButton("Reply All", systemImage: "arrowshape.turn.up.left.2") {
+                                openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, replyTo: e.id, replyAll: true))
+                            }
+                        }
+                        bottomReplyButton("Forward", systemImage: "arrowshape.turn.up.right") {
+                            openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, forward: e.id))
+                        }
                     }
-                    .buttonStyle(.plain)
                     .padding(.top, 6)
                 }
                 .padding(.horizontal, 26)
@@ -1824,6 +1867,20 @@ struct MessageView: View {
                 .foregroundStyle(GmailPalette.secondaryText)
                 .help(address)
         }
+    }
+
+    /// Reply, Reply All or Forward under a message.
+    private func bottomReplyButton(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(GmailPalette.accent)
+                .padding(.horizontal, 16)
+                .frame(height: 34)
+                .background(GmailPalette.selectedRow, in: RoundedRectangle(cornerRadius: 9))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func readerToolbarButton(systemName: String, tint: Color? = nil, help: LocalizedStringKey, id: String? = nil, action: @escaping () -> Void) -> some View {
@@ -2031,18 +2088,30 @@ struct ComposeWindow: View {
             (to, cc, subject, text) = (m.to, m.cc, m.subject, m.body)
             return
         }
-        guard let id = draft.replyTo, let owner = owningAccount, let r = try? owner.store.email(id) else { return }
-        to = Reply.recipients(r, mine: (try? owner.store.myAddresses()) ?? [], all: false).to.map(\.email).joined(separator: ", ")
+        guard let owner = owningAccount else { return }
+        if let id = draft.forward, let f = try? owner.store.email(id) {
+            subject = MessageText.forwardSubject(f.subject)
+            text = MessageText.forwardBody(f)
+            fetchBodyIfNeeded(f, owner: owner) { MessageText.forwardBody($0) }
+            return
+        }
+        guard let id = draft.replyTo, let r = try? owner.store.email(id) else { return }
+        let who = Reply.recipients(r, mine: (try? owner.store.myAddresses()) ?? [], all: draft.replyAll == true)
+        to = who.to.map(\.email).joined(separator: ", ")
+        cc = who.cc.map(\.email).joined(separator: ", ")
         subject = MessageText.replySubject(r.subject)
         text = MessageText.replyBody(r)
-        if MessageText.plain(r) == nil {
-            // Older than what is kept offline: fetch the body to quote it,
-            // unless writing has started.
-            let start = text
-            Task {
-                try? await owner.sync.fetchBody(r)
-                if text == start, let fresh = try? owner.store.email(id) { text = MessageText.replyBody(fresh) }
-            }
+        fetchBodyIfNeeded(r, owner: owner) { MessageText.replyBody($0) }
+    }
+
+    /// Mail older than what is kept offline has no body yet: fetch it and
+    /// fill the text again, unless writing has started.
+    private func fetchBodyIfNeeded(_ e: Email, owner: Account, text make: @escaping (Email) -> String) {
+        guard MessageText.plain(e) == nil else { return }
+        let start = text
+        Task {
+            try? await owner.sync.fetchBody(e)
+            if text == start, let fresh = try? owner.store.email(e.id) { text = make(fresh) }
         }
     }
 

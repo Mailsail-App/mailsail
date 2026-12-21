@@ -2527,22 +2527,3 @@ struct LabelPickerSheet: View {
         }
     }
 }
-
-extension MessageText {
-    static func forwardSubject(_ subject: String) -> String {
-        let l = subject.lowercased()
-        return l.hasPrefix("fwd:") || l.hasPrefix("fw:") ? subject : "Fwd: \(subject)"
-    }
-
-    /// The forwarded message below a blank line to write in, with the
-    /// header lines mail apps use.
-    static func forwardBody(_ e: Email) -> String {
-        var head = ["---------- Forwarded message ---------"]
-        if let from = e.fromEmail { head.append("From: " + (e.fromName.map { "\($0) <\(from)>" } ?? from)) }
-        head.append("Date: " + e.receivedAt.formatted(date: .abbreviated, time: .shortened))
-        head.append("Subject: " + e.subject)
-        if !e.to.isEmpty { head.append("To: " + e.to.map(\.email).joined(separator: ", ")) }
-        if !e.cc.isEmpty { head.append("Cc: " + e.cc.map(\.email).joined(separator: ", ")) }
-        return "\n\n" + head.joined(separator: "\n") + "\n\n" + (plain(e) ?? e.preview)
-    }
-}

@@ -47,6 +47,11 @@ struct Draft: Codable, Hashable {
     var accountId: String
     var loginAccountId: String?
     var replyTo: String?
+    /// With `replyTo`: copy everyone else the message went to. Optional so
+    /// drafts saved by an earlier version still open.
+    var replyAll: Bool?
+    /// A stored email to forward.
+    var forward: String?
     /// A mailto: link clicked in a message.
     var mailto: URL?
 }
@@ -242,6 +247,20 @@ struct MailCommands: Commands {
                 }
             }
             .keyboardShortcut("r")
+            .disabled(focus?.email == nil)
+            Button("Reply All") {
+                if let focus, let e = focus.email {
+                    openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: focus.account.id, replyTo: e.id, replyAll: true))
+                }
+            }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
+            .disabled(focus?.email == nil)
+            Button("Forward") {
+                if let focus, let e = focus.email {
+                    openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: focus.account.id, forward: e.id))
+                }
+            }
+            .keyboardShortcut("f", modifiers: [.command, .shift])
             .disabled(focus?.email == nil)
             Button(focus?.email?.isUnread == true ? "Mark as Read" : "Mark as Unread") {
                 act { a, e in try await a.sync.setUnread(e, !e.isUnread) }
