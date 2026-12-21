@@ -55,6 +55,15 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink {
+                        SwipeSettingsView()
+                    } label: {
+                        Label("Swipe actions", systemImage: "hand.draw")
+                    }
+                    .accessibilityIdentifier("swipeSettings")
+                }
+
+                Section {
                     LabeledContent("Waiting to send", value: model.outboxCount, format: .number)
                     LabeledContent("Stored on this device") {
                         if let cacheSize, !clearing {

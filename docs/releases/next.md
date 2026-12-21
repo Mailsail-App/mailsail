@@ -20,3 +20,4 @@ docs/releases/README.md.
 - The web client's reader is restyled to match the apps: the subject on a tinted background with a blue folder chip and a star, the actions in one rounded bar, the conversation on a rounded card, and Reply, Reply all and Forward as filled buttons that stay at the bottom while you scroll.
 - [ios] Replies from the apps join the conversation of the message they answer.
 - [ios, mac, android] The account switcher shows how much unread mail each other signed-in account has in its inbox, so there is no need to switch to see.
+- [ios] Swiping a message left archives it by default (it used to move it to Trash), and swiping right marks it read or unread. Settings › Swipe actions sets what each direction does: archive, trash, read or unread, star, or nothing.
