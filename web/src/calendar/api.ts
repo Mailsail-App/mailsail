@@ -125,3 +125,35 @@ export function eventPath(e: { calendar_id: string; name: string }, recurrenceId
 export function colorOf(c: Calendar | undefined): string {
   return (c?.color || "#2563eb").slice(0, 7);
 }
+
+/** A meeting room: inviting its address books it. */
+export interface Room {
+  id: string;
+  address: string;
+  name: string;
+  capacity: number;
+  location: string;
+  description: string;
+  created_at: string;
+}
+
+export type RoomInput = Pick<Room, "address" | "name" | "capacity" | "location" | "description">;
+
+export const roomsKey = ["calendar", "rooms"] as const;
+
+export function useRooms() {
+  return useQuery({ queryKey: roomsKey, queryFn: () => api<Room[]>("GET", "/calendar/rooms"), staleTime: 60_000 });
+}
+
+/** When one person or room is busy; an address outside the workspace is "unknown". */
+export interface Availability {
+  email: string;
+  kind: "person" | "room" | "unknown";
+  name?: string;
+  busy: { start: string; end: string }[];
+}
+
+/** Asks when people and rooms are busy, leaving out the event being edited. */
+export function freeBusy(emails: string[], from: Date, to: Date, skipUid?: string) {
+  return api<Availability[]>("POST", "/calendar/free-busy", { emails, from: from.toISOString(), to: to.toISOString(), skip_uid: skipUid ?? "" });
+}

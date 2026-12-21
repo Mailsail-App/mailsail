@@ -112,7 +112,8 @@
       "groups": "Grupos",
       "security": "Políticas de seguridad",
       "sso": "Inicio de sesión único",
-      "compliance": "Retención y bloqueos"
+      "compliance": "Retención y bloqueos",
+      "rooms": "Salas"
     }
   },
   "members": {
@@ -945,7 +946,10 @@
     "two_factor_required": "Tu espacio de trabajo exige la verificación en dos pasos. Actívala en «Contraseña y 2FA».",
     "unknown_mailbox": "Ese buzón no pertenece a este espacio de trabajo.",
     "unknown_person": "Nadie en este espacio de trabajo inicia sesión con esa dirección.",
-    "view_only": "Solo puedes ver esto."
+    "view_only": "Solo puedes ver esto.",
+    "invalid_capacity": "Las plazas deben ser un número entre 0 y 100.000.",
+    "invalid_time_range": "Pide un periodo de 62 días como máximo.",
+    "too_many_people": "Pregunta por 50 personas y salas como máximo a la vez."
   },
   "mail": {
     "folders": "Carpetas",
@@ -1498,6 +1502,23 @@
       "TENTATIVE": "Quizás",
       "NEEDS_ACTION": "Sin respuesta",
       "DELEGATED": "Delegado"
+    },
+    "availability": {
+      "title": "Disponibilidad",
+      "addRoom": "Sala",
+      "chooseRoom": "Añadir una sala…",
+      "clashes_one": "{{count}} ocupado",
+      "clashes_many": "{{count}} ocupados",
+      "clashes_other": "{{count}} ocupados",
+      "allFree": "Todos están libres",
+      "findTime": "Buscar un hueco",
+      "noTime_one": "Ningún horario le va bien a todos en el próximo {{count}} día.",
+      "noTime_many": "Ningún horario le va bien a todos en los próximos {{count}} días.",
+      "noTime_other": "Ningún horario le va bien a todos en los próximos {{count}} días.",
+      "unknown": "Fuera del espacio de trabajo: no compartido",
+      "busyLabel": "{{name}} está ocupado entonces",
+      "freeLabel": "{{name}} está libre entonces",
+      "hint": "Solo se muestra cuándo está ocupada la gente, nunca qué eventos tiene. Las salas responden al guardar."
     }
   },
   "invitation": {
@@ -2175,5 +2196,22 @@
     "why": "Activa un generador de códigos o añade una llave de acceso y luego continúa.",
     "continue": "Continuar",
     "signOut": "Cerrar sesión"
+  },
+  "rooms": {
+    "title": "Salas de reuniones",
+    "description": "Salas y otros recursos que se reservan invitándolos a un evento. Una sala libre acepta; una ocupada rechaza.",
+    "add": "Añadir sala",
+    "edit": "Editar sala",
+    "empty": "Todavía no hay salas.",
+    "seats_one": "{{count}} plaza",
+    "seats_many": "{{count}} plazas",
+    "seats_other": "{{count}} plazas",
+    "name": "Nombre",
+    "address": "Dirección",
+    "addressHint": "Invita esta dirección para reservar la sala. Debe estar en uno de tus dominios y no usarla un buzón, alias ni grupo.",
+    "capacity": "Plazas",
+    "location": "Ubicación",
+    "descriptionLabel": "Descripción",
+    "confirmDelete": "¿Eliminar {{name}}? Se eliminan sus reservas; los eventos que la invitaron la conservan como invitada."
   }
 }

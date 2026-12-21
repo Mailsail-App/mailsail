@@ -112,7 +112,8 @@
       "groups": "Gruplar",
       "security": "Güvenlik politikaları",
       "sso": "Çoklu oturum açma",
-      "compliance": "Saklama ve yasal tutma"
+      "compliance": "Saklama ve yasal tutma",
+      "rooms": "Odalar"
     }
   },
   "members": {
@@ -934,7 +935,10 @@
     "two_factor_required": "Çalışma alanınız iki adımlı girişi zorunlu kılıyor. “Şifre ve 2FA” bölümünden açın.",
     "unknown_mailbox": "Bu posta kutusu bu çalışma alanında değil.",
     "unknown_person": "Bu çalışma alanında bu adresle giriş yapan kimse yok.",
-    "view_only": "Bunu yalnızca görüntüleyebilirsiniz."
+    "view_only": "Bunu yalnızca görüntüleyebilirsiniz.",
+    "invalid_capacity": "Kapasite 0 ile 100.000 arasında bir sayı olmalıdır.",
+    "invalid_time_range": "En fazla 62 günlük bir aralık isteyin.",
+    "too_many_people": "Bir seferde en fazla 50 kişi ve oda sorun."
   },
   "mail": {
     "folders": "Klasörler",
@@ -1475,6 +1479,21 @@
       "TENTATIVE": "Belki",
       "NEEDS_ACTION": "Yanıt yok",
       "DELEGATED": "Devredildi"
+    },
+    "availability": {
+      "title": "Uygunluk",
+      "addRoom": "Oda",
+      "chooseRoom": "Oda ekle…",
+      "clashes_one": "{{count}} meşgul",
+      "clashes_other": "{{count}} meşgul",
+      "allFree": "Herkes müsait",
+      "findTime": "Zaman bul",
+      "noTime_one": "Önümüzdeki {{count}} gün içinde herkese uyan bir zaman yok.",
+      "noTime_other": "Önümüzdeki {{count}} gün içinde herkese uyan bir zaman yok.",
+      "unknown": "Çalışma alanı dışında: paylaşılmıyor",
+      "busyLabel": "{{name}} o saatte meşgul",
+      "freeLabel": "{{name}} o saatte müsait",
+      "hint": "Yalnızca kişilerin ne zaman meşgul olduğu gösterilir, etkinliklerin içeriği asla. Odalar kaydettiğinizde yanıt verir."
     }
   },
   "invitation": {
@@ -2142,5 +2161,21 @@
     "why": "Bir kimlik doğrulama uygulamasını açın veya bir geçiş anahtarı ekleyin, ardından devam edin.",
     "continue": "Devam",
     "signOut": "Çıkış yap"
+  },
+  "rooms": {
+    "title": "Toplantı odaları",
+    "description": "Bir etkinliğe davet edilerek rezerve edilen odalar ve diğer kaynaklar. Boş oda kabul eder, dolu oda reddeder.",
+    "add": "Oda ekle",
+    "edit": "Odayı düzenle",
+    "empty": "Henüz oda yok.",
+    "seats_one": "{{count}} kişilik",
+    "seats_other": "{{count}} kişilik",
+    "name": "Ad",
+    "address": "Adres",
+    "addressHint": "Odayı rezerve etmek için bu adresi davet edin. Alan adlarınızdan birinde olmalı ve bir posta kutusu, takma ad ya da grup tarafından kullanılmamalıdır.",
+    "capacity": "Kapasite",
+    "location": "Konum",
+    "descriptionLabel": "Açıklama",
+    "confirmDelete": "{{name}} silinsin mi? Rezervasyonları silinir; onu davet eden etkinliklerde davetli olarak kalır."
   }
 }

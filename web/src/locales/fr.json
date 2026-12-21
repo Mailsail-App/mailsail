@@ -112,7 +112,8 @@
       "groups": "Groupes",
       "security": "Règles de sécurité",
       "sso": "Authentification unique",
-      "compliance": "Conservation et gels"
+      "compliance": "Conservation et gels",
+      "rooms": "Salles"
     }
   },
   "members": {
@@ -945,7 +946,10 @@
     "two_factor_required": "Votre espace de travail exige la validation en deux étapes. Activez-la dans « Mot de passe et 2FA ».",
     "unknown_mailbox": "Cette boîte aux lettres ne fait pas partie de cet espace de travail.",
     "unknown_person": "Personne dans cet espace de travail ne se connecte avec cette adresse.",
-    "view_only": "Vous pouvez seulement consulter cet élément."
+    "view_only": "Vous pouvez seulement consulter cet élément.",
+    "invalid_capacity": "Le nombre de places doit être compris entre 0 et 100 000.",
+    "invalid_time_range": "Demandez une période de 62 jours au plus.",
+    "too_many_people": "Demandez au plus 50 personnes et salles à la fois."
   },
   "mail": {
     "folders": "Dossiers",
@@ -1498,6 +1502,23 @@
       "TENTATIVE": "Peut-être",
       "NEEDS_ACTION": "Pas de réponse",
       "DELEGATED": "Délégué"
+    },
+    "availability": {
+      "title": "Disponibilités",
+      "addRoom": "Salle",
+      "chooseRoom": "Ajouter une salle…",
+      "clashes_one": "{{count}} occupé",
+      "clashes_many": "{{count}} occupés",
+      "clashes_other": "{{count}} occupés",
+      "allFree": "Tout le monde est libre",
+      "findTime": "Trouver un créneau",
+      "noTime_one": "Aucun créneau ne convient à tous dans le prochain {{count}} jour.",
+      "noTime_many": "Aucun créneau ne convient à tous dans les {{count}} prochains jours.",
+      "noTime_other": "Aucun créneau ne convient à tous dans les {{count}} prochains jours.",
+      "unknown": "Hors de l’espace de travail : non partagé",
+      "busyLabel": "{{name}} est occupé à ce moment",
+      "freeLabel": "{{name}} est libre à ce moment",
+      "hint": "Seules les plages occupées sont affichées, jamais le contenu des événements. Les salles répondent à l’enregistrement."
     }
   },
   "invitation": {
@@ -2175,5 +2196,22 @@
     "why": "Activez un générateur de codes ou ajoutez une clé d’accès, puis continuez.",
     "continue": "Continuer",
     "signOut": "Se déconnecter"
+  },
+  "rooms": {
+    "title": "Salles de réunion",
+    "description": "Salles et autres ressources que l’on réserve en les invitant à un événement. Une salle libre accepte, une salle occupée refuse.",
+    "add": "Ajouter une salle",
+    "edit": "Modifier la salle",
+    "empty": "Aucune salle pour l’instant.",
+    "seats_one": "{{count}} place",
+    "seats_many": "{{count}} places",
+    "seats_other": "{{count}} places",
+    "name": "Nom",
+    "address": "Adresse",
+    "addressHint": "Invitez cette adresse pour réserver la salle. Elle doit appartenir à l’un de vos domaines et ne pas être utilisée par une boîte, un alias ou un groupe.",
+    "capacity": "Places",
+    "location": "Lieu",
+    "descriptionLabel": "Description",
+    "confirmDelete": "Supprimer {{name}} ? Ses réservations sont supprimées ; les événements qui l’ont invitée la gardent comme invitée."
   }
 }

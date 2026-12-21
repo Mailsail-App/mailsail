@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/domain"
 	"github.com/mailsail-app/mailsail/internal/drive"
 	"github.com/mailsail-app/mailsail/internal/events"
@@ -68,6 +69,8 @@ type world struct {
 	// A retention rule and a legal hold on the mailbox.
 	retention string
 	hold      string
+	// A meeting room, booked once.
+	room string
 }
 
 func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) world {
@@ -285,6 +288,13 @@ func (e *env) populate(owner *client, tenantID uuid.UUID, domainName string) wor
 		VALUES ($1, $2, $3, $4, now())`, uuid.New(), tenantID, w.mailbox.ID, uuid.New()); err != nil {
 		e.t.Fatal(err)
 	}
+	var room calendar.Room
+	owner.post("/admin/rooms", map[string]any{"name": "Room of " + domainName, "address": "room@" + domainName, "capacity": 8}).want(200).decode(&room)
+	w.room = room.ID.String()
+	if _, err := e.store.Pool().Exec(context.Background(), `INSERT INTO room_bookings (id, tenant_id, room_id, uid, organizer_id, summary, ics, first_start, last_end)
+		SELECT gen_random_uuid(), $1, $2, 'booked@'||$3, id, 'Booking of '||$3, '', now() + interval '1 day', now() + interval '1 day 1 hour' FROM users WHERE tenant_id = $1 LIMIT 1`, tenantID, room.ID, domainName); err != nil {
+		e.t.Fatal(err)
+	}
 	return w
 }
 
@@ -365,6 +375,8 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 			return map[string]string{"id": b.webhook, "delivery": b.hookDelivery}
 		case strings.HasPrefix(path, "/admin/retention"):
 			return map[string]string{"id": b.retention}
+		case strings.HasPrefix(path, "/admin/rooms"):
+			return map[string]string{"id": b.room}
 		case strings.HasPrefix(path, "/admin/legal-holds"):
 			return map[string]string{"id": b.hold}
 		case strings.HasPrefix(path, "/admin/groups"), strings.HasPrefix(path, "/groups"):
@@ -405,6 +417,7 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 		"PATCH /admin/webhooks/{id}":                                map[string]any{"description": "pwned"},
 		"PUT /mail/templates/{id}":                                  map[string]any{"name": "pwned"},
 		"PUT /admin/groups/{id}":                                    map[string]any{"name": "pwned"},
+		"PUT /admin/rooms/{id}":                                     map[string]any{"name": "pwned", "address": "pwned@rival.example"},
 		"PUT /groups/{id}/members/{user_id}":                        map[string]any{"role": "manager"},
 		"POST /mail/mailboxes/{id}/delegates":                       map[string]any{"email": "owner@northquay.co", "permission": "read"},
 		"POST /drive/items/{id}/access":                             map[string]any{"email": "owner@northquay.co", "role": "editor"},
@@ -449,9 +462,9 @@ func TestTenantIsolationOnEveryEndpoint(t *testing.T) {
 
 	// Lists contain nothing of B's.
 	for _, path := range []string{"/admin/members", "/admin/domains", "/admin/mailboxes", "/admin/audit-logs?limit=200", "/account/app-passwords", "/account/api-keys", "/account/passkeys", "/account/devices", "/account/preferences", "!/.well-known/jmap", "/session", "/admin/relays", "/mail/mailboxes", "/admin/suppressions", "/admin/sending", "/admin/exports", "/admin/workspace", "/mail/imports", "/calendars", "/contacts/suggest?q=contact", "/contacts/suggest?q=c%40", "/mail/mailboxes/" + a.mailbox.ID.String() + "/blocked", "/addressbooks", "/addressbooks/" + a.book + "/contacts",
-		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/mail/mailboxes/" + a.mailbox.ID.String() + "/subscriptions", "/mail/mailboxes/" + a.mailbox.ID.String() + "/rule-events", "/admin/ai", "/admin/ai/usage", "/ai/status", "/booking", "/booking/bookings", "/admin/webhooks", "/mail/templates", "/groups", "/people", "/drive/shared", "/admin/retention", "/admin/legal-holds", "/admin/sso", "/admin/security"} {
+		"/calendars/events?from=2025-01-01T00:00:00Z&to=2026-01-01T00:00:00Z", "/drive/items", "/drive/items?parent=" + a.folder, "/drive/search?q=plans", "/drive/trash", "/drive/usage", "/mail/mailboxes/" + a.mailbox.ID.String() + "/subscriptions", "/mail/mailboxes/" + a.mailbox.ID.String() + "/rule-events", "/admin/ai", "/admin/ai/usage", "/ai/status", "/booking", "/booking/bookings", "/admin/webhooks", "/mail/templates", "/groups", "/people", "/drive/shared", "/admin/retention", "/admin/legal-holds", "/admin/sso", "/admin/security", "/calendar/rooms"} {
 		body := string(a.owner.get(path).want(200).Body)
-		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.label, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.sub, b.webhook, b.hookDelivery, b.template, b.group, b.grant} {
+		for _, secret := range []string{"rival", b.relay.ID.String(), b.message.String(), b.tenantID.String(), b.member.ID.String(), b.domain.ID.String(), b.mailbox.ID.String(), b.alias.ID.String(), b.appPW.ID.String(), b.apiKey.ID.String(), b.rule, b.label, b.imp, b.calendar, b.blockedS, b.book, b.device.ID, b.folder, b.file, b.upload, b.share, b.sub, b.webhook, b.hookDelivery, b.template, b.group, b.grant, b.room} {
 			if strings.Contains(strings.ToLower(body), secret) {
 				t.Errorf("GET %s as tenant A leaks %q from tenant B", path, secret)
 			}

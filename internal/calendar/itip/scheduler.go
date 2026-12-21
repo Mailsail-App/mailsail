@@ -51,7 +51,11 @@ func (s *Scheduler) changed(ctx context.Context, ch calendar.Change) {
 		s.logger.WarnContext(ctx, "scheduling: addresses", "error", err)
 		return
 	}
+	rooms := s.bookRooms(ctx, ch, self)
 	for _, m := range Outgoing(ch.Old, ch.New, self, s.now()) {
+		if m.To = withoutRooms(m.To, rooms); len(m.To) == 0 {
+			continue
+		}
 		s.deliver(ctx, ch.Identity.TenantID, m)
 	}
 }

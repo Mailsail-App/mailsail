@@ -281,6 +281,7 @@ func (a *app) routes() []Route {
 	if a.d.Calendars != nil && a.d.Contacts != nil {
 		list = append(list, a.calendarRoutes()...)
 		list = append(list, a.eventRoutes()...)
+		list = append(list, a.roomRoutes()...)
 	}
 	if a.d.Scheduler != nil && a.d.Blocklist != nil {
 		list = append(list, a.schedulingRoutes()...)

@@ -851,6 +851,31 @@ type RetentionRule struct {
 	UpdatedAt time.Time
 }
 
+type Room struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	DomainID    uuid.UUID
+	Address     string
+	Name        string
+	Capacity    int32
+	Location    string
+	Description string
+	CreatedAt   time.Time
+}
+
+type RoomBooking struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	RoomID      uuid.UUID
+	Uid         string
+	OrganizerID uuid.UUID
+	Summary     string
+	Ics         string
+	FirstStart  time.Time
+	LastEnd     *time.Time
+	UpdatedAt   time.Time
+}
+
 type SecurityPolicy struct {
 	TenantID      uuid.UUID
 	Require2fa    bool

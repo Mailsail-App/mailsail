@@ -112,7 +112,8 @@
       "groups": "群组",
       "security": "安全策略",
       "sso": "单点登录",
-      "compliance": "保留与保全"
+      "compliance": "保留与保全",
+      "rooms": "会议室"
     }
   },
   "members": {
@@ -923,7 +924,10 @@
     "two_factor_required": "你的工作区要求开启两步验证。请在“密码与两步验证”中开启。",
     "unknown_mailbox": "该邮箱不在此工作区中。",
     "unknown_person": "此工作区中没有人使用该地址登录。",
-    "view_only": "你只能查看此内容。"
+    "view_only": "你只能查看此内容。",
+    "invalid_capacity": "座位数须为 0 到 100,000 之间的数字。",
+    "invalid_time_range": "查询的时间范围最多 62 天。",
+    "too_many_people": "一次最多查询 50 个人和会议室。"
   },
   "mail": {
     "folders": "文件夹",
@@ -1452,6 +1456,19 @@
       "TENTATIVE": "可能参加",
       "NEEDS_ACTION": "未答复",
       "DELEGATED": "已委托"
+    },
+    "availability": {
+      "title": "忙闲情况",
+      "addRoom": "会议室",
+      "chooseRoom": "添加会议室…",
+      "clashes_other": "{{count}} 人/间忙碌",
+      "allFree": "所有人都有空",
+      "findTime": "查找空闲时间",
+      "noTime_other": "未来 {{count}} 天内没有所有人都有空的时间。",
+      "unknown": "工作区外：不可查看",
+      "busyLabel": "{{name}} 此时忙碌",
+      "freeLabel": "{{name}} 此时有空",
+      "hint": "只显示忙碌时段，不显示日程内容。保存后会议室会自动答复。"
     }
   },
   "invitation": {
@@ -2109,5 +2126,20 @@
     "why": "请开启验证码生成器或添加通行密钥，然后继续。",
     "continue": "继续",
     "signOut": "退出登录"
+  },
+  "rooms": {
+    "title": "会议室",
+    "description": "会议室和其他可预订的资源：把它的地址邀请进日程即可预订。空闲时自动接受，已被占用时自动拒绝。",
+    "add": "添加会议室",
+    "edit": "编辑会议室",
+    "empty": "还没有会议室。",
+    "seats_other": "{{count}} 个座位",
+    "name": "名称",
+    "address": "地址",
+    "addressHint": "邀请这个地址即可预订。地址必须在本工作区的域名下，且不能与邮箱、别名或群组重复。",
+    "capacity": "座位数",
+    "location": "位置",
+    "descriptionLabel": "说明",
+    "confirmDelete": "删除 {{name}}？它的预订会一并删除；已邀请它的日程仍保留它为参与者。"
   }
 }

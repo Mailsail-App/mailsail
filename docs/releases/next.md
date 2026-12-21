@@ -13,3 +13,5 @@ docs/releases/README.md.
 - [ios] Settings → Storage shows how much mail is stored on the device and can clear it; recent mail then downloads again, and messages waiting to be sent are kept.
 - [mac] Reply All and Forward: in the message's toolbar, under the message, in the list's context menu and in Message menu (⇧⌘R, ⇧⌘F). Replies go to the Reply-To address when there is one.
 - [mac] Settings shows how much mail is stored on the Mac and can clear it; recent mail then downloads again, and messages waiting to be sent are kept.
+- Free/busy: the event dialog shows when guests and rooms are busy on the event's day, and Find a time moves the event to the next time that suits everyone. Only times are shown, never what the events are.
+- Meeting rooms: admins add rooms under Admin → Rooms. Inviting a room's address books it; it accepts when free and declines when taken, and nothing is emailed to it.

@@ -39,7 +39,8 @@
   .eml, .ics and .vcf files, or any IMAP server.
 
 **Beyond mail**
-- Calendars with invitations, shared calendars and reminders; contacts.
+- Calendars with invitations, shared calendars and reminders; free/busy
+  lookup and "find a time"; meeting rooms booked by inviting them; contacts.
   Both sync with any CalDAV / CardDAV app.
 - Drive: files and folders shared with people and groups as viewers or
   editors, a "Shared with me" view, share links and a trash.

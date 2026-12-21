@@ -15,6 +15,7 @@ import { AdminLayout } from "./pages/admin/AdminLayout";
 import { AuditLog } from "./pages/admin/AuditLog";
 import { Compliance } from "./pages/admin/Compliance";
 import { Groups } from "./pages/admin/Groups";
+import { Rooms } from "./pages/admin/Rooms";
 import { TwoFactorGate } from "./pages/TwoFactorGate";
 import { SecurityPolicies } from "./pages/admin/SecurityPolicies";
 import { SingleSignOn } from "./pages/admin/SingleSignOn";
@@ -120,6 +121,7 @@ export function App() {
             <Route path="backups" element={<Backups hosted={hosted} me={user} workspace={session.data.workspace?.name ?? ""} />} />
             <Route path="audit-log" element={<AuditLog />} />
             <Route path="groups" element={<Groups />} />
+            <Route path="rooms" element={<Rooms />} />
             <Route path="security" element={<SecurityPolicies />} />
             <Route path="sso" element={<SingleSignOn />} />
             <Route path="compliance" element={<Compliance />} />
