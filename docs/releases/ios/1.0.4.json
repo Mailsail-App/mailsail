@@ -2,40 +2,52 @@
   "version": "1.0.4",
   "notes": {
     "en": [
-      "Long-press a folder, Promotions for example, to mark all its mail read, including mail not yet on your iPhone. All Inboxes has it too."
+      "Long-press a folder, Promotions for example, to mark all its mail read, including mail not yet on your iPhone. All Inboxes has it too.",
+      "Some mail, such as Fly.io's sign-in codes, showed as an empty strip. It now shows in full."
     ],
     "de": [
-      "Halte einen Ordner gedrückt, etwa Promotions, um alle seine E-Mails als gelesen zu markieren – auch die, die noch nicht auf dem Gerät sind. Auch unter „Alle Posteingänge“."
+      "Halte einen Ordner gedrückt, etwa Promotions, um alle seine E-Mails als gelesen zu markieren – auch die, die noch nicht auf dem Gerät sind. Auch unter „Alle Posteingänge“.",
+      "Manche E-Mails, etwa die Anmeldecodes von Fly.io, erschienen nur als leerer Streifen. Jetzt werden sie vollständig angezeigt."
     ],
     "es": [
-      "Mantén pulsada una carpeta, por ejemplo Promotions, para marcar todo su correo como leído, incluido el que aún no está en el dispositivo. También en Todas las bandejas."
+      "Mantén pulsada una carpeta, por ejemplo Promotions, para marcar todo su correo como leído, incluido el que aún no está en el dispositivo. También en Todas las bandejas.",
+      "Algunos correos, como los códigos de inicio de sesión de Fly.io, aparecían como una franja vacía. Ahora se muestran completos."
     ],
     "fr": [
-      "Appuyez longuement sur un dossier, Promotions par exemple, pour marquer tous ses e-mails comme lus, y compris ceux qui ne sont pas encore sur l’appareil. Aussi dans Toutes les boîtes."
+      "Appuyez longuement sur un dossier, Promotions par exemple, pour marquer tous ses e-mails comme lus, y compris ceux qui ne sont pas encore sur l’appareil. Aussi dans Toutes les boîtes.",
+      "Certains e-mails, comme les codes de connexion de Fly.io, s’affichaient comme une bande vide. Ils s’affichent désormais en entier."
     ],
     "it": [
-      "Tieni premuta una cartella, ad esempio Promotions, per segnare come letti tutti i suoi messaggi, anche quelli non ancora sul dispositivo. Anche in Tutte le caselle."
+      "Tieni premuta una cartella, ad esempio Promotions, per segnare come letti tutti i suoi messaggi, anche quelli non ancora sul dispositivo. Anche in Tutte le caselle.",
+      "Alcuni messaggi, come i codici di accesso di Fly.io, apparivano come una striscia vuota. Ora vengono mostrati per intero."
     ],
     "ja": [
-      "フォルダ（Promotions など）を長押しすると、まだ端末にないメールも含めて、すべて既読にできます。「すべての受信トレイ」でも使えます。"
+      "フォルダ（Promotions など）を長押しすると、まだ端末にないメールも含めて、すべて既読にできます。「すべての受信トレイ」でも使えます。",
+      "Fly.io のサインインコードなど一部のメールが、空の帯のように表示されていた問題を修正しました。全文が表示されるようになりました。"
     ],
     "ko": [
-      "폴더(예: Promotions)를 길게 누르면 아직 기기에 없는 메일까지 모두 읽음으로 표시할 수 있습니다. 전체 받은편지함에서도 가능합니다."
+      "폴더(예: Promotions)를 길게 누르면 아직 기기에 없는 메일까지 모두 읽음으로 표시할 수 있습니다. 전체 받은편지함에서도 가능합니다.",
+      "Fly.io 로그인 코드 같은 일부 메일이 빈 띠처럼 표시되던 문제를 고쳤습니다. 이제 전체 내용이 보입니다."
     ],
     "pt-BR": [
-      "Toque e segure uma pasta, como Promotions, para marcar todos os e-mails dela como lidos, inclusive os que ainda não estão no aparelho. Também em Todas as caixas de entrada."
+      "Toque e segure uma pasta, como Promotions, para marcar todos os e-mails dela como lidos, inclusive os que ainda não estão no aparelho. Também em Todas as caixas de entrada.",
+      "Alguns e-mails, como os códigos de login do Fly.io, apareciam como uma faixa vazia. Agora são exibidos por completo."
     ],
     "ru": [
-      "Нажмите и удерживайте папку, например Promotions, чтобы отметить все её письма прочитанными — даже те, что ещё не загружены на устройство. Также в папке «Все входящие»."
+      "Нажмите и удерживайте папку, например Promotions, чтобы отметить все её письма прочитанными — даже те, что ещё не загружены на устройство. Также в папке «Все входящие».",
+      "Некоторые письма, например коды входа Fly.io, отображались как пустая полоса. Теперь они показываются полностью."
     ],
     "tr": [
-      "Bir klasörü, örneğin Promotions'ı, basılı tutarak tüm e-postalarını okundu olarak işaretleyin; henüz cihazda olmayanlar da dahil. Tüm gelen kutuları için de geçerli."
+      "Bir klasörü, örneğin Promotions'ı, basılı tutarak tüm e-postalarını okundu olarak işaretleyin; henüz cihazda olmayanlar da dahil. Tüm gelen kutuları için de geçerli.",
+      "Fly.io giriş kodları gibi bazı e-postalar boş bir şerit olarak görünüyordu. Artık tamamı gösteriliyor."
     ],
     "zh-Hans": [
-      "长按文件夹（比如 Promotions），即可把其中的邮件全部标为已读，包括还没下载到手机上的。“所有收件箱”也支持。"
+      "长按文件夹（比如 Promotions），即可把其中的邮件全部标为已读，包括还没下载到手机上的。“所有收件箱”也支持。",
+      "部分邮件（比如 Fly.io 的登录验证码）只显示成一条空白，现在可以完整显示了。"
     ],
     "zh-Hant": [
-      "長按資料夾（例如 Promotions），即可將其中的郵件全部標示為已讀，包括尚未下載到裝置上的。「所有收件匣」也支援。"
+      "長按資料夾（例如 Promotions），即可將其中的郵件全部標示為已讀，包括尚未下載到裝置上的。「所有收件匣」也支援。",
+      "部分郵件（例如 Fly.io 的登入驗證碼）只顯示成一條空白，現在可以完整顯示了。"
     ]
   }
 }

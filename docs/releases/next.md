@@ -7,4 +7,3 @@ docs/releases/README.md.
 
 **Changes**
 
-- [ios] Mail laid out with a left-aligned table, such as Fly.io's sign-in codes, shows in full instead of as an empty strip.
