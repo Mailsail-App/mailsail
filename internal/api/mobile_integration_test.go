@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/templates"
 	"github.com/mailsail-app/mailsail/pushrelay"
@@ -159,6 +160,59 @@ func TestMobileTemplatesAndBlockedSenders(t *testing.T) {
 	owner.get(path).want(200).decode(&left)
 	if len(left) != 0 {
 		t.Fatalf("still blocked: %+v", left)
+	}
+}
+
+// The apps show the calendar and change events, but leave calendars and
+// who they are shared with to the web.
+func TestMobileCalendar(t *testing.T) {
+	w := newJMAPWorld(t)
+	w.owner.post("/admin/rooms", map[string]any{"name": "Boardroom", "address": "boardroom@northquay.co"}).want(200)
+	d := w.e.signInDevice("owner@northquay.co", "iPhone")
+
+	var cals []calendar.Calendar
+	d.get(MobilePrefix + "/calendars").want(200).decode(&cals)
+	if len(cals) != 1 {
+		t.Fatalf("calendars: %+v", cals)
+	}
+	base := MobilePrefix + "/calendars/" + cals[0].ID.String()
+	start := time.Now().UTC().Truncate(time.Hour).Add(48 * time.Hour)
+	in := calendar.EventInput{Summary: "Review", Start: start, End: start.Add(time.Hour), TimeZone: "Europe/Berlin", RRule: "FREQ=DAILY", Alarms: []int{10}}
+	var ev calendar.Event
+	d.post(base+"/events", in).want(200).decode(&ev)
+
+	list := func() []calendar.Event {
+		t.Helper()
+		var out []calendar.Event
+		q := url.Values{"from": {start.Add(-time.Hour).Format(time.RFC3339)}, "to": {start.Add(71 * time.Hour).Format(time.RFC3339)}}
+		d.get(MobilePrefix + "/calendars/events?" + q.Encode()).want(200).decode(&out)
+		return out
+	}
+	days := list()
+	if len(days) != 3 {
+		t.Fatalf("events: %+v", days)
+	}
+	in.Summary, in.RRule = "Longer review", ""
+	in.Start, in.End = days[1].Start, days[1].End.Add(time.Hour)
+	one := base + "/events/" + ev.Name + "?recurrence_id="
+	d.do("PATCH", one+url.QueryEscape(days[1].RecurrenceID), in).want(200)
+	d.do("DELETE", one+url.QueryEscape(days[2].RecurrenceID), nil).want(204)
+	if days = list(); len(days) != 2 || days[0].Summary != "Review" || days[1].Summary != "Longer review" {
+		t.Fatalf("after changes: %+v", days)
+	}
+
+	var rooms []calendar.Room
+	d.get(MobilePrefix + "/calendar/rooms").want(200).decode(&rooms)
+	var fb []calendar.Availability
+	d.post(MobilePrefix+"/calendar/free-busy", map[string]any{"emails": []string{"harriet@northquay.co"}, "from": start, "to": start.Add(time.Hour), "skip_uid": ""}).want(200).decode(&fb)
+	if len(rooms) != 1 || len(fb) != 1 || len(fb[0].Busy) != 1 {
+		t.Fatalf("rooms %+v, busy %+v", rooms, fb)
+	}
+
+	for _, r := range [][2]string{{"POST", MobilePrefix + "/calendars"}, {"DELETE", base}, {"POST", base + "/shares"}} {
+		if s := d.do(r[0], r[1], nil).Status; s != 404 && s != 405 {
+			t.Errorf("%s %s: %d", r[0], r[1], s)
+		}
 	}
 }
 

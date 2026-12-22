@@ -73,7 +73,7 @@ policy) and is not in Spam.
 
 ## Free/busy
 
-In the web client, the event dialog shows when each guest is busy on the
+In the web client and the iPhone app, the event dialog shows when each guest is busy on the
 event's day, next to the time you picked, and **Find a time** moves the
 event to the next half hour, Monday to Friday between 8:00 and 18:00 in the
 event's time zone, when every guest and room is free, looking up to 14 days
@@ -96,7 +96,7 @@ number of seats, where it is and a description. The address cannot be one a
 mailbox, alias or group uses.
 
 To book a room, invite its address to an event, in the web client (pick it
-under **Room**) or in any calendar app. Nothing is emailed to the room: when
+under **Room**), the iPhone app (**Add a room**) or in any calendar app. Nothing is emailed to the room: when
 the event is saved, the room accepts if it is free for every occurrence in
 the next year, and declines otherwise, and its answer shows in the guest
 list. Moving the event books it again; removing the room, cancelling or
