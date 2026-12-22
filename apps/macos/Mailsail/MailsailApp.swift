@@ -33,6 +33,7 @@ struct MailsailApp: App {
 
         Window("Calendar", id: "calendar") {
             CalendarWindow()
+                .environmentObject(delegate)
                 .environment(delegate.model)
                 .environment(delegate.lock)
                 .frame(minWidth: 620, minHeight: 520)
@@ -57,6 +58,7 @@ struct MailsailApp: App {
 private struct CalendarWindow: View {
     @Environment(AccountModel.self) private var model
     @Environment(AppLock.self) private var lock
+    @EnvironmentObject private var delegate: AppDelegate
 
     var body: some View {
         if let account = model.account {
@@ -64,7 +66,7 @@ private struct CalendarWindow: View {
                 LockView()
             } else {
                 // Another account starts over with its own calendars.
-                CalendarView(account: account)
+                CalendarView(account: account, link: $delegate.calendarLink)
                     .id(ObjectIdentifier(account))
                     .tint(GmailPalette.accent)
                     .background(GmailPalette.surface)
@@ -103,6 +105,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
     let model: AccountModel
     let lock: AppLock
     let updates = Updates()
+    let reminders: EventReminders
+    /// An event to open, from a clicked reminder.
+    @Published var calendarLink: CalendarLink?
     /// A sign-in link opened from the web app, waiting for the user to
     /// confirm it.
     @Published var pendingPairing: PairingLink?
@@ -149,6 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
                                                  appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"),
                              keychain: secrets, directory: dir)
         lock = AppLock()
+        reminders = EventReminders(model: model)
         super.init()
     }
 
@@ -183,12 +189,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
             MainActor.assumeIsolated { self?.lock.lock() }
         }
         if model.account != nil { Task { await enablePush() } }
+        reminders.start()
+        // The app can stay open for days.
+        Task { [reminders] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1800))
+                await reminders.refresh()
+            }
+        }
     }
 
     func applicationDidHide(_: Notification) { lock.lock() }
 
     func applicationDidBecomeActive(_: Notification) {
-        if model.account != nil { Task { await model.refreshAll() } }
+        if model.account != nil {
+            Task { await model.refreshAll() }
+            Task { await reminders.refresh() }
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { false }
@@ -219,7 +236,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
     func application(_: NSApplication, didFailToRegisterForRemoteNotificationsWithError _: Error) {}
 
     // New mail while the app is open: show it and sync.
-    func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async -> UNNotificationPresentationOptions {
+    func userNotificationCenter(_: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        if EventReminders.isReminder(notification.request.content.userInfo) { return [.banner, .sound, .list] }
         Task {
             await model.refresh()
             model.reshowUnreadBadge()
@@ -230,6 +248,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         NSApp.activate()
         let info = response.notification.request.content.userInfo
+        if EventReminders.isReminder(info) {
+            opening = nil
+            calendarLink = reminders.link(for: info)
+            return
+        }
         guard let id = info["emailId"] as? String else {
             await model.refresh()
             return

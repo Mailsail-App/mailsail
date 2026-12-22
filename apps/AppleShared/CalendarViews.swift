@@ -90,6 +90,8 @@ struct CalendarView: View {
     @State private var opened: CalendarEvent?
     @State private var writing: NewEvent?
     @State private var choosing = false
+    /// An event to open, from its reminder.
+    @Binding private var link: CalendarLink?
     @Environment(AccountModel.self) private var accounts
     @Environment(\.scenePhase) private var scenePhase
 
@@ -98,7 +100,8 @@ struct CalendarView: View {
         var draft: EventDraft
     }
 
-    init(account: Account) {
+    init(account: Account, link: Binding<CalendarLink?>) {
+        _link = link
         let m = CalendarModel(account: account)
         _model = State(initialValue: m)
         _day = State(initialValue: Day(Date(), in: m.calendar))
@@ -137,17 +140,32 @@ struct CalendarView: View {
                 }
             }
         }
+        .task(id: link?.id) { follow() }
         .task(id: day.monthKey) { await read { await model.show(day) } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { reload() }
         }
         .sheet(item: $opened) { e in
-            EventView(model: model, event: e) { reload() }
+            EventView(model: model, event: e) { changed() }
         }
         .sheet(item: $writing) { w in
-            EventEditor(model: model, draft: w.draft) { reload() }
+            EventEditor(model: model, draft: w.draft) { changed() }
         }
         .sheet(isPresented: $choosing) { CalendarsSheet(model: model) }
+    }
+
+    /// Shows the event of a tapped reminder on its day.
+    private func follow() {
+        guard let l = link, l.account == model.account.id else { return }
+        link = nil
+        day = l.event?.days(in: model.calendar).first ?? today
+        // Not over an event being written.
+        if writing == nil { opened = l.event }
+    }
+
+    private func changed() {
+        reload()
+        Task { await EventReminders.shared?.refresh(now: true) }
     }
 
     private func reload() {

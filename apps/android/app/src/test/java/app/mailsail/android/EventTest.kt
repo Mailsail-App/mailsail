@@ -2,10 +2,14 @@ package app.mailsail.android
 
 import app.mailsail.android.core.Busy
 import app.mailsail.android.core.CalendarEvent
+import app.mailsail.android.core.EventCalendar
 import app.mailsail.android.core.EventDraft
+import app.mailsail.android.core.EventPerson
 import app.mailsail.android.core.MobileApi
 import app.mailsail.android.core.apiJson
+import app.mailsail.android.core.eventReminders
 import app.mailsail.android.core.eventsByDay
+import app.mailsail.android.core.eventsToRemind
 import app.mailsail.android.core.findMeetingTime
 import app.mailsail.android.core.grid
 import app.mailsail.android.core.layoutDay
@@ -90,6 +94,25 @@ class EventTest {
         assertEquals(at("2026-12-18T08:30:00Z"), findMeetingTime(busy, at("2026-12-17T15:10:00Z"), at("2026-12-24T00:00:00Z"), Duration.ofHours(1), berlin))
         // Never at the weekend.
         assertNull(findMeetingTime(emptyList(), at("2026-12-18T17:00:00Z"), at("2026-12-20T23:00:00Z"), Duration.ofMinutes(30), berlin))
+    }
+
+    @Test fun remindersToCome() {
+        val standup = event("standup", "2026-12-24T08:00:00Z", "2026-12-24T09:00:00Z").copy(alarms = listOf(10, 60, 10))
+        val holiday = event("holiday", "2026-12-25T00:00:00Z", "2026-12-26T00:00:00Z", allDay = true).copy(alarms = listOf(30))
+        // The hour before has passed. A whole day starts at midnight in Berlin.
+        val r = eventReminders(listOf(holiday, standup), "a", at("2026-12-24T07:00:00Z"), berlin)
+        assertEquals(listOf(at("2026-12-24T07:50:00Z"), at("2026-12-24T22:30:00Z")), r.map { it.fire })
+        // Late is better than never, until the event has begun.
+        assertTrue(r[0].matters(at("2026-12-24T07:59:00Z")))
+        assertTrue(!r[0].matters(at("2026-12-24T08:30:00Z")))
+    }
+
+    @Test fun remindsOnlyOfTheUsersOwnEvents() {
+        val calendars = listOf(EventCalendar("c", access = "owner"), EventCalendar("team", access = "write"), EventCalendar("feed", access = "owner", sourceUrl = "https://x.org/a.ics"))
+        val mine = event("mine", "2026-12-24T08:00:00Z", "2026-12-24T09:00:00Z").copy(alarms = listOf(10))
+        val declined = mine.copy(attendees = listOf(EventPerson("Me@example.com", status = "DECLINED")))
+        val others = listOf(declined, mine.copy(calendarId = "team"), mine.copy(calendarId = "feed"), mine.copy(alarms = emptyList()), mine.copy(status = "CANCELLED"))
+        assertEquals(listOf(mine), eventsToRemind(others + mine, calendars, "me@example.com"))
     }
 
     @Test fun wholeDays() {

@@ -11,6 +11,33 @@ import Testing
                       description: "", status: "", recurring: false, attendees: [], alarms: [], readOnly: false)
     }
 
+    @Test func remindersToCome() {
+        var standup = event("standup", "2026-12-24T08:00:00Z", "2026-12-24T09:00:00Z")
+        standup.alarms = [10, 60, 10]
+        var holiday = event("holiday", "2026-12-25T00:00:00Z", "2026-12-26T00:00:00Z", allDay: true)
+        holiday.alarms = [30]
+        // The hour before has passed. A whole day starts at midnight in Berlin.
+        let r = eventReminders([holiday, standup], account: "a", after: at("2026-12-24T07:00:00Z"), in: berlin)
+        #expect(r.map(\.fire) == [at("2026-12-24T07:50:00Z"), at("2026-12-24T22:30:00Z")])
+        #expect(r.first?.id == "event:a:\(standup.id):10")
+    }
+
+    @Test func remindsOnlyOfTheUsersOwnEvents() throws {
+        let calendars = try Coding.decoder.decode([EventCalendar].self, from: Data("""
+        [{"id":"c","name":"Mine","color":"","is_default":true,"access":"owner","owner_email":"me@example.com","owner_name":""},
+         {"id":"team","name":"Team","color":"","is_default":false,"access":"write","owner_email":"ana@example.com","owner_name":""}]
+        """.utf8))
+        var mine = event("mine", "2026-12-24T08:00:00Z", "2026-12-24T09:00:00Z")
+        mine.alarms = [10]
+        var declined = mine
+        declined.attendees = [EventPerson(email: "Me@example.com", name: nil, status: "DECLINED")]
+        var shared = mine
+        shared.calendarId = "team"
+        var silent = mine
+        silent.alarms = []
+        #expect(eventsToRemind([mine, declined, shared, silent], calendars: calendars, me: "me@example.com") == [mine])
+    }
+
     @Test func readsWhatTheServerSends() throws {
         let json = """
         [{"calendar_id":"c1","name":"x.ics","uid":"x","etag":"1","recurrence_id":"20261224T080000Z","start":"2026-12-24T08:00:00Z","end":"2026-12-24T09:00:00Z",

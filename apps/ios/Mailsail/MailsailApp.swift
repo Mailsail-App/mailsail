@@ -1,3 +1,4 @@
+import BackgroundTasks
 import MailsailKit
 import SwiftUI
 import UserNotifications
@@ -22,12 +23,22 @@ struct MailsailApp: App {
         }
         .onChange(of: phase) { _, now in
             switch now {
-            case .background: delegate.lock.lock()
+            case .background:
+                delegate.lock.lock()
+                AppDelegate.scheduleBackgroundRefresh()
             case .active:
                 delegate.model.reshowUnreadBadge()
-                if delegate.model.account != nil { Task { await delegate.model.refreshAll() } }
+                if delegate.model.account != nil {
+                    Task { await delegate.model.refreshAll() }
+                    Task { await delegate.reminders.refresh() }
+                }
             default: break
             }
+        }
+        // Events added elsewhere get their reminders without opening the app.
+        .backgroundTask(.appRefresh(AppDelegate.refreshTask)) {
+            await AppDelegate.scheduleBackgroundRefresh()
+            await EventReminders.shared?.refresh(now: true)
         }
     }
 }
@@ -36,6 +47,9 @@ struct MailsailApp: App {
 final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotificationCenterDelegate {
     let model: AccountModel
     let lock: AppLock
+    let reminders: EventReminders
+    /// An event to open, from a tapped reminder.
+    @Published var calendarLink: CalendarLink?
     /// The brand screen over the first sync of a fresh install or sign-in.
     let splash = FirstOpenSplash()
     /// A sign-in link opened from the web app's QR code, waiting for the
@@ -68,6 +82,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
                                                  appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"),
                              keychain: Self.keychain, directory: dir)
         lock = AppLock()
+        reminders = EventReminders(model: model)
         super.init()
         // A signed-in account with nothing stored yet (first launch after installing).
         splash.armIfEmpty(model.account)
@@ -96,7 +111,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
         model.keepUnreadBadge { n in
             Task { try? await UNUserNotificationCenter.current().setBadgeCount(n) }
         }
+        reminders.start()
         return true
+    }
+
+    /// Also in Info.plist (project.yml).
+    nonisolated static let refreshTask = "app.mailsail.ios.refresh"
+
+    /// Asks to be woken in a few hours; the system chooses when.
+    static func scheduleBackgroundRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: refreshTask)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 4 * 3600)
+        try? BGTaskScheduler.shared.submit(request)
     }
 
     /// Re-registers for pushes when someone is signed in and notifications are allowed.
@@ -125,7 +151,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
     func application(_: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {}
 
     // New mail while the app is open: show it and sync.
-    func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async -> UNNotificationPresentationOptions {
+    func userNotificationCenter(_: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        if EventReminders.isReminder(notification.request.content.userInfo) { return [.banner, .sound, .list] }
         // The push does not say which account it is for.
         Task {
             await model.refreshAll()
@@ -136,6 +163,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
 
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
+        if EventReminders.isReminder(info) {
+            opening = nil
+            calendarLink = reminders.link(for: info)
+            return
+        }
         guard let id = info["emailId"] as? String else {
             await model.refreshAll()
             return

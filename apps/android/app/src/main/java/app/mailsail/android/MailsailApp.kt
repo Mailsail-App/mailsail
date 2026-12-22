@@ -29,6 +29,8 @@ class MailsailApp : Application() {
         private set
     lateinit var badge: UnreadBadge
         private set
+    lateinit var reminders: EventReminders
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -42,8 +44,13 @@ class MailsailApp : Application() {
         model.scope.launch { app.mailsail.android.ui.OpenedFiles.clear(this@MailsailApp) }
         badge = UnreadBadge(this)
         badge.keep(model)
+        reminders = EventReminders(this, model)
+        reminders.start()
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) { model.scope.launch { model.refreshAll() } }
+            override fun onStart(owner: LifecycleOwner) {
+                model.scope.launch { model.refreshAll() }
+                model.scope.launch { reminders.refresh() }
+            }
             override fun onStop(owner: LifecycleOwner) = lock.lock()
         })
         startPush()
@@ -66,6 +73,7 @@ class MailsailApp : Application() {
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.channel_mail), NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(EventReminders.CHANNEL, getString(R.string.reminders_title), NotificationManager.IMPORTANCE_HIGH))
     }
 
     companion object {

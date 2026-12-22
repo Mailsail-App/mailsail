@@ -36,6 +36,10 @@ class MainActivity : FragmentActivity() {
     data class Opening(val emailId: String, val mailbox: String?, val failure: AccountModel.OpenResult? = null)
     val opening = MutableStateFlow<Opening?>(null)
 
+    /** An event to open in the calendar, from its reminder. */
+    data class EventLink(val login: String, val event: String)
+    val openEvent = MutableStateFlow<EventLink?>(null)
+
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,6 +64,16 @@ class MainActivity : FragmentActivity() {
 
     private fun handle(intent: Intent?) {
         intent?.data?.toString()?.let(PairingLink::parse)?.let { pendingPairing.value = it }
+        intent?.getStringExtra(EXTRA_EVENT)?.let { event ->
+            val login = intent.getStringExtra(EXTRA_LOGIN) ?: return
+            intent.removeExtra(EXTRA_EVENT)
+            // Signed out meanwhile: there is nothing to show.
+            if (mailsail.model.accounts.value.none { it.id == login }) return
+            if (mailsail.model.account.value?.id != login) mailsail.model.selectAccount(login)
+            opening.value = null
+            openEvent.value = EventLink(login, event)
+            return
+        }
         val email = intent?.getStringExtra(EXTRA_EMAIL) ?: return
         val mailbox = intent.getStringExtra(EXTRA_ACCOUNT)
         intent.removeExtra(EXTRA_EMAIL)
@@ -102,6 +116,9 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         const val EXTRA_EMAIL = "app.mailsail.android.EMAIL"
+        /** An event's id, and the signed-in account it belongs to. */
+        const val EXTRA_EVENT = "app.mailsail.android.EVENT"
+        const val EXTRA_LOGIN = "app.mailsail.android.LOGIN"
         /** The JMAP account (mailbox) the mail is in. */
         const val EXTRA_ACCOUNT = "app.mailsail.android.ACCOUNT"
     }

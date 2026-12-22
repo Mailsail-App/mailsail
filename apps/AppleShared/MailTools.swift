@@ -107,6 +107,7 @@ struct InvitationCard: View {
                 defer { answering = nil }
                 do {
                     invitation = try await account.api.answer(message: email.id, a)
+                    Task { await EventReminders.shared?.refresh(now: true) }
                     failure = nil
                 } catch {
                     failure = error.localizedDescription

@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(AppLock.self) var lock
     @Environment(\.dismiss) var dismiss
     @State var confirmSignOut = false
+    @AppStorage(EventReminders.key) private var eventReminders = true
     @State var confirmSignOutAll = false
     /// Bytes of mail stored on the device; nil until measured.
     @State var cacheSize: Int64?
@@ -85,6 +86,15 @@ struct SettingsView: View {
                         Label("Blocked senders", systemImage: "nosign")
                     }
                     .accessibilityIdentifier("blockedSettings")
+                }
+
+                Section {
+                    Toggle(isOn: $eventReminders) { Label("Event reminders", systemImage: "bell") }
+                        .tint(GmailPalette.accent)
+                        .accessibilityIdentifier("eventReminders")
+                        .onChange(of: eventReminders) { Task { await EventReminders.shared?.refresh(now: true) } }
+                } footer: {
+                    Text("Notifies you on this device before the events in your own calendars, at the time set in each event.")
                 }
 
                 Section {

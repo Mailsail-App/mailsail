@@ -1,5 +1,8 @@
 package app.mailsail.android.ui
 
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import android.net.Uri
+import android.content.Intent
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +73,14 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
     var confirmSignOutAll by remember { mutableStateOf(false) }
     val accounts by model.accounts.collectAsState()
     val swipe = activity.mailsail.swipe
+    val reminders = activity.mailsail.reminders
+    val remindersOn by reminders.enabled.collectAsState()
+    var exact by remember { mutableStateOf(reminders.exact) }
+    // It is allowed in the system's settings.
+    LifecycleResumeEffect(Unit) {
+        exact = reminders.exact
+        onPauseOrDispose {}
+    }
     val swipeLeft by swipe.left.collectAsState()
     val swipeRight by swipe.right.collectAsState()
     // Which direction's picker is open: "left", "right" or none.
@@ -144,6 +155,18 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
                             Switch(lockOn, { lock.setEnabled(it) }, Modifier.testTag("lockToggle"), enabled = lockOn || activity.canLock)
                         },
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    ListItem(
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        headlineContent = { Text(stringResource(R.string.reminders_title), fontWeight = FontWeight.Medium) },
+                        supportingContent = { Text(stringResource(R.string.reminders_hint)) },
+                        trailingContent = { Switch(remindersOn, { reminders.setEnabled(it) }, Modifier.testTag("remindersToggle")) },
+                    )
+                    if (remindersOn && !exact && android.os.Build.VERSION.SDK_INT >= 31) {
+                        TextButton({
+                            activity.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${activity.packageName}")))
+                        }, Modifier.padding(horizontal = 4.dp).testTag("exactAlarms")) { Text(stringResource(R.string.reminders_late)) }
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Text(
                         stringResource(R.string.offline_hint),

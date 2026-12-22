@@ -337,4 +337,7 @@
         <item quantity="many">%1$d событий</item>
         <item quantity="other">%1$d события</item>
     </plurals>
+    <string name="reminders_title">Напоминания о событиях</string>
+    <string name="reminders_hint">Уведомляет на этом устройстве перед событиями из ваших собственных календарей в указанное в событии время.</string>
+    <string name="reminders_late">Напоминания могут приходить с опозданием. Разрешите точные будильники, чтобы получать их вовремя.</string>
 </resources>

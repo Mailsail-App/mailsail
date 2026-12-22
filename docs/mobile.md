@@ -74,6 +74,21 @@ Calendars themselves are made, shared and subscribed to in the web client.
 The months around today are kept on the device, encrypted like mail, and can
 be read without a network.
 
+### Event reminders
+
+The apps notify you before the events in your own calendars, at the times
+set in each event. Calendars shared with you, subscriptions and invitations
+you declined are left out. Each device schedules its reminders itself from
+the events of the next five weeks, so they need no push relay and come
+without a network. Turn them off per device in **Settings → Event
+reminders**.
+
+An event added elsewhere is picked up when the app is opened or refreshes in
+the background: every few hours on Android, when the system allows it on
+iOS, and every half hour on a Mac while the app runs. From Android 14 on,
+exact alarms must be allowed for reminders to be on time to the minute;
+Settings has a link while they are not.
+
 ## Notifications
 
 New mail is announced with the sender, subject and first line. That

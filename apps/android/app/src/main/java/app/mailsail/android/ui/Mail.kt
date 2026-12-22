@@ -188,6 +188,12 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
         activity.openEmail.value = null
     }
 
+    val openEvent by activity.openEvent.collectAsState()
+    LaunchedEffect(openEvent) {
+        // The calendar shows it, and forgets it.
+        if (openEvent?.login == account.id) nav.navigate("calendar") { launchSingleTop = true }
+    }
+
     val mine by produceState(emptyList<String>(), account, mailboxes.size) { value = account.mail.myAddresses() }
     val reopened by model.reopened.collectAsState()
     LaunchedEffect(reopened) {
@@ -240,7 +246,7 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
             composable("templates") { TemplatesScreen(account, nav) }
             composable("blocked") { BlockedScreen(account, nav) }
             composable("autoreply") { AutoReplyScreen(account, nav) }
-            composable("calendar") { CalendarScreen(account, model, nav) }
+            composable("calendar") { CalendarScreen(account, model, activity, nav) }
             composable("settings") { SettingsScreen(account, model, activity, nav) }
             composable("delete") { DeleteAccountScreen(model, nav) }
         }
