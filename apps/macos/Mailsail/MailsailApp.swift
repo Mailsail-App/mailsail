@@ -31,12 +31,46 @@ struct MailsailApp: App {
         // Sign-in links go to the main window, never to a new compose window.
         .handlesExternalEvents(matching: [])
 
+        Window("Calendar", id: "calendar") {
+            CalendarWindow()
+                .environment(delegate.model)
+                .environment(delegate.lock)
+                .frame(minWidth: 620, minHeight: 520)
+        }
+        .defaultSize(width: 960, height: 720)
+        // Opened from the main window only, not at launch or by links.
+        .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
+        .commandsRemoved()
+
         Settings {
             SettingsView()
                 .environment(delegate.model)
                 .environment(delegate.lock)
                 .environmentObject(delegate)
                 .environmentObject(delegate.updates)
+        }
+    }
+}
+
+/// The active account's calendar.
+private struct CalendarWindow: View {
+    @Environment(AccountModel.self) private var model
+    @Environment(AppLock.self) private var lock
+
+    var body: some View {
+        if let account = model.account {
+            if lock.locked {
+                LockView()
+            } else {
+                // Another account starts over with its own calendars.
+                CalendarView(account: account)
+                    .id(ObjectIdentifier(account))
+                    .tint(GmailPalette.accent)
+                    .background(GmailPalette.surface)
+            }
+        } else {
+            ContentUnavailableView("Calendar", systemImage: "calendar")
         }
     }
 }
@@ -262,6 +296,11 @@ struct MailCommands: Commands {
             }
             .keyboardShortcut("a", modifiers: [.command, .shift])
             .disabled(delegate.model.accounts.isEmpty)
+        }
+        CommandGroup(before: .windowList) {
+            Button("Calendar") { openWindow(id: "calendar") }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+                .disabled(delegate.model.accounts.isEmpty)
         }
         CommandMenu("Message") {
             Button("Get New Mail") { Task { await delegate.model.refreshAll() } }

@@ -238,4 +238,82 @@
     <string name="date_none">설정 안 함</string>
     <string name="date_clear">날짜 지우기</string>
     <string name="autoreply_order">종료일이 시작일보다 빠릅니다.</string>
+    <string name="calendar">캘린더</string>
+    <string name="cal_calendars">캘린더</string>
+    <string name="cal_today">오늘</string>
+    <string name="cal_previous">이전</string>
+    <string name="cal_next">다음</string>
+    <string name="cal_view">보기</string>
+    <string name="cal_day">일</string>
+    <string name="cal_week">주</string>
+    <string name="cal_month">월</string>
+    <string name="cal_agenda">일정 목록</string>
+    <string name="cal_all_day">종일</string>
+    <string name="cal_new">새 일정</string>
+    <string name="cal_edit">일정 편집</string>
+    <string name="cal_event">일정</string>
+    <string name="cal_change">편집</string>
+    <string name="cal_guests">참석자</string>
+    <string name="cal_title">제목</string>
+    <string name="cal_starts">시작</string>
+    <string name="cal_ends">종료</string>
+    <string name="cal_zone">시간대</string>
+    <string name="cal_repeat">반복</string>
+    <string name="cal_location">위치</string>
+    <string name="cal_reminder">알림</string>
+    <string name="cal_description">설명</string>
+    <string name="cal_never">반복 안 함</string>
+    <string name="cal_daily">매일</string>
+    <string name="cal_weekdays">매주 평일</string>
+    <string name="cal_weekly">매주</string>
+    <string name="cal_monthly">매월</string>
+    <string name="cal_yearly">매년</string>
+    <string name="cal_custom">사용자 지정 규칙</string>
+    <string name="cal_no_reminder">알림 없음</string>
+    <string name="cal_at_start">시작 시</string>
+    <string name="cal_apply">적용 대상</string>
+    <string name="cal_only">이 일정만</string>
+    <string name="cal_series">반복 일정 전체</string>
+    <string name="cal_going">참석</string>
+    <string name="cal_not_going">불참</string>
+    <string name="cal_maybe">미정</string>
+    <string name="cal_no_answer">응답 없음</string>
+    <string name="cal_availability">참석 가능 여부</string>
+    <string name="cal_all_free">모두 참석 가능</string>
+    <string name="cal_find">가능한 시간 찾기</string>
+    <string name="cal_outside">워크스페이스 외부: 공개되지 않음</string>
+    <string name="cal_is_busy">%1$s: 이 시간 바쁨</string>
+    <string name="cal_is_free">%1$s: 이 시간 가능</string>
+    <string name="cal_organizer">주최자</string>
+    <string name="cal_nothing">일정이 없습니다</string>
+    <string name="cal_delete">일정 삭제</string>
+    <string name="cal_delete_q">이 일정을 삭제할까요?</string>
+    <string name="cal_order">종료가 시작보다 빠릅니다.</string>
+    <string name="cal_add_guests">참석자 추가</string>
+    <string name="cal_add_room">회의실 추가</string>
+    <string name="cal_guests_hint">참석자는 이메일로 초대를 받습니다. 회의실은 저장하면 응답합니다.</string>
+    <string name="cal_not_address">‘%1$s’은(는) 이메일 주소가 아닙니다.</string>
+    <string name="cal_busy_hint">바쁜 시간만 표시되며 일정 내용은 표시되지 않습니다.</string>
+    <string name="cal_remove">제거</string>
+    <plurals name="cal_minutes">
+        <item quantity="other">%1$d분 전</item>
+    </plurals>
+    <plurals name="cal_hours">
+        <item quantity="other">%1$d시간 전</item>
+    </plurals>
+    <plurals name="cal_days">
+        <item quantity="other">%1$d일 전</item>
+    </plurals>
+    <plurals name="cal_busy">
+        <item quantity="other">%1$d개 일정 겹침</item>
+    </plurals>
+    <plurals name="cal_no_time">
+        <item quantity="other">앞으로 %1$d일 동안 모두 가능한 시간이 없습니다.</item>
+    </plurals>
+    <plurals name="cal_seats">
+        <item quantity="other">%1$d석</item>
+    </plurals>
+    <plurals name="cal_events">
+        <item quantity="other">일정 %1$d개</item>
+    </plurals>
 </resources>

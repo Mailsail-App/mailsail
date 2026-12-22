@@ -239,4 +239,89 @@
     <string name="date_none">Not set</string>
     <string name="date_clear">Clear date</string>
     <string name="autoreply_order">The last day is before the first.</string>
+    <string name="calendar">Calendar</string>
+    <string name="cal_calendars">Calendars</string>
+    <string name="cal_today">Today</string>
+    <string name="cal_previous">Previous</string>
+    <string name="cal_next">Next</string>
+    <string name="cal_view">View</string>
+    <string name="cal_day">Day</string>
+    <string name="cal_week">Week</string>
+    <string name="cal_month">Month</string>
+    <string name="cal_agenda">Agenda</string>
+    <string name="cal_all_day">All day</string>
+    <string name="cal_new">New event</string>
+    <string name="cal_edit">Edit event</string>
+    <string name="cal_event">Event</string>
+    <string name="cal_change">Edit</string>
+    <string name="cal_guests">Guests</string>
+    <string name="cal_title">Title</string>
+    <string name="cal_starts">Starts</string>
+    <string name="cal_ends">Ends</string>
+    <string name="cal_zone">Time zone</string>
+    <string name="cal_repeat">Repeat</string>
+    <string name="cal_location">Location</string>
+    <string name="cal_reminder">Reminder</string>
+    <string name="cal_description">Description</string>
+    <string name="cal_never">Does not repeat</string>
+    <string name="cal_daily">Every day</string>
+    <string name="cal_weekdays">Every weekday</string>
+    <string name="cal_weekly">Every week</string>
+    <string name="cal_monthly">Every month</string>
+    <string name="cal_yearly">Every year</string>
+    <string name="cal_custom">Custom rule</string>
+    <string name="cal_no_reminder">No reminder</string>
+    <string name="cal_at_start">When it starts</string>
+    <string name="cal_apply">Apply to</string>
+    <string name="cal_only">This event only</string>
+    <string name="cal_series">All events in the series</string>
+    <string name="cal_going">Going</string>
+    <string name="cal_not_going">Not going</string>
+    <string name="cal_maybe">Maybe</string>
+    <string name="cal_no_answer">No answer</string>
+    <string name="cal_availability">Availability</string>
+    <string name="cal_all_free">Everyone is free</string>
+    <string name="cal_find">Find a time</string>
+    <string name="cal_outside">Outside the workspace: not shared</string>
+    <string name="cal_is_busy">%1$s is busy then</string>
+    <string name="cal_is_free">%1$s is free then</string>
+    <string name="cal_organizer">Organizer</string>
+    <string name="cal_nothing">Nothing planned</string>
+    <string name="cal_delete">Delete event</string>
+    <string name="cal_delete_q">Delete this event?</string>
+    <string name="cal_order">The event ends before it starts.</string>
+    <string name="cal_add_guests">Add guests</string>
+    <string name="cal_add_room">Add a room</string>
+    <string name="cal_guests_hint">Guests get an invitation by email. Rooms answer when you save.</string>
+    <string name="cal_not_address">%1$s is not an email address.</string>
+    <string name="cal_busy_hint">Only when people are busy is shown, never what their events are.</string>
+    <string name="cal_remove">Remove</string>
+    <plurals name="cal_minutes">
+        <item quantity="one">%1$d minute before</item>
+        <item quantity="other">%1$d minutes before</item>
+    </plurals>
+    <plurals name="cal_hours">
+        <item quantity="one">%1$d hour before</item>
+        <item quantity="other">%1$d hours before</item>
+    </plurals>
+    <plurals name="cal_days">
+        <item quantity="one">%1$d day before</item>
+        <item quantity="other">%1$d days before</item>
+    </plurals>
+    <plurals name="cal_busy">
+        <item quantity="one">%1$d busy</item>
+        <item quantity="other">%1$d busy</item>
+    </plurals>
+    <plurals name="cal_no_time">
+        <item quantity="one">No time suits everyone in the next %1$d day.</item>
+        <item quantity="other">No time suits everyone in the next %1$d days.</item>
+    </plurals>
+    <plurals name="cal_seats">
+        <item quantity="one">%1$d seat</item>
+        <item quantity="other">%1$d seats</item>
+    </plurals>
+    <plurals name="cal_events">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
 </resources>

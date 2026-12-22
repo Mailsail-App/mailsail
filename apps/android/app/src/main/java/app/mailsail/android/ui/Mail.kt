@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.Star
@@ -239,6 +240,7 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
             composable("templates") { TemplatesScreen(account, nav) }
             composable("blocked") { BlockedScreen(account, nav) }
             composable("autoreply") { AutoReplyScreen(account, nav) }
+            composable("calendar") { CalendarScreen(account, model, nav) }
             composable("settings") { SettingsScreen(account, model, activity, nav) }
             composable("delete") { DeleteAccountScreen(model, nav) }
         }
@@ -572,6 +574,19 @@ fun GmailHomeScreen(
                     HorizontalDivider(
                         modifier = Modifier.padding(vertical = 10.dp),
                         color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    NavigationDrawerItem(
+                        label = { Text(stringResource(R.string.calendar), fontWeight = FontWeight.Medium) },
+                        icon = { Icon(Icons.Default.CalendarMonth, null) },
+                        selected = false,
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            nav.navigate("calendar")
+                        },
+                        shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                        modifier = Modifier
+                            .padding(end = 14.dp)
+                            .testTag("calendar"),
                     )
                     NavigationDrawerItem(
                         label = { Text(stringResource(R.string.settings), fontWeight = FontWeight.Medium) },

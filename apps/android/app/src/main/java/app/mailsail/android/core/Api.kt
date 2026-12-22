@@ -22,6 +22,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -232,6 +233,36 @@ class MobileApi(val server: HttpUrl, private val token: String? = null, private 
     }
 
     suspend fun deleteTemplate(id: String) { call("DELETE", "/templates/$id") }
+
+    suspend fun calendars(): List<EventCalendar> = apiJson.decodeFromString(ListSerializer(EventCalendar.serializer()), call("GET", "/calendars"))
+
+    /** What happens between two times, in every calendar. */
+    suspend fun events(from: Instant, to: Instant): List<CalendarEvent> =
+        apiJson.decodeFromString(ListSerializer(CalendarEvent.serializer()), http.send("GET", url("/calendars/events", mapOf("from" to from.toString(), "to" to to.toString())), token))
+
+    suspend fun createEvent(calendar: String, event: EventInput) {
+        call("POST", "/calendars/$calendar/events", apiJson.encodeToString(EventInput.serializer(), event))
+    }
+
+    /** Changes an event: the whole series, or with [only] one occurrence. */
+    suspend fun updateEvent(e: CalendarEvent, only: Boolean, input: EventInput) {
+        http.send("PATCH", eventUrl(e, only), token, apiJson.encodeToString(EventInput.serializer(), input))
+    }
+
+    suspend fun deleteEvent(e: CalendarEvent, only: Boolean) { http.send("DELETE", eventUrl(e, only), token) }
+
+    private fun eventUrl(e: CalendarEvent, only: Boolean) = url("/calendars/${e.calendarId}/events").newBuilder().addPathSegment(e.name)
+        .apply { if (only && e.isOccurrence) addQueryParameter("recurrence_id", e.recurrenceId) }.build()
+
+    suspend fun rooms(): List<MeetingRoom> = apiJson.decodeFromString(ListSerializer(MeetingRoom.serializer()), call("GET", "/calendar/rooms"))
+
+    @Serializable
+    private data class FreeBusy(val emails: List<String>, val from: String, val to: String, val skipUid: String)
+
+    /** When people and rooms are busy, leaving out the event being changed. */
+    suspend fun freeBusy(emails: List<String>, from: Instant, to: Instant, skip: String?): List<Availability> =
+        apiJson.decodeFromString(ListSerializer(Availability.serializer()),
+            call("POST", "/calendar/free-busy", apiJson.encodeToString(FreeBusy.serializer(), FreeBusy(emails, from.toString(), to.toString(), skip.orEmpty()))))
 
     @Serializable
     private data class Delete(val password: String)

@@ -378,8 +378,12 @@ interface MailDao {
     @Query("DELETE FROM email WHERE id NOT LIKE 'draft:%'")
     suspend fun deleteCached()
 
-    @Query("DELETE FROM syncState WHERE `key` LIKE 'email:%' OR `key` LIKE 'backfilled:%'")
+    @Query("DELETE FROM syncState WHERE `key` LIKE 'email:%' OR `key` LIKE 'backfilled:%' OR `key` LIKE 'calendar:%'")
     suspend fun forgetSynced()
+
+    /** Drops the stored calendar months before a key. */
+    @Query("DELETE FROM syncState WHERE `key` LIKE 'calendar:month:%' AND `key` < :before")
+    suspend fun forgetMonths(before: String)
 
     @Query("SELECT COUNT(*) FROM email")
     suspend fun emailCount(): Int

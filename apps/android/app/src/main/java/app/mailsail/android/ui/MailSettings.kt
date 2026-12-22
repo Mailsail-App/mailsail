@@ -80,7 +80,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** What went wrong, in words. A server without the page asked for is an older one. */
-private fun problem(context: Context, e: Exception) = if (e is ApiError && e.status == 404) context.getString(R.string.needs_server) else e.message
+internal fun problem(context: Context, e: Exception) = if (e is ApiError && e.status == 404) context.getString(R.string.needs_server) else e.message
 
 /** Runs one request at a time, and keeps what went wrong with the last. */
 private class Work(private val context: Context, private val scope: CoroutineScope) {
@@ -137,19 +137,19 @@ private fun Page(title: Int, nav: NavHostController, actions: @Composable RowSco
 }
 
 @Composable
-private fun Hint(text: Int) = Text(stringResource(text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Hint(text: Int) = Text(stringResource(text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Problem(text: String?) {
+internal fun Problem(text: String?) {
     if (text != null) Text(text, Modifier.testTag("settingsError"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
-private fun Card(content: @Composable ColumnScope.() -> Unit) =
+internal fun Card(content: @Composable ColumnScope.() -> Unit) =
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) { Column(content = content) }
 
 @Composable
-private fun Loading() = Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
+internal fun Loading() = Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
 
 /** The mail accounts the user sends from, by address; null while they are read. */
 @Composable
