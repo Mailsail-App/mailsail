@@ -184,7 +184,8 @@ func (a *app) mobileRoutes() []Route {
 }
 
 // mobileWebRoutes are the web API's routes the apps may use too, because
-// JMAP has no method for them.
+// JMAP has no method for them: a path and all below it, or with a method
+// only that route.
 var mobileWebRoutes = []string{
 	"/mail/mailboxes/{id}/labels",
 	"/mail/mailboxes/{id}/subscriptions",
@@ -192,6 +193,11 @@ var mobileWebRoutes = []string{
 	"/mail/templates",
 	"/mail/messages/{id}/invitation",
 	"/contacts/suggest",
+	"GET /calendars",
+	"/calendars/events",
+	"/calendars/{id}/events",
+	"/calendar/free-busy",
+	"/calendar/rooms",
 }
 
 // mobileMailRoutes opens mobileWebRoutes to device keys, without the
@@ -200,7 +206,7 @@ func (a *app) mobileMailRoutes() []Route {
 	var out []Route
 	for _, rt := range a.routes() {
 		for _, p := range mobileWebRoutes {
-			if rt.Path == p || strings.HasPrefix(rt.Path, p+"/") {
+			if rt.Path == p || strings.HasPrefix(rt.Path, p+"/") || rt.Method+" "+rt.Path == p {
 				rt.Path = strings.TrimPrefix(rt.Path, "/mail")
 				rt.Access = Device
 				out = append(out, rt)

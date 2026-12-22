@@ -488,7 +488,7 @@ public final class Store: Sendable {
         try db.write { db in
             try db.execute(sql: "DELETE FROM emailMailbox WHERE emailId NOT LIKE 'draft:%'")
             try db.execute(sql: "DELETE FROM email WHERE id NOT LIKE 'draft:%'")
-            try db.execute(sql: "DELETE FROM syncState WHERE key LIKE 'email:%' OR key LIKE 'backfilled:%'")
+            try db.execute(sql: "DELETE FROM syncState WHERE key LIKE 'email:%' OR key LIKE 'backfilled:%' OR key LIKE 'calendar:%'")
         }
         try db.writeWithoutTransaction { db in
             try db.execute(sql: "VACUUM")

@@ -228,6 +228,7 @@ struct MailView: View {
     /// What to do once the account panel has slid away.
     @State var afterAccountSheet: AccountSheetAction?
     @State var settings = false
+    @State private var calendar = false
     @State var searchText = ""
 
     init(account: Account) {
@@ -274,6 +275,7 @@ struct MailView: View {
             ComposeView(account: ownerAccount(for: r.accountId), accountId: r.draft.item.accountId, draft: r.draft)
         }
         .sheet(isPresented: $settings) { SettingsView(account: account) }
+        .fullScreenCover(isPresented: $calendar) { CalendarView(account: account).tint(GmailPalette.accent) }
         .sheet(isPresented: $accountSheet, onDismiss: runAfterAccountSheet) {
             AccountSwitcherSheet(
                 account: account,
@@ -360,6 +362,7 @@ struct MailView: View {
             if isOpening {
                 settings = false
                 accountSheet = false
+                calendar = false
             }
         }
         .onReceive(delegate.$openEmail) { id in
@@ -375,6 +378,7 @@ struct MailView: View {
                 }
                 return
             }
+            calendar = false
             showingAllInboxes = false
             if let mb = try? account.store.db.read({ db in
                 try Mailbox.filter(Column("id") == e.mailboxIds.first ?? "").fetchOne(db)
@@ -482,6 +486,10 @@ struct MailView: View {
                         searchText = ""
                         withAnimation(GmailPalette.drawerSpring) { drawerOpen = false }
                     },
+                    onOpenCalendar: {
+                        withAnimation(GmailPalette.drawerSpring) { drawerOpen = false }
+                        calendar = true
+                    },
                     onOpenSettings: {
                         withAnimation(GmailPalette.drawerSpring) { drawerOpen = false }
                         settings = true
@@ -521,6 +529,7 @@ struct MailView: View {
                     mailbox = mb
                     selectedMessage = nil
                 },
+                onOpenCalendar: { calendar = true },
                 onOpenSettings: { settings = true }
             )
             .navigationBarHidden(true)
@@ -577,6 +586,7 @@ struct GmailDrawer: View {
     let allInboxesUnread: Int
     let onSelectAllInboxes: () -> Void
     let onSelect: (Mailbox) -> Void
+    let onOpenCalendar: () -> Void
     let onOpenSettings: () -> Void
 
     /// Marks a folder's mail read, including mail not stored on the phone.
@@ -763,6 +773,25 @@ struct GmailDrawer: View {
                     }
 
                     Divider().padding(.vertical, 10)
+
+                    Button {
+                        onOpenCalendar()
+                    } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "calendar")
+                                .font(.system(size: 17))
+                                .frame(width: 24)
+                            Text("Calendar")
+                                .font(.subheadline.weight(.medium))
+                            Spacer()
+                        }
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 14)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("calendar")
 
                     Button {
                         onOpenSettings()
