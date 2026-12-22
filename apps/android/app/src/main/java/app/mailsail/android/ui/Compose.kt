@@ -38,6 +38,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -52,7 +53,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,8 +72,10 @@ import app.mailsail.android.core.Address
 import app.mailsail.android.core.ComposeBody
 import app.mailsail.android.core.ComposeOriginal
 import app.mailsail.android.core.ComposeState
+import app.mailsail.android.core.ComposeText
 import app.mailsail.android.core.Email
 import app.mailsail.android.core.EmailHtml
+import app.mailsail.android.core.InlineImage
 import app.mailsail.android.core.OutboxAttachment
 import app.mailsail.android.core.OutboxDraft
 import app.mailsail.android.core.OutboxItem
@@ -81,13 +86,13 @@ import app.mailsail.android.core.htmlSource
 import app.mailsail.android.core.plainJson
 import app.mailsail.android.core.replyRecipients
 import app.mailsail.android.core.signatureBlock
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 /** What compose starts from: at most one of these. */
 data class ComposeStart(
@@ -98,8 +103,9 @@ data class ComposeStart(
     val draft: String? = null,
     val mailto: String? = null,
 ) {
-    fun route(account: String): String {
-        val q = listOf("reply" to reply, "all" to if (replyAll) "1" else null, "forward" to forward, "draft" to draft, "mailto" to mailto)
+    /** [owner] is the signed-in account to write from, when not the one shown. */
+    fun route(account: String, owner: String? = null): String {
+        val q = listOf("reply" to reply, "all" to if (replyAll) "1" else null, "forward" to forward, "draft" to draft, "mailto" to mailto, "owner" to owner)
             .filter { it.second != null }.joinToString("&") { (k, v) -> "$k=${Uri.encode(v)}" }
         return "compose/${Uri.encode(account)}" + if (q.isEmpty()) "" else "?$q"
     }
@@ -111,7 +117,11 @@ class ComposeModel : ViewModel() {
     var cc by mutableStateOf("")
     var bcc by mutableStateOf("")
     var subject by mutableStateOf("")
-    var body by mutableStateOf("")
+    /** The text, in pieces around [images]: one more piece than there are images. */
+    val pieces = mutableStateListOf(TextFieldValue(""))
+    val images = mutableStateListOf<InlineImage>()
+    /** The piece the cursor is in. */
+    var at = 0
     val attachments = mutableStateListOf<OutboxAttachment>()
     var original by mutableStateOf<ComposeOriginal?>(null)
     var ready by mutableStateOf(false)
@@ -131,13 +141,53 @@ class ComposeModel : ViewModel() {
     private lateinit var account: Account
     private lateinit var accountId: String
 
+    val body get() = ComposeText.join(pieces.map { it.text })
+
+    private fun write(text: String) {
+        pieces.clear()
+        images.clear()
+        at = 0
+        pieces += TextFieldValue(text)
+    }
+
+    /** Puts an image at the cursor. */
+    fun insert(file: OutboxAttachment, width: Int) {
+        val i = at.coerceIn(0, pieces.lastIndex)
+        val f = pieces[i]
+        pieces[i] = TextFieldValue(f.text.substring(0, f.selection.min).removeSuffix("\n"))
+        pieces.add(i + 1, TextFieldValue(f.text.substring(f.selection.max).removePrefix("\n")))
+        images.add(i, InlineImage(file, width))
+        at = i + 1
+    }
+
+    /** Takes an image out of the text, joining the text around it. */
+    fun remove(image: InlineImage) {
+        val i = images.indexOfFirst { it.id == image.id }
+        if (i < 0) return
+        val before = pieces[i].text
+        val after = pieces[i + 1].text
+        val joined = if (before.isEmpty() || after.isEmpty()) before + after else before + "\n" + after
+        pieces[i] = TextFieldValue(joined, TextRange(before.length))
+        pieces.removeAt(i + 1)
+        images.removeAt(i)
+        if (at > i) at--
+    }
+
+    fun attachInstead(image: InlineImage) {
+        remove(image)
+        attachments += image.file.withCid(null)
+    }
+
+    /** Everything that is sent from this device. */
+    val chosen get() = attachments + images.map { it.file }
+
     /** What is saved: when it differs from [saved] there is something to save. */
     data class Snapshot(
         val to: String, val cc: String, val bcc: String, val subject: String, val body: String,
         val files: List<String>, val original: ComposeOriginal?,
     )
 
-    fun snapshot() = Snapshot(to, cc, bcc, subject, body, attachments.map { it.id }, original)
+    fun snapshot() = Snapshot(to, cc, bcc, subject, body, attachments.map { it.id } + images.map { it.id }, original)
 
     /** Fills in the message once. [storedId] names one kept before the system closed the app. */
     suspend fun start(context: Context, model: AccountModel, account: Account, accountId: String, from: ComposeStart, storedId: String?) {
@@ -161,8 +211,7 @@ class ComposeModel : ViewModel() {
                 from.reply != null -> withBody(from.reply)?.let { reply(context, it, from.replyAll) }
                 from.forward != null -> withBody(from.forward)?.let { forward(context, it) }
                 else -> {
-                    from.mailto?.let(::mailto)
-                    body += signature()
+                    write((from.mailto?.let(::mailto) ?: "") + signature())
                 }
             }
         } catch (e: CancellationException) {
@@ -208,11 +257,28 @@ class ComposeModel : ViewModel() {
         to = state?.to ?: field(item.to)
         cc = state?.cc ?: field(item.cc)
         bcc = state?.bcc ?: field(item.bcc)
-        body = state?.text ?: item.body
+        val byId = d.attachments.associateBy { it.id }
+        val placed = state?.images.orEmpty()
+        write("")
+        ComposeText.split(state?.text ?: item.body).forEachIndexed { i, piece ->
+            val p = placed.getOrNull(i - 1)
+            val file = p?.let { byId[it.id] }
+            if (i == 0) {
+                pieces[0] = TextFieldValue(piece)
+            } else if (file != null) {
+                images += InlineImage(file, p.width)
+                pieces += TextFieldValue(piece)
+            } else {
+                // An image that is gone leaves no gap.
+                val last = pieces.last().text
+                pieces[pieces.lastIndex] = TextFieldValue(if (last.isEmpty() || piece.isEmpty()) last + piece else last + "\n" + piece)
+            }
+        }
         original = state?.original
         val quoted = original?.quote?.files.orEmpty().map { it.id }.toSet()
         attachments.clear()
-        attachments += d.attachments.filter { it.id !in quoted }
+        val shown = images.map { it.id }.toSet()
+        attachments += d.attachments.filter { it.id !in quoted && it.id !in shown }.map { it.withCid(null) }
     }
 
     private suspend fun reply(context: Context, e: Email, all: Boolean) {
@@ -221,7 +287,7 @@ class ComposeModel : ViewModel() {
         cc = field(copied)
         subject = if (e.subject.lowercase().startsWith("re:")) e.subject else "Re: ${e.subject}"
         replyEmailId = e.id
-        body = signature()
+        write(signature())
         val date = DateUtils.formatDateTime(context, e.receivedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH)
         val header = context.getString(R.string.wrote, date, e.from?.let { a -> if (a.name.isNullOrBlank()) a.email else "${a.name} <${a.email}>" } ?: "")
         original = quoting(e, listOf(header), barred = true, text = Reply.body(plain(e), header))
@@ -229,7 +295,7 @@ class ComposeModel : ViewModel() {
 
     private suspend fun forward(context: Context, e: Email) {
         subject = forwardSubject(e.subject)
-        body = signature()
+        write(signature())
         original = quoting(e, forwardHeader(e), barred = false, text = forwardBody(e))
         // The message's files go along; they stay on the server.
         try {
@@ -246,7 +312,9 @@ class ComposeModel : ViewModel() {
         ComposeOriginal(e.id, html, ComposeBody.quote(EmailHtml.sanitize(html), e.files.orEmpty(), header, barred, text))
     }
 
-    private fun mailto(link: String) {
+    /** Fills in the fields a link names; returns its text. */
+    private fun mailto(link: String): String {
+        var text = ""
         val rest = link.substringAfter(':')
         val people = mutableListOf(Uri.decode(rest.substringBefore('?')))
         for (pair in rest.substringAfter('?', "").split('&')) {
@@ -255,10 +323,11 @@ class ComposeModel : ViewModel() {
                 "to" -> people += value
                 "cc" -> cc = value
                 "subject" -> subject = value
-                "body" -> body = value.replace("\r\n", "\n")
+                "body" -> text = value.replace("\r\n", "\n")
             }
         }
         to = people.filter { it.isNotEmpty() }.joinToString(", ")
+        return text
     }
 
     private fun field(list: List<Address>) = list.joinToString("") { it.email + ", " }
@@ -267,12 +336,12 @@ class ComposeModel : ViewModel() {
 
     private fun item(sendAt: Long? = null) = OutboxItem(
         id = id, accountId = accountId, to = parseAddresses(to), cc = parseAddresses(cc), subject = subject,
-        body = ComposeBody.text(body, original?.quote), inReplyTo = inReplyTo, createdAt = createdAt, bcc = parseAddresses(bcc),
-        bodyHtml = ComposeBody.html(body, original?.quote), replyEmailId = replyEmailId, draftEmailId = draftEmailId, sendAt = sendAt,
-        compose = plainJson.encodeToString(ComposeState.serializer(), ComposeState(to, cc, bcc, body, original)),
+        body = ComposeBody.text(body, original?.quote, images), inReplyTo = inReplyTo, createdAt = createdAt, bcc = parseAddresses(bcc),
+        bodyHtml = ComposeBody.html(body, original?.quote, images), replyEmailId = replyEmailId, draftEmailId = draftEmailId, sendAt = sendAt,
+        compose = plainJson.encodeToString(ComposeState.serializer(), ComposeState(to, cc, bcc, body, original, images.map { ComposeState.Placed(it.id, it.width) })),
     )
 
-    private fun files() = attachments.toList() + original?.quote?.files.orEmpty().map(OutboxAttachment::of)
+    private fun files() = chosen + original?.quote?.files.orEmpty().map(OutboxAttachment::of)
 
     /** Keeps what changed as a draft. It goes on when compose closes. */
     fun save() {
@@ -332,8 +401,12 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
     var focused by remember { mutableStateOf("") }
     val sender by produceState("", accountId) { value = account.mail.state("identityEmail:$accountId") ?: account.user.email }
     val (pickMedia, pickFiles) = rememberAttachmentPickers(
-        current = { m.attachments.toList() },
-        onAdd = { m.attachments += it; m.error = null },
+        scope = m.viewModelScope,
+        current = { m.chosen },
+        onAdd = { file, width ->
+            if (width != null) m.insert(file, width) else m.attachments += file
+            m.error = null
+        },
         onError = { m.error = it },
     )
     LaunchedEffect(Unit) {
@@ -469,18 +542,27 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
             }
 
             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.TopStart) {
-                if (m.body.isEmpty()) {
+                if (m.images.isEmpty() && m.body.isEmpty()) {
                     Text(stringResource(R.string.compose_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
                 }
-                BasicTextField(
-                    value = m.body,
-                    onValueChange = { m.body = it },
-                    enabled = m.ready,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, lineHeight = 24.sp),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = if (m.original == null) 240.dp else 120.dp)
-                        .onFocusChanged { if (it.isFocused) focused = "" }.testTag("bodyField"),
-                )
+                Column {
+                    m.pieces.forEachIndexed { i, piece ->
+                        val image = m.images.getOrNull(i - 1)
+                        key(image?.id ?: "start") {
+                            if (image != null) InlineImageView(image, { m.attachInstead(image) }, { m.remove(image) })
+                            BasicTextField(
+                                value = piece,
+                                onValueChange = { v -> if (i < m.pieces.size) m.pieces[i] = v },
+                                enabled = m.ready,
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, lineHeight = 24.sp),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.fillMaxWidth()
+                                    .heightIn(min = if (i < m.pieces.lastIndex) 24.dp else if (m.original == null) 240.dp else 120.dp)
+                                    .onFocusChanged { if (it.isFocused) { focused = ""; m.at = i } }.testTag(if (i == 0) "bodyField" else "bodyField$i"),
+                            )
+                        }
+                    }
+                }
             }
 
             m.original?.let { o -> QuotePreview(account, o) { m.original = null } }

@@ -1068,6 +1068,7 @@ struct MessageList: View {
     /// Chosen with ⌘-click, to act on together.
     @State private var picked: Set<String> = []
     @State private var snoozing: [Conversation]?
+    @State private var labeling: LabelTarget?
     @State var limit = 200
 
     private var query: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -1175,6 +1176,7 @@ struct MessageList: View {
         }
         .task(id: "\(mailbox.id)-\(query)") { await search.run(query, in: searchTargets) }
         .onChange(of: mailbox.id) { picked = [] }
+        .sheet(item: $labeling) { LabelPickerSheet(account: $0.account, emails: $0.emails) }
         .sheet(isPresented: Binding(get: { snoozing != nil }, set: { if !$0 { snoozing = nil } })) {
             let list = snoozing ?? []
             ScheduleSheet(title: "Snooze") { date in
@@ -1192,9 +1194,7 @@ struct MessageList: View {
         let trashBox = accountMailboxes.first(where: { $0.role == "trash" })
         let inJunk = junkBox.map { e.mailboxIds.contains($0.id) } ?? false
         let inTrash = trashBox.map { e.mailboxIds.contains($0.id) } ?? false
-        let moveTargets = accountMailboxes.filter { m in
-            m.role != "drafts" && m.role != "sent" && !e.mailboxIds.contains(m.id)
-        }
+        let moveTargets = MailboxStyle.moveTargets(accountMailboxes, from: e.mailboxIds)
 
         Button {
             openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: account.id, replyTo: e.id))
@@ -1240,6 +1240,7 @@ struct MessageList: View {
         }
         if !e.isDraft {
             Button { snoozing = list } label: { Label("Snooze", systemImage: "alarm") }
+            Button { labeling = LabelTarget(account: account, emails: list.map(\.email)) } label: { Label("Labels", systemImage: "tag") }
         }
 
         if !moveTargets.isEmpty {
@@ -1313,7 +1314,7 @@ struct MessageList: View {
 
     func move(_ list: [Conversation], to targetId: String) {
         if targetId != mailbox.id { closeReader(list) }
-        on(list) { a, emails in try await a.sync.move(emails, to: targetId) }
+        on(list) { a, emails in try await model.move(emails, to: targetId, in: a) }
     }
 
     private func flag(_ c: Conversation) {
@@ -1360,6 +1361,7 @@ private struct AllInboxesMessageList: View {
     @State private var search = MailSearch()
     @State private var mine: Set<String> = []
     @State private var snoozing: UnifiedInboxItem?
+    @State private var labeling: LabelTarget?
     @State private var groupsByAccount: [String: [MailboxGroup]] = [:]
     @State private var limit = 200
 
@@ -1471,6 +1473,7 @@ private struct AllInboxesMessageList: View {
         }
         .task(id: searchKey) { await search.run(query, in: searchTargets) }
         .onAppear { mine = Set(accounts.flatMap { (try? $0.store.myAddresses()) ?? [] }.map { $0.lowercased() }) }
+        .sheet(item: $labeling) { LabelPickerSheet(account: $0.account, emails: $0.emails) }
         .sheet(item: $snoozing) { item in
             ScheduleSheet(title: "Snooze") { date in
                 closeReader(item)
@@ -1517,9 +1520,7 @@ private struct AllInboxesMessageList: View {
         let boxes = item.accountMailboxes
         let archiveBox = boxes.first(where: { $0.role == "archive" })
         let junkBox = boxes.first(where: { $0.role == "junk" })
-        let moveTargets = boxes.filter { m in
-            m.role != "drafts" && m.role != "sent" && !e.mailboxIds.contains(m.id)
-        }
+        let moveTargets = MailboxStyle.moveTargets(boxes, from: e.mailboxIds)
 
         Button {
             openWindow(id: "compose", value: Draft(accountId: e.accountId, loginAccountId: acct.id, replyTo: e.id))
@@ -1565,6 +1566,7 @@ private struct AllInboxesMessageList: View {
         }
 
         Button { snoozing = item } label: { Label("Snooze", systemImage: "alarm") }
+        Button { labeling = LabelTarget(account: acct, emails: [e]) } label: { Label("Labels", systemImage: "tag") }
 
         if !moveTargets.isEmpty {
             Menu {
@@ -1624,7 +1626,7 @@ private struct AllInboxesMessageList: View {
 
     func move(_ item: UnifiedInboxItem, to targetId: String) {
         closeReader(item)
-        on(item) { a, emails in try await a.sync.move(emails, to: targetId) }
+        on(item) { a, emails in try await model.move(emails, to: targetId, in: a) }
     }
 
     func trash(_ item: UnifiedInboxItem) {
@@ -1801,6 +1803,13 @@ private struct DesktopMessageRow: View {
     }
 }
 
+/// The messages whose labels are being changed.
+struct LabelTarget: Identifiable {
+    let id = UUID()
+    var account: Account
+    var emails: [Email]
+}
+
 // MARK: - Message Reader
 
 struct MessageView: View {
@@ -1814,6 +1823,7 @@ struct MessageView: View {
     @State private var conversation: [Email] = []
     @State private var expanded: Set<String> = []
     @State private var snoozing = false
+    @State private var labeling: LabelTarget?
     /// How to leave the list the message came from, if it is one.
     @State private var subscription: MailSubscription?
     @State private var unsubscribing = false
@@ -1885,6 +1895,7 @@ struct MessageView: View {
                     }
                 }
                 readerToolbarButton(systemName: "alarm", help: "Snooze", id: "snooze") { snoozing = true }
+                readerToolbarButton(systemName: "tag", help: "Labels", id: "labels") { labeling = LabelTarget(account: account, emails: [e]) }
                 let inJunk = box("junk").map(e.mailboxIds.contains) ?? false
                 readerToolbarButton(systemName: inJunk ? "tray" : "xmark.bin", help: inJunk ? "Not spam" : "Report spam", id: "junk") {
                     leave { try await model.markJunk(members, !inJunk, in: account) }
@@ -1965,6 +1976,7 @@ struct MessageView: View {
         }
         .background(GmailPalette.chrome)
         .environment(\.avatarLoader, account.avatars)
+        .sheet(item: $labeling) { LabelPickerSheet(account: $0.account, emails: $0.emails) }
         .sheet(isPresented: $snoozing) {
             ScheduleSheet(title: "Snooze") { date in
                 leave { try await model.snooze(members, until: date, in: account) }
@@ -2259,12 +2271,14 @@ struct ComposeWindow: View {
     @State var cc = ""
     @State var bcc = ""
     @State var subject = ""
-    @State var text = ""
+    @State private var editor = ComposeEditor()
     @State var error: String?
     @State var sending = false
     @State var filled = false
     @State var attachments: [OutboxAttachment] = []
     @State var pickingFiles = false
+    /// The files being picked are images to show in the text.
+    @State private var pickingImages = false
     @State var dropTargeted = false
     /// The message answered or forwarded, when it has formatting to keep.
     @State private var original: ComposeOriginal?
@@ -2333,21 +2347,15 @@ struct ComposeWindow: View {
 
             // Full-bleed editor
             ZStack(alignment: .topLeading) {
-                if text.isEmpty {
+                if editor.text.isEmpty {
                     Text("Compose email")
                         .font(.system(size: 14))
                         .foregroundStyle(GmailPalette.secondaryText.opacity(0.65))
                         .padding(.horizontal, 21)
-                        .padding(.vertical, 16)
+                        .padding(.vertical, 12)
                         .allowsHitTesting(false)
                 }
-                TextEditor(text: $text)
-                    .font(.system(size: 14))
-                    .foregroundStyle(GmailPalette.ink)
-                    .scrollContentBackground(.hidden)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .accessibilityIdentifier("bodyField")
+                ComposeTextView(editor: editor)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -2433,6 +2441,7 @@ struct ComposeWindow: View {
                     .foregroundStyle(GmailPalette.secondaryText)
 
                 Button {
+                    pickingImages = false
                     pickingFiles = true
                 } label: {
                     Image(systemName: "paperclip")
@@ -2445,6 +2454,20 @@ struct ComposeWindow: View {
                 .help("Attach files")
                 .accessibilityLabel("Attach")
                 .accessibilityIdentifier("attach")
+
+                Button {
+                    pickingImages = true
+                    pickingFiles = true
+                } label: {
+                    Image(systemName: "photo")
+                        .font(.system(size: 14))
+                        .foregroundStyle(GmailPalette.secondaryText)
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(GmailIconHoverButtonStyle())
+                .help("Insert image")
+                .accessibilityLabel("Insert image")
+                .accessibilityIdentifier("insertImage")
 
                 if canSchedule {
                     Button { scheduling = true } label: {
@@ -2478,9 +2501,9 @@ struct ComposeWindow: View {
             .background(GmailPalette.surface)
         }
         .background(GmailPalette.surface)
-        .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+        .fileImporter(isPresented: $pickingFiles, allowedContentTypes: pickingImages ? [.jpeg, .png, .gif, .heic] : [.item], allowsMultipleSelection: true) { result in
             switch result {
-            case let .success(urls): error = AttachmentChips.add(urls, to: &attachments)
+            case let .success(urls): if pickingImages { insertImages(urls) } else { attach(urls) }
             case let .failure(e): error = e.localizedDescription
             }
         }
@@ -2488,7 +2511,7 @@ struct ComposeWindow: View {
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             guard !files.isEmpty else { return false }
-            error = AttachmentChips.add(files, to: &attachments)
+            attach(files)
             return true
         } isTargeted: { dropTargeted = $0 }
         .overlay {
@@ -2500,7 +2523,11 @@ struct ComposeWindow: View {
             }
         }
         .navigationTitle(subject.isEmpty ? (draft.replyTo == nil ? String(localized: "New Message") : String(localized: "Reply")) : subject)
-        .onAppear(perform: fill)
+        .onAppear {
+            editor.onPasteImage = { insertPasted($0) }
+            editor.onDetach = { attachments.append($0) }
+            fill()
+        }
         .sheet(isPresented: $scheduling) {
             ScheduleSheet(title: "Schedule Send") { date in Task { await send(at: date) } }
         }
@@ -2512,7 +2539,12 @@ struct ComposeWindow: View {
             if !Task.isCancelled { save() }
         }
         .onChange(of: scenePhase) { _, phase in if phase != .active { save() } }
-        .onDisappear { save() }
+        .onDisappear {
+            save()
+            // They hold this view, which holds the editor.
+            editor.onPasteImage = { _ in }
+            editor.onDetach = { _ in }
+        }
         // Signed out while writing: the draft has nowhere to go.
         .onChange(of: owningAccount == nil) { _, out in if out { dismissWindow() } }
     }
@@ -2535,6 +2567,25 @@ struct ComposeWindow: View {
         .frame(height: 40)
     }
 
+    private func attach(_ urls: [URL]) {
+        error = AttachmentChips.add(urls, to: &attachments, besides: editor.imageSize)
+    }
+
+    private func insertImages(_ urls: [URL]) {
+        var files: [OutboxAttachment] = []
+        error = AttachmentChips.add(urls, to: &files, besides: editor.imageSize + attachments.reduce(0) { $0 + $1.size })
+        for file in files where !editor.insert(file) { error = String(localized: "The image could not be read.") }
+    }
+
+    /// An image pasted into the text.
+    private func insertPasted(_ file: OutboxAttachment) {
+        if editor.imageSize + attachments.reduce(0, { $0 + $1.size }) + file.size > OutboxAttachment.maxTotalSize {
+            error = AttachmentChips.tooLarge
+        } else if !editor.insert(file) {
+            error = String(localized: "The image could not be read.")
+        }
+    }
+
     func fill() {
         guard !filled else { return }
         filled = true
@@ -2544,10 +2595,11 @@ struct ComposeWindow: View {
             return
         }
         signature = owner.store.signatureBlock(account: draft.accountId)
-        text = signature
+        editor.append(signature)
         if let url = draft.mailto {
             let m = MailtoDraft(url)
-            (to, cc, subject, text) = (m.to, m.cc, m.subject, m.body + signature)
+            (to, cc, subject) = (m.to, m.cc, m.subject)
+            editor.restore(m.body + signature, images: [])
         } else if let id = draft.forward, let f = try? owner.store.email(id) {
             subject = MessageText.forwardSubject(f.subject)
             loading = Task { await quote(f, owner, forward: true) }
@@ -2581,7 +2633,7 @@ struct ComposeWindow: View {
             if let html, let doc {
                 original = ComposeOriginal(email: e, html: html, quote: ComposeBody.Quote(doc, parts: [], header: header, barred: !forward, text: plain))
             } else {
-                text += plain
+                editor.append(plain)
             }
         }
         guard forward || !(doc?.cids.isEmpty ?? true) else { return }
@@ -2611,12 +2663,12 @@ struct ComposeWindow: View {
     /// What is written, to tell whether it changed.
     private struct Snapshot: Equatable {
         var to, cc, bcc, subject, text: String
-        var attachments: [String]
+        var images, attachments: [String]
         var quoted: Bool
     }
 
     private var snapshot: Snapshot {
-        Snapshot(to: to, cc: cc, bcc: bcc, subject: subject, text: text, attachments: attachments.map(\.id), quoted: original != nil)
+        Snapshot(to: to, cc: cc, bcc: bcc, subject: subject, text: editor.text, images: editor.images.map(\.id), attachments: attachments.map(\.id), quoted: original != nil)
     }
 
     private var changed: Bool { baseline != nil && snapshot != baseline }
@@ -2641,10 +2693,13 @@ struct ComposeWindow: View {
             cc = state?.cc ?? d.item.cc.map(\.email).joined(separator: ", ")
             bcc = state?.bcc ?? d.item.bcc.map(\.email).joined(separator: ", ")
             original = state?.original
-            // Images among the text, from the iPhone, go along as files here.
-            text = (state?.text ?? d.item.body).filter { $0 != ComposeBody.placeholder }
-            let quoted = Set(state?.original?.quote.files.map(\.id) ?? [])
-            attachments = d.attachments.filter { !quoted.contains($0.id) }.map { a in
+            let placed = state?.images ?? []
+            let images = placed.compactMap { p in
+                d.attachments.first { $0.id == p.id }.map { ComposeBody.InlineImage(file: $0, width: p.width) }
+            }
+            editor.restore(state?.text ?? d.item.body, images: images)
+            let elsewhere = Set(placed.map(\.id) + (state?.original?.quote.files.map(\.id) ?? []))
+            attachments = d.attachments.filter { !elsewhere.contains($0.id) }.map { a in
                 var file = a
                 file.cid = nil
                 return file
@@ -2658,12 +2713,18 @@ struct ComposeWindow: View {
     /// The message as it is now, with its files.
     private func composed() -> (OutboxItem, [OutboxAttachment]) {
         let quote = original?.quote
-        let state = ComposeState(to: to, cc: cc, bcc: bcc, text: text, images: [], original: original)
+        // An image copied within the text is sent once.
+        var inline: [OutboxAttachment] = []
+        for file in editor.images.map(\.file) + (quote?.files ?? []) where !inline.contains(where: { $0.id == file.id }) {
+            inline.append(file)
+        }
+        let state = ComposeState(to: to, cc: cc, bcc: bcc, text: editor.text, images: editor.images.map { .init(id: $0.id, width: $0.width) },
+                                 original: original)
         let item = OutboxItem(id: draftId, account: draft.accountId, to: MessageText.addresses(to), cc: MessageText.addresses(cc), bcc: MessageText.addresses(bcc),
-                              subject: subject, body: ComposeBody.text(text, images: [], quote: quote),
-                              bodyHTML: ComposeBody.html(text, images: [], quote: quote), inReplyTo: inReplyTo,
+                              subject: subject, body: ComposeBody.text(editor.text, images: editor.images, quote: quote),
+                              bodyHTML: ComposeBody.html(editor.text, images: editor.images, quote: quote), inReplyTo: inReplyTo,
                               replyEmailId: draft.replyTo ?? opened?.replyEmailId, draftEmailId: opened?.draftEmailId, compose: state)
-        return (item, attachments + (quote?.files ?? []))
+        return (item, attachments + inline)
     }
 
     /// Keeps what is written as a draft, unless nothing changed.
@@ -2672,7 +2733,7 @@ struct ComposeWindow: View {
         baseline = snapshot
         let (item, files) = composed()
         let model = self.model
-        let empty = attachments.isEmpty && original == nil && [to, cc, bcc, subject, text == signature ? "" : text]
+        let empty = attachments.isEmpty && original == nil && [to, cc, bcc, subject, editor.text == signature ? "" : editor.text]
             .allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         Task {
             if empty {

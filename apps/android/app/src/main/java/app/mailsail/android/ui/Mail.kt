@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.filled.AllInbox
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Check
@@ -135,13 +136,20 @@ import app.mailsail.android.core.Label
 import app.mailsail.android.core.MailPage
 import app.mailsail.android.core.MailSearch
 import app.mailsail.android.core.Mailbox
+import app.mailsail.android.core.UnifiedPage
+import app.mailsail.android.core.boxes
 import app.mailsail.android.core.htmlSource
 import app.mailsail.android.core.inboxUnread
 import app.mailsail.android.core.mailAccounts
+import app.mailsail.android.core.moveTargets
 import app.mailsail.android.core.page
+import app.mailsail.android.core.quietly
+import app.mailsail.android.core.unifiedInbox
 import app.mailsail.android.mailsail
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -159,7 +167,12 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
     val openEmail by activity.openEmail.collectAsState()
     var activeMailboxId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(mailboxes, labels) {
+    val accounts by model.accounts.collectAsState()
+    // More than one inbox: they can be read as one.
+    val canUnify = accounts.size > 1 || mailboxes.count { it.role == "inbox" } > 1
+
+    LaunchedEffect(mailboxes, labels, canUnify) {
+        if (activeMailboxId == ALL_INBOXES && (canUnify || mailboxes.isEmpty())) return@LaunchedEffect
         if (activeMailboxId == null || (mailboxes.none { it.id == activeMailboxId } && labels.none { it.listId == activeMailboxId })) {
             activeMailboxId = (mailboxes.firstOrNull { it.role == "inbox" } ?: mailboxes.firstOrNull())?.id
         }
@@ -178,8 +191,8 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
     val reopened by model.reopened.collectAsState()
     LaunchedEffect(reopened) {
         // Sending was undone: go on writing.
-        val (box, row) = reopened ?: return@LaunchedEffect
-        if (account.mail.emailNow(row) != null) nav.navigate(ComposeStart(draft = row).route(box))
+        val r = reopened ?: return@LaunchedEffect
+        if (r.owner.mail.emailNow(r.row) != null) nav.navigate(ComposeStart(draft = r.row).route(r.mailAccount, r.owner.id))
         // Last: a new value ends this effect.
         model.reopened.value = null
     }
@@ -196,19 +209,29 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
                     labels = labels,
                     activeMailboxId = activeMailboxId,
                     onSelectMailbox = { activeMailboxId = it },
+                    canUnify = canUnify,
                     nav = nav,
                     activity = activity,
                     mine = mine,
                 )
             }
-            composable("message/{id}") {
+            composable("message/{id}?owner={owner}") {
+                val id = it.arguments?.getString("id") ?: ""
+                val ownerId = it.arguments?.getString("owner") ?: account.id
+                if (ownerId != account.id) {
+                    val owner = accounts.firstOrNull { a -> a.id == ownerId }
+                    // Signed out meanwhile: there is nothing to show.
+                    if (owner == null) LaunchedEffect(Unit) { nav.popBackStack() } else OtherAccountMessage(owner, model, nav, id)
+                    return@composable
+                }
                 val activeMailbox = mailboxes.firstOrNull { it.id == activeMailboxId }
-                MessageScreen(account, model, nav, it.arguments?.getString("id") ?: "", activeMailbox?.let { mb -> mailboxName(mb) }, labels, mailboxes, mine)
+                MessageScreen(account, model, nav, id, activeMailbox?.let { mb -> mailboxName(mb) }, labels, mailboxes, mine)
             }
-            composable("compose/{account}?reply={reply}&all={all}&forward={forward}&draft={draft}&mailto={mailto}") {
+            composable("compose/{account}?reply={reply}&all={all}&forward={forward}&draft={draft}&mailto={mailto}&owner={owner}") {
                 val a = it.arguments
+                val owner = a?.getString("owner")
                 ComposeScreen(
-                    account, model, nav, a?.getString("account") ?: "",
+                    accounts.firstOrNull { o -> o.id == owner } ?: account, model, nav, a?.getString("account") ?: "",
                     ComposeStart(a?.getString("reply"), a?.getString("all") != null, a?.getString("forward"), a?.getString("draft"), a?.getString("mailto")),
                 )
             }
@@ -235,7 +258,7 @@ fun mailboxName(m: Mailbox): String = when (m.role) {
     else -> m.name
 }
 
-private fun mailboxIcon(role: String?): ImageVector = when (role) {
+internal fun mailboxIcon(role: String?): ImageVector = when (role) {
     "inbox" -> Icons.Default.Inbox
     "drafts" -> Icons.Default.Drafts
     "sent" -> Icons.AutoMirrored.Filled.Send
@@ -293,6 +316,7 @@ fun GmailHomeScreen(
     labels: List<Label>,
     activeMailboxId: String?,
     onSelectMailbox: (String) -> Unit,
+    canUnify: Boolean,
     nav: NavHostController,
     activity: MainActivity,
     mine: List<String> = emptyList(),
@@ -306,46 +330,87 @@ fun GmailHomeScreen(
 
     val activeMailbox = mailboxes.firstOrNull { it.id == activeMailboxId }
         ?: labels.firstOrNull { it.listId == activeMailboxId }?.asMailbox()
-    val labelsByAccount = remember(labels) { labels.groupBy { it.accountId } }
-    val archiveByAccount = remember(mailboxes) { mailboxes.filter { it.role == "archive" }.associate { it.accountId to it.id } }
+    val unified = activeMailboxId == ALL_INBOXES
+    // What the other accounts have, for their mail in All inboxes.
+    val otherBoxes by remember(unified, allAccounts) {
+        if (unified && others.isNotEmpty()) combine(others.map { it.boxes() }) { it.toList() } else flowOf(emptyList())
+    }.collectAsState(emptyList())
+    val allMailboxes = remember(mailboxes, otherBoxes) { mailboxes + otherBoxes.flatMap { it.mailboxes } }
+    val everyone by produceState(mine, mine, unified, allAccounts) {
+        value = if (unified) mine + others.flatMap { o -> runCatching { o.mail.myAddresses() }.getOrDefault(emptyList()) } else mine
+    }
+    // The drawer lists this account's labels only.
+    val labelsByAccount = remember(labels, otherBoxes) { (labels + otherBoxes.flatMap { it.labels }).distinctBy { it.id }.groupBy { it.accountId } }
+    val archiveByAccount = remember(allMailboxes) { allMailboxes.filter { it.role == "archive" }.associate { it.accountId to it.id } }
     // Grows as the list is scrolled.
     var limit by remember(activeMailboxId) { mutableStateOf(PAGE) }
-    val page by remember(activeMailboxId, limit) {
-        if (activeMailboxId != null) account.mail.page(activeMailboxId, limit) else kotlinx.coroutines.flow.flowOf(null)
+    val page by remember(activeMailboxId, limit, if (unified) allAccounts else null) {
+        when {
+            unified -> unifiedInbox(listOf(account) + others, limit)
+            activeMailboxId != null -> account.mail.page(activeMailboxId, limit).map { UnifiedPage(it, emptyMap()) }
+            else -> flowOf(null)
+        }
     }.collectAsState(null)
     // The page before, while a longer one is read.
-    var shownPage by remember(activeMailboxId) { mutableStateOf<MailPage?>(null) }
+    var shownPage by remember(activeMailboxId) { mutableStateOf<UnifiedPage?>(null) }
     LaunchedEffect(page) { page?.let { shownPage = it } }
     val syncing by model.syncing.collectAsState()
 
     val query = searchText.trim()
-    val search = remember(account) { MailSearch(account) }
-    val hits by search.hits.collectAsState()
-    val searching by search.searching.collectAsState()
-    val localOnly by search.localOnly.collectAsState()
-    LaunchedEffect(query, activeMailbox?.id) {
+    // One for each account whose mail is searched.
+    val searches = remember(account, if (unified) allAccounts else null) { (if (unified) listOf(account) + others else listOf(account)).map(::MailSearch) }
+    val hits by remember(searches) { combine(searches.map { it.hits }) { it.toList() } }.collectAsState(emptyList())
+    val searching by remember(searches) { combine(searches.map { it.searching }) { all -> all.any { it } } }.collectAsState(false)
+    val localOnly by remember(searches) { combine(searches.map { it.localOnly }) { all -> all.any { it } } }.collectAsState(false)
+    LaunchedEffect(query, activeMailboxId, activeMailbox?.id, searches) {
+        if (unified) {
+            searches.forEach { s ->
+                launch {
+                    val inboxes = runCatching { s.account.mail.mailboxes().first() }.getOrDefault(emptyList()).filter { it.role == "inbox" }
+                    s.run(query, inboxes.map { it.accountId }, null)
+                }
+            }
+            return@LaunchedEffect
+        }
+        val search = searches.first()
         val box = activeMailbox ?: return@LaunchedEffect
         // All mail, but Trash and Junk only from inside them.
         search.run(query, listOf(box.accountId), box.id.takeIf { box.role == "trash" || box.role == "junk" })
     }
-    LaunchedEffect(shownPage) { search.reload() }
-    val rows = if (query.isEmpty()) shownPage?.conversations else remember(hits) { hits.map { Conversation(it.id, it) } }
+    LaunchedEffect(shownPage) { searches.forEach { quietly { it.reload() } } }
+    val found = remember(hits) {
+        val owners = HashMap<String, Account>()
+        hits.forEachIndexed { i, list -> searches.getOrNull(i)?.let { s -> list.forEach { owners.putIfAbsent(it.id, s.account) } } }
+        val list = hits.flatten().distinctBy { it.id }.sortedByDescending { it.receivedAt }.map { Conversation(it.id, it) }
+        UnifiedPage(MailPage(list, list.size), owners)
+    }
+    val shown = if (query.isEmpty()) shownPage else found
+    val rows = shown?.page?.conversations
+    fun ownerOf(c: Conversation) = shown?.owners?.get(c.id) ?: account
 
     // Selecting: a long press starts it.
     var selected by remember(activeMailboxId, query.isEmpty()) { mutableStateOf(emptySet<String>()) }
     var snoozing by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf(false) }
     val picked = rows.orEmpty().filter { it.id in selected }
     BackHandler(selected.isNotEmpty()) { selected = emptySet() }
     fun onPicked(action: suspend (Account, List<Email>) -> Unit) {
-        val ids = picked.flatMap { it.memberIds }
+        val groups = picked.groupBy(::ownerOf)
         selected = emptySet()
-        model.act { a ->
-            // Each mail account has mailboxes of its own.
-            a.mail.light(ids).groupBy { it.accountId }.values.forEach { action(a, it) }
+        val batch = AccountModel.UndoBatch()
+        groups.forEach { (owner, list) ->
+            model.act(owner, batch) { a ->
+                // Each mail account has mailboxes of its own.
+                a.mail.light(list.flatMap { it.memberIds }).groupBy { it.accountId }.values.forEach { action(a, it) }
+            }
         }
     }
+    // They can be moved to one mailbox only when they are of one mail account.
+    val movable = picked.isNotEmpty() && picked.none { it.email.isDraft } && picked.map { ownerOf(it).id to it.email.accountId }.distinct().size == 1
     fun open(c: Conversation) {
-        if (c.email.isDraft) nav.navigate(ComposeStart(draft = c.email.id).route(c.email.accountId)) else nav.navigate("message/${c.email.id}")
+        val owner = ownerOf(c).id
+        if (c.email.isDraft) nav.navigate(ComposeStart(draft = c.email.id).route(c.email.accountId, owner))
+        else nav.navigate("message/${c.email.id}?owner=${android.net.Uri.encode(owner)}")
     }
 
     ModalNavigationDrawer(
@@ -376,6 +441,24 @@ fun GmailHomeScreen(
                 Spacer(Modifier.height(8.dp))
 
                 Column(Modifier.verticalScroll(rememberScrollState()).weight(1f, fill = false)) {
+                    if (canUnify) {
+                        val everywhere by model.unreadTotal.collectAsState()
+                        NavigationDrawerItem(
+                            label = { Text(stringResource(R.string.all_inboxes), fontWeight = if (unified) FontWeight.SemiBold else FontWeight.Medium) },
+                            icon = { Icon(Icons.Default.AllInbox, null) },
+                            badge = { everywhere?.takeIf { it > 0 }?.let { Text("$it", style = MaterialTheme.typography.labelMedium) } },
+                            selected = unified,
+                            onClick = {
+                                onSelectMailbox(ALL_INBOXES)
+                                searchText = ""
+                                scope.launch { drawerState.close() }
+                            },
+                            shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                            colors = NavigationDrawerItemDefaults.colors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
+                            modifier = Modifier.padding(end = 14.dp, top = 1.dp, bottom = 1.dp).testTag("allInboxes"),
+                        )
+                        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                     val grouped = remember(mailboxes) { mailboxes.groupBy { it.accountId } }
                     val multiAccount = grouped.size > 1
                     grouped.forEach { (accountId, list) ->
@@ -520,6 +603,7 @@ fun GmailHomeScreen(
                         onToggleRead = { onPicked { a, m -> a.sync.setUnread(m, !unread) } },
                         onSnooze = { snoozing = true },
                         onJunk = { onPicked { a, m -> model.markJunk(a, m, !inJunk) } },
+                        onMove = if (movable) ({ moving = true }) else null,
                     )
                 } else GmailSearchBar(
                     query = searchText,
@@ -531,9 +615,11 @@ fun GmailHomeScreen(
                 )
             },
             floatingActionButton = {
-                if (activeMailbox != null) {
+                // From All inboxes, the user's own address.
+                val writeFrom = activeMailbox?.accountId ?: mailboxes.firstOrNull { it.role == "inbox" }?.accountId
+                if (writeFrom != null) {
                     ExtendedFloatingActionButton(
-                        onClick = { nav.navigate(ComposeStart().route(activeMailbox.accountId)) },
+                        onClick = { nav.navigate(ComposeStart().route(writeFrom)) },
                         icon = { Icon(Icons.Default.Edit, null) },
                         text = { Text(stringResource(R.string.compose), fontWeight = FontWeight.SemiBold) },
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -548,7 +634,7 @@ fun GmailHomeScreen(
         ) { pad ->
             PullToRefreshBox(
                 isRefreshing = syncing,
-                onRefresh = { scope.launch { model.refresh() } },
+                onRefresh = { scope.launch { if (unified) model.refreshAll() else model.refresh() } },
                 modifier = Modifier.padding(pad).fillMaxSize(),
             ) {
                 val list = rows
@@ -571,7 +657,7 @@ fun GmailHomeScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 88.dp),
                     ) {
-                        if (activeMailbox != null) {
+                        if (activeMailbox != null || unified) {
                             item(key = "section-header") {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -579,13 +665,13 @@ fun GmailHomeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(
-                                        text = mailboxName(activeMailbox).uppercase(),
+                                        text = (if (activeMailbox != null) mailboxName(activeMailbox) else stringResource(R.string.all_inboxes)).uppercase(),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = 0.8.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    if (activeMailbox.unreadEmails > 0) {
+                                    if (activeMailbox != null && activeMailbox.unreadEmails > 0) {
                                         Surface(
                                             shape = CircleShape,
                                             color = MaterialTheme.colorScheme.secondaryContainer,
@@ -603,18 +689,21 @@ fun GmailHomeScreen(
                             }
                         }
                         items(list, key = { it.id }) { c ->
-                            SwipeRow(
-                                c, model, labelsByAccount[c.email.accountId].orEmpty(), archiveByAccount[c.email.accountId], mine,
-                                isSelected = c.id in selected,
-                                onLongPress = { selected = selected + c.id },
-                            ) {
-                                if (selected.isEmpty()) open(c) else selected = if (c.id in selected) selected - c.id else selected + c.id
+                            val owner = ownerOf(c)
+                            CompositionLocalProvider(LocalAvatars provides owner.avatars) {
+                                SwipeRow(
+                                    owner, c, model, labelsByAccount[c.email.accountId].orEmpty(), archiveByAccount[c.email.accountId], everyone,
+                                    isSelected = c.id in selected,
+                                    onLongPress = { selected = selected + c.id },
+                                ) {
+                                    if (selected.isEmpty()) open(c) else selected = if (c.id in selected) selected - c.id else selected + c.id
+                                }
                             }
                         }
                         item(key = "end") {
                             // On screen only at the end of the list.
                             LaunchedEffect(list.size, limit, query) {
-                                if (query.isNotEmpty()) search.loadMore() else if ((shownPage?.messages ?: 0) >= limit) limit += PAGE
+                                if (query.isNotEmpty()) searches.forEach { launch { it.loadMore() } } else if ((shownPage?.page?.messages ?: 0) >= limit) limit += PAGE
                             }
                             if (query.isNotEmpty() && (searching || localOnly)) {
                                 Text(
@@ -631,6 +720,12 @@ fun GmailHomeScreen(
         }
     }
 
+    if (moving && movable) {
+        val here = picked.map { it.email.mailboxIds.toSet() }.reduce { a, b -> a intersect b }
+        MoveSheet(moveTargets(allMailboxes, picked.first().email.accountId, here).distinctBy { it.id }, { moving = false }) { box ->
+            onPicked { a, m -> model.move(a, m, box.id) }
+        }
+    }
     if (snoozing) {
         TimeDialog(stringResource(R.string.snooze), { snoozing = false }) { time -> onPicked { a, m -> model.snooze(a, m, time) } }
     }
@@ -862,6 +957,9 @@ private fun GmailSearchBar(
     }
 }
 
+/** Listed in place of a mailbox: the inboxes of every signed-in account in one. */
+private const val ALL_INBOXES = "all-inboxes"
+
 /** How many messages a list reads at a time. */
 private const val PAGE = 300
 
@@ -874,7 +972,7 @@ private const val PAGE = 300
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun SwipeRow(
-    c: Conversation, model: AccountModel, labels: List<Label> = emptyList(), archiveId: String? = null, mine: List<String> = emptyList(),
+    account: Account, c: Conversation, model: AccountModel, labels: List<Label> = emptyList(), archiveId: String? = null, mine: List<String> = emptyList(),
     isSelected: Boolean = false, onLongPress: () -> Unit = {}, open: () -> Unit,
 ) {
     val e = c.email
@@ -887,7 +985,7 @@ fun SwipeRow(
     // Set below; an action that fails brings the row back.
     var restore: () -> Unit = {}
     fun away(action: suspend (Account, List<Email>) -> Unit): Boolean {
-        model.act { a ->
+        model.act(account) { a ->
             try {
                 action(a, a.mail.light(c.memberIds))
             } catch (t: Throwable) {
@@ -901,8 +999,8 @@ fun SwipeRow(
     fun perform(a: SwipeAction): Boolean = when (a) {
         SwipeAction.ARCHIVE -> away { acct, m -> model.archive(acct, m) }
         SwipeAction.TRASH -> away { acct, m -> model.trash(acct, m) }
-        SwipeAction.READ_UNREAD -> { model.act { acct -> acct.sync.setUnread(acct.mail.light(c.memberIds), !c.isUnread) }; false }
-        SwipeAction.STAR -> { model.act { acct -> star(acct, c) }; false }
+        SwipeAction.READ_UNREAD -> { model.act(account) { acct -> acct.sync.setUnread(acct.mail.light(c.memberIds), !c.isUnread) }; false }
+        SwipeAction.STAR -> { model.act(account) { acct -> star(acct, c) }; false }
         SwipeAction.NONE -> false
     }
     // The state keeps its first callback, so it reads the current message and choices through this.
@@ -948,7 +1046,7 @@ fun SwipeRow(
             mine = mine,
             labels = labels,
             isSelected = isSelected,
-            onToggleStar = { model.act { a -> star(a, c) } },
+            onToggleStar = { model.act(account) { a -> star(a, c) } },
             modifier = Modifier
                 .background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.background)
                 .combinedClickable(onClick = open, onLongClick = onLongPress)

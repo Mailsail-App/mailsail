@@ -159,4 +159,13 @@
     <string name="try_again">Réessayer</string>
     <string name="open_gone">Ce message n’est plus dans votre boîte aux lettres.</string>
     <string name="open_failed">Impossible de charger le message. Vérifiez votre connexion.</string>
+    <string name="cache_title">Stocké sur cet appareil</string>
+    <string name="cache_clear">Vider le cache</string>
+    <string name="cache_clear_q">Vider le cache ?</string>
+    <string name="cache_clear_hint">Les e-mails stockés sur cet appareil pour tous les comptes seront effacés, puis les e-mails récents seront téléchargés à nouveau. Les messages en attente d’envoi sont conservés.</string>
+    <string name="all_inboxes">Toutes les boîtes</string>
+    <string name="move_to">Déplacer vers</string>
+    <string name="done_moved">Déplacé</string>
+    <string name="image_attach">Envoyer en pièce jointe</string>
+    <string name="image_remove">Retirer</string>
 </resources>

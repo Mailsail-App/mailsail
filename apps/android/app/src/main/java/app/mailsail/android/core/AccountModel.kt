@@ -4,32 +4,38 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.util.Log
+import java.io.File
+import java.io.IOException
+import java.util.Base64
+import java.util.UUID
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import java.io.File
-import java.io.IOException
-import java.util.Base64
-import java.util.UUID
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.ListSerializer
 
 /** One signed-in account and everything the UI needs from it. */
 class Account(
@@ -426,10 +432,44 @@ class AccountModel(
         if (up && wasOffline) scope.launch { refreshAll() }
     }
 
-    /** Runs an action against the server, sending failures through [handle]. */
-    fun act(block: suspend (Account) -> Unit) {
-        val a = account.value ?: return
-        scope.launch {
+    /** The space mail stored on this device takes, for every account. */
+    suspend fun cacheSize(): Long = withContext(Dispatchers.IO) {
+        accounts.value.sumOf { MailDb.size(storeFile(it.id, it.legacyStore)) }
+    }
+
+    /**
+     * Erases the mail stored on this device for every account, then downloads
+     * recent mail again. Drafts and messages waiting to be sent are kept.
+     */
+    suspend fun clearCache() {
+        if (!clearing.compareAndSet(false, true)) return
+        try {
+            eraseMail()
+        } catch (e: Throwable) {
+            handle(e)
+        } finally {
+            clearing.value = false
+        }
+        refreshAll()
+    }
+
+    /** [clearCache] is erasing. */
+    val clearing = MutableStateFlow(false)
+
+    private suspend fun eraseMail() {
+        // A background download would put mail back while it is erased.
+        val jobs = synchronized(backfillJobs) { backfillJobs.values.toList() }
+        jobs.forEach { it.cancelAndJoin() }
+        for (a in accounts.value) {
+            a.sync.clearMail()
+            a.avatars.clear()
+        }
+    }
+
+    /** Runs an action against the server for an account (the shown one by default), sending failures through [handle]. */
+    fun act(target: Account? = null, context: CoroutineContext = EmptyCoroutineContext, block: suspend (Account) -> Unit) {
+        val a = target ?: account.value ?: return
+        scope.launch(context) {
             try {
                 block(a)
             } catch (e: Throwable) {
@@ -453,7 +493,7 @@ class AccountModel(
             handle(e, from)
         }
         val held = from.sync.takeHeld(item.id) ?: return
-        offerUndo(UndoKind.SENT, UNDO_SEND_SECONDS - 1) { reopened.value = held.draft.item.accountId to from.sync.undoSend(held) }
+        offerUndo(UndoKind.SENT, from, UNDO_SEND_SECONDS - 1) { reopened.value = Reopened(from, held.draft.item.accountId, from.sync.undoSend(held)) }
     }
 
     // Drafts
@@ -472,18 +512,28 @@ class AccountModel(
 
     // Undo
 
-    enum class UndoKind { ARCHIVED, TRASHED, SENT, SNOOZED, JUNK, NOT_JUNK }
+    enum class UndoKind { ARCHIVED, TRASHED, SENT, SNOOZED, JUNK, NOT_JUNK, MOVED }
 
     /** Something just done that can be taken back. */
     class UndoOffer(val kind: UndoKind, internal val account: Account?, internal val action: suspend () -> Unit)
 
     val undoOffer = MutableStateFlow<UndoOffer?>(null)
 
-    /** A message whose sending was undone, for compose to open: its mail account and its row in Drafts. */
-    val reopened = MutableStateFlow<kotlin.Pair<String, String>?>(null)
+    /** A message whose sending was undone, for compose to open: whose it is, its mail account and its row in Drafts. */
+    class Reopened(val owner: Account, val mailAccount: String, val row: String)
 
-    private fun offerUndo(kind: UndoKind, seconds: Int = 6, action: suspend () -> Unit) {
-        val offer = UndoOffer(kind, account.value, action)
+    val reopened = MutableStateFlow<Reopened?>(null)
+
+    /** Actions run with the same batch, as on a selection from several mailboxes, are undone together. */
+    class UndoBatch : AbstractCoroutineContextElement(UndoBatch) {
+        companion object Key : CoroutineContext.Key<UndoBatch>
+        internal val actions = java.util.concurrent.CopyOnWriteArrayList<suspend () -> Unit>()
+    }
+
+    private suspend fun offerUndo(kind: UndoKind, owner: Account, seconds: Int = 6, action: suspend () -> Unit) {
+        val batch = currentCoroutineContext()[UndoBatch]
+        batch?.actions?.add(action)
+        val offer = UndoOffer(kind, owner) { if (batch == null) action() else batch.actions.forEach { it() } }
         undoOffer.value = offer
         scope.launch {
             kotlinx.coroutines.delay(seconds * 1000L)
@@ -508,8 +558,11 @@ class AccountModel(
         val moving = emails.filter { box !in it.mailboxIds && !it.isDraft }
         if (moving.isEmpty()) return
         a.sync.move(moving, box)
-        offerUndo(kind) { moving.forEach { a.sync.putBack(it) } }
+        offerUndo(kind, a) { moving.forEach { a.sync.putBack(it) } }
     }
+
+    /** Moves messages to another mailbox of their mail account. */
+    suspend fun move(a: Account, emails: List<Email>, box: String) = moveAway(a, emails, box, UndoKind.MOVED)
 
     /** Moves messages of one mailbox to its Archive. */
     suspend fun archive(a: Account, emails: List<Email>) {
@@ -528,12 +581,12 @@ class AccountModel(
         val bin = a.mail.roleId(emails.firstOrNull()?.accountId ?: return, "trash")
         val moved = emails.filter { bin != null && bin !in it.mailboxIds && !it.isDraft }
         a.sync.trash(emails)
-        if (moved.isNotEmpty()) offerUndo(UndoKind.TRASHED) { moved.forEach { a.sync.putBack(it) } }
+        if (moved.isNotEmpty()) offerUndo(UndoKind.TRASHED, a) { moved.forEach { a.sync.putBack(it) } }
     }
 
     suspend fun snooze(a: Account, emails: List<Email>, until: Long) {
         a.sync.snooze(emails, until)
-        offerUndo(UndoKind.SNOOZED) { a.sync.snooze(emails, null) }
+        offerUndo(UndoKind.SNOOZED, a) { a.sync.snooze(emails, null) }
     }
 
     // Push

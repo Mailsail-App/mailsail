@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.automirrored.filled.Forward
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.ReplyAll
@@ -52,11 +53,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,16 +75,29 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import app.mailsail.android.R
 import app.mailsail.android.core.Account
+import app.mailsail.android.core.AccountBoxes
 import app.mailsail.android.core.AccountModel
 import app.mailsail.android.core.Email
 import app.mailsail.android.core.Label
 import app.mailsail.android.core.MailSubscription
 import app.mailsail.android.core.Mailbox
+import app.mailsail.android.core.boxes
 import app.mailsail.android.core.conversation
 import app.mailsail.android.core.hasOthers
 import app.mailsail.android.core.htmlSource
+import app.mailsail.android.core.moveTargets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+
+/** A message of another signed-in account, as opened from All inboxes. */
+@Composable
+fun OtherAccountMessage(owner: Account, model: AccountModel, nav: NavHostController, id: String) {
+    val mail by remember(owner) { owner.boxes() }.collectAsState(AccountBoxes(owner))
+    val mine by produceState(emptyList<String>(), owner) { value = runCatching { owner.mail.myAddresses() }.getOrDefault(emptyList()) }
+    CompositionLocalProvider(LocalAvatars provides owner.avatars) {
+        MessageScreen(owner, model, nav, id, owner.user.email, mail.labels, mail.mailboxes, mine)
+    }
+}
 
 /** A conversation, oldest message first; read ones are folded to a line. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,6 +121,7 @@ fun MessageScreen(
     var labeling by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     var snoozing by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf(false) }
     var subscription by remember(id) { mutableStateOf<MailSubscription?>(null) }
     var unsubscribing by remember { mutableStateOf(false) }
     var unsubscribed by remember { mutableStateOf(false) }
@@ -117,7 +134,7 @@ fun MessageScreen(
                 val last = list.lastOrNull { !it.isDraft }?.id
                 list.forEach { expanded[it.id] = it.id == id || it.id == last || it.isUnread }
                 val unread = list.filter { it.isUnread }
-                if (unread.isNotEmpty()) model.act { it.sync.setUnread(unread, false) }
+                if (unread.isNotEmpty()) model.act(account) { it.sync.setUnread(unread, false) }
             }
             thread = list
         }
@@ -157,7 +174,7 @@ fun MessageScreen(
         }
     }
     fun leave(action: suspend (Account) -> Unit) {
-        model.act(action)
+        model.act(account, block = action)
         nav.popBackStack()
     }
 
@@ -187,6 +204,7 @@ fun MessageScreen(
                         Box {
                             IconButton({ more = true }, Modifier.testTag("messageMore")) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                             DropdownMenu(more, { more = false }) {
+                                MenuItem(Icons.AutoMirrored.Filled.DriveFileMove, R.string.move_to, "move") { more = false; moving = true }
                                 MenuItem(Icons.Default.Snooze, R.string.snooze, "snooze") { more = false; snoozing = true }
                                 MenuItem(if (inJunk) Icons.Default.Inbox else Icons.Default.Report, if (inJunk) R.string.not_spam else R.string.report_spam, "junk") {
                                     more = false
@@ -209,15 +227,15 @@ fun MessageScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         AnswerButton(Icons.AutoMirrored.Filled.Reply, R.string.reply, "reply") {
-                            nav.navigate(ComposeStart(reply = latest.id).route(latest.accountId))
+                            nav.navigate(ComposeStart(reply = latest.id).route(latest.accountId, account.id))
                         }
                         if (latest.hasOthers(mine)) {
                             AnswerButton(Icons.AutoMirrored.Filled.ReplyAll, R.string.reply_all, "replyAll") {
-                                nav.navigate(ComposeStart(reply = latest.id, replyAll = true).route(latest.accountId))
+                                nav.navigate(ComposeStart(reply = latest.id, replyAll = true).route(latest.accountId, account.id))
                             }
                         }
                         AnswerButton(Icons.AutoMirrored.Filled.Forward, R.string.forward, "forward") {
-                            nav.navigate(ComposeStart(forward = latest.id).route(latest.accountId))
+                            nav.navigate(ComposeStart(forward = latest.id).route(latest.accountId, account.id))
                         }
                     }
                 }
@@ -249,7 +267,7 @@ fun MessageScreen(
                     LabelChips(thread.flatMap { it.labels }.distinct(), allLabels.filter { it.accountId == latest.accountId }, max = 20)
                 }
                 val starred = thread.any { it.isFlagged }
-                IconButton({ model.act { a -> a.sync.setFlagged(if (starred) thread else listOf(latest), !starred) } }) {
+                IconButton({ model.act(account) { a -> a.sync.setFlagged(if (starred) thread else listOf(latest), !starred) } }) {
                     Icon(
                         if (starred) Icons.Filled.Star else Icons.Outlined.StarOutline,
                         stringResource(if (starred) R.string.unflag else R.string.flag),
@@ -261,7 +279,7 @@ fun MessageScreen(
                 androidx.compose.runtime.key(m.id) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     if (m.isDraft) {
-                        DraftLine(m) { nav.navigate(ComposeStart(draft = m.id).route(m.accountId)) }
+                        DraftLine(m) { nav.navigate(ComposeStart(draft = m.id).route(m.accountId, account.id)) }
                     } else {
                         MessageCard(account, m, expanded[m.id] == true, m.id in fetching, nav) { expanded[m.id] = expanded[m.id] != true }
                     }
@@ -274,6 +292,9 @@ fun MessageScreen(
     if (labeling && latest != null) {
         LabelSheet(account, latest, allLabels.filter { it.accountId == latest.accountId }) { labeling = false }
     }
+    if (moving && o != null) {
+        MoveSheet(moveTargets(mailboxes, o.accountId, o.mailboxIds), { moving = false }) { box -> leave { model.move(it, here, box.id) } }
+    }
     if (snoozing) TimeDialog(stringResource(R.string.snooze), { snoozing = false }) { time -> leave { model.snooze(it, here, time) } }
     if (unsubscribing) {
         AlertDialog(
@@ -285,7 +306,7 @@ fun MessageScreen(
                     val s = subscription
                     val box = latest?.accountId
                     if (s != null && box != null) {
-                        model.act {
+                        model.act(account) {
                             val r = it.api.unsubscribe(box, s.id)
                             if (r.method == "browser" && r.url != null) openLink(context, android.net.Uri.parse(r.url))
                             else {
@@ -310,7 +331,7 @@ fun MessageScreen(
 }
 
 @Composable
-private fun MenuItem(icon: ImageVector, label: Int, tag: String, onClick: () -> Unit) {
+internal fun MenuItem(icon: ImageVector, label: Int, tag: String, onClick: () -> Unit) {
     DropdownMenuItem(text = { Text(stringResource(label)) }, leadingIcon = { Icon(icon, null) }, onClick = onClick, modifier = Modifier.testTag(tag))
 }
 
@@ -403,7 +424,7 @@ private fun MessageCard(account: Account, e: Email, open: Boolean, fetching: Boo
         val html = remember(e.bodyHtml, e.bodyText) { e.htmlSource() }
         val text = e.bodyText
         when {
-            html != null -> HtmlBody(account, e, html) { nav.navigate(ComposeStart(mailto = it).route(e.accountId)) }
+            html != null -> HtmlBody(account, e, html) { nav.navigate(ComposeStart(mailto = it).route(e.accountId, account.id)) }
             text != null -> SelectionContainer {
                 Text(text, style = MaterialTheme.typography.bodyLarge, lineHeight = 24.sp, modifier = Modifier.testTag("body"))
             }

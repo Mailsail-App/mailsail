@@ -564,7 +564,7 @@ public final class AccountModel {
     // MARK: Undo
 
     public struct UndoOffer: Identifiable, Equatable, Sendable {
-        public enum Kind: Sendable { case archived, trashed, sent, snoozed, junk, notJunk }
+        public enum Kind: Sendable { case archived, trashed, sent, snoozed, junk, notJunk, moved }
         public let id = UUID()
         public var kind: Kind
     }
@@ -597,10 +597,15 @@ public final class AccountModel {
     }
 
     public func archive(_ emails: [Email], to mailboxId: String, in target: Account) async throws {
+        try await move(emails, to: mailboxId, as: .archived, in: target)
+    }
+
+    /// Moves messages to another mailbox of their account, and offers to undo it.
+    public func move(_ emails: [Email], to mailboxId: String, as kind: UndoOffer.Kind = .moved, in target: Account) async throws {
         let moving = emails.filter { !$0.mailboxIds.contains(mailboxId) && !$0.isDraft }
         guard !moving.isEmpty else { return }
         try await target.sync.move(moving, to: mailboxId)
-        offerUndo(.archived, seconds: 6) {
+        offerUndo(kind, seconds: 6) {
             for e in moving { try await target.sync.putBack(e) }
         }
     }

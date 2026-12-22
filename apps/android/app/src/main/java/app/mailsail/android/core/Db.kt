@@ -179,6 +179,8 @@ class OutboxAttachment(
     fun copy(outboxId: String = this.outboxId, position: Int = this.position, blobId: String? = this.blobId) =
         OutboxAttachment(id, outboxId, position, name, type, size, data, blobId, cid)
 
+    fun withCid(cid: String?) = OutboxAttachment(id, outboxId, position, name, type, size, data, blobId, cid)
+
     companion object {
         /** The most a message's files may add up to: the server takes messages up to 25 MB, and base64 makes files about a third larger. */
         const val MAX_TOTAL_SIZE = 18L * 1024 * 1024
@@ -253,6 +255,13 @@ interface MailDao {
         "SELECT $LIGHT FROM email WHERE id IN (SELECT emailId FROM emailMailbox WHERE mailboxId = :mailbox) ORDER BY receivedAt DESC LIMIT :limit",
     )
     fun listed(mailbox: String, limit: Int): Flow<List<Email>>
+
+    /** The newest mail of every inbox in this store. */
+    @Query(
+        "SELECT $LIGHT FROM email WHERE id IN (SELECT em.emailId FROM emailMailbox em JOIN mailbox m ON m.id = em.mailboxId WHERE m.role = 'inbox') " +
+            "ORDER BY receivedAt DESC LIMIT :limit",
+    )
+    fun listedInboxes(limit: Int): Flow<List<Email>>
 
     @Query("SELECT $LIGHT FROM email WHERE threadId IN (:threads) ORDER BY receivedAt")
     suspend fun threads(threads: List<String>): List<Email>
@@ -361,6 +370,17 @@ interface MailDao {
     @Query("UPDATE email SET isFlagged = :flagged WHERE id = :id")
     suspend fun setFlagged(id: String, flagged: Boolean)
 
+    // Clearing the cache: drafts only on this device stay.
+
+    @Query("DELETE FROM emailMailbox WHERE emailId NOT LIKE 'draft:%'")
+    suspend fun unlinkCached()
+
+    @Query("DELETE FROM email WHERE id NOT LIKE 'draft:%'")
+    suspend fun deleteCached()
+
+    @Query("DELETE FROM syncState WHERE `key` LIKE 'email:%' OR `key` LIKE 'backfilled:%'")
+    suspend fun forgetSynced()
+
     @Query("SELECT COUNT(*) FROM email")
     suspend fun emailCount(): Int
 
@@ -420,8 +440,8 @@ interface MailDao {
     @Query("DELETE FROM outboxAttachment WHERE id IN (:ids)")
     suspend fun removeAttachments(ids: List<String>)
 
-    @Query("UPDATE outboxAttachment SET position = :position WHERE id = :id")
-    suspend fun placeAttachment(id: String, position: Int)
+    @Query("UPDATE outboxAttachment SET position = :position, cid = :cid WHERE id = :id")
+    suspend fun placeAttachment(id: String, position: Int, cid: String?)
 
     @Query("UPDATE outboxAttachment SET blobId = :blobId WHERE id = :id")
     suspend fun uploaded(id: String, blobId: String)
@@ -515,9 +535,12 @@ abstract class MailDb : RoomDatabase() {
             }
         }
 
-        fun delete(file: File) {
-            for (suffix in listOf("", "-wal", "-shm", "-journal")) File(file.path + suffix).delete()
-        }
+        private fun files(file: File) = listOf("", "-wal", "-shm", "-journal").map { File(file.path + it) }
+
+        fun delete(file: File) = files(file).forEach { it.delete() }
+
+        /** The space a store takes, in bytes. */
+        fun size(file: File) = files(file).sumOf { it.length() }
     }
 }
 

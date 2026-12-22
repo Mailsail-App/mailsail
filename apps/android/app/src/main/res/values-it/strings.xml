@@ -159,4 +159,13 @@
     <string name="try_again">Riprova</string>
     <string name="open_gone">Questo messaggio non è più nella tua casella.</string>
     <string name="open_failed">Impossibile caricare il messaggio. Controlla la connessione.</string>
+    <string name="cache_title">Salvato su questo dispositivo</string>
+    <string name="cache_clear">Svuota cache</string>
+    <string name="cache_clear_q">Svuotare la cache?</string>
+    <string name="cache_clear_hint">La posta salvata su questo dispositivo per tutti gli account verrà cancellata, poi la posta recente verrà scaricata di nuovo. I messaggi in attesa di invio vengono mantenuti.</string>
+    <string name="all_inboxes">Tutte le caselle</string>
+    <string name="move_to">Sposta in</string>
+    <string name="done_moved">Spostato</string>
+    <string name="image_attach">Invia come allegato</string>
+    <string name="image_remove">Rimuovi</string>
 </resources>

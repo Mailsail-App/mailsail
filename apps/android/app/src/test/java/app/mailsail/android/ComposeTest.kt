@@ -1,5 +1,15 @@
 package app.mailsail.android
 
+import app.mailsail.android.core.plainJson
+import app.mailsail.android.core.moveTargets
+import app.mailsail.android.core.joinPages
+import app.mailsail.android.core.OutboxAttachment
+import app.mailsail.android.core.Mailbox
+import app.mailsail.android.core.Conversation
+import app.mailsail.android.core.MailPage
+import app.mailsail.android.core.ComposeState
+import app.mailsail.android.core.InlineImage
+import app.mailsail.android.core.ComposeText
 import app.mailsail.android.core.Address
 import app.mailsail.android.core.ComposeBody
 import app.mailsail.android.core.Email
@@ -97,5 +107,40 @@ class ComposeTest {
         assertEquals("\n\n-- \nAnn", signatureBlock("Ann"))
         assertEquals(".._.._etc_passwd".trimStart('.'), OpenedFiles.safe("../../etc/passwd"))
         assertEquals("attachment", OpenedFiles.safe(".."))
+    }
+
+    @Test fun textAroundImages() {
+        for (pieces in listOf(listOf("a"), listOf("a", ""), listOf("", " b"), listOf("a\n", "", "\nc"), listOf("", "", ""))) {
+            assertEquals(pieces, ComposeText.split(ComposeText.join(pieces)))
+        }
+        // As the iPhone writes it.
+        assertEquals("a\n\uFFFC\nb", ComposeText.join(listOf("a", "b")))
+    }
+
+    @Test fun imagesInTheText() {
+        val image = InlineImage(OutboxAttachment(id = "i1", name = "a\"b.png", type = "image/png", size = 1, data = byteArrayOf(1)), 4000)
+        assertEquals("i1@app.mailsail", image.file.cid)
+        val typed = ComposeText.join(listOf("Look", "Nice?"))
+        assertEquals("Look\n[a\"b.png]\nNice?", ComposeBody.text(typed, null, listOf(image)))
+        val html = ComposeBody.html(typed, null, listOf(image))!!
+        assertTrue(html.contains("<div dir=\"auto\"><img src=\"cid:i1@app.mailsail\" alt=\"a&quot;b.png\" width=\"640\""))
+        assertTrue(html.contains("<div dir=\"auto\">Nice?</div>"))
+        // A draft kept before images could be written opens too.
+        assertTrue(plainJson.decodeFromString(ComposeState.serializer(), """{"to":"","cc":"","bcc":"","text":"x"}""").images.isEmpty())
+    }
+
+    @Test fun inboxesOfSeveralAccounts() {
+        fun page(messages: Int, vararg at: Pair<String, Long>) = MailPage(at.map { (id, t) -> Conversation(id, mail(id, at = t)) }, messages)
+        // The first has more to read: nothing older than its last is shown yet.
+        val some = joinPages(listOf(page(2, "a" to 9, "b" to 5), page(2, "c" to 7, "d" to 1)), 2)
+        assertEquals(listOf("a", "c", "b"), some.conversations.map { it.id })
+        val all = joinPages(listOf(page(2, "a" to 9, "b" to 5), page(3, "c" to 7, "b" to 5, "d" to 1)), 300)
+        assertEquals(listOf("a", "c", "b", "d"), all.conversations.map { it.id })
+    }
+
+    @Test fun mailboxesToMoveTo() {
+        fun box(id: String, role: String?, account: String = "acc") = Mailbox(id, account, id, role, null, 0, 0, 0)
+        val boxes = listOf(box("in", "inbox"), box("sent", "sent"), box("later", "snoozed"), box("work", null), box("x", null, "other"))
+        assertEquals(listOf("work"), moveTargets(boxes, "acc", listOf("in")).map { it.id })
     }
 }
