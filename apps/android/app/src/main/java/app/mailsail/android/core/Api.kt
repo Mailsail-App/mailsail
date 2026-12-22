@@ -205,6 +205,34 @@ class MobileApi(val server: HttpUrl, private val token: String? = null, private 
         apiJson.decodeFromString(UnsubscribeResult.serializer(),
             call("POST", "/mailboxes/$mailbox/subscriptions/$subscription/unsubscribe", """{"archive":false,"block":false}"""))
 
+    /** Senders whose mail a mailbox files in Junk. */
+    suspend fun blocked(mailbox: String): List<BlockedSender> =
+        apiJson.decodeFromString(ListSerializer(BlockedSender.serializer()), call("GET", "/mailboxes/$mailbox/blocked"))
+
+    @Serializable
+    private data class Block(val address: String)
+
+    /** Blocks an address, or a domain ("example.com"). */
+    suspend fun block(mailbox: String, address: String): BlockedSender =
+        apiJson.decodeFromString(BlockedSender.serializer(), call("POST", "/mailboxes/$mailbox/blocked", apiJson.encodeToString(Block.serializer(), Block(address))))
+
+    suspend fun unblock(mailbox: String, id: String) { call("DELETE", "/mailboxes/$mailbox/blocked/$id") }
+
+    /** The user's templates and the workspace's. */
+    suspend fun templates(): List<MailTemplate> = apiJson.decodeFromString(ListSerializer(MailTemplate.serializer()), call("GET", "/templates"))
+
+    @Serializable
+    private data class TemplateInput(val name: String, val subject: String, val body: String, val shared: Boolean)
+
+    /** Adds a template, or changes it when it has an id. */
+    suspend fun saveTemplate(t: MailTemplate): MailTemplate {
+        val body = apiJson.encodeToString(TemplateInput.serializer(), TemplateInput(t.name, t.subject, t.body, t.shared))
+        val saved = if (t.id.isEmpty()) call("POST", "/templates", body) else call("PUT", "/templates/${t.id}", body)
+        return apiJson.decodeFromString(MailTemplate.serializer(), saved)
+    }
+
+    suspend fun deleteTemplate(id: String) { call("DELETE", "/templates/$id") }
+
     @Serializable
     private data class Delete(val password: String)
 

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, errorText } from "../../api";
 import { rolesOf, useAccounts, useMailboxes, usePreferences, type Preferences } from "../../mail/hooks";
 import { call, checkSet, type Vacation } from "../../mail/jmap";
+import { dayStart, firstDay, lastDay } from "./autoReplyDays";
 import { type Label, useLabels } from "../../mail/labels";
 import { useWebPush } from "../../mail/webpush";
 import { folderName } from "../../mail/Sidebar";
@@ -187,8 +188,6 @@ function AccountPicker({ value, onChange }: { value: string; onChange: (id: stri
   );
 }
 
-const toLocal = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(0, 10) : "");
-const fromLocal = (day: string) => (day ? `${day}T00:00:00Z` : null);
 
 export function AutoReply() {
   const { t } = useTranslation();
@@ -229,8 +228,8 @@ function VacationForm({ accountId, initial }: { accountId: string; initial: Vaca
         >
           <Toggle checked={v.isEnabled} onChange={(on) => setV({ ...v, isEnabled: on })} label={t("settings.autoReply.enabled")} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField type="date" label={t("settings.autoReply.from")} value={toLocal(v.fromDate)} onChange={(e) => setV({ ...v, fromDate: fromLocal(e.target.value) })} />
-            <TextField type="date" label={t("settings.autoReply.to")} value={toLocal(v.toDate)} onChange={(e) => setV({ ...v, toDate: fromLocal(e.target.value) })} />
+            <TextField type="date" label={t("settings.autoReply.from")} value={firstDay(v.fromDate)} onChange={(e) => setV({ ...v, fromDate: dayStart(e.target.value) })} />
+            <TextField type="date" label={t("settings.autoReply.to")} value={lastDay(v.toDate)} onChange={(e) => setV({ ...v, toDate: dayStart(e.target.value, 1) })} />
           </div>
           <TextField label={t("settings.autoReply.subject")} placeholder={t("settings.autoReply.subjectPlaceholder")} value={v.subject ?? ""} onChange={(e) => setV({ ...v, subject: e.target.value })} maxLength={200} />
           <label className="flex flex-col gap-1.5 text-sm font-semibold">

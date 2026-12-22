@@ -109,6 +109,7 @@ public final class JMAPClient: Sendable {
     public static let capCore = "urn:ietf:params:jmap:core"
     public static let capMail = "urn:ietf:params:jmap:mail"
     public static let capSubmission = "urn:ietf:params:jmap:submission"
+    public static let capVacation = "urn:ietf:params:jmap:vacationresponse"
 
     public let sessionURL: URL
     let token: String
@@ -131,8 +132,10 @@ public final class JMAPClient: Sendable {
     /// Sends calls in one request; answers come back by call id. A method
     /// error answers its call with an "error" invocation.
     public func call(_ session: JMAPSession, _ calls: [Invocation]) async throws -> [String: Invocation] {
+        var using = [Self.capCore, Self.capMail, Self.capSubmission]
+        if calls.contains(where: { $0.name.hasPrefix("VacationResponse/") }) { using.append(Self.capVacation) }
         let body: JSON = [
-            "using": [.string(Self.capCore), .string(Self.capMail), .string(Self.capSubmission)],
+            "using": .array(using.map { .string($0) }),
             "methodCalls": .array(calls.map { [.string($0.name), $0.arguments, .string($0.id)] }),
         ]
         var req = URLRequest(url: session.apiUrl)

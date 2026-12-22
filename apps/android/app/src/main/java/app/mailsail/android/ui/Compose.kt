@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
@@ -70,6 +71,7 @@ import app.mailsail.android.core.ComposeState
 import app.mailsail.android.core.Email
 import app.mailsail.android.core.EmailHtml
 import app.mailsail.android.core.InlineImage
+import app.mailsail.android.core.MailTemplate
 import app.mailsail.android.core.OutboxAttachment
 import app.mailsail.android.core.OutboxDraft
 import app.mailsail.android.core.OutboxItem
@@ -137,6 +139,12 @@ class ComposeModel : ViewModel() {
     /** Turns an image in the text into an attachment. */
     fun attachInstead(cid: String) {
         editor.remove(cid)?.let { attachments += it }
+    }
+
+    /** Puts a template's text at the cursor, and its subject where there is none. */
+    fun use(template: MailTemplate) {
+        if (subject.isBlank()) subject = template.subject
+        if (template.body.isNotEmpty()) editor.insert(RichText.plain(template.body))
     }
 
     /** Everything that is sent from this device. */
@@ -345,6 +353,7 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
     var attachMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
     var scheduling by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf("") }
     var writing by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
@@ -413,6 +422,13 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
                             Icon(Icons.Default.MoreVert, stringResource(R.string.more))
                         }
                         DropdownMenu(moreMenu, { moreMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.template_insert)) },
+                                leadingIcon = { Icon(Icons.Default.Description, null) },
+                                enabled = m.ready,
+                                onClick = { moreMenu = false; choosing = true },
+                                modifier = Modifier.testTag("insertTemplate"),
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.schedule_send)) },
                                 leadingIcon = { Icon(Icons.Default.Schedule, null) },
@@ -513,6 +529,7 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
             m.editor.surface?.focus()
         }
     }
+    if (choosing) TemplatePicker(account, { choosing = false }) { m.use(it) }
     if (scheduling) {
         TimeDialog(stringResource(R.string.schedule_send), { scheduling = false }) { time ->
             m.send(time)

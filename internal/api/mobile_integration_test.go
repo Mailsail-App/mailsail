@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/mailsail-app/mailsail/internal/auth"
+	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
+	"github.com/mailsail-app/mailsail/internal/mail/templates"
 	"github.com/mailsail-app/mailsail/pushrelay"
 )
 
@@ -116,6 +118,48 @@ func TestMobileSignIn(t *testing.T) {
 	p := e.deviceFor(paired)
 	p.do("DELETE", MobilePrefix+"/device", nil).want(204)
 	p.get(MobilePrefix+"/me").wantError(401, "device_signed_out")
+}
+
+// The apps keep templates and blocked senders through the mobile API, with
+// the same rules as the web.
+func TestMobileTemplatesAndBlockedSenders(t *testing.T) {
+	w := newJMAPWorld(t)
+	owner := w.e.signInDevice("owner@northquay.co", "iPhone")
+	w.e.member(w.owner, "ana@northquay.co", "member")
+	member := w.e.signInDevice("ana@northquay.co", "Pixel")
+
+	var mine, shared templates.Template
+	member.post(MobilePrefix+"/templates", templates.Input{Name: "Thanks", Subject: "Thank you", Body: "Thanks!"}).want(200).decode(&mine)
+	member.post(MobilePrefix+"/templates", templates.Input{Name: "All", Body: "Hi", Shared: true}).wantError(403, "forbidden")
+	owner.post(MobilePrefix+"/templates", templates.Input{Name: "Welcome", Body: "Hi", Shared: true}).want(200).decode(&shared)
+	member.do("PUT", MobilePrefix+"/templates/"+shared.ID.String(), templates.Input{Name: "x", Body: "x"}).wantError(403, "forbidden")
+	member.do("PUT", MobilePrefix+"/templates/"+mine.ID.String(), templates.Input{Name: "Thanks a lot", Body: "Thanks!"}).want(200)
+	var list []templates.Template
+	member.get(MobilePrefix + "/templates").want(200).decode(&list)
+	if len(list) != 2 || list[0].Name != "Thanks a lot" || !list[1].Shared {
+		t.Fatalf("templates: %+v", list)
+	}
+	member.do("DELETE", MobilePrefix+"/templates/"+mine.ID.String(), nil).want(204)
+	owner.get(MobilePrefix + "/templates").want(200).decode(&list)
+	if len(list) != 1 || list[0].ID != shared.ID {
+		t.Fatalf("after deleting: %+v", list)
+	}
+
+	path := MobilePrefix + "/mailboxes/" + w.account + "/blocked"
+	var entry blocklist.Entry
+	owner.post(path, blocklist.Input{Address: "Spam@Example.com"}).want(200).decode(&entry)
+	if entry.Address != "spam@example.com" {
+		t.Fatalf("blocked %q", entry.Address)
+	}
+	if s := member.get(path).Status; s != 403 && s != 404 {
+		t.Fatalf("someone else's blocked senders: %d", s)
+	}
+	owner.do("DELETE", path+"/"+entry.ID.String(), nil).want(204)
+	var left []blocklist.Entry
+	owner.get(path).want(200).decode(&left)
+	if len(left) != 0 {
+		t.Fatalf("still blocked: %+v", left)
+	}
 }
 
 func TestMobileSignInWithTOTP(t *testing.T) {

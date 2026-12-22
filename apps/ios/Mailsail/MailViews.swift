@@ -2163,6 +2163,7 @@ struct MessageView: View {
     /// How to leave the list the message came from, if it is one.
     @State private var subscription: MailSubscription?
     @State private var unsubscribing = false
+    @State private var blocking: BlockTarget?
     @State private var unsubscribed = false
     @Environment(\.openURL) private var openURL
     @State var mailto: MailtoDraft?
@@ -2297,6 +2298,10 @@ struct MessageView: View {
                         Label(inJunk ? "Not junk" : "Mark as junk", systemImage: inJunk ? "tray" : "xmark.bin")
                     }
                     .accessibilityIdentifier("junk")
+                    if let target = BlockTarget(account: account, emails: members) {
+                        Button { blocking = target } label: { Label("Block sender", systemImage: "nosign") }
+                            .accessibilityIdentifier("blockSender")
+                    }
                     if let subscription, subscription.unsubscribedAt == nil {
                         Button { unsubscribing = true } label: { Label("Unsubscribe", systemImage: "bell.slash") }
                             .accessibilityIdentifier("unsubscribe")
@@ -2346,6 +2351,7 @@ struct MessageView: View {
                 }
             }
         }
+        .confirmsBlocking($blocking) { _ in dismiss() }
         .confirmationDialog("Unsubscribe from \(latest.from?.display ?? "")?", isPresented: $unsubscribing, titleVisibility: .visible) {
             Button("Unsubscribe", role: .destructive) { Task { await act(unsubscribe) } }
         }
@@ -2514,6 +2520,8 @@ struct ComposeView: View {
     /// Sent or discarded: nothing is left to keep.
     @State var finished = false
     @State var scheduling = false
+    /// Picking a template to insert.
+    @State private var choosing = false
     /// The signature it started with.
     @State var signature = ""
     @Environment(\.scenePhase) var scenePhase
@@ -2686,6 +2694,8 @@ struct ComposeView: View {
                         .disabled(!canSend)
                         .accessibilityIdentifier("scheduleSend")
                 }
+                Button { choosing = true } label: { Label("Insert a template", systemImage: "doc.text") }
+                    .accessibilityIdentifier("insertTemplate")
                 Button(role: .destructive, action: discard) { Label("Discard Draft", systemImage: "trash") }
                     .accessibilityIdentifier("discardDraft")
             } label: {
@@ -2750,6 +2760,7 @@ struct ComposeView: View {
             .sheet(isPresented: $scheduling) {
                 ScheduleSheet(title: "Schedule Send") { date in Task { await send(at: date) } }
             }
+            .sheet(isPresented: $choosing) { TemplatePicker(account: account, pick: use) }
             .onAppear(perform: start)
             // Kept a moment after writing stops, when the app is left, and
             // when compose is closed in any way.
@@ -2761,6 +2772,13 @@ struct ComposeView: View {
             .onChange(of: scenePhase) { _, phase in if phase != .active { save() } }
             .onDisappear { save() }
         }
+    }
+
+    /// Puts a template's text at the cursor, and its subject where there is
+    /// none.
+    private func use(_ t: MailTemplate) {
+        if subject.trimmingCharacters(in: .whitespaces).isEmpty { subject = t.subject }
+        if !t.body.isEmpty { editor.insert(RichText(plain: t.body)) }
     }
 
     private func start() {
