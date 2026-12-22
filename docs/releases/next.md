@@ -41,3 +41,6 @@ docs/releases/README.md.
 - The web client puts images in the text of a message: from the image button, pasted or dropped.
 - Replies and forwards from the web client keep the original's formatting and images, folded under "…". It can be shown, edited as text or left out, and a forward says who wrote the message, when and to whom.
 - Signatures can be formatted in the web client's Settings.
+- [ios] Messages can be formatted while they are written, with a bar above the keyboard: font, size, bold, italic, underline, strikethrough, colors, alignment, lists, indentation, quotes and links. Drafts written on the web keep their formatting and images here, and the other way round.
+- [mac] The same formatting bar in the compose window, with the usual shortcuts (⌘B, ⌘I, ⌘U, ⌘K for a link).
+- [ios] [mac] A signature formatted on the web goes into new messages with its formatting.

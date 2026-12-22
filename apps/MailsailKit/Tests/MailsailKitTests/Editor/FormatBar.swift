@@ -1,0 +1,1 @@
+../../../../AppleShared/FormatBar.swift

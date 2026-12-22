@@ -111,6 +111,22 @@ extension Store {
         if text.isEmpty { return "" }
         return "\n\n" + (text.hasPrefix("-- ") ? text : "-- \n" + text)
     }
+
+    /// The same with the formatting it was given on the web, unless its text
+    /// was changed in an app since.
+    public func richSignature(account: String) -> RichText {
+        let text = signature(account: account).trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { return RichText(plain: "") }
+        var sign = RichText(plain: text)
+        if let html = (try? state("signatureHTML:\(account)")) ?? nil {
+            let formatted = RichText(html: html).keepingImages { _ in false }
+            func words(_ s: String) -> [Substring] { s.split(whereSeparator: \.isWhitespace) }
+            if words(formatted.plain) == words(text) { sign = formatted }
+        }
+        if !text.hasPrefix("-- ") { sign.lines.insert(RichText.Line([RichText.Run("-- ")]), at: 0) }
+        for i in sign.lines.indices { sign.lines[i].format.signature = true }
+        return RichText(lines: [RichText.Line(), RichText.Line()] + sign.lines)
+    }
 }
 
 extension Sync {
@@ -125,6 +141,7 @@ extension Sync {
                 try self.store.setState(db, "identityEmail:\(account)", identity["email"]?.string)
                 try self.store.setState(db, "identityName:\(account)", identity["name"]?.string)
                 try self.store.setState(db, "signature:\(account)", identity["textSignature"]?.string)
+                try self.store.setState(db, "signatureHTML:\(account)", identity["htmlSignature"]?.string)
             }
         }
     }

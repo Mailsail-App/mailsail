@@ -2,157 +2,114 @@ import MailsailKit
 import SwiftUI
 import UIKit
 
-/// The text of a message being written, with images among it. It owns the
-/// text view, so images can be put in at the cursor and taken out again.
-@MainActor @Observable final class ComposeEditor: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
-    /// What is written, with a `ComposeBody.placeholder` for each image.
-    private(set) var text = ""
-    /// The images in the text, in order.
-    private(set) var images: [ComposeBody.InlineImage] = []
+/// The text of a message being written, with its formatting and images. It
+/// owns the text view, so images can be put in at the cursor and taken out again.
+@MainActor @Observable final class ComposeEditor: RichEditor, UITextViewDelegate, UIGestureRecognizerDelegate {
     /// The image tapped or held, to offer what can be done with it.
     var tapped: String?
+    /// The text is being written: the formatting bar shows.
+    private(set) var isFocused = false
 
-    /// Every image put in so far: one deleted can come back with undo.
-    @ObservationIgnored private var known: [String: ComposeBody.InlineImage] = [:]
+    /// The mark of a list item nothing is written in yet, at the end.
+    @ObservationIgnored private let mark = UILabel()
 
-    @ObservationIgnored lazy var view: UITextView = {
-        // TextKit 1: its layout manager tells which image was tapped.
-        let v = UITextView(usingTextLayoutManager: false)
+    @ObservationIgnored lazy var view: ComposeUITextView = {
+        // TextKit 1: its layout manager draws list marks and tells which image was tapped.
+        let storage = NSTextStorage(), layout = RichLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
+        container.widthTracksTextView = true
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        let v = ComposeUITextView(frame: .zero, textContainer: container)
+        v.storage = storage
+        v.editor = self
         v.backgroundColor = .clear
         v.isScrollEnabled = false
         v.textContainerInset = UIEdgeInsets(top: 12, left: 11, bottom: 12, right: 11)
-        v.adjustsFontForContentSizeCategory = true
-        v.font = Self.style[.font] as? UIFont
+        v.font = baseFont
         v.textColor = .label
-        v.typingAttributes = Self.style
+        v.typingAttributes = attributes(RichText.Style(), RichText.Format())
         v.textDragInteraction?.isEnabled = false
         v.accessibilityIdentifier = "bodyField"
         v.delegate = self
+        v.addSubview(mark)
         let tap = UITapGestureRecognizer(target: self, action: #selector(imageTapped(_:)))
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(imageTapped(_:)))
         for g in [tap, hold] {
             g.delegate = self
             v.addGestureRecognizer(g)
         }
+        v.registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { [weak self] (_: ComposeUITextView, _: UITraitCollection) in self?.renderAll() }
         return v
     }()
 
-    private static var style: [NSAttributedString.Key: Any] {
-        [.font: UIFont.preferredFont(forTextStyle: .body), .foregroundColor: UIColor.label]
+    // MARK: RichEditor
+
+    override var storage: NSTextStorage { view.textStorage }
+    override var selection: NSRange {
+        get { view.selectedRange }
+        set { view.selectedRange = newValue }
+    }
+    override var isComposing: Bool { view.markedTextRange != nil }
+    override var undo: UndoManager? { view.undoManager }
+    override var baseFont: UIFont { UIFont.preferredFont(forTextStyle: .body) }
+    override var ink: UIColor { .label }
+
+    override func setTyping(_ attributes: [NSAttributedString.Key: Any]) { view.typingAttributes = attributes }
+
+    override func refresh(mark text: String?, indent: CGFloat) {
+        mark.text = text
+        mark.font = baseFont
+        mark.textColor = .label
+        mark.isHidden = text == nil
+        mark.sizeToFit()
+        view.invalidateIntrinsicContentSize()
+        view.setNeedsLayout()
     }
 
-    // MARK: Changes
-
-    /// Adds text after what is there; the cursor stays where it is.
-    func append(_ s: String) {
-        guard !s.isEmpty else { return }
-        let selection = view.selectedRange
-        let end = NSRange(location: view.textStorage.length, length: 0)
-        view.textStorage.replaceCharacters(in: end, with: NSAttributedString(string: s, attributes: Self.style))
-        changed(selection: selection)
+    /// Puts the mark beside the cursor's place in the last line.
+    func placeMark() {
+        guard !mark.isHidden else { return }
+        let caret = view.caretRect(for: view.endOfDocument)
+        guard !caret.isNull, !caret.isInfinite else { return }
+        mark.frame.origin = CGPoint(x: caret.minX - 6 - mark.frame.width, y: caret.midY - mark.frame.height / 2)
     }
+
+    override func attachment(for image: ComposeBody.InlineImage) -> InlineImageAttachment? {
+        guard let cid = image.file.cid, let data = image.file.data, let picture = UIImage(data: data) else { return nil }
+        // As wide as the text says, where it says so.
+        let pixels = CGSize(width: picture.size.width * picture.scale, height: picture.size.height * picture.scale)
+        let shrink = min(1, 1200 / max(pixels.width, pixels.height, 1))
+        let preview = picture.preparingThumbnail(of: CGSize(width: pixels.width * shrink, height: pixels.height * shrink)) ?? picture
+        let width = min(CGFloat(image.width), pixels.width)
+        return InlineImageAttachment(id: cid, preview: preview, size: CGSize(width: width, height: pixels.height * width / max(pixels.width, 1)))
+    }
+
+    override func focus() { view.becomeFirstResponder() }
 
     /// Puts an image at the cursor, on a line of its own.
     func insert(_ file: OutboxAttachment, image: UIImage) {
-        let inline = ComposeBody.InlineImage(file: file, width: Int(image.size.width * image.scale))
-        known[inline.id] = inline
-
-        let at = view.selectedRange
-        let s = NSMutableAttributedString()
-        if at.location > 0, (view.textStorage.string as NSString).character(at: at.location - 1) != 10 {
-            s.append(NSAttributedString(string: "\n"))
-        }
-        s.append(NSAttributedString(attachment: attachment(inline.id, image)))
-        s.append(NSAttributedString(string: "\n"))
-        s.addAttributes(Self.style, range: NSRange(location: 0, length: s.length))
-        view.textStorage.replaceCharacters(in: at, with: s)
-        changed(selection: NSRange(location: at.location + s.length, length: 0))
-    }
-
-    /// Shows a draft again as it was left, its images in their places.
-    func restore(_ s: String, images: [ComposeBody.InlineImage]) {
-        var rest = images[...]
-        let all = NSMutableAttributedString()
-        var run = ""
-        for ch in s {
-            guard ch == ComposeBody.placeholder else {
-                run.append(ch)
-                continue
-            }
-            all.append(NSAttributedString(string: run))
-            run = ""
-            guard let image = rest.popFirst(), let data = image.file.data, let picture = UIImage(data: data) else { continue }
-            known[image.id] = image
-            all.append(NSAttributedString(attachment: attachment(image.id, picture)))
-        }
-        all.append(NSAttributedString(string: run))
-        all.addAttributes(Self.style, range: NSRange(location: 0, length: all.length))
-        view.textStorage.setAttributedString(all)
-        changed(selection: NSRange(location: 0, length: 0))
-    }
-
-    private func attachment(_ id: String, _ image: UIImage) -> InlineImageAttachment {
-        let pixels = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
-        let shrink = min(1, 1200 / max(pixels.width, pixels.height, 1))
-        let preview = image.preparingThumbnail(of: CGSize(width: pixels.width * shrink, height: pixels.height * shrink)) ?? image
-        return InlineImageAttachment(id: id, preview: preview, size: pixels)
-    }
-
-    /// Takes an image out of the text and returns its file.
-    @discardableResult func remove(_ id: String) -> OutboxAttachment? {
-        var found: NSRange?
-        view.textStorage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: view.textStorage.length)) { value, range, _ in
-            if (value as? InlineImageAttachment)?.id == id { found = range }
-        }
-        guard let found else { return nil }
-        view.textStorage.deleteCharacters(in: found)
-        changed(selection: NSRange(location: found.location, length: 0))
-        var file = known[id]?.file
-        file?.cid = nil
-        return file
-    }
-
-    /// After a change made here rather than typed.
-    private func changed(selection: NSRange) {
-        view.selectedRange = selection
-        view.typingAttributes = Self.style
-        // Undo steps recorded before refer to positions that have moved.
-        view.undoManager?.removeAllActions()
-        read()
-        view.invalidateIntrinsicContentSize()
-    }
-
-    private func read() {
-        let storage = view.textStorage
-        var s = ""
-        var ids: [String] = []
-        storage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
-            if let a = value as? InlineImageAttachment {
-                for _ in 0..<range.length {
-                    s.append(ComposeBody.placeholder)
-                    ids.append(a.id)
-                }
-            } else {
-                s += (storage.string as NSString).substring(with: range).replacingOccurrences(of: String(ComposeBody.placeholder), with: "")
-            }
-        }
-        text = s
-        images = ids.compactMap { known[$0] }
+        insert(ComposeBody.InlineImage(file: file, width: Int(image.size.width * image.scale)))
     }
 
     // MARK: UITextViewDelegate
 
+    func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+        shouldType(text, in: range)
+    }
+
     func textViewDidChange(_ textView: UITextView) {
-        read()
-        textView.invalidateIntrinsicContentSize()
+        didChange()
         showCursor()
     }
 
     func textViewDidChangeSelection(_ textView: UITextView) {
-        // Text typed after an image is text, not more of the image.
-        if textView.markedTextRange == nil, textView.typingAttributes[.attachment] != nil { textView.typingAttributes = Self.style }
+        moved()
         showCursor()
     }
+
+    func textViewDidBeginEditing(_ textView: UITextView) { isFocused = true }
+    func textViewDidEndEditing(_ textView: UITextView) { isFocused = false }
 
     /// The whole message scrolls, not the text view: keep the cursor in
     /// sight, above the keyboard.
@@ -192,25 +149,44 @@ import UIKit
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 
-/// An image among the text, as wide as the text at most.
-final class InlineImageAttachment: NSTextAttachment {
-    let id: String
-    private let size: CGSize
+/// Copies and pastes with formatting, and brings lines out with backspace.
+final class ComposeUITextView: UITextView {
+    weak var editor: ComposeEditor?
+    /// A text view made from its parts does not keep its storage.
+    var storage: NSTextStorage?
 
-    init(id: String, preview: UIImage, size: CGSize) {
-        self.id = id
-        self.size = size
-        super.init(data: nil, ofType: nil)
-        image = preview
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        editor?.placeMark()
     }
 
-    required init?(coder: NSCoder) { nil }
+    override func deleteBackward() {
+        if editor?.backspace() != true { super.deleteBackward() }
+    }
 
-    override func attachmentBounds(for textContainer: NSTextContainer?, proposedLineFragment lineFrag: CGRect, glyphPosition position: CGPoint,
-                                   characterIndex charIndex: Int) -> CGRect {
-        let room = max(lineFrag.width - 2 * (textContainer?.lineFragmentPadding ?? 0), 1)
-        let scale = min(1, room / max(size.width, 1))
-        return CGRect(x: 0, y: 0, width: size.width * scale, height: size.height * scale)
+    override func copy(_ sender: Any?) {
+        guard let editor, selectedRange.length > 0 else { return super.copy(sender) }
+        put(editor.selected())
+    }
+
+    override func cut(_ sender: Any?) {
+        guard let editor, selectedRange.length > 0 else { return super.cut(sender) }
+        let text = editor.selected()
+        super.cut(sender)
+        put(text)
+    }
+
+    private func put(_ text: RichText) {
+        UIPasteboard.general.setItems([["public.utf8-plain-text": text.plain, "public.html": Data(text.copied.utf8)]])
+    }
+
+    override func paste(_ sender: Any?) {
+        if let editor, let data = UIPasteboard.general.data(forPasteboardType: "public.html"),
+           let text = RichText(copied: String(decoding: data, as: UTF8.self)) {
+            editor.insert(text)
+        } else {
+            super.paste(sender)
+        }
     }
 }
 
@@ -218,7 +194,7 @@ final class InlineImageAttachment: NSTextAttachment {
 struct ComposeTextView: UIViewRepresentable {
     let editor: ComposeEditor
     /// The editor's text: a change measures the view again.
-    let text: String
+    let content: RichText
     let minHeight: CGFloat
 
     func makeUIView(context: Context) -> UITextView { editor.view }
