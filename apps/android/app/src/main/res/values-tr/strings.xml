@@ -323,4 +323,7 @@
         <item quantity="one">%1$d etkinlik</item>
         <item quantity="other">%1$d etkinlik</item>
     </plurals>
+    <string name="reminders_title">Etkinlik hatırlatıcıları</string>
+    <string name="reminders_hint">Kendi takvimlerinizdeki etkinliklerden önce, her etkinlikte ayarlanan zamanda bu cihazda bildirim gösterir.</string>
+    <string name="reminders_late">Hatırlatıcılar gecikebilir. Zamanında almak için tam zamanlı alarmlara izin verin.</string>
 </resources>

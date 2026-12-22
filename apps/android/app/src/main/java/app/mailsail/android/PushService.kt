@@ -32,6 +32,8 @@ class PushService : FirebaseMessagingService() {
         model.scope.launch {
             val owner = content?.let { model.owner(it.emailId, it.accountId) }
             if (owner != null) model.refresh(owner) else model.refreshAll()
+            // An invitation can be among it.
+            mailsail.reminders.refresh()
         }
     }
 

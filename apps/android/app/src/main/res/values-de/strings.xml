@@ -323,4 +323,7 @@
         <item quantity="one">%1$d Termin</item>
         <item quantity="other">%1$d Termine</item>
     </plurals>
+    <string name="reminders_title">Terminerinnerungen</string>
+    <string name="reminders_hint">Benachrichtigt dich auf diesem Gerät vor den Terminen in deinen eigenen Kalendern, zu der im Termin eingestellten Zeit.</string>
+    <string name="reminders_late">Erinnerungen können verspätet kommen. Erlaube genaue Wecker, damit sie pünktlich sind.</string>
 </resources>

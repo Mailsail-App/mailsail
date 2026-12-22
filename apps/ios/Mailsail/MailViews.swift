@@ -275,7 +275,7 @@ struct MailView: View {
             ComposeView(account: ownerAccount(for: r.accountId), accountId: r.draft.item.accountId, draft: r.draft)
         }
         .sheet(isPresented: $settings) { SettingsView(account: account) }
-        .fullScreenCover(isPresented: $calendar) { CalendarView(account: account).tint(GmailPalette.accent) }
+        .fullScreenCover(isPresented: $calendar) { CalendarView(account: account, link: $delegate.calendarLink).tint(GmailPalette.accent) }
         .sheet(isPresented: $accountSheet, onDismiss: runAfterAccountSheet) {
             AccountSwitcherSheet(
                 account: account,
@@ -364,6 +364,13 @@ struct MailView: View {
                 accountSheet = false
                 calendar = false
             }
+        }
+        .onChange(of: delegate.calendarLink?.id, initial: true) {
+            // For another account, its own view opens it.
+            guard delegate.calendarLink?.account == account.id else { return }
+            settings = false
+            accountSheet = false
+            calendar = true
         }
         .onReceive(delegate.$openEmail) { id in
             guard let id else { return }

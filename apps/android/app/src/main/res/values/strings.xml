@@ -324,4 +324,7 @@
         <item quantity="one">%1$d event</item>
         <item quantity="other">%1$d events</item>
     </plurals>
+    <string name="reminders_title">Event reminders</string>
+    <string name="reminders_hint">Notifies you on this device before the events in your own calendars, at the time set in each event.</string>
+    <string name="reminders_late">Reminders can be late. Allow exact alarms to get them on time.</string>
 </resources>

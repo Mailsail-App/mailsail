@@ -329,4 +329,7 @@
         <item quantity="one">%1$d événement</item>
         <item quantity="other">%1$d événements</item>
     </plurals>
+    <string name="reminders_title">Rappels d’événements</string>
+    <string name="reminders_hint">Vous prévient sur cet appareil avant les événements de vos propres agendas, au moment choisi dans chaque événement.</string>
+    <string name="reminders_late">Les rappels peuvent arriver en retard. Autorisez les alarmes exactes pour les recevoir à l’heure.</string>
 </resources>

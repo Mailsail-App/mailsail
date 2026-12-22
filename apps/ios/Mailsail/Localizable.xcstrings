@@ -8302,6 +8302,82 @@
         }
       }
     },
+    "Event reminders" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminerinnerungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Event reminders"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordatorios de eventos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rappels d’événements"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Promemoria degli eventi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "予定のリマインダー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일정 알림"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lembretes de eventos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Напоминания о событиях"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etkinlik hatırlatıcıları"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日程提醒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行程提醒"
+          }
+        }
+      }
+    },
     "Every day" : {
       "localizations" : {
         "de" : {
@@ -16063,6 +16139,82 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有安排"
+          }
+        }
+      }
+    },
+    "Notifies you on this device before the events in your own calendars, at the time set in each event." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benachrichtigt dich auf diesem Gerät vor den Terminen in deinen eigenen Kalendern, zu der im Termin eingestellten Zeit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifies you on this device before the events in your own calendars, at the time set in each event."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te avisa en este dispositivo antes de los eventos de tus propios calendarios, a la hora indicada en cada evento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous prévient sur cet appareil avant les événements de vos propres agendas, au moment choisi dans chaque événement."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ti avvisa su questo dispositivo prima degli eventi dei tuoi calendari, all’ora impostata in ogni evento."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分のカレンダーの予定の前に、予定ごとに設定した時刻にこのデバイスで通知します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 캘린더의 일정 전에 각 일정에 설정된 시간에 맞춰 이 기기에서 알려 줍니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisa neste dispositivo antes dos eventos dos seus próprios calendários, no horário definido em cada evento."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уведомляет на этом устройстве перед событиями из ваших собственных календарей в указанное в событии время."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendi takvimlerinizdeki etkinliklerden önce, her etkinlikte ayarlanan zamanda bu cihazda bildirim gösterir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你自己日历中的日程开始前，按每个日程设定的时间在此设备上通知你。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你自己行事曆中的行程開始前，依每個行程設定的時間在此裝置上通知你。"
           }
         }
       }

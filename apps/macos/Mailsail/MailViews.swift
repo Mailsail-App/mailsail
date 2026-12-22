@@ -250,6 +250,9 @@ struct MailView: View {
                                 close: { delegate.opening = nil })
             }
         }
+        .onChange(of: delegate.calendarLink?.id, initial: true) {
+            if delegate.calendarLink != nil { openWindow(id: "calendar") }
+        }
         .onReceive(delegate.$openEmail) { id in
             guard let id else { return }
             if let e = try? account.store.email(id) {

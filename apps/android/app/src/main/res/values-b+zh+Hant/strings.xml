@@ -316,4 +316,7 @@
     <plurals name="cal_events">
         <item quantity="other">%1$d 個行程</item>
     </plurals>
+    <string name="reminders_title">行程提醒</string>
+    <string name="reminders_hint">在你自己行事曆中的行程開始前，依每個行程設定的時間在此裝置上通知你。</string>
+    <string name="reminders_late">提醒可能會延遲。允許精確鬧鐘即可準時收到。</string>
 </resources>

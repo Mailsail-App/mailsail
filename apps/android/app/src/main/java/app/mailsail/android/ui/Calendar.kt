@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavHostController
+import app.mailsail.android.MainActivity
 import app.mailsail.android.R
 import app.mailsail.android.core.Account
 import app.mailsail.android.core.AccountModel
@@ -105,6 +106,8 @@ import app.mailsail.android.core.apiJson
 import app.mailsail.android.core.forNewEvents
 import app.mailsail.android.core.grid
 import app.mailsail.android.core.layoutDay
+import app.mailsail.android.core.remindedEvents
+import app.mailsail.android.mailsail
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -193,7 +196,7 @@ internal class CalendarData(val model: CalendarModel, val calendars: List<EventC
 
 /** An account's calendar: a month, a week, a day, or what comes next. */
 @Composable
-fun CalendarScreen(account: Account, accounts: AccountModel, nav: NavHostController) {
+fun CalendarScreen(account: Account, accounts: AccountModel, activity: MainActivity, nav: NavHostController) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("calendar", Context.MODE_PRIVATE) }
     val model = remember(account) { CalendarModel(account) }
@@ -209,12 +212,26 @@ fun CalendarScreen(account: Account, accounts: AccountModel, nav: NavHostControl
     var mode by remember { mutableStateOf(CalendarMode.entries.firstOrNull { it.name == prefs.getString("mode", null) } ?: CalendarMode.MONTH) }
     var opened by rememberSaveable(stateSaver = eventSaver) { mutableStateOf<CalendarEvent?>(null) }
     var writing by rememberSaveable(stateSaver = draftSaver) { mutableStateOf<EventDraft?>(null) }
+    val link by activity.openEvent.collectAsState()
+    LaunchedEffect(link) {
+        val l = link?.takeIf { it.login == account.id } ?: return@LaunchedEffect
+        val e = account.remindedEvents().firstOrNull { it.id == l.event }
+        dayNumber = (e?.days(model.zone)?.start ?: LocalDate.now(model.zone)).toEpochDay()
+        // Under an event being written.
+        opened = e
+        // Last: a new value ends this effect.
+        activity.openEvent.value = null
+    }
     // The week shown can reach into another month.
     val firstOfWeek = day.with(TemporalAdjusters.previousOrSame(firstDayOfWeek()))
 
     LaunchedEffect(model, YearMonth.from(day)) { model.show(YearMonth.from(day)) }
     LaunchedEffect(model, mode, firstOfWeek) { if (mode == CalendarMode.WEEK) model.show(YearMonth.from(firstOfWeek)) }
     val reload = rememberUpdatedState { scope.launch { model.reload(YearMonth.from(day)) } }
+    fun changed() {
+        reload.value()
+        accounts.scope.launch { context.mailsail.reminders.refresh(now = true) }
+    }
     var visited by remember(model) { mutableStateOf(false) }
     LifecycleResumeEffect(model) {
         // The first time is read above.
@@ -249,11 +266,11 @@ fun CalendarScreen(account: Account, accounts: AccountModel, nav: NavHostControl
         draft != null -> EventEditor(data, draft, { writing = it }, onClose = { writing = null }) {
             writing = null
             opened = null
-            reload.value()
+            changed()
         }
         event != null -> EventScreen(data, event, onClose = { opened = null }, onEdit = { writing = EventDraft.of(event, model.zone) }) {
             opened = null
-            reload.value()
+            changed()
         }
         else -> CalendarHome(
             data, day, mode, failure, nav,

@@ -329,4 +329,7 @@
         <item quantity="one">%1$d evento</item>
         <item quantity="other">%1$d eventos</item>
     </plurals>
+    <string name="reminders_title">Lembretes de eventos</string>
+    <string name="reminders_hint">Avisa neste dispositivo antes dos eventos dos seus próprios calendários, no horário definido em cada evento.</string>
+    <string name="reminders_late">Os lembretes podem atrasar. Permita alarmes exatos para recebê-los na hora.</string>
 </resources>

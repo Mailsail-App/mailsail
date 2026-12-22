@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(AppLock.self) var lock
     @EnvironmentObject var delegate: AppDelegate
     @State var confirmSignOut = false
+    @AppStorage(EventReminders.key) private var eventReminders = true
     @State var confirmSignOutAll = false
     @State var deleting = false
     @State var addingAccount = false
@@ -105,6 +106,22 @@ struct SettingsView: View {
                     case .blocked: BlockedSendersView(account: account)
                     }
                 }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle("Event reminders", isOn: $eventReminders)
+                        .toggleStyle(.switch)
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(GmailPalette.ink)
+                        .accessibilityIdentifier("eventReminders")
+                        .onChange(of: eventReminders) { Task { await EventReminders.shared?.refresh(now: true) } }
+                    Text("Notifies you on this device before the events in your own calendars, at the time set in each event.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(GmailPalette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(cardBackground)
 
                 // Security lock card
                 VStack(alignment: .leading, spacing: 8) {

@@ -51,4 +51,5 @@ docs/releases/README.md.
 - Mobile API: device keys may also keep templates (`/templates`) and blocked senders (`/mailboxes/{id}/blocked`).
 - Auto-replies are sent through the end of the last day, in your time zone. The web client used to stop them as that day began in UTC. An auto-reply saved earlier keeps its old end, so check the last day in Settings and save again.
 - [ios] [mac] [android] Calendar, in the menu (on the Mac a window of its own, ⇧⌘K): your calendars and those shared with you as a month, a week, a day or an agenda, also offline. Add, change and delete events, one occurrence or the whole series, invite people, see who is free, find a time and book a room.
+- [ios] [mac] [android] Event reminders: a notification before the events in your own calendars, at the time set in each event, also offline. Tapping it opens the event. Can be turned off in Settings.
 - Mobile API: device keys may also read calendars, change events (`/calendars/{id}/events`), look up free/busy times and list meeting rooms.

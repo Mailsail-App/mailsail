@@ -316,4 +316,7 @@
     <plurals name="cal_events">
         <item quantity="other">%1$d 个日程</item>
     </plurals>
+    <string name="reminders_title">日程提醒</string>
+    <string name="reminders_hint">在你自己日历中的日程开始前，按每个日程设定的时间在此设备上通知你。</string>
+    <string name="reminders_late">提醒可能会延迟。允许精确闹钟即可准时收到。</string>
 </resources>
