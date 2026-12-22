@@ -512,7 +512,7 @@ class AccountModel(
 
     // Undo
 
-    enum class UndoKind { ARCHIVED, TRASHED, SENT, SNOOZED, JUNK, NOT_JUNK, MOVED }
+    enum class UndoKind { ARCHIVED, TRASHED, SENT, SNOOZED, JUNK, NOT_JUNK, MOVED, BLOCKED }
 
     /** Something just done that can be taken back. */
     class UndoOffer(val kind: UndoKind, internal val account: Account?, internal val action: suspend () -> Unit)
@@ -574,6 +574,18 @@ class AccountModel(
     suspend fun markJunk(a: Account, emails: List<Email>, junk: Boolean) {
         val box = a.mail.roleId(emails.firstOrNull()?.accountId ?: return, if (junk) "junk" else "inbox") ?: return
         moveAway(a, emails, box, if (junk) UndoKind.JUNK else UndoKind.NOT_JUNK)
+    }
+
+    /** Files a sender's mail in Junk from now on, and these messages with it. Undo takes back both. */
+    suspend fun block(a: Account, address: String, mailbox: String, emails: List<Email>) {
+        val entry = a.api.block(mailbox, address)
+        val junk = a.mail.roleId(mailbox, "junk")
+        val moving = if (junk == null) emptyList() else emails.filter { it.accountId == mailbox && junk !in it.mailboxIds && !it.isDraft }
+        if (moving.isNotEmpty()) a.sync.move(moving, junk!!)
+        offerUndo(UndoKind.BLOCKED, a) {
+            a.api.unblock(mailbox, entry.id)
+            moving.forEach { a.sync.putBack(it) }
+        }
     }
 
     /** Moves messages to Trash; what was there already is deleted for good, with no undo. */

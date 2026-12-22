@@ -381,6 +381,7 @@ extension AccountModel.UndoOffer.Kind {
         case .junk: String(localized: "Moved to Junk")
         case .notJunk: String(localized: "Moved to Inbox")
         case .moved: String(localized: "Moved")
+        case .blocked: String(localized: "Sender blocked")
         }
     }
 }

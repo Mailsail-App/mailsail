@@ -47,14 +47,16 @@ open class JmapClient(val sessionUrl: String, private val token: String, private
         const val CAP_CORE = "urn:ietf:params:jmap:core"
         const val CAP_MAIL = "urn:ietf:params:jmap:mail"
         const val CAP_SUBMISSION = "urn:ietf:params:jmap:submission"
+        const val CAP_VACATION = "urn:ietf:params:jmap:vacationresponse"
     }
 
     open suspend fun session(): JmapSession = plainJson.decodeFromString(http.send("GET", sessionUrl.toHttpUrl(), token))
 
     /** Sends calls in one request; answers come back by call id. */
     open suspend fun call(session: JmapSession, calls: List<Invocation>): Map<String, Invocation> {
+        val using = listOf(CAP_CORE, CAP_MAIL, CAP_SUBMISSION) + if (calls.any { it.name.startsWith("VacationResponse/") }) listOf(CAP_VACATION) else emptyList()
         val body = buildJsonObject {
-            put("using", JsonArray(listOf(CAP_CORE, CAP_MAIL, CAP_SUBMISSION).map(::JsonPrimitive)))
+            put("using", JsonArray(using.map(::JsonPrimitive)))
             put("methodCalls", JsonArray(calls.map { JsonArray(listOf(JsonPrimitive(it.name), it.arguments, JsonPrimitive(it.id))) }))
         }
         val out = plainJson.parseToJsonElement(http.send("POST", session.apiUrl.toHttpUrl(), token, body.toString())).jsonObject

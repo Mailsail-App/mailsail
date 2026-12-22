@@ -564,7 +564,7 @@ public final class AccountModel {
     // MARK: Undo
 
     public struct UndoOffer: Identifiable, Equatable, Sendable {
-        public enum Kind: Sendable { case archived, trashed, sent, snoozed, junk, notJunk, moved }
+        public enum Kind: Sendable { case archived, trashed, sent, snoozed, junk, notJunk, moved, blocked }
         public let id = UUID()
         public var kind: Kind
     }

@@ -502,3 +502,49 @@ import Testing
         #expect(store.diskSize() < before / 2)
     }
 }
+
+@Suite struct MailSettingsTests {
+    private var shanghai: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        return c
+    }
+
+    @Test func theLastDayIsCoveredWhole() {
+        let r = AutoReply(["isEnabled": true, "fromDate": "2026-12-23T16:00:00Z", "toDate": "2026-12-31T16:00:00Z", "subject": nil, "textBody": "Away"])
+        #expect(r.enabled && r.subject.isEmpty && r.text == "Away")
+        #expect(shanghai.dateComponents([.month, .day], from: r.first!) == DateComponents(month: 12, day: 24))
+        #expect(shanghai.dateComponents([.month, .day], from: r.last!) == DateComponents(month: 12, day: 31))
+        // Set anew, the days become the same moments.
+        let p = r.patch(from: AutoReply(), shanghai)
+        #expect(p["fromDate"]?.string == "2026-12-23T16:00:00Z")
+        #expect(p["toDate"]?.string == "2026-12-31T16:00:00Z")
+    }
+
+    @Test func onlyWhatChangedIsSaved() {
+        var before = AutoReply()
+        before.first = Date(timeIntervalSince1970: 1_767_225_600)
+        before.subject = "Away"
+        before.text = "Back soon"
+        var r = before
+        r.enabled = true
+        #expect(r.patch(from: before) == ["isEnabled": true])
+        r = before
+        r.first = nil
+        r.subject = " "
+        #expect(r.patch(from: before) == ["isEnabled": false, "fromDate": nil, "subject": nil])
+        r = before
+        r.text = "New"
+        #expect(r.patch(from: before) == ["isEnabled": false, "textBody": "New", "htmlBody": nil])
+    }
+
+    @Test func daysInTheWrongOrder() {
+        var r = AutoReply()
+        r.last = Date(timeIntervalSince1970: 1_767_225_600)
+        #expect(!r.endsBeforeItStarts(shanghai))
+        r.first = r.last
+        #expect(!r.endsBeforeItStarts(shanghai))
+        r.first = r.last?.addingTimeInterval(86_400)
+        #expect(r.endsBeforeItStarts(shanghai))
+    }
+}

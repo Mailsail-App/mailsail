@@ -67,6 +67,24 @@ struct SettingsView: View {
                         Label("Signature", systemImage: "signature")
                     }
                     .accessibilityIdentifier("signatureSettings")
+                    NavigationLink {
+                        TemplatesView(account: account)
+                    } label: {
+                        Label("Templates", systemImage: "doc.text")
+                    }
+                    .accessibilityIdentifier("templateSettings")
+                    NavigationLink {
+                        AutoReplyView(account: account)
+                    } label: {
+                        Label("Auto-reply", systemImage: "airplane.departure")
+                    }
+                    .accessibilityIdentifier("autoReplySettings")
+                    NavigationLink {
+                        BlockedSendersView(account: account)
+                    } label: {
+                        Label("Blocked senders", systemImage: "nosign")
+                    }
+                    .accessibilityIdentifier("blockedSettings")
                 }
 
                 Section {

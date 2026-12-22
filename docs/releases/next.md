@@ -45,3 +45,8 @@ docs/releases/README.md.
 - [mac] The same formatting bar in the compose window, with the usual shortcuts (⌘B, ⌘I, ⌘U, ⌘K for a link).
 - [ios] [mac] A signature formatted on the web goes into new messages with its formatting.
 - [android] Messages can be formatted while they are written, with the same bar above the keyboard as on the iPhone. Drafts written on the web keep their formatting, images and quoted message, and formatted signatures go into new messages.
+- [ios] [mac] [android] Templates: "Insert a template" in compose puts a saved message in the text, and Settings › Templates adds, changes and deletes them. They are the same ones as on the web, the workspace's included.
+- [ios] [mac] [android] "Block sender" in a message's menu files the sender's mail in Junk from then on, with this message, and can be undone. Settings › Blocked senders lists who is blocked, and blocks addresses or whole domains.
+- [ios] [mac] [android] Settings › Auto-reply answers mail while you are away, from a first to an optional last day.
+- Mobile API: device keys may also keep templates (`/templates`) and blocked senders (`/mailboxes/{id}/blocked`).
+- Auto-replies are sent through the end of the last day, in your time zone. The web client used to stop them as that day began in UTC. An auto-reply saved earlier keeps its old end, so check the last day in Settings and save again.

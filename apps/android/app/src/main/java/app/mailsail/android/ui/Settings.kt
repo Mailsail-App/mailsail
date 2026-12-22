@@ -159,11 +159,20 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                ListItem(
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    headlineContent = { Text(stringResource(R.string.signature), fontWeight = FontWeight.Medium) },
-                    modifier = Modifier.clickable { nav.navigate("signature") }.testTag("openSignature"),
-                )
+                Column {
+                    val pages = listOf(
+                        Triple("signature", R.string.signature, "openSignature"), Triple("templates", R.string.templates_title, "openTemplates"),
+                        Triple("autoreply", R.string.autoreply_title, "openAutoReply"), Triple("blocked", R.string.blocked_title, "openBlocked"),
+                    )
+                    pages.forEachIndexed { i, (route, title, tag) ->
+                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text(stringResource(title), fontWeight = FontWeight.Medium) },
+                            modifier = Modifier.clickable { nav.navigate(route) }.testTag(tag),
+                        )
+                    }
+                }
             }
 
             Surface(

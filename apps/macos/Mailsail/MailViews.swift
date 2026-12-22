@@ -1067,6 +1067,7 @@ struct MessageList: View {
     @State private var mine: Set<String> = []
     /// Chosen with ⌘-click, to act on together.
     @State private var picked: Set<String> = []
+    @State private var blocking: BlockTarget?
     @State private var snoozing: [Conversation]?
     @State private var labeling: LabelTarget?
     @State var limit = 200
@@ -1177,6 +1178,9 @@ struct MessageList: View {
         .task(id: "\(mailbox.id)-\(query)") { await search.run(query, in: searchTargets) }
         .onChange(of: mailbox.id) { picked = [] }
         .sheet(item: $labeling) { LabelPickerSheet(account: $0.account, emails: $0.emails) }
+        .confirmsBlocking($blocking) { t in
+            if let selection, t.emails.contains(where: { $0.id == selection }) { self.selection = nil }
+        }
         .sheet(isPresented: Binding(get: { snoozing != nil }, set: { if !$0 { snoozing = nil } })) {
             let list = snoozing ?? []
             ScheduleSheet(title: "Snooze") { date in
@@ -1275,6 +1279,10 @@ struct MessageList: View {
             }
         }
 
+        if let target = BlockTarget(account: account, emails: (try? account.store.emails(ids: c.memberIds)) ?? []) {
+            Button { blocking = target } label: { Label("Block sender", systemImage: "nosign") }
+        }
+
         if let sender = e.fromEmail, !sender.isEmpty {
             Divider()
             if let onSearchSender {
@@ -1360,6 +1368,7 @@ private struct AllInboxesMessageList: View {
     @State private var emailsByAccount: [String: MailPage] = [:]
     @State private var search = MailSearch()
     @State private var mine: Set<String> = []
+    @State private var blocking: BlockTarget?
     @State private var snoozing: UnifiedInboxItem?
     @State private var labeling: LabelTarget?
     @State private var groupsByAccount: [String: [MailboxGroup]] = [:]
@@ -1474,6 +1483,9 @@ private struct AllInboxesMessageList: View {
         .task(id: searchKey) { await search.run(query, in: searchTargets) }
         .onAppear { mine = Set(accounts.flatMap { (try? $0.store.myAddresses()) ?? [] }.map { $0.lowercased() }) }
         .sheet(item: $labeling) { LabelPickerSheet(account: $0.account, emails: $0.emails) }
+        .confirmsBlocking($blocking) { t in
+            if t.emails.contains(where: { $0.id == selectedEmailID }) { selectedEmailID = nil }
+        }
         .sheet(item: $snoozing) { item in
             ScheduleSheet(title: "Snooze") { date in
                 closeReader(item)
@@ -1589,6 +1601,10 @@ private struct AllInboxesMessageList: View {
             } label: {
                 Label("Report spam", systemImage: "xmark.bin")
             }
+        }
+
+        if let target = BlockTarget(account: item.account, emails: (try? item.account.store.emails(ids: item.conversation.memberIds)) ?? []) {
+            Button { blocking = target } label: { Label("Block sender", systemImage: "nosign") }
         }
 
         if let sender = e.fromEmail, !sender.isEmpty {
@@ -1822,6 +1838,7 @@ struct MessageView: View {
     @Environment(\.openWindow) var openWindow
     @State private var conversation: [Email] = []
     @State private var expanded: Set<String> = []
+    @State private var blocking: BlockTarget?
     @State private var snoozing = false
     @State private var labeling: LabelTarget?
     /// How to leave the list the message came from, if it is one.
@@ -1899,6 +1916,9 @@ struct MessageView: View {
                 let inJunk = box("junk").map(e.mailboxIds.contains) ?? false
                 readerToolbarButton(systemName: inJunk ? "tray" : "xmark.bin", help: inJunk ? "Not spam" : "Report spam", id: "junk") {
                     leave { try await model.markJunk(members, !inJunk, in: account) }
+                }
+                if let target = BlockTarget(account: account, emails: members) {
+                    readerToolbarButton(systemName: "nosign", help: "Block sender", id: "blockSender") { blocking = target }
                 }
                 if let subscription, subscription.unsubscribedAt == nil {
                     readerToolbarButton(systemName: "bell.slash", help: "Unsubscribe", id: "unsubscribe") { unsubscribing = true }
@@ -1982,6 +2002,7 @@ struct MessageView: View {
                 leave { try await model.snooze(members, until: date, in: account) }
             }
         }
+        .confirmsBlocking($blocking) { _ in leave {} }
         .confirmationDialog("Unsubscribe from \(e.from?.display ?? "")?", isPresented: $unsubscribing, titleVisibility: .visible) {
             Button("Unsubscribe", role: .destructive) { act { try await unsubscribe() } }
         }
@@ -2294,6 +2315,8 @@ struct ComposeWindow: View {
     @State private var finished = false
     @State private var signature = ""
     @State private var scheduling = false
+    /// Picking a template to insert.
+    @State private var choosing = false
     @Environment(\.scenePhase) private var scenePhase
 
     private var owningAccount: Account? {
@@ -2474,6 +2497,18 @@ struct ComposeWindow: View {
                 .accessibilityLabel("Insert image")
                 .accessibilityIdentifier("insertImage")
 
+                Button { choosing = true } label: {
+                    Image(systemName: "doc.text")
+                        .font(.system(size: 14))
+                        .foregroundStyle(GmailPalette.secondaryText)
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(GmailIconHoverButtonStyle())
+                .disabled(owningAccount == nil)
+                .help("Insert a template")
+                .accessibilityLabel("Insert a template")
+                .accessibilityIdentifier("insertTemplate")
+
                 if canSchedule {
                     Button { scheduling = true } label: {
                         Image(systemName: "calendar.badge.clock")
@@ -2536,6 +2571,9 @@ struct ComposeWindow: View {
         .sheet(isPresented: $scheduling) {
             ScheduleSheet(title: "Schedule Send") { date in Task { await send(at: date) } }
         }
+        .sheet(isPresented: $choosing) {
+            if let owningAccount { TemplatePicker(account: owningAccount, pick: use) }
+        }
         // Kept a moment after writing stops, when the app is left, and when
         // the window closes.
         .task(id: snapshot) {
@@ -2552,6 +2590,13 @@ struct ComposeWindow: View {
         }
         // Signed out while writing: the draft has nowhere to go.
         .onChange(of: owningAccount == nil) { _, out in if out { dismissWindow() } }
+    }
+
+    /// Puts a template's text at the cursor, and its subject where there is
+    /// none.
+    private func use(_ t: MailTemplate) {
+        if subject.trimmingCharacters(in: .whitespaces).isEmpty { subject = t.subject }
+        if !t.body.isEmpty { editor.insert(RichText(plain: t.body)) }
     }
 
     private var composeDivider: some View {

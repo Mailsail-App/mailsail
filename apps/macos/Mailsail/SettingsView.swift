@@ -15,7 +15,7 @@ struct SettingsView: View {
     @State var cacheSize: Int64?
     @State var confirmClear = false
     @State var clearing = false
-    @State var editingSignature = false
+    @State private var page: Page?
     @State var clearError: String?
 
     var body: some View {
@@ -89,17 +89,22 @@ struct SettingsView: View {
                 .padding(16)
                 .background(cardBackground)
 
-                HStack {
-                    Text("Signature")
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(GmailPalette.ink)
-                    Spacer()
-                    Button("Edit…") { editingSignature = true }
-                        .accessibilityIdentifier("signatureSettings")
+                VStack(spacing: 10) {
+                    pageRow("Signature", .signature)
+                    pageRow("Templates", .templates)
+                    pageRow("Auto-reply", .autoReply)
+                    pageRow("Blocked senders", .blocked)
                 }
                 .padding(16)
                 .background(cardBackground)
-                .sheet(isPresented: $editingSignature) { SignatureView(account: account) }
+                .sheet(item: $page) { page in
+                    switch page {
+                    case .signature: SignatureView(account: account)
+                    case .templates: TemplatesView(account: account)
+                    case .autoReply: AutoReplyView(account: account)
+                    case .blocked: BlockedSendersView(account: account)
+                    }
+                }
 
                 // Security lock card
                 VStack(alignment: .leading, spacing: 8) {
@@ -254,6 +259,23 @@ struct SettingsView: View {
                 .environment(model)
                 .environmentObject(delegate)
                 .frame(width: 520, height: 560)
+        }
+    }
+
+    /// What opens in a sheet of its own.
+    private enum Page: String, Identifiable {
+        case signature, templates, autoReply, blocked
+        var id: Self { self }
+    }
+
+    private func pageRow(_ title: LocalizedStringKey, _ to: Page) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(GmailPalette.ink)
+            Spacer()
+            Button("Edit…") { page = to }
+                .accessibilityIdentifier(to.rawValue + "Settings")
         }
     }
 

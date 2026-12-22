@@ -188,6 +188,8 @@ func (a *app) mobileRoutes() []Route {
 var mobileWebRoutes = []string{
 	"/mail/mailboxes/{id}/labels",
 	"/mail/mailboxes/{id}/subscriptions",
+	"/mail/mailboxes/{id}/blocked",
+	"/mail/templates",
 	"/mail/messages/{id}/invitation",
 	"/contacts/suggest",
 }

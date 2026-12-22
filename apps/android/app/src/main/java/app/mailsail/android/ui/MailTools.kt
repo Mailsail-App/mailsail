@@ -119,6 +119,7 @@ fun UndoBar(model: AccountModel, modifier: Modifier = Modifier) {
                         AccountModel.UndoKind.JUNK -> R.string.done_junk
                         AccountModel.UndoKind.NOT_JUNK -> R.string.done_not_junk
                         AccountModel.UndoKind.MOVED -> R.string.done_moved
+                        AccountModel.UndoKind.BLOCKED -> R.string.done_blocked
                     },
                 ),
                 Modifier.weight(1f),

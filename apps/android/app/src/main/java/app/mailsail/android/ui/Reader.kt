@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.ReplyAll
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -77,6 +78,7 @@ import app.mailsail.android.R
 import app.mailsail.android.core.Account
 import app.mailsail.android.core.AccountBoxes
 import app.mailsail.android.core.AccountModel
+import app.mailsail.android.core.ApiError
 import app.mailsail.android.core.Email
 import app.mailsail.android.core.Label
 import app.mailsail.android.core.MailSubscription
@@ -124,6 +126,7 @@ fun MessageScreen(
     var moving by remember { mutableStateOf(false) }
     var subscription by remember(id) { mutableStateOf<MailSubscription?>(null) }
     var unsubscribing by remember { mutableStateOf(false) }
+    var blocking by remember { mutableStateOf(false) }
     var unsubscribed by remember { mutableStateOf(false) }
 
     LaunchedEffect(id) {
@@ -173,6 +176,8 @@ fun MessageScreen(
         } catch (_: Exception) {
         }
     }
+    // Whose mail can be blocked: the last to write, but not the user.
+    val sender = here.lastOrNull()?.fromEmail?.takeIf { a -> a.isNotEmpty() && mine.none { it.equals(a, ignoreCase = true) } }
     fun leave(action: suspend (Account) -> Unit) {
         model.act(account, block = action)
         nav.popBackStack()
@@ -209,6 +214,9 @@ fun MessageScreen(
                                 MenuItem(if (inJunk) Icons.Default.Inbox else Icons.Default.Report, if (inJunk) R.string.not_spam else R.string.report_spam, "junk") {
                                     more = false
                                     leave { model.markJunk(it, here, !inJunk) }
+                                }
+                                if (sender != null) {
+                                    MenuItem(Icons.Default.Block, R.string.block_sender, "blockSender") { more = false; blocking = true }
                                 }
                                 if (subscription != null) {
                                     MenuItem(Icons.Default.NotificationsOff, R.string.unsubscribe, "unsubscribe") { more = false; unsubscribing = true }
@@ -318,6 +326,27 @@ fun MessageScreen(
                 }) { Text(stringResource(R.string.unsubscribe)) }
             },
             dismissButton = { TextButton({ unsubscribing = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (blocking && sender != null && o != null) {
+        val tooOld = stringResource(R.string.needs_server)
+        AlertDialog(
+            onDismissRequest = { blocking = false },
+            title = { Text(stringResource(R.string.block_sender)) },
+            text = { Text(stringResource(R.string.block_sender_q, sender)) },
+            confirmButton = {
+                TextButton({
+                    blocking = false
+                    leave {
+                        try {
+                            model.block(it, sender, o.accountId, here)
+                        } catch (e: ApiError) {
+                            throw if (e.status == 404) ApiError(e.status, e.code, tooOld) else e
+                        }
+                    }
+                }, Modifier.testTag("confirmBlock")) { Text(stringResource(R.string.block), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton({ blocking = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     if (unsubscribed) {
