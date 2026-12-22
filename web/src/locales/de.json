@@ -985,6 +985,7 @@
     "loadImages": "Bilder laden",
     "confirmDeleteForever": "Diese Konversation endgültig löschen? Das lässt sich nicht rückgängig machen.",
     "quoteHeader": "Am {{date}} schrieb {{name}}:",
+    "forwarded": "Weitergeleitete Nachricht",
     "noMailbox": {
       "title": "Noch kein Postfach",
       "body": "Bitte einen Admin deines Arbeitsbereichs, ein Postfach für dich anzulegen oder eines mit dir zu teilen."
@@ -1054,6 +1055,64 @@
       "restore": "Wiederherstellen",
       "expand": "Vollbild",
       "shrink": "Vollbild beenden"
+    },
+    "format": {
+      "bar": "Formatierung",
+      "show": "Formatierungsoptionen",
+      "undo": "Rückgängig",
+      "redo": "Wiederholen",
+      "font": "Schriftart",
+      "size": "Größe",
+      "bold": "Fett",
+      "italic": "Kursiv",
+      "underline": "Unterstrichen",
+      "color": "Farbe",
+      "background": "Hintergrundfarbe",
+      "text": "Textfarbe",
+      "noColor": "Keine Farbe",
+      "align": "Ausrichten",
+      "numbered": "Nummerierte Liste",
+      "bulleted": "Aufzählung",
+      "indentLess": "Einzug verkleinern",
+      "indentMore": "Einzug vergrößern",
+      "quote": "Zitat",
+      "strike": "Durchgestrichen",
+      "clear": "Formatierung entfernen",
+      "link": "Link einfügen",
+      "linkText": "Angezeigter Text",
+      "linkUrl": "Link",
+      "unlink": "Link entfernen",
+      "apply": "Anwenden",
+      "insertImage": "Bild einfügen",
+      "image": "Bild",
+      "imageSmall": "Klein",
+      "imageFit": "Optimal",
+      "imageOriginal": "Originalgröße",
+      "imageAttach": "Als Anhang senden",
+      "imageRemove": "Entfernen",
+      "quoteShow": "Zitierten Text anzeigen",
+      "quoteHide": "Zitierten Text ausblenden",
+      "quoteEdit": "Als Text bearbeiten",
+      "quoteRemove": "Zitierten Text entfernen",
+      "quoted": "Zitierte Nachricht",
+      "fonts": {
+        "sans": "Serifenlos",
+        "serif": "Serif",
+        "fixed": "Feste Breite",
+        "wide": "Breit",
+        "narrow": "Schmal"
+      },
+      "sizes": {
+        "small": "Klein",
+        "normal": "Normal",
+        "large": "Groß",
+        "huge": "Sehr groß"
+      },
+      "aligns": {
+        "left": "Linksbündig",
+        "center": "Zentriert",
+        "right": "Rechtsbündig"
+      }
     },
     "undo": {
       "sending_one": "Wird in {{count}} Sekunde gesendet…",

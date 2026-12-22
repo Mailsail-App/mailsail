@@ -985,6 +985,7 @@
     "loadImages": "Görselleri yükle",
     "confirmDeleteForever": "Bu yazışma kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",
     "quoteHeader": "{{date}} tarihinde {{name}} şunu yazdı:",
+    "forwarded": "İletilen ileti",
     "noMailbox": {
       "title": "Henüz posta kutusu yok",
       "body": "Çalışma alanınızın bir yöneticisinden sizin için bir posta kutusu oluşturmasını veya sizinle bir posta kutusu paylaşmasını isteyin."
@@ -1054,6 +1055,64 @@
       "restore": "Geri yükle",
       "expand": "Tam ekran",
       "shrink": "Tam ekrandan çık"
+    },
+    "format": {
+      "bar": "Biçimlendirme",
+      "show": "Biçimlendirme seçenekleri",
+      "undo": "Geri al",
+      "redo": "Yinele",
+      "font": "Yazı tipi",
+      "size": "Boyut",
+      "bold": "Kalın",
+      "italic": "İtalik",
+      "underline": "Altı çizili",
+      "color": "Renk",
+      "background": "Arka plan rengi",
+      "text": "Metin rengi",
+      "noColor": "Renk yok",
+      "align": "Hizala",
+      "numbered": "Numaralı liste",
+      "bulleted": "Madde işaretli liste",
+      "indentLess": "Girintiyi azalt",
+      "indentMore": "Girintiyi artır",
+      "quote": "Alıntı",
+      "strike": "Üstü çizili",
+      "clear": "Biçimlendirmeyi kaldır",
+      "link": "Bağlantı ekle",
+      "linkText": "Gösterilecek metin",
+      "linkUrl": "Bağlantı",
+      "unlink": "Bağlantıyı kaldır",
+      "apply": "Uygula",
+      "insertImage": "Resim ekle",
+      "image": "Resim",
+      "imageSmall": "Küçük",
+      "imageFit": "En uygun",
+      "imageOriginal": "Özgün boyut",
+      "imageAttach": "Ek olarak gönder",
+      "imageRemove": "Kaldır",
+      "quoteShow": "Alıntılanan metni göster",
+      "quoteHide": "Alıntılanan metni gizle",
+      "quoteEdit": "Metin olarak düzenle",
+      "quoteRemove": "Alıntılanan metni kaldır",
+      "quoted": "Alıntılanan ileti",
+      "fonts": {
+        "sans": "Sans Serif",
+        "serif": "Serif",
+        "fixed": "Sabit genişlik",
+        "wide": "Geniş",
+        "narrow": "Dar"
+      },
+      "sizes": {
+        "small": "Küçük",
+        "normal": "Normal",
+        "large": "Büyük",
+        "huge": "Çok büyük"
+      },
+      "aligns": {
+        "left": "Sola",
+        "center": "Ortaya",
+        "right": "Sağa"
+      }
     },
     "undo": {
       "sending_one": "{{count}} saniye içinde gönderiliyor…",

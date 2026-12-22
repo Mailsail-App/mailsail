@@ -6,8 +6,9 @@ import { useTranslation } from "react-i18next";
 import { api, errorText } from "../api";
 import { refreshCalendar } from "../calendar/api";
 import { useCompose } from "../mail/Compose";
-import { emptyDraft, replyDraft, type Draft } from "../mail/compose-model";
-import { addressText, call, type Email, type Identity } from "../mail/jmap";
+import { textToHtml } from "../mail/compose-html";
+import { bodyProperties, emptyDraft, quoteLines, replyDraft, type Draft } from "../mail/compose-model";
+import { call, type Email, type Identity } from "../mail/jmap";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { Alert, Button, cx, IconButton, textareaClass, useDateFormat } from "../ui";
 import { streamChat, useAIStatus, type ChatTurn, type EventProposal, type Proposal } from "./api";
@@ -291,18 +292,17 @@ function DraftCard({ proposal }: { proposal: Proposal }) {
         const res = await call<{ list: Email[] }>("Email/get", {
           accountId,
           ids: [d.in_reply_to],
-          properties: ["subject", "from", "to", "cc", "replyTo", "messageId", "references", "inReplyTo", "textBody", "bodyValues", "receivedAt", "sentAt", "threadId"],
-          fetchTextBodyValues: true,
+          ...bodyProperties,
         });
         const original = res.list[0];
         if (!original) throw new Error("gone");
         const fmt = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short" });
-        const header = (e: Email) => t("mail.quoteHeader", { date: fmt.format(new Date(e.sentAt ?? e.receivedAt)), name: addressText(e.from) });
+        const header = quoteLines(t, fmt);
         draft = replyDraft(original, "reply", accountId, identity, identities.map((i) => i.email), header);
-        draft.body = d.text + draft.body;
+        draft.body = textToHtml(d.text) + draft.body;
       } else {
         draft = emptyDraft(accountId, identity);
-        draft.body = d.text + draft.body;
+        draft.body = textToHtml(d.text) + draft.body;
       }
       if (d.to.length) draft.to = d.to.join(", ");
       if (d.cc.length) draft.cc = d.cc.join(", ");

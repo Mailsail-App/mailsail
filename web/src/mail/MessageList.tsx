@@ -28,12 +28,12 @@ import { useConfirm } from "../confirm";
 import { cx, SkeletonRows } from "../ui";
 import { destroy, move, setKeyword } from "./actions";
 import { useCompose } from "./Compose";
-import { replyDraft } from "./compose-model";
+import { draftFrom, quoteLines, replyDraft } from "./compose-model";
 import { type Label, LabelChips, LabelPicker, useLabels } from "./labels";
 import { invalidateAccount, rolesOf, useAccounts, useEmailList, useIdentities, useMailboxes } from "./hooks";
 import { Icon, roleIcon } from "./icons";
 import { addressText, type Email, type Mailbox } from "./jmap";
-import { draftFrom, loadBody } from "./Reader";
+import { loadBody } from "./Reader";
 import { folderName } from "./Sidebar";
 
 const tints: [string, string][] = [
@@ -212,7 +212,7 @@ export function MessageList({
 
   const fmt = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short", timeZone: timeZone || undefined });
   const mine = (identities.data ?? []).map((i) => i.email);
-  const quoteHeader = (e: Email) => t("mail.quoteHeader", { date: fmt.format(new Date(e.sentAt ?? e.receivedAt)), name: addressText(e.from) });
+  const quoteHeader = quoteLines(t, fmt);
 
   const moveEmail = async (e: Email, targetMailboxId: string) => {
     try {

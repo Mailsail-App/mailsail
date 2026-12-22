@@ -11,7 +11,7 @@ import { useConfirm } from "../confirm";
 import { Button, cx, IconButton, Skeleton } from "../ui";
 import { destroy, inFolder, move, setKeyword } from "./actions";
 import { formatSize, useCompose } from "./Compose";
-import { replyDraft, type Draft } from "./compose-model";
+import { bodyProperties, draftFrom, quoteLines, replyDraft } from "./compose-model";
 import { invalidateAccount, rolesOf, useAccounts, useIdentities, useMailboxes, useThread } from "./hooks";
 import { hasCalendarPart, InvitationCard } from "./Invitation";
 import { LabelButton, LabelChips, useLabels } from "./labels";
@@ -67,7 +67,7 @@ export function Reader({ accountId, threadId, mailboxId, timeZone, onClose, onGo
   }, [unreadIds, accountId, readOnly]);
 
   const mine = (identities.data ?? []).map((i) => i.email);
-  const header = (e: Email) => t("mail.quoteHeader", { date: fmt.format(new Date(e.sentAt ?? e.receivedAt)), name: addressText(e.from) });
+  const header = quoteLines(t, fmt);
 
   const run = async (action: ReaderAction) => {
     if (!latest) return;
@@ -304,28 +304,9 @@ export async function loadBody(accountId: string, e: Email): Promise<Email> {
   const res = await call<{ list: Email[] }>("Email/get", {
     accountId,
     ids: [e.id],
-    properties: ["subject", "from", "to", "cc", "bcc", "replyTo", "messageId", "references", "inReplyTo", "textBody", "bodyValues", "attachments", "preview", "keywords", "mailboxIds", "receivedAt", "sentAt", "threadId", "avatar"],
-    fetchTextBodyValues: true,
+    ...bodyProperties,
   });
   return { ...e, ...res.list[0] };
-}
-
-export function draftFrom(e: Email, accountId: string, identityId: string): Draft {
-  const part = e.textBody?.[0]?.partId;
-  const list = (l: Email["to"]) => (l ?? []).map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(", ");
-  return {
-    accountId,
-    identityId,
-    to: list(e.to),
-    cc: list(e.cc),
-    bcc: list(e.bcc),
-    subject: e.subject ?? "",
-    body: (part && e.bodyValues?.[part]?.value) || "",
-    attachments: (e.attachments ?? []).filter((a) => a.blobId).map((a) => ({ blobId: a.blobId!, name: a.name ?? "attachment", type: a.type, size: a.size })),
-    inReplyTo: e.inReplyTo,
-    references: e.references,
-    draftId: e.id,
-  };
 }
 
 function Message({ accountId, email, expanded: initial, date, timeZone, onEditDraft }: { accountId: string; email: Email; expanded: boolean; date: string; timeZone: string; onEditDraft?: () => void }) {

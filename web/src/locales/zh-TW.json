@@ -972,6 +972,7 @@
     "loadImages": "載入圖片",
     "confirmDeleteForever": "要永久刪除此對話嗎？此動作無法復原。",
     "quoteHeader": "{{name}} 於 {{date}} 寫道：",
+    "forwarded": "轉寄的郵件",
     "noMailbox": {
       "title": "尚無信箱",
       "body": "請洽詢工作區管理員為你建立信箱，或與你共用信箱。"
@@ -1040,6 +1041,64 @@
       "restore": "還原",
       "expand": "全螢幕",
       "shrink": "結束全螢幕"
+    },
+    "format": {
+      "bar": "格式",
+      "show": "格式選項",
+      "undo": "復原",
+      "redo": "重做",
+      "font": "字型",
+      "size": "字級",
+      "bold": "粗體",
+      "italic": "斜體",
+      "underline": "底線",
+      "color": "顏色",
+      "background": "背景顏色",
+      "text": "文字顏色",
+      "noColor": "無顏色",
+      "align": "對齊",
+      "numbered": "編號清單",
+      "bulleted": "項目符號清單",
+      "indentLess": "減少縮排",
+      "indentMore": "增加縮排",
+      "quote": "引用",
+      "strike": "刪除線",
+      "clear": "清除格式",
+      "link": "插入連結",
+      "linkText": "顯示的文字",
+      "linkUrl": "連結",
+      "unlink": "移除連結",
+      "apply": "套用",
+      "insertImage": "插入圖片",
+      "image": "圖片",
+      "imageSmall": "小",
+      "imageFit": "最適大小",
+      "imageOriginal": "原始大小",
+      "imageAttach": "以附件傳送",
+      "imageRemove": "移除",
+      "quoteShow": "顯示引用內容",
+      "quoteHide": "隱藏引用內容",
+      "quoteEdit": "以文字編輯",
+      "quoteRemove": "移除引用內容",
+      "quoted": "引用的郵件",
+      "fonts": {
+        "sans": "無襯線體",
+        "serif": "襯線體",
+        "fixed": "等寬",
+        "wide": "寬體",
+        "narrow": "窄體"
+      },
+      "sizes": {
+        "small": "小",
+        "normal": "標準",
+        "large": "大",
+        "huge": "特大"
+      },
+      "aligns": {
+        "left": "靠左",
+        "center": "置中",
+        "right": "靠右"
+      }
     },
     "undo": {
       "sending_other": "將在 {{count}} 秒後傳送…",

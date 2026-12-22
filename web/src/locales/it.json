@@ -998,6 +998,7 @@
     "loadImages": "Carica immagini",
     "confirmDeleteForever": "Eliminare definitivamente questa conversazione? L'operazione non può essere annullata.",
     "quoteHeader": "Il giorno {{date}}, {{name}} ha scritto:",
+    "forwarded": "Messaggio inoltrato",
     "noMailbox": {
       "title": "Ancora nessuna casella",
       "body": "Chiedi a un amministratore del tuo workspace di creare una casella per te o di condividerne una con te."
@@ -1068,6 +1069,64 @@
       "restore": "Ripristina",
       "expand": "Schermo intero",
       "shrink": "Esci da schermo intero"
+    },
+    "format": {
+      "bar": "Formattazione",
+      "show": "Opzioni di formattazione",
+      "undo": "Annulla",
+      "redo": "Ripeti",
+      "font": "Carattere",
+      "size": "Dimensione",
+      "bold": "Grassetto",
+      "italic": "Corsivo",
+      "underline": "Sottolineato",
+      "color": "Colore",
+      "background": "Colore di sfondo",
+      "text": "Colore del testo",
+      "noColor": "Nessun colore",
+      "align": "Allinea",
+      "numbered": "Elenco numerato",
+      "bulleted": "Elenco puntato",
+      "indentLess": "Riduci rientro",
+      "indentMore": "Aumenta rientro",
+      "quote": "Citazione",
+      "strike": "Barrato",
+      "clear": "Rimuovi formattazione",
+      "link": "Inserisci link",
+      "linkText": "Testo da mostrare",
+      "linkUrl": "Link",
+      "unlink": "Rimuovi link",
+      "apply": "Applica",
+      "insertImage": "Inserisci immagine",
+      "image": "Immagine",
+      "imageSmall": "Piccola",
+      "imageFit": "Adattata",
+      "imageOriginal": "Dimensione originale",
+      "imageAttach": "Invia come allegato",
+      "imageRemove": "Rimuovi",
+      "quoteShow": "Mostra testo citato",
+      "quoteHide": "Nascondi testo citato",
+      "quoteEdit": "Modifica come testo",
+      "quoteRemove": "Rimuovi testo citato",
+      "quoted": "Messaggio citato",
+      "fonts": {
+        "sans": "Sans Serif",
+        "serif": "Serif",
+        "fixed": "Larghezza fissa",
+        "wide": "Largo",
+        "narrow": "Stretto"
+      },
+      "sizes": {
+        "small": "Piccolo",
+        "normal": "Normale",
+        "large": "Grande",
+        "huge": "Enorme"
+      },
+      "aligns": {
+        "left": "A sinistra",
+        "center": "Al centro",
+        "right": "A destra"
+      }
     },
     "undo": {
       "sending_one": "Invio tra {{count}} secondo…",

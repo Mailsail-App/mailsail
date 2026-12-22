@@ -178,3 +178,22 @@ button:not(:disabled) {
 .dark .hover\:bg-white\/70:hover,
 .dark .hover\:bg-stone-200\/60:hover { background-color: #35363a; }
 .dark .bg-\[\#eef3fb\] { background-color: #303134; }
+
+/* Text being written (RichEditor): as mail apps show it, whose defaults the
+   reset above takes away. */
+.rich-text { white-space: break-spaces; overflow-wrap: anywhere; font-variant-ligatures: none; }
+.rich-text ul { list-style: disc; padding-left: 40px; }
+.rich-text ul ul { list-style: circle; }
+.rich-text ol { list-style: decimal; padding-left: 40px; }
+.rich-text ol ol { list-style: lower-alpha; }
+.rich-text a { color: var(--color-sail); text-decoration: underline; cursor: text; }
+.rich-text strong { font-weight: 700; }
+.rich-text hr { margin: 8px 0; }
+.rich-text img { display: inline; vertical-align: bottom; }
+.rich-text .ProseMirror-selectednode { outline: 2px solid var(--color-sail); outline-offset: 2px; }
+.rich-text .gmail_signature { color: var(--color-text2); }
+.ProseMirror-hideselection *::selection { background: transparent; }
+.ProseMirror-gapcursor { display: none; pointer-events: none; position: absolute; }
+.ProseMirror-focused .ProseMirror-gapcursor { display: block; }
+.ProseMirror-gapcursor::after { content: ""; display: block; position: absolute; top: -2px; width: 20px; border-top: 1px solid currentcolor; }
+.rich-text img.ProseMirror-separator { display: inline !important; margin: 0 !important; border: none !important; width: 0 !important; height: 0 !important; }

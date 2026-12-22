@@ -998,6 +998,7 @@
     "loadImages": "Charger les images",
     "confirmDeleteForever": "Supprimer définitivement cette conversation ? Cette action est irréversible.",
     "quoteHeader": "Le {{date}}, {{name}} a écrit :",
+    "forwarded": "Message transféré",
     "noMailbox": {
       "title": "Pas encore de boîte aux lettres",
       "body": "Demandez à un administrateur de votre espace de travail de vous créer une boîte aux lettres ou d’en partager une avec vous."
@@ -1068,6 +1069,64 @@
       "restore": "Restaurer",
       "expand": "Plein écran",
       "shrink": "Quitter le plein écran"
+    },
+    "format": {
+      "bar": "Mise en forme",
+      "show": "Options de mise en forme",
+      "undo": "Annuler",
+      "redo": "Rétablir",
+      "font": "Police",
+      "size": "Taille",
+      "bold": "Gras",
+      "italic": "Italique",
+      "underline": "Souligné",
+      "color": "Couleur",
+      "background": "Couleur d’arrière-plan",
+      "text": "Couleur du texte",
+      "noColor": "Aucune couleur",
+      "align": "Aligner",
+      "numbered": "Liste numérotée",
+      "bulleted": "Liste à puces",
+      "indentLess": "Diminuer le retrait",
+      "indentMore": "Augmenter le retrait",
+      "quote": "Citation",
+      "strike": "Barré",
+      "clear": "Supprimer la mise en forme",
+      "link": "Insérer un lien",
+      "linkText": "Texte à afficher",
+      "linkUrl": "Lien",
+      "unlink": "Supprimer le lien",
+      "apply": "Appliquer",
+      "insertImage": "Insérer une image",
+      "image": "Image",
+      "imageSmall": "Petite",
+      "imageFit": "Ajustée",
+      "imageOriginal": "Taille d’origine",
+      "imageAttach": "Envoyer en pièce jointe",
+      "imageRemove": "Supprimer",
+      "quoteShow": "Afficher le texte cité",
+      "quoteHide": "Masquer le texte cité",
+      "quoteEdit": "Modifier comme texte",
+      "quoteRemove": "Supprimer le texte cité",
+      "quoted": "Message cité",
+      "fonts": {
+        "sans": "Sans Serif",
+        "serif": "Serif",
+        "fixed": "Largeur fixe",
+        "wide": "Large",
+        "narrow": "Étroite"
+      },
+      "sizes": {
+        "small": "Petite",
+        "normal": "Normale",
+        "large": "Grande",
+        "huge": "Très grande"
+      },
+      "aligns": {
+        "left": "À gauche",
+        "center": "Au centre",
+        "right": "À droite"
+      }
     },
     "undo": {
       "sending_one": "Envoi dans {{count}} seconde…",

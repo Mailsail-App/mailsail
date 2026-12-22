@@ -37,3 +37,7 @@ docs/releases/README.md.
 - [mac] [android] Images can be put in the text of a message, as on iPhone: with the image button or by pasting on the Mac, and with the photo picker on Android. An image can be turned into an attachment or removed.
 - [android] All inboxes: with several accounts, every inbox in one list, with search, swipes and selection.
 - [android] Settings shows how much mail is stored on the device and can clear it. Drafts and messages waiting to be sent are kept.
+- The web client writes formatted mail, with a bar laid out like Gmail's: font, size, bold, italic, underline, strikethrough, text and background color, alignment, numbered and bulleted lists, indentation, quotes, links, and clearing it all. Drafts keep the formatting.
+- The web client puts images in the text of a message: from the image button, pasted or dropped.
+- Replies and forwards from the web client keep the original's formatting and images, folded under "…". It can be shown, edited as text or left out, and a forward says who wrote the message, when and to whom.
+- Signatures can be formatted in the web client's Settings.
