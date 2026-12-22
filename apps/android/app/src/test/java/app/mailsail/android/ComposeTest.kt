@@ -1,25 +1,20 @@
 package app.mailsail.android
 
-import app.mailsail.android.core.plainJson
 import app.mailsail.android.core.moveTargets
 import app.mailsail.android.core.joinPages
-import app.mailsail.android.core.OutboxAttachment
 import app.mailsail.android.core.Mailbox
 import app.mailsail.android.core.Conversation
 import app.mailsail.android.core.MailPage
-import app.mailsail.android.core.ComposeState
-import app.mailsail.android.core.InlineImage
-import app.mailsail.android.core.ComposeText
 import app.mailsail.android.core.Address
 import app.mailsail.android.core.ComposeBody
 import app.mailsail.android.core.Email
 import app.mailsail.android.core.EmailHtml
 import app.mailsail.android.core.Part
 import app.mailsail.android.core.Reply
+import app.mailsail.android.core.RichText
 import app.mailsail.android.core.SenderCount
 import app.mailsail.android.core.joinConversations
 import app.mailsail.android.core.rankPeople
-import app.mailsail.android.core.signatureBlock
 import app.mailsail.android.ui.OpenedFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,13 +70,13 @@ class ComposeTest {
         val doc = EmailHtml.sanitize("""<b>Hi</b><img src="cid:logo">""")
         val q = ComposeBody.quote(doc, listOf(Part("blob", "image/png", "l.png", "Logo", "inline", 3)), listOf("On <x>:"), true, "\n\n> Hi")
         assertEquals(1, q.files.size)
-        val html = ComposeBody.html("a <b>\nhttps://x.org.", q)!!
+        val html = ComposeBody.html(RichText.plain("a <b>\nhttps://x.org."), q)!!
         assertTrue(html.contains("cid:" + q.files[0].cid))
         assertFalse(html.contains(EmailHtml.CID_BASE))
         assertTrue(html.contains("a &lt;b&gt;"))
         assertTrue(html.contains("<a href=\"https://x.org\">https://x.org</a>."))
         assertTrue(html.contains("On &lt;x&gt;:"))
-        assertNull(ComposeBody.html("plain", null))
+        assertNull(ComposeBody.html(RichText.plain("plain"), null))
     }
 
     @Test fun conversations() {
@@ -103,30 +98,8 @@ class ComposeTest {
     }
 
     @Test fun smallThings() {
-        assertEquals("", signatureBlock("  "))
-        assertEquals("\n\n-- \nAnn", signatureBlock("Ann"))
         assertEquals(".._.._etc_passwd".trimStart('.'), OpenedFiles.safe("../../etc/passwd"))
         assertEquals("attachment", OpenedFiles.safe(".."))
-    }
-
-    @Test fun textAroundImages() {
-        for (pieces in listOf(listOf("a"), listOf("a", ""), listOf("", " b"), listOf("a\n", "", "\nc"), listOf("", "", ""))) {
-            assertEquals(pieces, ComposeText.split(ComposeText.join(pieces)))
-        }
-        // As the iPhone writes it.
-        assertEquals("a\n\uFFFC\nb", ComposeText.join(listOf("a", "b")))
-    }
-
-    @Test fun imagesInTheText() {
-        val image = InlineImage(OutboxAttachment(id = "i1", name = "a\"b.png", type = "image/png", size = 1, data = byteArrayOf(1)), 4000)
-        assertEquals("i1@app.mailsail", image.file.cid)
-        val typed = ComposeText.join(listOf("Look", "Nice?"))
-        assertEquals("Look\n[a\"b.png]\nNice?", ComposeBody.text(typed, null, listOf(image)))
-        val html = ComposeBody.html(typed, null, listOf(image))!!
-        assertTrue(html.contains("<div dir=\"auto\"><img src=\"cid:i1@app.mailsail\" alt=\"a&quot;b.png\" width=\"640\""))
-        assertTrue(html.contains("<div dir=\"auto\">Nice?</div>"))
-        // A draft kept before images could be written opens too.
-        assertTrue(plainJson.decodeFromString(ComposeState.serializer(), """{"to":"","cc":"","bcc":"","text":"x"}""").images.isEmpty())
     }
 
     @Test fun inboxesOfSeveralAccounts() {

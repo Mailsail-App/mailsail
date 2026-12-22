@@ -18,6 +18,8 @@ data class Quote(
     /** Header and message as plain text, with blank lines before them. */
     val text: String,
     val files: List<QuoteFile> = emptyList(),
+    /** Read back from a draft: [html] is the whole block, header and bar included, and [header] is empty. */
+    val whole: Boolean = false,
 )
 
 /** What compose shows under the text: the message it came from, and what is sent of it. */
@@ -35,35 +37,33 @@ data class ComposeState(
     val text: String,
     val original: ComposeOriginal? = null,
     val images: List<Placed> = emptyList(),
+    /** The text with its formatting; drafts of older versions have none. */
+    val rich: RichText? = null,
 ) {
+    /** The text to edit, given the images it shows, in order. */
+    fun content(images: List<InlineImage>): RichText {
+        if (rich != null) return rich
+        val rest = images.iterator()
+        return RichText(RichText.plain(text).lines.map { line ->
+            RichText.Line(line.text.split(ComposeBody.PLACEHOLDER).flatMapIndexed { i, part ->
+                listOfNotNull(if (i > 0 && rest.hasNext()) RichText.image(rest.next().shown) else null, if (part.isEmpty()) null else RichText.Run(part))
+            })
+        })
+    }
+
     /** An image among the text: which attachment, and its width in pixels. */
     @Serializable
     data class Placed(val id: String, val width: Int)
 }
 
-/** An image shown among the text. */
+/** An image shown among the text. One from a draft written elsewhere keeps the Content-ID it has there. */
 class InlineImage(file: OutboxAttachment, val width: Int) {
-    val file = file.withCid("${file.id}@app.mailsail")
+    val file = if (file.cid == null) file.withCid("${file.id}@app.mailsail") else file
     val id get() = file.id
-}
+    val cid get() = file.cid.orEmpty()
 
-/** Text typed around images: one more piece of text than there are images. Each image is on a line of its own. */
-object ComposeText {
-    fun join(pieces: List<String>): String = buildString {
-        pieces.forEachIndexed { i, piece ->
-            if (i > 0) append(ComposeBody.PLACEHOLDER).append('\n')
-            append(piece)
-            if (i < pieces.lastIndex && piece.isNotEmpty()) append('\n')
-        }
-    }
-
-    fun split(text: String): List<String> {
-        val all = text.split(ComposeBody.PLACEHOLDER)
-        return all.mapIndexed { i, piece ->
-            val s = if (i > 0) piece.removePrefix("\n") else piece
-            if (i < all.lastIndex) s.removeSuffix("\n") else s
-        }
-    }
+    /** The image as the text shows it, no wider than mail usually is. */
+    val shown get() = RichText.Image(cid, file.name, width.coerceIn(1, 640))
 }
 
 /** Builds the two bodies of a message written in the app, as the Apple apps do. */
@@ -85,55 +85,27 @@ object ComposeBody {
         return Quote(header, barred, html, text, files.values.toList())
     }
 
+    /** The quote below what was typed in a draft written elsewhere, as [RichText.split] found it. */
+    fun wholeQuote(block: String, files: List<QuoteFile>) = Quote(emptyList(), false, block, "\n\n" + RichText.html(block).plain + "\n", files, whole = true)
+
     /** The plain text to send. */
-    fun text(typed: String, quote: Quote?, images: List<InlineImage> = emptyList()): String {
-        val rest = images.iterator()
-        val out = StringBuilder()
-        for (c in typed) if (c != PLACEHOLDER) out.append(c) else if (rest.hasNext()) out.append('[').append(rest.next().file.name).append(']')
-        return out.append(quote?.text ?: "").toString()
-    }
+    fun text(typed: RichText, quote: Quote? = null) = typed.plain + (quote?.text ?: "")
 
     /** The HTML to send; null when plain text says it all. */
-    fun html(typed: String, quote: Quote?, images: List<InlineImage> = emptyList()): String? {
-        if (quote == null && images.isEmpty()) return null
-        val rest = images.iterator()
-        val out = StringBuilder()
-        for (line in typed.replace("\r\n", "\n").split('\n')) {
-            val content = StringBuilder()
-            line.split(PLACEHOLDER).forEachIndexed { i, run ->
-                if (i > 0 && rest.hasNext()) content.append(tag(rest.next()))
-                content.append(linked(run))
-            }
-            out.append("<div dir=\"auto\">").append(content.ifEmpty { "<br>" }).append("</div>\n")
-        }
-        if (quote == null) return out.toString()
+    fun html(typed: RichText, quote: Quote? = null): String? {
+        if (quote == null) return if (typed.isPlain) null else typed.html
+        if (quote.whole) return typed.html + "<br>" + quote.html
         // Mail apps fold a "gmail_quote" away when they show the conversation.
-        out.append("<br><div class=\"gmail_quote\"><div dir=\"auto\">").append(quote.header.joinToString("<br>") { escape(it) }).append("</div><br>\n")
-        out.append(if (quote.barred) "<blockquote style=\"margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex\">${quote.html}</blockquote>" else quote.html)
-        return out.append("</div>\n").toString()
+        return typed.html + "<br><div class=\"gmail_quote\"><div dir=\"auto\">" + quote.header.joinToString("<br>") { escape(it) } + "</div><br>" +
+            (if (quote.barred) "<blockquote style=\"${RichText.BAR}\">${quote.html}</blockquote>" else quote.html) + "</div>"
     }
 
-    // The width attribute is for mail apps that ignore max-width.
-    private fun tag(i: InlineImage) = "<img src=\"cid:${i.file.cid}\" alt=\"${escape(i.file.name)}\" width=\"${i.width.coerceIn(1, 640)}\" style=\"max-width:100%;height:auto\">"
+    /** Cleaned HTML whose images are named by Content-ID again. */
+    internal fun named(html: String) = shownImage.replace(html) { "cid:" + escape(EmailHtml.decode(it.groupValues[1])) }
 
     private val shownImage = Regex(Regex.escape(EmailHtml.CID_BASE) + "([A-Za-z0-9._~%-]*)")
-    private val link = Regex("(?i)https?://[^\\s<>\"，。；：！？、）】》」]+")
 
     internal fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
-
-    private fun spaced(s: String) = escape(s).replace("\t", "    ").replace("  ", "&nbsp; ")
-
-    /** Escaped text whose web addresses are links and whose spacing is kept. */
-    private fun linked(s: String): String {
-        val out = StringBuilder()
-        var last = 0
-        for (m in link.findAll(s)) {
-            val url = m.value.trimEnd('.', ',', ';', ':', '!', '?', ')', '\'')
-            out.append(spaced(s.substring(last, m.range.first))).append("<a href=\"").append(escape(url)).append("\">").append(escape(url)).append("</a>")
-            last = m.range.first + url.length
-        }
-        return out.append(spaced(s.substring(last))).toString()
-    }
 }
 
 /** How a reply is addressed and how it quotes the message it answers, as the web app does it. */

@@ -115,6 +115,7 @@ class Sync(internal val client: JmapClient, internal val db: MailDb) {
             dao.setState("identityEmail:$account", identity?.str("email"))
             dao.setState("identityName:$account", identity?.str("name"))
             dao.setState("signature:$account", identity?.str("textSignature"))
+            dao.setState("signatureHTML:$account", identity?.str("htmlSignature"))
             // Drafts are kept over a fresh start.
             dao.drafts(account).forEach { dao.listDraft(it) }
         }

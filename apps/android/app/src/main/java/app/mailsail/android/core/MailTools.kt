@@ -36,10 +36,18 @@ data class MailSubscription(val id: String, val sender: String, val senderName: 
 @Serializable
 data class UnsubscribeResult(val method: String, val url: String? = null)
 
-/** The signature as it goes into a new message, like on the web: two line breaks, "-- " and the text. */
-fun signatureBlock(signature: String?): String {
+/**
+ * The signature as it goes into a new message, like on the web: two line
+ * breaks, "-- " and the text, with the formatting [html] gives it unless the
+ * text was changed in an app since.
+ */
+fun richSignature(signature: String?, html: String?): RichText {
     val text = signature?.trim().orEmpty()
-    return if (text.isEmpty()) "" else "\n\n" + if (text.startsWith("-- ")) text else "-- \n$text"
+    if (text.isEmpty()) return RichText.plain("")
+    fun words(s: String) = s.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val formatted = html?.let { h -> RichText.html(h).keepingImages { false } }?.takeIf { words(it.plain) == words(text) }
+    val lines = (if (text.startsWith("-- ")) emptyList() else listOf(RichText.Line(listOf(RichText.Run("-- "))))) + (formatted ?: RichText.plain(text)).lines
+    return RichText(listOf(RichText.Line(), RichText.Line()) + lines.map { it.copy(format = it.format.copy(signature = true)) })
 }
 
 /**
@@ -74,6 +82,7 @@ suspend fun Sync.refreshIdentities() {
         dao.setState("identityEmail:$account", identity.str("email"))
         dao.setState("identityName:$account", identity.str("name"))
         dao.setState("signature:$account", identity.str("textSignature"))
+        dao.setState("signatureHTML:$account", identity.str("htmlSignature"))
     }
 }
 
