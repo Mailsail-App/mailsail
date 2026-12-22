@@ -2347,7 +2347,7 @@ struct ComposeWindow: View {
 
             // Full-bleed editor
             ZStack(alignment: .topLeading) {
-                if editor.text.isEmpty {
+                if editor.text.isEmpty, editor.format.list == nil {
                     Text("Compose email")
                         .font(.system(size: 14))
                         .foregroundStyle(GmailPalette.secondaryText.opacity(0.65))
@@ -2363,7 +2363,7 @@ struct ComposeWindow: View {
             if let original, let owningAccount {
                 composeDivider
                 HStack {
-                    Text(original.quote.barred ? "Original message" : "Forwarded message")
+                    Text(original.quote.barred || original.quote.whole == true ? "Original message" : "Forwarded message")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(GmailPalette.secondaryText)
                     Spacer()
@@ -2406,6 +2406,11 @@ struct ComposeWindow: View {
             }
 
             composeDivider
+
+            FormatBar(editor: editor)
+                .background(GmailPalette.surfaceSubtle, in: RoundedRectangle(cornerRadius: 10))
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
 
             // Bottom Gmail Compose bar
             HStack(spacing: 12) {
@@ -2594,12 +2599,13 @@ struct ComposeWindow: View {
             Task { await reopen(id, owner) }
             return
         }
-        signature = owner.store.signatureBlock(account: draft.accountId)
-        editor.append(signature)
+        let sign = owner.store.richSignature(account: draft.accountId)
+        signature = sign.text
+        editor.restore(sign, images: [])
         if let url = draft.mailto {
             let m = MailtoDraft(url)
             (to, cc, subject) = (m.to, m.cc, m.subject)
-            editor.restore(m.body + signature, images: [])
+            editor.restore(RichText(plain: m.body) + sign, images: [])
         } else if let id = draft.forward, let f = try? owner.store.email(id) {
             subject = MessageText.forwardSubject(f.subject)
             loading = Task { await quote(f, owner, forward: true) }
@@ -2662,13 +2668,14 @@ struct ComposeWindow: View {
 
     /// What is written, to tell whether it changed.
     private struct Snapshot: Equatable {
-        var to, cc, bcc, subject, text: String
+        var to, cc, bcc, subject: String
+        var content: RichText
         var images, attachments: [String]
         var quoted: Bool
     }
 
     private var snapshot: Snapshot {
-        Snapshot(to: to, cc: cc, bcc: bcc, subject: subject, text: editor.text, images: editor.images.map(\.id), attachments: attachments.map(\.id), quoted: original != nil)
+        Snapshot(to: to, cc: cc, bcc: bcc, subject: subject, content: editor.content, images: editor.images.map(\.id), attachments: attachments.map(\.id), quoted: original != nil)
     }
 
     private var changed: Bool { baseline != nil && snapshot != baseline }
@@ -2697,7 +2704,7 @@ struct ComposeWindow: View {
             let images = placed.compactMap { p in
                 d.attachments.first { $0.id == p.id }.map { ComposeBody.InlineImage(file: $0, width: p.width) }
             }
-            editor.restore(state?.text ?? d.item.body, images: images)
+            editor.restore(state?.content(images) ?? RichText(plain: d.item.body), images: images)
             let elsewhere = Set(placed.map(\.id) + (state?.original?.quote.files.map(\.id) ?? []))
             attachments = d.attachments.filter { !elsewhere.contains($0.id) }.map { a in
                 var file = a
@@ -2719,10 +2726,10 @@ struct ComposeWindow: View {
             inline.append(file)
         }
         let state = ComposeState(to: to, cc: cc, bcc: bcc, text: editor.text, images: editor.images.map { .init(id: $0.id, width: $0.width) },
-                                 original: original)
+                                 original: original, rich: editor.content)
         let item = OutboxItem(id: draftId, account: draft.accountId, to: MessageText.addresses(to), cc: MessageText.addresses(cc), bcc: MessageText.addresses(bcc),
-                              subject: subject, body: ComposeBody.text(editor.text, images: editor.images, quote: quote),
-                              bodyHTML: ComposeBody.html(editor.text, images: editor.images, quote: quote), inReplyTo: inReplyTo,
+                              subject: subject, body: ComposeBody.text(editor.content, quote: quote),
+                              bodyHTML: ComposeBody.html(editor.content, quote: quote), inReplyTo: inReplyTo,
                               replyEmailId: draft.replyTo ?? opened?.replyEmailId, draftEmailId: opened?.draftEmailId, compose: state)
         return (item, attachments + inline)
     }

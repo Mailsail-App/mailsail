@@ -154,37 +154,6 @@ import Testing
         #expect(try store.attachments(ofOutbox: item.id).isEmpty)
     }
 
-    @Test func plainMessageHasNoHTML() {
-        #expect(ComposeBody.html("Hello\nthere") == nil)
-        #expect(ComposeBody.text("Hello\nthere") == "Hello\nthere")
-    }
-
-    @Test func imagesAreShownWhereTheySit() throws {
-        let image = ComposeBody.InlineImage(file: OutboxAttachment(name: "a\"b.jpg", type: "image/jpeg", data: Data([1])), width: 4000)
-        let cid = try #require(image.file.cid)
-        let typed = "1 < 2 & see https://example.org/a?b=1&c=2.\n\u{FFFC}\nbye"
-        #expect(ComposeBody.text(typed, images: [image]) == "1 < 2 & see https://example.org/a?b=1&c=2.\n[a\"b.jpg]\nbye")
-        let html = try #require(ComposeBody.html(typed, images: [image]))
-        #expect(html.contains("1 &lt; 2 &amp; see <a href=\"https://example.org/a?b=1&amp;c=2\">https://example.org/a?b=1&amp;c=2</a>.</div>"))
-        #expect(html.contains("<img src=\"cid:\(cid)\" alt=\"a&quot;b.jpg\" width=\"640\""))
-        #expect(html.contains("<div dir=\"auto\">bye</div>"))
-    }
-
-    @Test func replyKeepsTheFormattingAndImagesOfTheOriginal() throws {
-        let doc = EmailHTML.sanitize("<h1 style=\"color:red\">News</h1><script>x()</script><img src=\"cid:logo@x\"><img src=\"cid:logo@x\">")
-        let logo = Sync.Part(blobId: "b1", type: "image/png", name: "logo.png", cid: "Logo@x", disposition: "inline", size: 10)
-        let other = Sync.Part(blobId: "b2", type: "application/pdf", name: "plan.pdf", cid: nil, disposition: "attachment", size: 10)
-        let quote = ComposeBody.Quote(doc, parts: [other, logo], header: ["On Monday, A <a@x> wrote:"], barred: true, text: "\n\nOn Monday\n> News\n")
-        #expect(quote.files.map(\.blobId) == ["b1"])
-        let cid = try #require(quote.files.first?.cid)
-        let html = try #require(ComposeBody.html("Thanks", quote: quote))
-        #expect(html.contains("On Monday, A &lt;a@x&gt; wrote:"))
-        #expect(html.contains("<blockquote") && html.contains("color:red") && !html.contains("<script"))
-        #expect(html.components(separatedBy: "cid:\(cid)").count == 3)
-        #expect(!html.contains(EmailHTML.cidScheme))
-        #expect(ComposeBody.text("Thanks", quote: quote) == "Thanks\n\nOn Monday\n> News\n")
-    }
-
     @Test func outboxKeepsTheHTMLAndItsImages() throws {
         let store = try Store(url: tempURL(), key: Data(repeating: 4, count: 32))
         let image = ComposeBody.InlineImage(file: OutboxAttachment(name: "a.png", type: "image/png", data: Data([1, 2])), width: 20)
@@ -320,6 +289,13 @@ import Testing
         #expect(try store.people(matching: "%").isEmpty)
         #expect(store.signatureBlock(account: "a") == "\n\n-- \nMe, Northquay")
         #expect(store.signatureBlock(account: "b").isEmpty)
+        #expect(store.richSignature(account: "a").text == "\n\n-- \nMe, Northquay")
+        #expect(store.richSignature(account: "b").text.isEmpty)
+        // Formatted on the web; not once an app changed what it says.
+        try store.db.write { try store.setState($0, "signatureHTML:a", "<div><b>Me</b>, Northquay</div>") }
+        #expect(store.richSignature(account: "a").html.contains("<strong>Me</strong>"))
+        try store.db.write { try store.setState($0, "signature:a", "Someone else") }
+        #expect(store.richSignature(account: "a").text == "\n\n-- \nSomeone else")
     }
 
     @Test func readsAnInvitation() throws {

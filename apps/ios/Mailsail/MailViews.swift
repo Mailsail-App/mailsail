@@ -2636,7 +2636,7 @@ struct ComposeView: View {
         }
 
         ZStack(alignment: .topLeading) {
-            if editor.text.isEmpty {
+            if editor.text.isEmpty, editor.format.list == nil {
                 Text("Compose email")
                     .font(.body)
                     .foregroundStyle(.tertiary)
@@ -2644,7 +2644,7 @@ struct ComposeView: View {
                     .padding(.top, 12)
                     .allowsHitTesting(false)
             }
-            ComposeTextView(editor: editor, text: editor.text, minHeight: original == nil && attachments.isEmpty ? 280 : 120)
+            ComposeTextView(editor: editor, content: editor.content, minHeight: original == nil && attachments.isEmpty ? 280 : 120)
         }
         .frame(maxWidth: .infinity)
 
@@ -2725,6 +2725,13 @@ struct ComposeView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if editor.isFocused || editor.isLinking {
+                    FormatBar(editor: editor)
+                        .background(GmailPalette.canvas)
+                        .overlay(alignment: .top) { Divider() }
+                }
+            }
             .background(GmailPalette.canvas)
             .navigationTitle(replyTo == nil && draft?.item.replyEmailId == nil ? String(localized: "Compose") : String(localized: "Reply"))
             .navigationBarTitleDisplayMode(.inline)
@@ -2764,9 +2771,9 @@ struct ComposeView: View {
             baseline = snapshot
             return
         }
-        signature = account.store.signatureBlock(account: accountId)
-        editor.append(text + signature)
-        editor.view.selectedRange = NSRange(location: 0, length: 0)
+        let sign = account.store.richSignature(account: accountId)
+        signature = sign.text
+        editor.restore(RichText(plain: text) + sign, images: [])
         if let r = replyTo {
             // The stored copy has the body and Reply-To even if this
             // one was passed in before they were fetched.
@@ -2839,13 +2846,14 @@ struct ComposeView: View {
 
     /// What is written, to tell whether it changed.
     struct Snapshot: Equatable {
-        var to, cc, bcc, subject, text: String
+        var to, cc, bcc, subject: String
+        var content: RichText
         var images, attachments: [String]
         var quoted: Bool
     }
 
     private var snapshot: Snapshot {
-        Snapshot(to: to, cc: cc, bcc: bcc, subject: subject, text: editor.text, images: editor.images.map(\.id),
+        Snapshot(to: to, cc: cc, bcc: bcc, subject: subject, content: editor.content, images: editor.images.map(\.id),
                  attachments: attachments.map(\.id), quoted: original != nil)
     }
 
@@ -2871,7 +2879,7 @@ struct ComposeView: View {
         let images = placed.compactMap { p in
             d.attachments.first { $0.id == p.id }.map { ComposeBody.InlineImage(file: $0, width: p.width) }
         }
-        editor.restore(d.item.compose?.text ?? d.item.body, images: images)
+        editor.restore(d.item.compose?.content(images) ?? RichText(plain: d.item.body), images: images)
         let elsewhere = Set(placed.map(\.id) + (original?.quote.files.map(\.id) ?? []))
         attachments = d.attachments.filter { !elsewhere.contains($0.id) }.map { a in
             var file = a
@@ -2889,10 +2897,10 @@ struct ComposeView: View {
             inline.append(file)
         }
         let state = ComposeState(to: to, cc: cc, bcc: bcc, text: editor.text, images: editor.images.map { .init(id: $0.id, width: $0.width) },
-                                 original: original)
+                                 original: original, rich: editor.content)
         let item = OutboxItem(id: draftId, account: accountId, to: MessageText.addresses(to), cc: MessageText.addresses(cc), bcc: MessageText.addresses(bcc),
-                              subject: subject, body: ComposeBody.text(editor.text, images: editor.images, quote: quote),
-                              bodyHTML: ComposeBody.html(editor.text, images: editor.images, quote: quote), inReplyTo: inReplyTo,
+                              subject: subject, body: ComposeBody.text(editor.content, quote: quote),
+                              bodyHTML: ComposeBody.html(editor.content, quote: quote), inReplyTo: inReplyTo,
                               replyEmailId: replyTo?.id ?? draft?.item.replyEmailId, draftEmailId: draft?.item.draftEmailId, compose: state)
         return (item, attachments + inline)
     }

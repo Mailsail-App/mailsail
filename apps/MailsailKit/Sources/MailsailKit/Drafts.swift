@@ -22,14 +22,31 @@ public struct ComposeState: Codable, Sendable, Equatable {
     public var text: String
     public var images: [Placed]
     public var original: ComposeOriginal?
+    /// The text with its formatting; drafts of older versions have none.
+    public var rich: RichText?
 
-    public init(to: String, cc: String, bcc: String, text: String, images: [Placed], original: ComposeOriginal?) {
+    public init(to: String, cc: String, bcc: String, text: String, images: [Placed], original: ComposeOriginal?, rich: RichText? = nil) {
         self.to = to
         self.cc = cc
         self.bcc = bcc
         self.text = text
         self.images = images
         self.original = original
+        self.rich = rich
+    }
+
+    /// The text to edit, given the images it shows, in order.
+    public func content(_ images: [ComposeBody.InlineImage]) -> RichText {
+        if let rich { return rich }
+        var rest = images[...]
+        return RichText(lines: RichText(plain: text).lines.map { line in
+            var runs: [RichText.Run] = []
+            for part in line.text.split(separator: ComposeBody.placeholder, omittingEmptySubsequences: false).enumerated() {
+                if part.offset > 0, let image = rest.popFirst() { runs.append(RichText.Run("", image: image.shown)) }
+                if !part.element.isEmpty { runs.append(RichText.Run(String(part.element))) }
+            }
+            return RichText.Line(runs)
+        })
     }
 }
 
@@ -162,7 +179,10 @@ extension Store {
             }
             return try OutboxItem.filter(Column("isDraft") == true && Column("draftEmailId") == email.id).fetchOne(db)
         }
-        guard let item, item.isDraft else { return nil }
+        guard var item, item.isDraft else { return nil }
+        // A quote read back from a draft shows its images from the draft,
+        // whose copy on the server changes with every save.
+        if item.compose?.original?.quote.whole == true { item.compose?.original?.email = email }
         return OutboxDraft(item: item, attachments: try attachments(ofOutbox: item.id))
     }
 
@@ -259,17 +279,53 @@ extension Sync {
         let s = try await currentSession()
         let g = try client.result(try await client.call(s, [Invocation("Email/get", [
             "accountId": .string(email.accountId), "ids": [.string(email.id)],
-            "properties": ["id", "to", "cc", "bcc", "subject", "inReplyTo", "textBody", "bodyValues"],
-            "fetchTextBodyValues": true,
+            "properties": ["id", "to", "cc", "bcc", "subject", "inReplyTo", "textBody", "htmlBody", "bodyValues"],
+            "fetchTextBodyValues": true, "fetchHTMLBodyValues": true,
         ], id: "g")]), "g")
         guard let e = g["list"]?.array?.first else {
             throw JMAPError(type: "notFound", description: String(localized: "This draft is no longer there.", bundle: .module))
         }
         let parts = try await attachments(of: email)
-        let files = parts.map { OutboxAttachment(forwarding: $0) }
         var body = Self.body(e, "textBody") ?? ""
-        if EmailHTML.looksLikeHTML(body) { body = email.preview }
         body = body.replacingOccurrences(of: "\r\n", with: "\n")
+        var html: String?
+        if e["htmlBody"]?.array?.contains(where: { $0["type"]?.string == "text/html" }) == true { html = Self.body(e, "htmlBody") }
+        if html == nil, EmailHTML.looksLikeHTML(body) { html = body }
+
+        var rich = RichText(plain: body)
+        var original: ComposeOriginal?
+        var files: [OutboxAttachment] = []
+        var placed: [ComposeState.Placed] = []
+        var shown = Set<String>()
+        if let html {
+            let (typed, quote) = RichText.split(html)
+            rich = RichText(html: typed)
+            // The images among the text are fetched, to show and to keep:
+            // the server's copy of the draft goes when it is saved again.
+            for image in rich.images where shown.insert(image.cid.lowercased()).inserted {
+                guard let part = parts.first(where: { $0.cid?.lowercased() == image.cid.lowercased() }) else { continue }
+                let data = try await client.download(s, accountId: email.accountId, blobId: part.blobId, name: part.name, type: part.type)
+                var file = OutboxAttachment(name: part.name, type: part.type, data: data)
+                file.cid = image.cid
+                files.append(file)
+                placed.append(ComposeState.Placed(id: file.id, width: image.width ?? 640))
+            }
+            let have = Set(files.compactMap { $0.cid?.lowercased() })
+            rich = rich.keepingImages { have.contains($0.cid.lowercased()) }
+            if let quote {
+                let cids = EmailHTML.sanitize(quote).cids
+                let own = parts.compactMap { part -> OutboxAttachment? in
+                    guard let cid = cids.first(where: { $0.lowercased() == part.cid?.lowercased() }), shown.insert(cid.lowercased()).inserted else { return nil }
+                    var file = OutboxAttachment(forwarding: part)
+                    file.cid = cid
+                    return file
+                }
+                original = ComposeOriginal(email: email, html: quote, quote: ComposeBody.Quote(whole: quote, files: own))
+                files += own
+            }
+        }
+        files += parts.filter { p in p.cid.map { !shown.contains($0.lowercased()) } ?? true }.map { OutboxAttachment(forwarding: $0) }
+
         let to = Self.addresses(e["to"]), cc = Self.addresses(e["cc"]), bcc = Self.addresses(e["bcc"])
         var item = OutboxItem(id: UUID().uuidString.lowercased(), accountId: email.accountId, to: to, cc: cc, subject: e["subject"]?.string ?? "",
                               body: body, inReplyTo: e["inReplyTo"]?.array?.first?.string, createdAt: Date(), attempts: 0, lastError: nil)
@@ -277,7 +333,7 @@ extension Sync {
         item.isDraft = true
         item.draftEmailId = email.id
         item.compose = ComposeState(to: to.map(\.email).joined(separator: ", "), cc: cc.map(\.email).joined(separator: ", "),
-                                    bcc: bcc.map(\.email).joined(separator: ", "), text: body, images: [], original: nil)
+                                    bcc: bcc.map(\.email).joined(separator: ", "), text: rich.text, images: placed, original: original, rich: rich)
         return OutboxDraft(item: item, attachments: files)
     }
 
