@@ -1,17 +1,23 @@
 package app.mailsail.android.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,9 +35,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.mailsail.android.MainActivity
 import app.mailsail.android.R
+import app.mailsail.android.core.AccountModel
 import app.mailsail.android.mailsail
 import kotlinx.coroutines.launch
 
@@ -42,6 +50,7 @@ fun Root(activity: MainActivity) {
     val locked by app.lock.locked.collectAsState()
     val pairing by activity.pendingPairing.collectAsState()
     val adding by activity.addingAccount.collectAsState()
+    val opening by activity.opening.collectAsState()
     var pairError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -52,7 +61,10 @@ fun Root(activity: MainActivity) {
             a == null -> OnboardingScreen(app.model, activity)
             adding -> OnboardingScreen(app.model, activity, onCancel = { activity.addingAccount.value = false })
             // A fresh screen per account, so its mailbox, list and navigation start over.
-            else -> key(a.id) { MailScreen(a, app.model, activity) }
+            else -> {
+                key(a.id) { MailScreen(a, app.model, activity) }
+                opening?.let { o -> OpeningScreen(o, retry = { activity.open(o.copy(failure = null)) }, close = { activity.opening.value = null }) }
+            }
         }
     }
 
@@ -92,6 +104,30 @@ fun Root(activity: MainActivity) {
             text = { Text(it) },
             confirmButton = { TextButton(onClick = { pairError = null }) { Text(stringResource(R.string.ok)) } },
         )
+    }
+}
+
+/** The message screen before there is a message: a tapped notification shows this at once. */
+@Composable
+private fun OpeningScreen(opening: MainActivity.Opening, retry: () -> Unit, close: () -> Unit) {
+    BackHandler(onBack = close)
+    Surface(Modifier.fillMaxSize().testTag("opening"), color = MaterialTheme.colorScheme.background) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+            IconButton(close, Modifier.padding(4.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+            val failure = opening.failure
+            if (failure == null) {
+                CircularProgressIndicator(Modifier.align(Alignment.Center))
+            } else {
+                Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val gone = failure == AccountModel.OpenResult.NOT_FOUND
+                    Text(stringResource(if (gone) R.string.open_gone else R.string.open_failed), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!gone) {
+                        Spacer(Modifier.height(16.dp))
+                        Button(retry, Modifier.testTag("retryOpening")) { Text(stringResource(R.string.try_again)) }
+                    }
+                }
+            }
+        }
     }
 }
 

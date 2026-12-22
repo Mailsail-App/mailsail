@@ -350,6 +350,18 @@ struct MailView: View {
                 }
             }
         }
+        .overlay {
+            if let opening = delegate.opening {
+                OpeningMailView(opening: opening, retry: { delegate.open(OpeningMail(emailId: opening.emailId, mailbox: opening.mailbox)) },
+                                close: { delegate.opening = nil })
+            }
+        }
+        .onChange(of: delegate.opening != nil, initial: true) { _, isOpening in
+            if isOpening {
+                settings = false
+                accountSheet = false
+            }
+        }
         .onReceive(delegate.$openEmail) { id in
             guard let id else { return }
             guard let e = try? account.store.email(id) else {
@@ -359,6 +371,7 @@ struct MailView: View {
                 } else {
                     // Not on this device (yet): show the account's mail rather than open it later by surprise.
                     delegate.openEmail = nil
+                    delegate.opening = nil
                 }
                 return
             }
@@ -367,12 +380,18 @@ struct MailView: View {
                 try Mailbox.filter(Column("id") == e.mailboxIds.first ?? "").fetchOne(db)
             }) { mailbox = mb }
             let selected = SelectedMessage(loginAccountId: account.id, email: e, folderName: mailbox.map(MailboxStyle.name))
-            if sizeClass == .regular {
-                selectedMessage = selected
-            } else {
-                path = [selected]
+            // The loading screen gives way to the message, with no slide in between.
+            var still = Transaction()
+            still.disablesAnimations = delegate.opening != nil
+            withTransaction(still) {
+                if sizeClass == .regular {
+                    selectedMessage = selected
+                } else {
+                    path = [selected]
+                }
             }
             delegate.openEmail = nil
+            delegate.opening = nil
         }
     }
 
@@ -430,6 +449,8 @@ struct MailView: View {
                         email: msg.email,
                         folderName: msg.folderName
                     )
+                    // Another message in the same place, as from a notification, starts over.
+                    .id("\(msg.loginAccountId)::\(msg.email.id)")
                 }
             }
 

@@ -14,6 +14,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import app.mailsail.android.core.AccountModel
 import app.mailsail.android.core.PairingLink
 import app.mailsail.android.ui.MailsailTheme
 import app.mailsail.android.ui.Root
@@ -30,6 +31,10 @@ class MainActivity : FragmentActivity() {
 
     /** A message to open, from a notification, once its account is shown and synced. */
     val openEmail = MutableStateFlow<String?>(null)
+
+    /** The mail of a tapped notification while it is downloaded. */
+    data class Opening(val emailId: String, val mailbox: String?, val failure: AccountModel.OpenResult? = null)
+    val opening = MutableStateFlow<Opening?>(null)
 
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -58,11 +63,21 @@ class MainActivity : FragmentActivity() {
         val email = intent?.getStringExtra(EXTRA_EMAIL) ?: return
         val mailbox = intent.getStringExtra(EXTRA_ACCOUNT)
         intent.removeExtra(EXTRA_EMAIL)
-        // Show the account the mail is for (syncing it first when the mail is
-        // not here yet); that account's screen then opens it.
+        open(Opening(email, mailbox))
+    }
+
+    /** Shows the mail of a tapped notification: a loading screen at once, then the mail when it is here. */
+    fun open(mail: Opening) {
+        val model = mailsail.model
         lifecycleScope.launch {
-            mailsail.model.prepareToOpen(email, mailbox)
-            openEmail.value = email
+            // Mail already on the device opens without a loading screen.
+            val waits = model.owner(mail.emailId, null) == null
+            opening.value = if (waits) mail else null
+            val result = model.prepareToOpen(mail.emailId, mail.mailbox)
+            // Closed, or another notification was tapped meanwhile.
+            if (waits && opening.value !== mail) return@launch
+            if (result == AccountModel.OpenResult.READY) openEmail.value = mail.emailId else opening.value = mail.copy(failure = result)
+            model.scope.launch { model.refreshAll() }
         }
     }
 

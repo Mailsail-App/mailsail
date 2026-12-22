@@ -437,9 +437,10 @@ struct ServerTests {
 
         #expect(model.owner(ofEmail: emailId, mailbox: leeMailbox)?.id == lee.id)
         #expect(model.owner(ofEmail: emailId, mailbox: nil) == nil)
-        await model.prepareToOpen(email: emailId, mailbox: leeMailbox)
+        #expect(await model.prepareToOpen(email: emailId, mailbox: leeMailbox) == .ready)
         #expect(model.account?.id == lee.id)
         #expect(try lee.store.email(emailId) != nil)
+        #expect(await model.prepareToOpen(email: UUID().uuidString.lowercased(), mailbox: leeMailbox) == .notFound)
     }
 
     /// The icon's count is the unread mail of every account's inboxes, and

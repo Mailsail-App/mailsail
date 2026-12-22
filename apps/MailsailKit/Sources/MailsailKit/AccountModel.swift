@@ -425,17 +425,65 @@ public final class AccountModel {
         return ordered.first { !((try? $0.store.mailboxes(account: jmapAccountId)) ?? []).isEmpty }
     }
 
-    /// Gets ready to open a tapped notification's mail: syncs the account it
-    /// belongs to when the mail is not on the device yet, and switches to
-    /// that account. Without a known owner, syncs every account.
-    public func prepareToOpen(email emailId: String, mailbox jmapAccountId: String?) async {
-        guard let owner = owner(ofEmail: emailId, mailbox: jmapAccountId) else {
-            await refreshAll()
-            if let found = owner(ofEmail: emailId, mailbox: nil), found.id != account?.id { selectAccount(found.id) }
-            return
+    /// Whether a tapped notification's mail can be shown.
+    public enum OpenResult: Sendable { case ready, notFound, unreachable }
+
+    /// Gets ready to open a tapped notification's mail: downloads it alone
+    /// when it is not on the device yet, as a whole sync can take long, and
+    /// switches to the account it belongs to.
+    @discardableResult
+    public func prepareToOpen(email emailId: String, mailbox jmapAccountId: String?) async -> OpenResult {
+        let owner = owner(ofEmail: emailId, mailbox: jmapAccountId)
+        if let owner, (try? owner.store.email(emailId)) != nil {
+            if owner.id != account?.id { selectAccount(owner.id) }
+            return .ready
         }
-        if (try? owner.store.email(emailId)) == nil { await refresh(owner) }
-        if owner.id != account?.id { selectAccount(owner.id) }
+        var result = OpenResult.notFound
+        // A connection kept from before the device slept can hang: try again soon.
+        for seconds in [8.0, 15.0] {
+            result = .notFound
+            for candidate in owner.map({ [$0] }) ?? accounts {
+                do {
+                    let sync = candidate.sync
+                    let found = try await Self.within(seconds: seconds) {
+                        var mailboxes = [String]()
+                        if let jmapAccountId, !jmapAccountId.isEmpty { mailboxes = [jmapAccountId] }
+                        if mailboxes.isEmpty { mailboxes = try await sync.accounts().map(\.id) }
+                        for id in mailboxes {
+                            if try await sync.fetchEmail(emailId, account: id) { return true }
+                        }
+                        return false
+                    }
+                    if found {
+                        if candidate.id != account?.id { selectAccount(candidate.id) }
+                        return .ready
+                    }
+                } catch is JMAPError {
+                    // Not a mailbox of this account.
+                } catch let error as URLError {
+                    result = .unreachable
+                    if error.code != .timedOut { handle(error, for: candidate) }
+                } catch {
+                    handle(error, for: candidate)
+                }
+            }
+            if result == .notFound { break }
+        }
+        return result
+    }
+
+    /// Runs `body`, giving up after some seconds.
+    private static func within<T: Sendable>(seconds: Double, _ body: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await withThrowingTaskGroup(of: T.self) { group in
+            group.addTask { try await body() }
+            group.addTask {
+                try await Task.sleep(for: .seconds(seconds))
+                throw URLError(.timedOut)
+            }
+            defer { group.cancelAll() }
+            guard let first = try await group.next() else { throw URLError(.timedOut) }
+            return first
+        }
     }
 
     func networkChanged(_ up: Bool) {

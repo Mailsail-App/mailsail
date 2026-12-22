@@ -156,4 +156,7 @@
     <string name="remove_quote">Удалить цитату</string>
     <string name="me">я</string>
     <string name="no_app">На этом устройстве нет приложения, которое может открыть этот файл.</string>
+    <string name="try_again">Повторить</string>
+    <string name="open_gone">Этого письма больше нет в вашем ящике.</string>
+    <string name="open_failed">Не удалось загрузить письмо. Проверьте подключение.</string>
 </resources>

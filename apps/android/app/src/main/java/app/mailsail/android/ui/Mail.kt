@@ -167,9 +167,11 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
 
     LaunchedEffect(openEmail) {
         val id = openEmail ?: return@LaunchedEffect
-        activity.openEmail.value = null
         // Only mail of this account; when it is not on the device (yet), the list shows instead.
         if (account.mail.emailNow(id) != null) nav.navigate("message/$id")
+        // Last: a new value ends this effect.
+        activity.opening.value = null
+        activity.openEmail.value = null
     }
 
     val mine by produceState(emptyList<String>(), account, mailboxes.size) { value = account.mail.myAddresses() }
@@ -177,8 +179,9 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
     LaunchedEffect(reopened) {
         // Sending was undone: go on writing.
         val (box, row) = reopened ?: return@LaunchedEffect
-        model.reopened.value = null
         if (account.mail.emailNow(row) != null) nav.navigate(ComposeStart(draft = row).route(box))
+        // Last: a new value ends this effect.
+        model.reopened.value = null
     }
 
     CompositionLocalProvider(LocalAvatars provides account.avatars) {

@@ -157,4 +157,7 @@
     <string name="remove_quote">Remove Quoted Text</string>
     <string name="me">me</string>
     <string name="no_app">No app on this device can open this file.</string>
+    <string name="try_again">Try again</string>
+    <string name="open_gone">This message is no longer in your mailbox.</string>
+    <string name="open_failed">The message could not be loaded. Check your connection.</string>
 </resources>

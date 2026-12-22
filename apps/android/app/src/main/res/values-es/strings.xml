@@ -156,4 +156,7 @@
     <string name="remove_quote">Quitar el texto citado</string>
     <string name="me">yo</string>
     <string name="no_app">Ninguna aplicación de este dispositivo puede abrir este archivo.</string>
+    <string name="try_again">Reintentar</string>
+    <string name="open_gone">Este mensaje ya no está en tu buzón.</string>
+    <string name="open_failed">No se pudo cargar el mensaje. Comprueba tu conexión.</string>
 </resources>

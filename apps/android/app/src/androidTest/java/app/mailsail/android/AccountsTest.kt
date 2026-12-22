@@ -117,7 +117,7 @@ class AccountsTest {
 
         assertEquals(lee.id, m.owner(emailId, leeMailbox)?.id)
         assertNull(m.owner(emailId, null))
-        m.prepareToOpen(emailId, leeMailbox)
+        assertEquals(AccountModel.OpenResult.READY, m.prepareToOpen(emailId, leeMailbox))
         assertEquals(lee.id, m.account.value?.id)
         assertNotNull(lee.mail.emailNow(emailId))
 

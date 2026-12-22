@@ -171,6 +171,21 @@ class Sync(internal val client: JmapClient, internal val db: MailDb) {
         return Page(g.objects("list").map { email(it, account) }, q.int("total") ?: 0, g.str("state"))
     }
 
+    /**
+     * Downloads one message, without syncing the rest: for a tapped
+     * notification. False when the server does not have it.
+     */
+    suspend fun fetchEmail(id: String, account: String): Boolean = withContext(Dispatchers.Default) {
+        val s = currentSession()
+        val g = withAvatarFallback {
+            client.result(client.call(s, listOf(Invocation("Email/get",
+                args("accountId" to account, "ids" to listOf(id), "properties" to summaryProps), "g"))), "g")
+        }
+        val e = g.objects("list").firstOrNull() ?: return@withContext false
+        db.withTransaction { dao.save(listOf(email(e, account))) }
+        true
+    }
+
     /** Downloads bodies of recent mail that has none yet. */
     suspend fun fetchBodies(account: String) {
         val since = System.currentTimeMillis() - OFFLINE_WINDOW_MS
