@@ -158,7 +158,13 @@ class AppUiTest {
         val subject = "From the Android app ${UUID.randomUUID().toString().take(6)}"
         compose.tag("to").performTextInput("harriet@northquay.co")
         compose.tag("subjectField").performTextInput(subject)
-        compose.tag("bodyField").performTextInput("Sent through the outbox.")
+        // The body is a text view of the platform.
+        compose.runOnUiThread {
+            val body = compose.activity.window.decorView.findViewWithTag<android.widget.EditText>("bodyField")
+            body.requestFocus()
+            body.text.insert(0, "Sent through the outbox.")
+        }
+        compose.waitFor("formatBar")
         compose.tag("send").performClick()
         compose.waitFor("compose")
         // Sent mail shows in Sent once the outbox is empty.

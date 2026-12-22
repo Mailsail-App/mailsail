@@ -44,3 +44,4 @@ docs/releases/README.md.
 - [ios] Messages can be formatted while they are written, with a bar above the keyboard: font, size, bold, italic, underline, strikethrough, colors, alignment, lists, indentation, quotes and links. Drafts written on the web keep their formatting and images here, and the other way round.
 - [mac] The same formatting bar in the compose window, with the usual shortcuts (⌘B, ⌘I, ⌘U, ⌘K for a link).
 - [ios] [mac] A signature formatted on the web goes into new messages with its formatting.
+- [android] Messages can be formatted while they are written, with the same bar above the keyboard as on the iPhone. Drafts written on the web keep their formatting, images and quoted message, and formatted signatures go into new messages.

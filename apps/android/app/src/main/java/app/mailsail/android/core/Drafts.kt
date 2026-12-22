@@ -119,20 +119,69 @@ internal suspend fun Sync.pointFiles(id: String, emailId: String, account: Strin
 /** A draft to go on writing: as left on this device, else as the server has it (written on the web or another device). */
 suspend fun Sync.draft(email: Email): OutboxDraft {
     val local = if (email.id.startsWith(LOCAL_DRAFT)) dao.outboxItem(email.id.removePrefix(LOCAL_DRAFT)) else dao.draftOf(email.id)
-    if (local != null && local.isDraft) return OutboxDraft(local, dao.attachments(local.id))
+    if (local != null && local.isDraft) return OutboxDraft(shownFrom(local, email.id), dao.attachments(local.id))
     val g = client.result(client.call(currentSession(), listOf(Invocation("Email/get", args(
         "accountId" to email.accountId, "ids" to listOf(email.id),
-        "properties" to listOf("id", "to", "cc", "bcc", "subject", "inReplyTo", "textBody", "bodyValues"), "fetchTextBodyValues" to true,
+        "properties" to listOf("id", "to", "cc", "bcc", "subject", "inReplyTo", "textBody", "htmlBody", "bodyValues"),
+        "fetchTextBodyValues" to true, "fetchHTMLBodyValues" to true,
     ), "g"))), "g")
     val e = g.objects("list").firstOrNull() ?: throw JmapError("notFound", null)
-    val files = attachments(email).map(OutboxAttachment::forwarding)
-    val text = (body(e, "textBody") ?: "").let { if (EmailHtml.looksLikeHtml(it)) email.preview else it }.replace("\r\n", "\n")
+    val parts = attachments(email)
+    val text = (body(e, "textBody") ?: "").replace("\r\n", "\n")
+    val html = (if (e.objects("htmlBody").any { it.str("type") == "text/html" }) body(e, "htmlBody") else null) ?: text.takeIf(EmailHtml::looksLikeHtml)
+
+    var rich = RichText.plain(text)
+    var original: ComposeOriginal? = null
+    val files = mutableListOf<OutboxAttachment>()
+    val placed = mutableListOf<ComposeState.Placed>()
+    val shown = mutableSetOf<String>()
+    if (html != null) {
+        val (typed, quote) = RichText.split(html)
+        rich = RichText.html(typed)
+        // The images among the text are fetched, to show and to keep: the
+        // server's copy of the draft goes when it is saved again.
+        for (image in rich.images) {
+            if (!shown.add(image.cid.lowercase())) continue
+            val part = parts.firstOrNull { it.cid.equals(image.cid, ignoreCase = true) } ?: continue
+            val data = download(email.accountId, part)
+            val file = OutboxAttachment(name = part.name, type = part.type, size = data.size.toLong(), data = data, cid = image.cid)
+            files += file
+            placed += ComposeState.Placed(file.id, image.width ?: 640)
+        }
+        val have = files.mapNotNull { it.cid?.lowercase() }.toSet()
+        rich = rich.keepingImages { it.cid.lowercase() in have }
+        if (quote != null) {
+            val cids = EmailHtml.sanitize(quote).cids
+            val own = parts.mapNotNull { p ->
+                val cid = cids.firstOrNull { it.equals(p.cid, ignoreCase = true) }
+                if (cid == null || !shown.add(cid.lowercase())) null
+                else QuoteFile(java.util.UUID.randomUUID().toString(), p.blobId, p.type, p.name, p.size, cid)
+            }
+            original = ComposeOriginal(email.id, quote, ComposeBody.wholeQuote(quote, own))
+            files += own.map(OutboxAttachment::of)
+        }
+    }
+    files += parts.filter { it.cid?.lowercase() !in shown }.map(OutboxAttachment::forwarding)
+
+    val to = addresses(e, "to")
+    val cc = addresses(e, "cc")
+    val bcc = addresses(e, "bcc")
+    fun field(list: List<Address>) = list.joinToString("") { it.email + ", " }
+    val state = ComposeState(field(to), field(cc), field(bcc), rich.text, original, placed, rich)
     val item = OutboxItem(
-        id = java.util.UUID.randomUUID().toString(), accountId = email.accountId, to = addresses(e, "to"), cc = addresses(e, "cc"),
+        id = java.util.UUID.randomUUID().toString(), accountId = email.accountId, to = to, cc = cc,
         subject = e.str("subject") ?: "", body = text, inReplyTo = (e.list("inReplyTo").firstOrNull() as? kotlinx.serialization.json.JsonPrimitive)?.content,
-        createdAt = System.currentTimeMillis(), bcc = addresses(e, "bcc"), isDraft = true, draftEmailId = email.id,
+        createdAt = System.currentTimeMillis(), bcc = bcc, isDraft = true, draftEmailId = email.id,
+        compose = plainJson.encodeToString(ComposeState.serializer(), state),
     )
     return OutboxDraft(item, files)
+}
+
+/** A quote read back from a draft shows its images from the draft, whose copy on the server changes with every save. */
+private fun shownFrom(item: OutboxItem, emailId: String): OutboxItem {
+    val state = item.composeState
+    val original = state?.original?.takeIf { it.quote.whole } ?: return item
+    return item.copy(compose = plainJson.encodeToString(ComposeState.serializer(), state.copy(original = original.copy(emailId = emailId))))
 }
 
 /** Deletes a draft here and on the server. */

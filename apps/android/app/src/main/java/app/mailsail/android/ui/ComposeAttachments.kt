@@ -6,21 +6,25 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.text.format.Formatter
+import android.util.TypedValue
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,21 +39,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import app.mailsail.android.R
-import app.mailsail.android.core.InlineImage
 import app.mailsail.android.core.OutboxAttachment
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -175,27 +186,62 @@ object InlinePhotos {
     }
 }
 
-/** An image among the text. A tap offers to attach it instead, or to take it out. */
+/** The text of a message being written. A tap on an image offers to attach it instead, or to take it out. */
 @Composable
-fun InlineImageView(image: InlineImage, onAttach: () -> Unit, onRemove: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    val picture by produceState<Bitmap?>(null, image.id) {
-        value = withContext(Dispatchers.IO) { image.file.data?.let { InlinePhotos.decode(it, 1200) }?.first }
-    }
-    Box(Modifier.padding(vertical = 6.dp).testTag("inlineImage")) {
-        val b = picture
-        val tap = Modifier.clickable(onClickLabel = stringResource(R.string.more)) { menu = true }
-        if (b != null) {
-            Image(
-                b.asImageBitmap(), image.file.name,
-                Modifier.widthIn(max = image.width.coerceAtLeast(48).dp).fillMaxWidth().aspectRatio(b.width.toFloat() / b.height).then(tap),
-            )
-        } else {
-            Text(image.file.name, Modifier.then(tap).padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun ComposeText(editor: RichEditor, enabled: Boolean, minHeight: Dp, onAttach: (String) -> Unit, onLink: () -> Unit, onFocus: (Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val into = remember { BringIntoViewRequester() }
+    val hint = stringResource(R.string.compose_hint)
+    var view by remember { mutableStateOf<RichEditText?>(null) }
+    // The image tapped, and where.
+    var tapped by remember { mutableStateOf<Pair<String, DpOffset>?>(null) }
+    val pictures by produceState(emptyMap<String, Bitmap>(), editor.images.map { it.cid }) {
+        for (image in editor.images) {
+            if (image.cid in value) continue
+            withContext(Dispatchers.IO) { image.file.data?.let { InlinePhotos.decode(it, 1200) }?.first }?.let { value = value + (image.cid to it) }
         }
-        DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem({ Text(stringResource(R.string.image_attach)) }, { menu = false; onAttach() }, Modifier.testTag("imageAttach"))
-            DropdownMenuItem({ Text(stringResource(R.string.image_remove)) }, { menu = false; onRemove() }, Modifier.testTag("imageRemove"))
+    }
+    // The keyboard opening must not cover the cursor.
+    val keyboard = WindowInsets.ime.getBottom(density)
+    LaunchedEffect(keyboard) { view?.showCursor() }
+    Box(Modifier.fillMaxWidth()) {
+        AndroidView(
+            factory = { context ->
+                RichEditText(context, editor).apply {
+                    tag = "bodyField"
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    setLineSpacing(4 * resources.displayMetrics.density, 1f)
+                    val side = (16 * resources.displayMetrics.density).toInt()
+                    setPadding(side, side, side, side)
+                    setOnFocusChangeListener { _, on -> onFocus(on) }
+                    onPicture = { cid, x, y -> tapped = cid to with(density) { DpOffset(x.toDp(), y.toDp()) } }
+                    onCursor = { r -> scope.launch { into.bringIntoView(Rect(r.left.toFloat(), r.top.toFloat(), r.right.toFloat(), r.bottom.toFloat())) } }
+                    onLinkKey = onLink
+                    view = this
+                }
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = minHeight).bringIntoViewRequester(into).testTag("bodyField"),
+            onRelease = { it.release() },
+            update = {
+                it.isEnabled = enabled
+                it.hint = hint
+                it.setHintTextColor(colors.onSurfaceVariant.copy(alpha = 0.7f).toArgb())
+                it.setTextColor(colors.onSurface.toArgb())
+                it.accent = colors.primary.toArgb()
+                it.pictures = pictures
+            },
+        )
+        Box(Modifier.offset { tapped?.second?.let { IntOffset(it.x.roundToPx(), it.y.roundToPx()) } ?: IntOffset.Zero }) {
+            DropdownMenu(tapped != null, { tapped = null }) {
+                fun pick(what: (String) -> Unit) {
+                    tapped?.first?.let(what)
+                    tapped = null
+                }
+                DropdownMenuItem({ Text(stringResource(R.string.image_attach)) }, { pick(onAttach) }, Modifier.testTag("imageAttach"))
+                DropdownMenuItem({ Text(stringResource(R.string.image_remove)) }, { pick { editor.remove(it) } }, Modifier.testTag("imageRemove"))
+            }
         }
     }
 }
