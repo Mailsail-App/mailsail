@@ -16,7 +16,7 @@ struct MailFont: Identifiable {
         self.families = families
     }
 
-    static let all: [MailFont] = [
+    @MainActor static let all: [MailFont] = [
         MailFont("sans", "Sans Serif", nil, []),
         MailFont("serif", "Serif", "times new roman, serif", ["Times New Roman"]),
         MailFont("fixed", "Fixed Width", "monospace", ["Menlo", "Courier New"]),
@@ -30,7 +30,7 @@ struct MailFont: Identifiable {
         MailFont("verdana", "Verdana", "verdana, sans-serif", ["Verdana"]),
     ]
 
-    static func named(_ css: String?) -> MailFont? {
+    @MainActor static func named(_ css: String?) -> MailFont? {
         guard let css else { return nil }
         func bare(_ s: String) -> [String] {
             s.lowercased().split(separator: ",").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\"' ")) }
@@ -52,7 +52,7 @@ struct MailSize: Identifiable {
     let name: LocalizedStringKey
     let css: String?
 
-    static let all = [
+    @MainActor static let all = [
         MailSize(id: "small", name: "Small", css: "x-small"), MailSize(id: "normal", name: "Normal", css: nil),
         MailSize(id: "large", name: "Large", css: "large"), MailSize(id: "huge", name: "Huge", css: "xx-large"),
     ]
