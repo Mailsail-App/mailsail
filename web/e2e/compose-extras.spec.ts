@@ -25,7 +25,7 @@ test("templates, send later and snooze", async ({ browser }) => {
   await compose.getByRole("button", { name: "Insert a template" }).click();
   await ana.getByRole("button", { name: new RegExp(`Weekly update ${stamp}`) }).click();
   await expect(compose.getByLabel("Subject", { exact: true })).toHaveValue(`Weekly update ${stamp}`);
-  await expect(compose.getByLabel("Message", { exact: true })).toHaveValue(/Here is what happened this week\./);
+  await expect(compose.getByLabel("Message", { exact: true })).toContainText("Here is what happened this week.");
   await compose.getByRole("button", { name: "Send later" }).click();
   await ana.getByRole("button", { name: /Tomorrow morning/ }).click();
   await expect(compose).toBeHidden();
@@ -59,6 +59,6 @@ test("templates, send later and snooze", async ({ browser }) => {
   await expect(harriet.getByText(/Snoozed until/)).toBeVisible();
   await harriet.getByRole("button", { name: "Unsnooze" }).click();
   await expect(row(harriet, subject)).toHaveCount(0);
-  await harriet.getByRole("link", { name: "Inbox" }).first().click();
+  await harriet.goto("/mail/inbox");
   await expect(row(harriet, subject)).toBeVisible();
 });

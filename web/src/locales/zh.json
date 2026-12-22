@@ -972,6 +972,7 @@
     "loadImages": "加载图片",
     "confirmDeleteForever": "要永久删除这个会话吗？删除后无法恢复。",
     "quoteHeader": "{{name}} 于 {{date}} 写道：",
+    "forwarded": "转发的邮件",
     "noMailbox": {
       "title": "还没有邮箱",
       "body": "请联系工作区管理员为你创建邮箱，或与你共享一个邮箱。"
@@ -1040,6 +1041,64 @@
       "restore": "还原",
       "expand": "放大窗口",
       "shrink": "退出放大"
+    },
+    "format": {
+      "bar": "格式",
+      "show": "格式选项",
+      "undo": "撤销",
+      "redo": "重做",
+      "font": "字体",
+      "size": "字号",
+      "bold": "加粗",
+      "italic": "斜体",
+      "underline": "下划线",
+      "color": "颜色",
+      "background": "背景颜色",
+      "text": "文字颜色",
+      "noColor": "无颜色",
+      "align": "对齐",
+      "numbered": "编号列表",
+      "bulleted": "项目符号列表",
+      "indentLess": "减少缩进",
+      "indentMore": "增加缩进",
+      "quote": "引用",
+      "strike": "删除线",
+      "clear": "清除格式",
+      "link": "插入链接",
+      "linkText": "显示的文字",
+      "linkUrl": "链接",
+      "unlink": "移除链接",
+      "apply": "应用",
+      "insertImage": "插入图片",
+      "image": "图片",
+      "imageSmall": "小",
+      "imageFit": "适合大小",
+      "imageOriginal": "原始大小",
+      "imageAttach": "作为附件发送",
+      "imageRemove": "移除",
+      "quoteShow": "显示引用内容",
+      "quoteHide": "隐藏引用内容",
+      "quoteEdit": "作为文字编辑",
+      "quoteRemove": "移除引用内容",
+      "quoted": "引用的邮件",
+      "fonts": {
+        "sans": "无衬线体",
+        "serif": "衬线体",
+        "fixed": "等宽",
+        "wide": "宽体",
+        "narrow": "窄体"
+      },
+      "sizes": {
+        "small": "小",
+        "normal": "正常",
+        "large": "大",
+        "huge": "特大"
+      },
+      "aligns": {
+        "left": "左对齐",
+        "center": "居中",
+        "right": "右对齐"
+      }
     },
     "undo": {
       "sending_other": "{{count}} 秒后发送…",

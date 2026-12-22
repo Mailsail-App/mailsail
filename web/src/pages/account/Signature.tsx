@@ -1,12 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Textarea } from "@/components/ui/textarea";
-import { signatureHtml } from "../../mail/compose-model";
+import { htmlText } from "../../mail/compose-html";
+import { identitySignature } from "../../mail/compose-model";
 import { jmapKey, useAccounts, useAllIdentities } from "../../mail/hooks";
 import { call, checkSet, type Identity } from "../../mail/jmap";
-import { Alert, Button, Card, SelectField, textareaClass } from "../../ui";
+import type { RichEditorHandle } from "../../mail/RichEditor";
+import { Alert, Button, Card, SelectField } from "../../ui";
+
+const RichEditor = lazy(() => import("../../mail/RichEditor").then((m) => ({ default: m.RichEditor })));
+const FormatBar = lazy(() => import("../../mail/RichEditor").then((m) => ({ default: m.FormatBar })));
 
 /** The server's limit on a signature, in bytes. */
 const maxSignature = 64 << 10;
@@ -14,7 +18,7 @@ const maxSignature = 64 << 10;
 /**
  * Settings → Signature: the text added to new messages, replies and forwards,
  * one for each address you send from. It is the Identity's textSignature, so
- * other JMAP clients see it too; htmlSignature is kept to the same text.
+ * other JMAP clients see it too, and its htmlSignature, with the formatting.
  */
 export function Signature() {
   const { t } = useTranslation();
@@ -54,35 +58,40 @@ export function Signature() {
 function SignatureForm({ accountId, identity }: { accountId: string; identity: Identity }) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const [text, setText] = useState(identity.textSignature ?? "");
+  const [first] = useState(() => identitySignature(identity));
+  const [html, setHtml] = useState(first);
+  const [editor, setEditor] = useState<RichEditorHandle | null>(null);
   const save = useMutation({
     mutationFn: async (value: string) => {
-      const sig = value.replace(/\s+$/, "");
-      checkSet(await call("Identity/set", { accountId, update: { [identity.id]: { textSignature: sig, htmlSignature: signatureHtml(sig) } } }));
+      const text = htmlText(value).trimEnd();
+      checkSet(await call("Identity/set", { accountId, update: { [identity.id]: { textSignature: text, htmlSignature: text.trim() ? value : "" } } }));
     },
     onSettled: () => client.invalidateQueries({ queryKey: [jmapKey, accountId, "identities"] }),
   });
-  const tooLong = maxSignature < new TextEncoder().encode(text).length;
+  const tooLong = maxSignature < new TextEncoder().encode(html).length;
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!tooLong) save.mutate(text);
+        if (!tooLong) save.mutate(html);
       }}
     >
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="signature-text" className="text-sm font-medium">
-          {t("settings.signature.text")}
-        </label>
-        <Textarea
-          id="signature-text"
-          rows={6}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={t("settings.signature.placeholder")}
-          className={textareaClass}
-        />
+        <span className="text-sm font-medium">{t("settings.signature.text")}</span>
+        <Suspense fallback={<p className="text-sm text-text2">{t("common.loading")}</p>}>
+          <div className="rounded-lg border border-line bg-surface p-1.5 focus-within:border-sail focus-within:ring-2 focus-within:ring-sail/20">
+            <RichEditor
+              label={t("settings.signature.text")}
+              html={first}
+              placeholder={t("settings.signature.placeholder")}
+              className="min-h-28 px-1.5 py-1 text-sm text-ink"
+              onChange={setHtml}
+              onReady={setEditor}
+            />
+            {editor && <FormatBar editor={editor.editor} />}
+          </div>
+        </Suspense>
         <p className="text-xs text-text2">{t("settings.signature.hint")}</p>
       </div>
       {tooLong && <Alert>{t("settings.signature.tooLong")}</Alert>}

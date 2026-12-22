@@ -998,6 +998,7 @@
     "loadImages": "Carregar imagens",
     "confirmDeleteForever": "Excluir esta conversa definitivamente? Isso não pode ser desfeito.",
     "quoteHeader": "Em {{date}}, {{name}} escreveu:",
+    "forwarded": "Mensagem encaminhada",
     "noMailbox": {
       "title": "Nenhuma caixa de correio ainda",
       "body": "Peça a um administrador do seu espaço de trabalho que crie uma caixa de correio para você ou compartilhe uma com você."
@@ -1068,6 +1069,64 @@
       "restore": "Restaurar",
       "expand": "Tela cheia",
       "shrink": "Sair da tela cheia"
+    },
+    "format": {
+      "bar": "Formatação",
+      "show": "Opções de formatação",
+      "undo": "Desfazer",
+      "redo": "Refazer",
+      "font": "Fonte",
+      "size": "Tamanho",
+      "bold": "Negrito",
+      "italic": "Itálico",
+      "underline": "Sublinhado",
+      "color": "Cor",
+      "background": "Cor de fundo",
+      "text": "Cor do texto",
+      "noColor": "Sem cor",
+      "align": "Alinhar",
+      "numbered": "Lista numerada",
+      "bulleted": "Lista com marcadores",
+      "indentLess": "Diminuir recuo",
+      "indentMore": "Aumentar recuo",
+      "quote": "Citação",
+      "strike": "Tachado",
+      "clear": "Remover formatação",
+      "link": "Inserir link",
+      "linkText": "Texto a exibir",
+      "linkUrl": "Link",
+      "unlink": "Remover link",
+      "apply": "Aplicar",
+      "insertImage": "Inserir imagem",
+      "image": "Imagem",
+      "imageSmall": "Pequena",
+      "imageFit": "Melhor ajuste",
+      "imageOriginal": "Tamanho original",
+      "imageAttach": "Enviar como anexo",
+      "imageRemove": "Remover",
+      "quoteShow": "Mostrar texto citado",
+      "quoteHide": "Ocultar texto citado",
+      "quoteEdit": "Editar como texto",
+      "quoteRemove": "Remover texto citado",
+      "quoted": "Mensagem citada",
+      "fonts": {
+        "sans": "Sem serifa",
+        "serif": "Com serifa",
+        "fixed": "Largura fixa",
+        "wide": "Larga",
+        "narrow": "Estreita"
+      },
+      "sizes": {
+        "small": "Pequeno",
+        "normal": "Normal",
+        "large": "Grande",
+        "huge": "Enorme"
+      },
+      "aligns": {
+        "left": "Esquerda",
+        "center": "Centro",
+        "right": "Direita"
+      }
     },
     "undo": {
       "sending_one": "Enviando em {{count}} segundo…",

@@ -972,6 +972,7 @@
     "loadImages": "画像を読み込む",
     "confirmDeleteForever": "このスレッドを完全に削除しますか？この操作は取り消せません。",
     "quoteHeader": "{{date}}、{{name}} さんは書きました:",
+    "forwarded": "転送されたメッセージ",
     "noMailbox": {
       "title": "メールボックスがまだありません",
       "body": "ワークスペースの管理者に、メールボックスの作成または共有を依頼してください。"
@@ -1040,6 +1041,64 @@
       "restore": "元に戻す",
       "expand": "全画面表示",
       "shrink": "全画面表示を終了"
+    },
+    "format": {
+      "bar": "書式",
+      "show": "書式設定オプション",
+      "undo": "元に戻す",
+      "redo": "やり直す",
+      "font": "フォント",
+      "size": "サイズ",
+      "bold": "太字",
+      "italic": "斜体",
+      "underline": "下線",
+      "color": "色",
+      "background": "背景色",
+      "text": "文字の色",
+      "noColor": "色なし",
+      "align": "配置",
+      "numbered": "番号付きリスト",
+      "bulleted": "箇条書き",
+      "indentLess": "インデントを減らす",
+      "indentMore": "インデントを増やす",
+      "quote": "引用",
+      "strike": "取り消し線",
+      "clear": "書式をクリア",
+      "link": "リンクを挿入",
+      "linkText": "表示するテキスト",
+      "linkUrl": "リンク",
+      "unlink": "リンクを削除",
+      "apply": "適用",
+      "insertImage": "画像を挿入",
+      "image": "画像",
+      "imageSmall": "小",
+      "imageFit": "最適なサイズ",
+      "imageOriginal": "元のサイズ",
+      "imageAttach": "添付ファイルとして送信",
+      "imageRemove": "削除",
+      "quoteShow": "引用テキストを表示",
+      "quoteHide": "引用テキストを隠す",
+      "quoteEdit": "テキストとして編集",
+      "quoteRemove": "引用テキストを削除",
+      "quoted": "引用されたメッセージ",
+      "fonts": {
+        "sans": "ゴシック体",
+        "serif": "明朝体",
+        "fixed": "等幅",
+        "wide": "ワイド",
+        "narrow": "ナロー"
+      },
+      "sizes": {
+        "small": "小",
+        "normal": "標準",
+        "large": "大",
+        "huge": "特大"
+      },
+      "aligns": {
+        "left": "左揃え",
+        "center": "中央揃え",
+        "right": "右揃え"
+      }
     },
     "undo": {
       "sending_other": "{{count}} 秒後に送信します…",

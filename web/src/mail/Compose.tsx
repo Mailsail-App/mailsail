@@ -1,16 +1,31 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, ChevronUp, FileText, LayoutTemplate, Maximize2, Minimize2, Minus, Paperclip, Send, Trash2, X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { CalendarClock, CaseSensitive, ChevronUp, FileText, Image as ImageIcon, LayoutTemplate, Maximize2, Minimize2, Minus, Paperclip, Send, Trash2, X } from "lucide-react";
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Alert, Button, cx, IconButton, Select } from "../ui";
-import { emptyDraft, swapSignature, toEmail, type Draft } from "./compose-model";
+import { unwrapQuote } from "./compose-html";
+import { emptyDraft, hasContent, repointFiles, swapSignature, toEmail, withoutFiles, type Draft } from "./compose-model";
 import { defaultPreferences, invalidateAccount, rolesOf, useAccounts, useAllIdentities, useIdentities, useMailboxes, usePreferences } from "./hooks";
-import { call, checkSet, JmapError, parseAddresses, request, result, upload, type Identity } from "./jmap";
+import { call, checkSet, JmapError, parseAddresses, request, result, upload, type Email, type Identity } from "./jmap";
 import { TimePicker, useZone } from "./Later";
-import { applyTemplate, useTemplates } from "./templates";
+import { QuoteView } from "./QuoteView";
+import type { RichEditorHandle } from "./RichEditor";
+import { useTemplates } from "./templates";
 import { sendPresets, utcDate } from "./when";
+
+// The editor is large: it loads with the first message written.
+const editorModule = () => import("./RichEditor");
+const RichEditor = lazy(() => editorModule().then((m) => ({ default: m.RichEditor })));
+const FormatBar = lazy(() => editorModule().then((m) => ({ default: m.FormatBar })));
+const LinkButton = lazy(() => editorModule().then((m) => ({ default: m.LinkButton })));
+const ImageBar = lazy(() => editorModule().then((m) => ({ default: m.ImageBar })));
+
+const FORMAT_KEY = "mailsail-format-bar";
+
+/** What every mail app can show in a message. */
+const INLINE_TYPES = ["image/png", "image/jpeg", "image/gif"];
 
 interface ComposeApi {
   /** Opens the compose window, with a draft or empty for an account. */
@@ -159,20 +174,36 @@ function ComposeWindow({
   const dirty = useRef(false);
   const saving = useRef<Promise<void> | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const bodyInput = useRef<HTMLTextAreaElement>(null);
-  const { zone, format } = useZone();
+  const imageInput = useRef<HTMLInputElement>(null);
+  const [editor, setEditor] = useState<RichEditorHandle | null>(null);
+  const [format, setFormat] = useState(() => localStorage.getItem(FORMAT_KEY) !== "off");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { zone, format: formatTime } = useZone();
   const [laterOpen, setLaterOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const templates = useTemplates(templatesOpen);
 
+  // The draft as it is now, for what goes on after a save or an upload.
+  const latest = useRef(d);
+  const change = useCallback((next: (cur: Draft) => Draft) => {
+    if (!latest.current) return;
+    latest.current = next(latest.current);
+    setD(latest.current);
+  }, []);
+
   // A new message starts once the account's identities are known.
-  if (!d && identities.data) setD(emptyDraft(accountId, identities.data[0]));
+  const first = identities.data;
+  useEffect(() => {
+    if (latest.current || !first) return;
+    latest.current = emptyDraft(accountId, first[0]);
+    setD(latest.current);
+  }, [accountId, first]);
 
   const identity: Identity | undefined = identities.data?.find((i) => i.id === d?.identityId) ?? identities.data?.[0];
 
   const update = (patch: Partial<Draft>) => {
     dirty.current = true;
-    setD((cur) => (cur ? { ...cur, ...patch } : cur));
+    change((cur) => ({ ...cur, ...patch }));
   };
 
   const addresses = (draft: Draft) => {
@@ -194,11 +225,17 @@ function ComposeWindow({
       });
       checkSet(res);
       const id = res.created?.d?.id ?? null;
-      setD((cur) => (cur ? { ...cur, draftId: id } : cur));
-      dirty.current = false;
+      let parts: Email["attachments"] = [];
+      if (id && draft.attachments.length + draft.inline.length > 0) {
+        const got = await call<{ list: Email[] }>("Email/get", { accountId: draft.accountId, ids: [id], properties: ["attachments"] }).catch(() => null);
+        parts = got?.list[0]?.attachments ?? [];
+      }
+      // Changes made while it was being saved are still to be saved.
+      dirty.current = latest.current !== draft;
+      change((cur) => ({ ...cur, draftId: id, ...repointFiles(cur, parts) }));
       setSavedAt(new Date());
     },
-    [identity, roles.drafts],
+    [identity, roles.drafts, change],
   );
 
   // Save a few seconds after the last change.
@@ -216,9 +253,10 @@ function ComposeWindow({
   }, [d, save]);
 
   const close = async () => {
-    if (d && dirty.current && (d.body.trim() || d.subject.trim() || d.to.trim())) {
+    if (d && dirty.current && hasContent(d)) {
       await saving.current;
-      await save(d).catch(() => {});
+      // The save just waited for may have given it a new id.
+      await save(latest.current ?? d).catch(() => {});
       invalidateAccount(client, d.accountId);
     }
     onClose();
@@ -226,22 +264,30 @@ function ComposeWindow({
 
   const discard = async () => {
     await saving.current;
-    if (d?.draftId) {
-      await call("Email/set", { accountId: d.accountId, destroy: [d.draftId] }).catch(() => {});
+    const id = latest.current?.draftId;
+    if (d && id) {
+      await call("Email/set", { accountId: d.accountId, destroy: [id] }).catch(() => {});
       invalidateAccount(client, d.accountId);
     }
     onClose();
   };
 
-  const attach = async (files: FileList | null) => {
-    if (!d || !files) return;
+  /** Images go into the text when `inline`, the rest below it. */
+  const attach = async (files: File[], inline = false) => {
+    if (!d) return;
     setError(null);
-    for (const file of Array.from(files)) {
+    for (const file of files) {
       setUploading((n) => n + 1);
       try {
         const up = await upload(d.accountId, file);
+        if (inline && editor && INLINE_TYPES.includes(file.type)) {
+          const image = { cid: `${crypto.randomUUID()}@web.mailsail`, blobId: up.blobId, name: file.name || "image.png", type: file.type, size: up.size };
+          change((cur) => ({ ...cur, inline: [...cur.inline, image] }));
+          editor.insertImage(image, d.accountId);
+          continue;
+        }
         update({}); // mark dirty
-        setD((cur) => (cur ? { ...cur, attachments: [...cur.attachments, { blobId: up.blobId, name: file.name, type: up.type, size: up.size }] } : cur));
+        change((cur) => ({ ...cur, attachments: [...cur.attachments, { blobId: up.blobId, name: file.name, type: up.type, size: up.size }] }));
       } catch (e) {
         setError(e instanceof JmapError && e.type === "tooLarge" ? t("mail.compose.tooLarge", { name: file.name }) : t("mail.compose.uploadFailed", { name: file.name }));
       } finally {
@@ -252,7 +298,7 @@ function ComposeWindow({
 
   /** Sends now (after the undo delay), or at a time with "Send later". */
   const send = async (at?: Date) => {
-    if (!d || !identity || !roles.drafts || !roles.sent) return;
+    if (!d || !identity || !roles.drafts || !roles.sent || uploading > 0) return;
     if (at && !roles.scheduled) return;
     const a = addresses(d);
     if (a.invalid.length) return setError(t("mail.compose.invalidAddress", { address: a.invalid[0] }));
@@ -260,6 +306,8 @@ function ComposeWindow({
     setBusy(true);
     setError(null);
     await saving.current;
+    // As that save left it: its id, and where its files are now.
+    const m = latest.current ?? d;
     try {
       const hold = prefs.undo_send_seconds;
       const rcptTo = [...a.to, ...a.cc, ...a.bcc].map((r) => ({ email: r.email }));
@@ -270,9 +318,9 @@ function ComposeWindow({
         : hold
           ? { mailFrom: { email: identity.email, parameters: { HOLDFOR: String(hold) } }, rcptTo }
           : undefined;
-      const email = { ...toEmail(d, identity, roles.drafts, a.to, a.cc, a.bcc), ...(at ? { sentAt: utcDate(at), receivedAt: utcDate(at) } : {}) };
+      const email = { ...toEmail(m, identity, roles.drafts, a.to, a.cc, a.bcc), ...(at ? { sentAt: utcDate(at), receivedAt: utcDate(at) } : {}) };
       const res = await request([
-        ["Email/set", { accountId: d.accountId, create: { d: email }, destroy: d.draftId ? [d.draftId] : undefined }, "0"],
+        ["Email/set", { accountId: m.accountId, create: { d: email }, destroy: m.draftId ? [m.draftId] : undefined }, "0"],
         [
           "EmailSubmission/set",
           {
@@ -287,12 +335,17 @@ function ComposeWindow({
       const sub = checkSet(result(res[1]!)) as { created: Record<string, { id: string }> };
       const emailId = set.created.d!.id;
       invalidateAccount(client, d.accountId);
-      if (at) return onScheduled(t("mail.later.scheduled", { time: format(at) }));
-      onSent({ accountId: d.accountId, submissionId: sub.created.s!.id, emailId, draft: { ...d, draftId: emailId }, until: Date.now() + hold * 1000 });
+      if (at) return onScheduled(t("mail.later.scheduled", { time: formatTime(at) }));
+      onSent({ accountId: d.accountId, submissionId: sub.created.s!.id, emailId, draft: { ...m, draftId: emailId }, until: Date.now() + hold * 1000 });
     } catch (e) {
       setError(e instanceof JmapError ? t(`mail.errors.${e.type}`, { defaultValue: t("mail.compose.sendFailed") }) : t("mail.compose.sendFailed"));
       setBusy(false);
     }
+  };
+
+  const toggleFormat = () => {
+    localStorage.setItem(FORMAT_KEY, format ? "off" : "on");
+    setFormat(!format);
   };
 
   const field = "min-w-0 flex-1 h-8 border-0 bg-transparent text-sm text-ink outline-none placeholder:text-text2/60";
@@ -303,7 +356,7 @@ function ComposeWindow({
     ? "fixed bottom-0 right-6 z-40 flex h-10 w-[min(280px,calc(100vw-2rem))] flex-col overflow-hidden rounded-t-xl border border-b-0 border-line bg-surface shadow-2xl"
     : expanded
       ? "fixed left-1/2 top-1/2 z-50 flex h-[84vh] w-[min(860px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
-      : "fixed bottom-0 right-4 z-40 flex h-[min(560px,calc(100vh-84px))] w-[min(560px,calc(100vw-2rem))] flex-col overflow-hidden rounded-t-xl border border-b-0 border-line bg-surface shadow-2xl sm:right-8";
+      : "fixed bottom-0 right-4 z-40 flex h-[min(560px,calc(100vh-84px))] w-[min(640px,calc(100vw-2rem))] flex-col overflow-hidden rounded-t-xl border border-b-0 border-line bg-surface shadow-2xl sm:right-8";
 
   const headerBtn =
     "flex size-6 items-center justify-center rounded text-neutral-300 transition-colors hover:bg-neutral-700 hover:text-white dark:text-text2 dark:hover:bg-white/10 dark:hover:text-ink";
@@ -325,7 +378,7 @@ function ComposeWindow({
           }
           if (e.key === "Escape") {
             // Escape in an open menu closes only the menu.
-            if (laterOpen || templatesOpen) return;
+            if (laterOpen || templatesOpen || menuOpen) return;
             if (expanded) setExpanded(false);
             else void close();
           }
@@ -389,13 +442,11 @@ function ComposeWindow({
                   onChange={(e) => {
                     const [acct, ident] = e.target.value.split("|");
                     const next = allIdentities.find((x) => x.accountId === acct && x.identity.id === ident)?.identity;
-                    update({
-                      accountId: acct!,
-                      identityId: ident!,
-                      body: swapSignature(d.body, identity, next),
-                      draftId: acct === d.accountId ? d.draftId : null,
-                      attachments: acct === d.accountId ? d.attachments : [],
-                    });
+                    const here = acct === d.accountId;
+                    const kept = here ? d : { ...d, ...withoutFiles(d) };
+                    const body = swapSignature(kept.body, identity, next);
+                    update({ body, quote: kept.quote, inline: kept.inline, attachments: kept.attachments, accountId: acct!, identityId: ident!, draftId: here ? d.draftId : null });
+                    if (body !== d.body) editor?.setHtml(body, kept.inline, acct!);
                   }}
                 >
                   {allIdentities.map(({ accountId: acctId, identity: ident }) => (
@@ -438,19 +489,42 @@ function ComposeWindow({
                 </label>
                 <input id="compose-subject" className={cx(field, "font-medium")} value={d.subject} onChange={(e) => update({ subject: e.target.value })} />
               </div>
-              <textarea
-                ref={bodyInput}
-                aria-label={t("mail.compose.body")}
-                rows={12}
-                className="min-h-40 flex-1 resize-none border-0 bg-transparent px-4 py-3.5 text-sm leading-relaxed text-ink outline-none"
-                value={d.body}
-                onChange={(e) => update({ body: e.target.value })}
-                autoFocus={!!d.to}
-                onFocus={(e) => {
-                  // Replies start above the quote.
-                  if (d.inReplyTo && !dirty.current) e.currentTarget.setSelectionRange(0, 0);
+              <div
+                className="flex min-h-32 flex-1 cursor-text flex-col overflow-y-auto"
+                onMouseDown={(e) => {
+                  // A click below the text goes to its end.
+                  if (e.target !== e.currentTarget) return;
+                  e.preventDefault();
+                  editor?.editor.commands.focus("end");
                 }}
-              />
+              >
+                <Suspense fallback={<p className="px-4 py-3.5 text-sm text-text2">{t("common.loading")}</p>}>
+                  <RichEditor
+                    label={t("mail.compose.body")}
+                    html={d.body}
+                    accountId={d.accountId}
+                    files={d.inline}
+                    autoFocus={!!d.to}
+                    className="min-h-28 px-4 py-3.5 text-sm leading-relaxed text-ink"
+                    onChange={(body) => update({ body })}
+                    onReady={setEditor}
+                    onFiles={(files) => void attach(files, true)}
+                  />
+                </Suspense>
+                {d.quote && (
+                  <QuoteView
+                    accountId={d.accountId}
+                    emailId={d.quote.emailId ?? d.draftId}
+                    own={!d.quote.emailId}
+                    onRemove={() => update({ quote: null })}
+                    onEdit={() => {
+                      const body = d.body + unwrapQuote(d.quote!);
+                      update({ body, quote: null });
+                      editor?.setHtml(body, d.inline, d.accountId);
+                    }}
+                  />
+                )}
+              </div>
               {(d.attachments.length > 0 || uploading > 0) && (
                 <ul className="flex flex-wrap gap-1.5 px-4 pb-3">
                   {d.attachments.map((a, i) => (
@@ -476,6 +550,22 @@ function ComposeWindow({
                   <Alert>{error}</Alert>
                 </div>
               )}
+              {editor && (
+                <Suspense fallback={null}>
+                  <div className="flex flex-col gap-1.5 px-3 pb-2 empty:hidden">
+                    <ImageBar
+                      editor={editor.editor}
+                      onAttach={(cid) => {
+                        const file = d.inline.find((f) => f.cid === cid);
+                        if (!file) return;
+                        editor.editor.chain().focus().deleteSelection().run();
+                        change((cur) => ({ ...cur, attachments: [...cur.attachments, { blobId: file.blobId, name: file.name, type: file.type, size: file.size }] }));
+                      }}
+                    />
+                    {format && <FormatBar editor={editor.editor} onMenu={setMenuOpen} />}
+                  </div>
+                </Suspense>
+              )}
               <div className="flex flex-wrap items-center gap-1.5 border-t border-line-subtle px-4 py-2.5">
                 <Button type="submit" size="sm" busy={busy} disabled={uploading > 0} className="h-9 rounded-full px-5">
                   <Send className="size-3.5" aria-hidden="true" />
@@ -500,9 +590,27 @@ function ComposeWindow({
                     </PopoverContent>
                   </Popover>
                 )}
-                <input ref={fileInput} type="file" multiple hidden onChange={(e) => void attach(e.target.files).then(() => (e.target.value = ""))} />
+                <input ref={fileInput} type="file" multiple hidden onChange={(e) => {
+                  void attach(Array.from(e.target.files ?? []));
+                  e.target.value = "";
+                }} />
+                <input ref={imageInput} type="file" multiple hidden accept={INLINE_TYPES.join(",")} onChange={(e) => {
+                  void attach(Array.from(e.target.files ?? []), true);
+                  e.target.value = "";
+                }} />
+                <IconButton aria-label={t("mail.format.show")} title={t("mail.format.show")} aria-pressed={format} className={cx(format && "bg-surface-muted text-ink")} onClick={toggleFormat}>
+                  <CaseSensitive className="size-5" aria-hidden="true" />
+                </IconButton>
                 <IconButton aria-label={t("mail.compose.attach")} title={t("mail.compose.attach")} onClick={() => fileInput.current?.click()}>
                   <Paperclip className="size-4" aria-hidden="true" />
+                </IconButton>
+                {editor && (
+                  <Suspense fallback={null}>
+                    <LinkButton editor={editor.editor} onMenu={setMenuOpen} className="flex size-8 shrink-0 items-center justify-center rounded-full text-text2 transition-colors hover:bg-ink/6 hover:text-ink dark:hover:bg-white/10" />
+                  </Suspense>
+                )}
+                <IconButton aria-label={t("mail.format.insertImage")} title={t("mail.format.insertImage")} disabled={!editor} onClick={() => imageInput.current?.click()}>
+                  <ImageIcon className="size-4" aria-hidden="true" />
                 </IconButton>
                 <Popover open={templatesOpen} onOpenChange={setTemplatesOpen}>
                   <PopoverTrigger render={<IconButton aria-label={t("mail.templates.insert")} title={t("mail.templates.insert")} />}>
@@ -519,12 +627,9 @@ function ComposeWindow({
                         className="flex w-full flex-col rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-muted"
                         onClick={() => {
                           setTemplatesOpen(false);
-                          const next = applyTemplate(d.subject, d.body, bodyInput.current?.selectionStart ?? d.body.length, tpl);
-                          update({ subject: next.subject, body: next.body });
-                          requestAnimationFrame(() => {
-                            bodyInput.current?.focus();
-                            bodyInput.current?.setSelectionRange(next.cursor, next.cursor);
-                          });
+                          // Its subject when the message has none, and its body at the cursor.
+                          if (!d.subject.trim() && tpl.subject) update({ subject: tpl.subject });
+                          if (tpl.body) editor?.insertText(tpl.body);
                         }}
                       >
                         <span className="truncate text-sm font-medium text-ink">
@@ -536,8 +641,9 @@ function ComposeWindow({
                     ))}
                   </PopoverContent>
                 </Popover>
-                <span className="flex-1" />
-                {prefs.undo_send_seconds > 0 && <span className="hidden text-xs text-text2 sm:inline">{t("mail.compose.undoHint", { count: prefs.undo_send_seconds })}</span>}
+                <span className="min-w-0 flex-1 basis-0 truncate text-right text-xs text-text2">
+                  {prefs.undo_send_seconds > 0 && <span className="hidden sm:inline">{t("mail.compose.undoHint", { count: prefs.undo_send_seconds })}</span>}
+                </span>
                 <IconButton aria-label={t("mail.compose.discard")} title={t("mail.compose.discard")} className="hover:text-danger" onClick={() => void discard()}>
                   <Trash2 className="size-4" aria-hidden="true" />
                 </IconButton>

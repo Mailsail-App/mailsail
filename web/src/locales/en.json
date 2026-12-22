@@ -985,6 +985,7 @@
     "loadImages": "Load images",
     "confirmDeleteForever": "Delete this conversation for good? This cannot be undone.",
     "quoteHeader": "On {{date}}, {{name}} wrote:",
+    "forwarded": "Forwarded message",
     "noMailbox": {
       "title": "No mailbox yet",
       "body": "Ask an admin of your workspace to create a mailbox for you or share one with you."
@@ -1054,6 +1055,64 @@
       "restore": "Restore",
       "expand": "Full screen",
       "shrink": "Exit full screen"
+    },
+    "format": {
+      "bar": "Formatting",
+      "show": "Formatting options",
+      "undo": "Undo",
+      "redo": "Redo",
+      "font": "Font",
+      "size": "Size",
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "color": "Color",
+      "background": "Background color",
+      "text": "Text color",
+      "noColor": "No color",
+      "align": "Align",
+      "numbered": "Numbered list",
+      "bulleted": "Bulleted list",
+      "indentLess": "Indent less",
+      "indentMore": "Indent more",
+      "quote": "Quote",
+      "strike": "Strikethrough",
+      "clear": "Remove formatting",
+      "link": "Insert link",
+      "linkText": "Text to show",
+      "linkUrl": "Link",
+      "unlink": "Remove link",
+      "apply": "Apply",
+      "insertImage": "Insert image",
+      "image": "Image",
+      "imageSmall": "Small",
+      "imageFit": "Best fit",
+      "imageOriginal": "Original size",
+      "imageAttach": "Send as attachment",
+      "imageRemove": "Remove",
+      "quoteShow": "Show quoted text",
+      "quoteHide": "Hide quoted text",
+      "quoteEdit": "Edit as text",
+      "quoteRemove": "Remove quoted text",
+      "quoted": "Quoted message",
+      "fonts": {
+        "sans": "Sans Serif",
+        "serif": "Serif",
+        "fixed": "Fixed width",
+        "wide": "Wide",
+        "narrow": "Narrow"
+      },
+      "sizes": {
+        "small": "Small",
+        "normal": "Normal",
+        "large": "Large",
+        "huge": "Huge"
+      },
+      "aligns": {
+        "left": "Left",
+        "center": "Center",
+        "right": "Right"
+      }
     },
     "undo": {
       "sending_one": "Sending in {{count}} second…",

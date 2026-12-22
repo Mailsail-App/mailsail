@@ -7,11 +7,11 @@ import { useConfirm } from "../confirm";
 import { SkeletonRows } from "../ui";
 import { destroy, move, setKeyword } from "./actions";
 import { useCompose } from "./Compose";
-import { replyDraft } from "./compose-model";
+import { draftFrom, quoteLines, replyDraft } from "./compose-model";
 import { invalidateAccount, jmapKey, listProperties, PAGE, rolesOf, useAccounts, useAllIdentities, useAllMailboxes } from "./hooks";
-import { addressText, request, result, type Email, type Mailbox } from "./jmap";
+import { request, result, type Email, type Mailbox } from "./jmap";
 import { EmailContextMenu, Row, useShortDate, type QuickAction } from "./MessageList";
-import { draftFrom, loadBody } from "./Reader";
+import { loadBody } from "./Reader";
 
 export interface UnifiedEntry {
   accountId: string;
@@ -139,7 +139,7 @@ export function AllInboxesList({
   }, [totalCount, onTotal]);
 
   const fmt = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short", timeZone: timeZone || undefined });
-  const quoteHeader = (e: Email) => t("mail.quoteHeader", { date: fmt.format(new Date(e.sentAt ?? e.receivedAt)), name: addressText(e.from) });
+  const quoteHeader = quoteLines(t, fmt);
 
   const moveEmail = async (entry: UnifiedEntry, targetMailboxId: string) => {
     try {

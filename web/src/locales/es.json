@@ -998,6 +998,7 @@
     "loadImages": "Cargar imágenes",
     "confirmDeleteForever": "¿Eliminar esta conversación definitivamente? Esta acción no se puede deshacer.",
     "quoteHeader": "El {{date}}, {{name}} escribió:",
+    "forwarded": "Mensaje reenviado",
     "noMailbox": {
       "title": "Todavía no tienes buzón",
       "body": "Pide a un administrador de tu espacio de trabajo que te cree un buzón o que comparta uno contigo."
@@ -1068,6 +1069,64 @@
       "restore": "Restaurar",
       "expand": "Pantalla completa",
       "shrink": "Salir de pantalla completa"
+    },
+    "format": {
+      "bar": "Formato",
+      "show": "Opciones de formato",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
+      "font": "Fuente",
+      "size": "Tamaño",
+      "bold": "Negrita",
+      "italic": "Cursiva",
+      "underline": "Subrayado",
+      "color": "Color",
+      "background": "Color de fondo",
+      "text": "Color del texto",
+      "noColor": "Sin color",
+      "align": "Alinear",
+      "numbered": "Lista numerada",
+      "bulleted": "Lista con viñetas",
+      "indentLess": "Reducir sangría",
+      "indentMore": "Aumentar sangría",
+      "quote": "Cita",
+      "strike": "Tachado",
+      "clear": "Quitar formato",
+      "link": "Insertar enlace",
+      "linkText": "Texto que se muestra",
+      "linkUrl": "Enlace",
+      "unlink": "Quitar enlace",
+      "apply": "Aplicar",
+      "insertImage": "Insertar imagen",
+      "image": "Imagen",
+      "imageSmall": "Pequeña",
+      "imageFit": "Ajuste óptimo",
+      "imageOriginal": "Tamaño original",
+      "imageAttach": "Enviar como adjunto",
+      "imageRemove": "Quitar",
+      "quoteShow": "Mostrar texto citado",
+      "quoteHide": "Ocultar texto citado",
+      "quoteEdit": "Editar como texto",
+      "quoteRemove": "Quitar texto citado",
+      "quoted": "Mensaje citado",
+      "fonts": {
+        "sans": "Sans Serif",
+        "serif": "Serif",
+        "fixed": "Ancho fijo",
+        "wide": "Ancha",
+        "narrow": "Estrecha"
+      },
+      "sizes": {
+        "small": "Pequeño",
+        "normal": "Normal",
+        "large": "Grande",
+        "huge": "Enorme"
+      },
+      "aligns": {
+        "left": "Izquierda",
+        "center": "Centro",
+        "right": "Derecha"
+      }
     },
     "undo": {
       "sending_one": "Enviando en {{count}} segundo…",
