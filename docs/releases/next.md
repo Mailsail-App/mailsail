@@ -50,5 +50,5 @@ docs/releases/README.md.
 - [ios] [mac] [android] Settings › Auto-reply answers mail while you are away, from a first to an optional last day.
 - Mobile API: device keys may also keep templates (`/templates`) and blocked senders (`/mailboxes/{id}/blocked`).
 - Auto-replies are sent through the end of the last day, in your time zone. The web client used to stop them as that day began in UTC. An auto-reply saved earlier keeps its old end, so check the last day in Settings and save again.
-- [ios] Calendar, in the menu: your calendars and those shared with you as a month, a week, a day or an agenda, also offline. Add, change and delete events, one occurrence or the whole series, invite people, see who is free, find a time and book a room.
+- [ios] [mac] [android] Calendar, in the menu (on the Mac a window of its own, ⇧⌘K): your calendars and those shared with you as a month, a week, a day or an agenda, also offline. Add, change and delete events, one occurrence or the whole series, invite people, see who is free, find a time and book a room.
 - Mobile API: device keys may also read calendars, change events (`/calendars/{id}/events`), look up free/busy times and list meeting rooms.

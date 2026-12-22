@@ -238,4 +238,89 @@
     <string name="date_none">Ayarlanmadı</string>
     <string name="date_clear">Tarihi temizle</string>
     <string name="autoreply_order">Son gün ilk günden önce.</string>
+    <string name="calendar">Takvim</string>
+    <string name="cal_calendars">Takvimler</string>
+    <string name="cal_today">Bugün</string>
+    <string name="cal_previous">Önceki</string>
+    <string name="cal_next">Sonraki</string>
+    <string name="cal_view">Görünüm</string>
+    <string name="cal_day">Gün</string>
+    <string name="cal_week">Hafta</string>
+    <string name="cal_month">Ay</string>
+    <string name="cal_agenda">Ajanda</string>
+    <string name="cal_all_day">Tüm gün</string>
+    <string name="cal_new">Yeni etkinlik</string>
+    <string name="cal_edit">Etkinliği düzenle</string>
+    <string name="cal_event">Etkinlik</string>
+    <string name="cal_change">Düzenle</string>
+    <string name="cal_guests">Davetliler</string>
+    <string name="cal_title">Başlık</string>
+    <string name="cal_starts">Başlangıç</string>
+    <string name="cal_ends">Bitiş</string>
+    <string name="cal_zone">Saat dilimi</string>
+    <string name="cal_repeat">Tekrarla</string>
+    <string name="cal_location">Konum</string>
+    <string name="cal_reminder">Hatırlatıcı</string>
+    <string name="cal_description">Açıklama</string>
+    <string name="cal_never">Tekrarlanmaz</string>
+    <string name="cal_daily">Her gün</string>
+    <string name="cal_weekdays">Her hafta içi</string>
+    <string name="cal_weekly">Her hafta</string>
+    <string name="cal_monthly">Her ay</string>
+    <string name="cal_yearly">Her yıl</string>
+    <string name="cal_custom">Özel kural</string>
+    <string name="cal_no_reminder">Hatırlatıcı yok</string>
+    <string name="cal_at_start">Başladığında</string>
+    <string name="cal_apply">Uygulanacak</string>
+    <string name="cal_only">Yalnızca bu etkinlik</string>
+    <string name="cal_series">Serideki tüm etkinlikler</string>
+    <string name="cal_going">Katılıyor</string>
+    <string name="cal_not_going">Katılmıyor</string>
+    <string name="cal_maybe">Belki</string>
+    <string name="cal_no_answer">Yanıt yok</string>
+    <string name="cal_availability">Uygunluk</string>
+    <string name="cal_all_free">Herkes müsait</string>
+    <string name="cal_find">Zaman bul</string>
+    <string name="cal_outside">Çalışma alanı dışında: paylaşılmıyor</string>
+    <string name="cal_is_busy">%1$s o saatte meşgul</string>
+    <string name="cal_is_free">%1$s o saatte müsait</string>
+    <string name="cal_organizer">Düzenleyen</string>
+    <string name="cal_nothing">Planlanan bir şey yok</string>
+    <string name="cal_delete">Etkinliği sil</string>
+    <string name="cal_delete_q">Bu etkinlik silinsin mi?</string>
+    <string name="cal_order">Etkinlik başlamadan bitiyor.</string>
+    <string name="cal_add_guests">Davetli ekle</string>
+    <string name="cal_add_room">Oda ekle</string>
+    <string name="cal_guests_hint">Davetliler e-postayla davet alır. Odalar kaydettiğinizde yanıt verir.</string>
+    <string name="cal_not_address">“%1$s” bir e-posta adresi değil.</string>
+    <string name="cal_busy_hint">Yalnızca kişilerin ne zaman meşgul olduğu gösterilir, etkinliklerin ne olduğu değil.</string>
+    <string name="cal_remove">Kaldır</string>
+    <plurals name="cal_minutes">
+        <item quantity="one">%1$d dakika önce</item>
+        <item quantity="other">%1$d dakika önce</item>
+    </plurals>
+    <plurals name="cal_hours">
+        <item quantity="one">%1$d saat önce</item>
+        <item quantity="other">%1$d saat önce</item>
+    </plurals>
+    <plurals name="cal_days">
+        <item quantity="one">%1$d gün önce</item>
+        <item quantity="other">%1$d gün önce</item>
+    </plurals>
+    <plurals name="cal_busy">
+        <item quantity="one">%1$d meşgul</item>
+        <item quantity="other">%1$d meşgul</item>
+    </plurals>
+    <plurals name="cal_no_time">
+        <item quantity="one">Önümüzdeki %1$d gün içinde herkese uyan bir zaman yok.</item>
+        <item quantity="other">Önümüzdeki %1$d gün içinde herkese uyan bir zaman yok.</item>
+    </plurals>
+    <plurals name="cal_seats">
+        <item quantity="one">%1$d kişilik</item>
+        <item quantity="other">%1$d kişilik</item>
+    </plurals>
+    <plurals name="cal_events">
+        <item quantity="one">%1$d etkinlik</item>
+        <item quantity="other">%1$d etkinlik</item>
+    </plurals>
 </resources>

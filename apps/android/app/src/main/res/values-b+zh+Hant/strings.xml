@@ -238,4 +238,82 @@
     <string name="date_none">未設定</string>
     <string name="date_clear">清除日期</string>
     <string name="autoreply_order">結束日期早於開始日期。</string>
+    <string name="calendar">行事曆</string>
+    <string name="cal_calendars">行事曆</string>
+    <string name="cal_today">今天</string>
+    <string name="cal_previous">上一頁</string>
+    <string name="cal_next">下一頁</string>
+    <string name="cal_view">檢視</string>
+    <string name="cal_day">日</string>
+    <string name="cal_week">週</string>
+    <string name="cal_month">月</string>
+    <string name="cal_agenda">日程</string>
+    <string name="cal_all_day">全天</string>
+    <string name="cal_new">新增活動</string>
+    <string name="cal_edit">編輯活動</string>
+    <string name="cal_event">行程詳情</string>
+    <string name="cal_change">編輯</string>
+    <string name="cal_guests">邀請對象</string>
+    <string name="cal_title">標題</string>
+    <string name="cal_starts">開始</string>
+    <string name="cal_ends">結束</string>
+    <string name="cal_zone">時區</string>
+    <string name="cal_repeat">重複</string>
+    <string name="cal_location">地點</string>
+    <string name="cal_reminder">提醒</string>
+    <string name="cal_description">說明</string>
+    <string name="cal_never">不重複</string>
+    <string name="cal_daily">每天</string>
+    <string name="cal_weekdays">每個工作日</string>
+    <string name="cal_weekly">每週</string>
+    <string name="cal_monthly">每月</string>
+    <string name="cal_yearly">每年</string>
+    <string name="cal_custom">自訂規則</string>
+    <string name="cal_no_reminder">不提醒</string>
+    <string name="cal_at_start">開始時</string>
+    <string name="cal_apply">套用至</string>
+    <string name="cal_only">僅此活動</string>
+    <string name="cal_series">此系列中的所有活動</string>
+    <string name="cal_going">參加</string>
+    <string name="cal_not_going">不參加</string>
+    <string name="cal_maybe">可能參加</string>
+    <string name="cal_no_answer">未回覆</string>
+    <string name="cal_availability">空閒狀態</string>
+    <string name="cal_all_free">所有人都有空</string>
+    <string name="cal_find">尋找空閒時間</string>
+    <string name="cal_outside">工作區外：無法查看</string>
+    <string name="cal_is_busy">%1$s 此時忙碌</string>
+    <string name="cal_is_free">%1$s 此時有空</string>
+    <string name="cal_organizer">主辦人</string>
+    <string name="cal_nothing">沒有安排</string>
+    <string name="cal_delete">刪除行程</string>
+    <string name="cal_delete_q">要刪除此行程嗎？</string>
+    <string name="cal_order">結束時間早於開始時間。</string>
+    <string name="cal_add_guests">新增邀請對象</string>
+    <string name="cal_add_room">新增會議室</string>
+    <string name="cal_guests_hint">邀請對象會收到電子郵件邀請。會議室會在儲存後回覆。</string>
+    <string name="cal_not_address">「%1$s」不是電子郵件地址。</string>
+    <string name="cal_busy_hint">只顯示對方何時忙碌，不顯示行程內容。</string>
+    <string name="cal_remove">移除</string>
+    <plurals name="cal_minutes">
+        <item quantity="other">%1$d 分鐘前</item>
+    </plurals>
+    <plurals name="cal_hours">
+        <item quantity="other">%1$d 小時前</item>
+    </plurals>
+    <plurals name="cal_days">
+        <item quantity="other">%1$d 天前</item>
+    </plurals>
+    <plurals name="cal_busy">
+        <item quantity="other">%1$d 位/間忙碌</item>
+    </plurals>
+    <plurals name="cal_no_time">
+        <item quantity="other">未來 %1$d 天內沒有所有人都有空的時間。</item>
+    </plurals>
+    <plurals name="cal_seats">
+        <item quantity="other">%1$d 個座位</item>
+    </plurals>
+    <plurals name="cal_events">
+        <item quantity="other">%1$d 個行程</item>
+    </plurals>
 </resources>

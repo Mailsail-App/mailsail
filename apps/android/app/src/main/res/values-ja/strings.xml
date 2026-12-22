@@ -238,4 +238,82 @@
     <string name="date_none">未設定</string>
     <string name="date_clear">日付を消去</string>
     <string name="autoreply_order">終了日が開始日より前になっています。</string>
+    <string name="calendar">カレンダー</string>
+    <string name="cal_calendars">カレンダー</string>
+    <string name="cal_today">今日</string>
+    <string name="cal_previous">前へ</string>
+    <string name="cal_next">次へ</string>
+    <string name="cal_view">表示</string>
+    <string name="cal_day">日</string>
+    <string name="cal_week">週</string>
+    <string name="cal_month">月</string>
+    <string name="cal_agenda">予定リスト</string>
+    <string name="cal_all_day">終日</string>
+    <string name="cal_new">新規予定</string>
+    <string name="cal_edit">予定を編集</string>
+    <string name="cal_event">予定</string>
+    <string name="cal_change">編集</string>
+    <string name="cal_guests">ゲスト</string>
+    <string name="cal_title">タイトル</string>
+    <string name="cal_starts">開始</string>
+    <string name="cal_ends">終了</string>
+    <string name="cal_zone">タイムゾーン</string>
+    <string name="cal_repeat">繰り返し</string>
+    <string name="cal_location">場所</string>
+    <string name="cal_reminder">リマインダー</string>
+    <string name="cal_description">説明</string>
+    <string name="cal_never">繰り返さない</string>
+    <string name="cal_daily">毎日</string>
+    <string name="cal_weekdays">毎平日</string>
+    <string name="cal_weekly">毎週</string>
+    <string name="cal_monthly">毎月</string>
+    <string name="cal_yearly">毎年</string>
+    <string name="cal_custom">カスタム</string>
+    <string name="cal_no_reminder">リマインダーなし</string>
+    <string name="cal_at_start">開始時</string>
+    <string name="cal_apply">適用範囲</string>
+    <string name="cal_only">この予定のみ</string>
+    <string name="cal_series">シリーズのすべての予定</string>
+    <string name="cal_going">出席</string>
+    <string name="cal_not_going">欠席</string>
+    <string name="cal_maybe">未定</string>
+    <string name="cal_no_answer">未回答</string>
+    <string name="cal_availability">空き状況</string>
+    <string name="cal_all_free">全員参加可能</string>
+    <string name="cal_find">空き時間を探す</string>
+    <string name="cal_outside">ワークスペース外：非公開</string>
+    <string name="cal_is_busy">%1$s はこの時間予定あり</string>
+    <string name="cal_is_free">%1$s はこの時間空いています</string>
+    <string name="cal_organizer">主催者</string>
+    <string name="cal_nothing">予定はありません</string>
+    <string name="cal_delete">予定を削除</string>
+    <string name="cal_delete_q">この予定を削除しますか？</string>
+    <string name="cal_order">終了が開始より前になっています。</string>
+    <string name="cal_add_guests">ゲストを追加</string>
+    <string name="cal_add_room">会議室を追加</string>
+    <string name="cal_guests_hint">ゲストには招待メールが届きます。会議室は保存すると回答します。</string>
+    <string name="cal_not_address">「%1$s」はメールアドレスではありません。</string>
+    <string name="cal_busy_hint">予定が入っている時間だけが表示され、内容は表示されません。</string>
+    <string name="cal_remove">削除</string>
+    <plurals name="cal_minutes">
+        <item quantity="other">%1$d 分前</item>
+    </plurals>
+    <plurals name="cal_hours">
+        <item quantity="other">%1$d 時間前</item>
+    </plurals>
+    <plurals name="cal_days">
+        <item quantity="other">%1$d 日前</item>
+    </plurals>
+    <plurals name="cal_busy">
+        <item quantity="other">%1$d 件が予定あり</item>
+    </plurals>
+    <plurals name="cal_no_time">
+        <item quantity="other">今後 %1$d 日間に全員が空いている時間はありません。</item>
+    </plurals>
+    <plurals name="cal_seats">
+        <item quantity="other">%1$d 席</item>
+    </plurals>
+    <plurals name="cal_events">
+        <item quantity="other">予定%1$d件</item>
+    </plurals>
 </resources>

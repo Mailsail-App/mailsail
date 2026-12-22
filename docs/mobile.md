@@ -65,12 +65,13 @@ account; they make someone else an owner first, or delete the workspace.
 
 ## Calendar
 
-**Calendar** in the iPhone app's menu shows every calendar of the account,
+**Calendar** in the apps' menu (on the Mac the calendar button beside
+**Settings**, or ⇧⌘K) shows every calendar of the account,
 those shared with you and subscriptions included, as a month, a week, a day
 or an agenda. You can add, change and delete events, invite people, see
 when they are free and book rooms (see [calendars.md](calendars.md)).
 Calendars themselves are made, shared and subscribed to in the web client.
-The months around today are kept on the phone, encrypted like mail, and can
+The months around today are kept on the device, encrypted like mail, and can
 be read without a network.
 
 ## Notifications

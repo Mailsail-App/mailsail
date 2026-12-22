@@ -367,6 +367,19 @@ struct MailView: View {
                 .accessibilityLabel("Get New Mail")
 
                 Button {
+                    openWindow(id: "calendar")
+                } label: {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(GmailPalette.secondaryText)
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(GmailIconHoverButtonStyle())
+                .help("Calendar")
+                .accessibilityLabel("Calendar")
+                .accessibilityIdentifier("calendar")
+
+                Button {
                     openSettings()
                 } label: {
                     Image(systemName: "gearshape")

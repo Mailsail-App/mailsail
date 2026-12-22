@@ -238,4 +238,95 @@
     <string name="date_none">Sin definir</string>
     <string name="date_clear">Quitar la fecha</string>
     <string name="autoreply_order">El último día es anterior al primero.</string>
+    <string name="calendar">Calendario</string>
+    <string name="cal_calendars">Calendarios</string>
+    <string name="cal_today">Hoy</string>
+    <string name="cal_previous">Anterior</string>
+    <string name="cal_next">Siguiente</string>
+    <string name="cal_view">Vista</string>
+    <string name="cal_day">Día</string>
+    <string name="cal_week">Semana</string>
+    <string name="cal_month">Mes</string>
+    <string name="cal_agenda">Agenda</string>
+    <string name="cal_all_day">Todo el día</string>
+    <string name="cal_new">Nuevo evento</string>
+    <string name="cal_edit">Editar evento</string>
+    <string name="cal_event">Evento</string>
+    <string name="cal_change">Editar</string>
+    <string name="cal_guests">Invitados</string>
+    <string name="cal_title">Título</string>
+    <string name="cal_starts">Empieza</string>
+    <string name="cal_ends">Termina</string>
+    <string name="cal_zone">Zona horaria</string>
+    <string name="cal_repeat">Repetir</string>
+    <string name="cal_location">Ubicación</string>
+    <string name="cal_reminder">Recordatorio</string>
+    <string name="cal_description">Descripción</string>
+    <string name="cal_never">No se repite</string>
+    <string name="cal_daily">Cada día</string>
+    <string name="cal_weekdays">Cada día laborable</string>
+    <string name="cal_weekly">Cada semana</string>
+    <string name="cal_monthly">Cada mes</string>
+    <string name="cal_yearly">Cada año</string>
+    <string name="cal_custom">Regla personalizada</string>
+    <string name="cal_no_reminder">Sin recordatorio</string>
+    <string name="cal_at_start">Al empezar</string>
+    <string name="cal_apply">Aplicar a</string>
+    <string name="cal_only">Solo este evento</string>
+    <string name="cal_series">Todos los eventos de la serie</string>
+    <string name="cal_going">Asistiré</string>
+    <string name="cal_not_going">No asistiré</string>
+    <string name="cal_maybe">Quizás</string>
+    <string name="cal_no_answer">Sin respuesta</string>
+    <string name="cal_availability">Disponibilidad</string>
+    <string name="cal_all_free">Todos están libres</string>
+    <string name="cal_find">Buscar un hueco</string>
+    <string name="cal_outside">Fuera del espacio de trabajo: no compartido</string>
+    <string name="cal_is_busy">%1$s está ocupado entonces</string>
+    <string name="cal_is_free">%1$s está libre entonces</string>
+    <string name="cal_organizer">Organizador</string>
+    <string name="cal_nothing">Nada previsto</string>
+    <string name="cal_delete">Eliminar evento</string>
+    <string name="cal_delete_q">¿Eliminar este evento?</string>
+    <string name="cal_order">El evento termina antes de empezar.</string>
+    <string name="cal_add_guests">Añadir invitados</string>
+    <string name="cal_add_room">Añadir una sala</string>
+    <string name="cal_guests_hint">Los invitados reciben una invitación por correo. Las salas responden al guardar.</string>
+    <string name="cal_not_address">«%1$s» no es una dirección de correo.</string>
+    <string name="cal_busy_hint">Solo se muestra cuándo está ocupada la gente, nunca sus eventos.</string>
+    <string name="cal_remove">Quitar</string>
+    <plurals name="cal_minutes">
+        <item quantity="one">%1$d minuto antes</item>
+        <item quantity="many">%1$d de minutos antes</item>
+        <item quantity="other">%1$d minutos antes</item>
+    </plurals>
+    <plurals name="cal_hours">
+        <item quantity="one">%1$d hora antes</item>
+        <item quantity="many">%1$d de horas antes</item>
+        <item quantity="other">%1$d horas antes</item>
+    </plurals>
+    <plurals name="cal_days">
+        <item quantity="one">%1$d día antes</item>
+        <item quantity="many">%1$d de días antes</item>
+        <item quantity="other">%1$d días antes</item>
+    </plurals>
+    <plurals name="cal_busy">
+        <item quantity="one">%1$d ocupado</item>
+        <item quantity="many">%1$d ocupados</item>
+        <item quantity="other">%1$d ocupados</item>
+    </plurals>
+    <plurals name="cal_no_time">
+        <item quantity="one">Ningún horario le va bien a todos en el próximo %1$d día.</item>
+        <item quantity="many">Ningún horario le va bien a todos en los próximos %1$d días.</item>
+        <item quantity="other">Ningún horario le va bien a todos en los próximos %1$d días.</item>
+    </plurals>
+    <plurals name="cal_seats">
+        <item quantity="one">%1$d plaza</item>
+        <item quantity="many">%1$d plazas</item>
+        <item quantity="other">%1$d plazas</item>
+    </plurals>
+    <plurals name="cal_events">
+        <item quantity="one">%1$d evento</item>
+        <item quantity="other">%1$d eventos</item>
+    </plurals>
 </resources>
