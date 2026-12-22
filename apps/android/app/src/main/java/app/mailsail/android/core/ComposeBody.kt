@@ -31,13 +31,44 @@ data class ComposeState(
     val to: String,
     val cc: String,
     val bcc: String,
+    /** The text, with a [ComposeBody.PLACEHOLDER] for each image. */
     val text: String,
     val original: ComposeOriginal? = null,
-)
+    val images: List<Placed> = emptyList(),
+) {
+    /** An image among the text: which attachment, and its width in pixels. */
+    @Serializable
+    data class Placed(val id: String, val width: Int)
+}
+
+/** An image shown among the text. */
+class InlineImage(file: OutboxAttachment, val width: Int) {
+    val file = file.withCid("${file.id}@app.mailsail")
+    val id get() = file.id
+}
+
+/** Text typed around images: one more piece of text than there are images. Each image is on a line of its own. */
+object ComposeText {
+    fun join(pieces: List<String>): String = buildString {
+        pieces.forEachIndexed { i, piece ->
+            if (i > 0) append(ComposeBody.PLACEHOLDER).append('\n')
+            append(piece)
+            if (i < pieces.lastIndex && piece.isNotEmpty()) append('\n')
+        }
+    }
+
+    fun split(text: String): List<String> {
+        val all = text.split(ComposeBody.PLACEHOLDER)
+        return all.mapIndexed { i, piece ->
+            val s = if (i > 0) piece.removePrefix("\n") else piece
+            if (i < all.lastIndex) s.removeSuffix("\n") else s
+        }
+    }
+}
 
 /** Builds the two bodies of a message written in the app, as the Apple apps do. */
 object ComposeBody {
-    /** Where an iPhone draft has an image among the text. */
+    /** Stands for an image in the text. */
     const val PLACEHOLDER = '\uFFFC'
 
     /** [parts] are the message's files: those its HTML shows go along. */
@@ -54,20 +85,36 @@ object ComposeBody {
         return Quote(header, barred, html, text, files.values.toList())
     }
 
-    fun text(typed: String, quote: Quote?) = typed + (quote?.text ?: "")
+    /** The plain text to send. */
+    fun text(typed: String, quote: Quote?, images: List<InlineImage> = emptyList()): String {
+        val rest = images.iterator()
+        val out = StringBuilder()
+        for (c in typed) if (c != PLACEHOLDER) out.append(c) else if (rest.hasNext()) out.append('[').append(rest.next().file.name).append(']')
+        return out.append(quote?.text ?: "").toString()
+    }
 
     /** The HTML to send; null when plain text says it all. */
-    fun html(typed: String, quote: Quote?): String? {
-        if (quote == null) return null
+    fun html(typed: String, quote: Quote?, images: List<InlineImage> = emptyList()): String? {
+        if (quote == null && images.isEmpty()) return null
+        val rest = images.iterator()
         val out = StringBuilder()
         for (line in typed.replace("\r\n", "\n").split('\n')) {
-            out.append("<div dir=\"auto\">").append(linked(line).ifEmpty { "<br>" }).append("</div>\n")
+            val content = StringBuilder()
+            line.split(PLACEHOLDER).forEachIndexed { i, run ->
+                if (i > 0 && rest.hasNext()) content.append(tag(rest.next()))
+                content.append(linked(run))
+            }
+            out.append("<div dir=\"auto\">").append(content.ifEmpty { "<br>" }).append("</div>\n")
         }
+        if (quote == null) return out.toString()
         // Mail apps fold a "gmail_quote" away when they show the conversation.
         out.append("<br><div class=\"gmail_quote\"><div dir=\"auto\">").append(quote.header.joinToString("<br>") { escape(it) }).append("</div><br>\n")
         out.append(if (quote.barred) "<blockquote style=\"margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex\">${quote.html}</blockquote>" else quote.html)
         return out.append("</div>\n").toString()
     }
+
+    // The width attribute is for mail apps that ignore max-width.
+    private fun tag(i: InlineImage) = "<img src=\"cid:${i.file.cid}\" alt=\"${escape(i.file.name)}\" width=\"${i.width.coerceIn(1, 640)}\" style=\"max-width:100%;height:auto\">"
 
     private val shownImage = Regex(Regex.escape(EmailHtml.CID_BASE) + "([A-Za-z0-9._~%-]*)")
     private val link = Regex("(?i)https?://[^\\s<>\"，。；：！？、）】》」]+")

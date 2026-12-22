@@ -160,4 +160,13 @@
     <string name="try_again">Try again</string>
     <string name="open_gone">This message is no longer in your mailbox.</string>
     <string name="open_failed">The message could not be loaded. Check your connection.</string>
+    <string name="cache_title">Stored on this device</string>
+    <string name="cache_clear">Clear cache</string>
+    <string name="cache_clear_q">Clear cache?</string>
+    <string name="cache_clear_hint">Mail stored on this device for every account will be erased, then recent mail downloads again. Messages waiting to be sent are kept.</string>
+    <string name="all_inboxes">All Inboxes</string>
+    <string name="move_to">Move to</string>
+    <string name="done_moved">Moved</string>
+    <string name="image_attach">Send as Attachment</string>
+    <string name="image_remove">Remove</string>
 </resources>

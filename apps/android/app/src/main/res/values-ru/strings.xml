@@ -159,4 +159,13 @@
     <string name="try_again">Повторить</string>
     <string name="open_gone">Этого письма больше нет в вашем ящике.</string>
     <string name="open_failed">Не удалось загрузить письмо. Проверьте подключение.</string>
+    <string name="cache_title">Хранится на устройстве</string>
+    <string name="cache_clear">Очистить кэш</string>
+    <string name="cache_clear_q">Очистить кэш?</string>
+    <string name="cache_clear_hint">Почта всех аккаунтов, сохранённая на этом устройстве, будет удалена, затем недавние письма загрузятся снова. Письма, ожидающие отправки, сохранятся.</string>
+    <string name="all_inboxes">Все входящие</string>
+    <string name="move_to">Переместить в</string>
+    <string name="done_moved">Перемещено</string>
+    <string name="image_attach">Отправить как вложение</string>
+    <string name="image_remove">Удалить</string>
 </resources>

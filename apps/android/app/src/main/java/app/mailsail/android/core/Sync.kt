@@ -145,6 +145,24 @@ class Sync(internal val client: JmapClient, internal val db: MailDb) {
         }
     }
 
+    /**
+     * Erases the mail stored here, but not drafts and messages waiting to be
+     * sent, and gives the space back. The next [sync] downloads recent mail again.
+     */
+    suspend fun clearMail() = withContext(Dispatchers.IO) {
+        running.withLock {
+            db.withTransaction {
+                dao.unlinkCached()
+                dao.deleteCached()
+                dao.forgetSynced()
+            }
+            val store = db.openHelper.writableDatabase
+            store.execSQL("VACUUM")
+            store.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+        }
+        Unit
+    }
+
     private class Page(val emails: List<Email>, val total: Int, val state: String?)
 
     /** One page of a query's mail, stored; and how many ids the server answered with. */

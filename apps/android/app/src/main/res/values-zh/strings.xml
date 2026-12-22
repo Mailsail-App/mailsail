@@ -159,4 +159,13 @@
     <string name="try_again">重试</string>
     <string name="open_gone">这封邮件已不在你的邮箱中。</string>
     <string name="open_failed">邮件加载失败，请检查网络连接。</string>
+    <string name="cache_title">本机缓存</string>
+    <string name="cache_clear">清空缓存</string>
+    <string name="cache_clear_q">清空缓存？</string>
+    <string name="cache_clear_hint">将清除本机为所有账号缓存的邮件，随后重新下载近期邮件。待发送的邮件会保留。</string>
+    <string name="all_inboxes">所有收件箱</string>
+    <string name="move_to">移动到</string>
+    <string name="done_moved">已移动</string>
+    <string name="image_attach">作为附件发送</string>
+    <string name="image_remove">移除</string>
 </resources>

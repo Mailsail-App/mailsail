@@ -159,4 +159,13 @@
     <string name="try_again">Tentar novamente</string>
     <string name="open_gone">Esta mensagem não está mais na sua caixa de correio.</string>
     <string name="open_failed">Não foi possível carregar a mensagem. Verifique sua conexão.</string>
+    <string name="cache_title">Armazenado neste dispositivo</string>
+    <string name="cache_clear">Limpar cache</string>
+    <string name="cache_clear_q">Limpar o cache?</string>
+    <string name="cache_clear_hint">Os e-mails armazenados neste dispositivo de todas as contas serão apagados e os e-mails recentes serão baixados novamente. As mensagens aguardando envio são mantidas.</string>
+    <string name="all_inboxes">Todas as caixas de entrada</string>
+    <string name="move_to">Mover para</string>
+    <string name="done_moved">Movido</string>
+    <string name="image_attach">Enviar como anexo</string>
+    <string name="image_remove">Remover</string>
 </resources>

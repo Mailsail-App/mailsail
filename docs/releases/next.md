@@ -32,3 +32,8 @@ docs/releases/README.md.
 - [android] Messages show with their formatting and images; remote images load only when asked for. Replies and forwards keep the original, and "Reply all" is there.
 - [android] The app has what the iPhone app has: conversations in the list with file chips, drafts that save themselves and sync, undo, server search, attachments that open or save, Snooze, "Mark as junk", Unsubscribe, meeting answers, recipients that complete, Bcc, Schedule Send and signatures. Hold a conversation to select several.
 - [ios] [mac] [android] Tapping a notification opens the message at once and downloads only that message, instead of waiting for the whole mailbox to sync. When it cannot be loaded, the app says so and offers to try again.
+- [ios] [android] Messages can be moved to any folder, from the message's menu or for several at once from the selection bar, with Undo.
+- [mac] Labels can be added, removed and created, from the message toolbar and the list's menu.
+- [mac] [android] Images can be put in the text of a message, as on iPhone: with the image button or by pasting on the Mac, and with the photo picker on Android. An image can be turned into an attachment or removed.
+- [android] All inboxes: with several accounts, every inbox in one list, with search, swipes and selection.
+- [android] Settings shows how much mail is stored on the device and can clear it. Drafts and messages waiting to be sent are kept.

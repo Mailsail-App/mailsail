@@ -10,6 +10,8 @@ struct SelectionBar: View {
     let archive: () -> Void
     let trash: () -> Void
     let toggleRead: () -> Void
+    /// nil when the messages have no mailboxes in common to go to.
+    let move: (() -> Void)?
     let snooze: () -> Void
     let junk: () -> Void
     let selectAll: () -> Void
@@ -27,6 +29,10 @@ struct SelectionBar: View {
             icon("trash", "Move to Trash", id: "selectionTrash", action: trash)
             icon(unread ? "envelope.open" : "envelope.badge", unread ? "Mark as read" : "Mark as unread", id: "selectionRead", action: toggleRead)
             Menu {
+                if let move {
+                    Button(action: move) { Label("Move to", systemImage: "folder") }
+                        .accessibilityIdentifier("selectionMove")
+                }
                 Button(action: snooze) { Label("Snooze", systemImage: "alarm") }
                 Button(action: junk) { Label(inJunk ? "Not junk" : "Mark as junk", systemImage: inJunk ? "tray" : "xmark.bin") }
                 Button(action: selectAll) { Label("Select all", systemImage: "checkmark.circle") }

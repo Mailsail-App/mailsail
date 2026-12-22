@@ -183,6 +183,16 @@ struct InvitationCard: View {
         for g in groups { try await f(g.account, g.emails) }
     }
 
+    /// The mail account all of it belongs to: only then can it be moved to
+    /// one mailbox. With the mailboxes every message is in already.
+    var place: (account: Account, accountId: String, mailboxIds: Set<String>)? {
+        guard let first = rows.first else { return nil }
+        let mail = first.conversation.email.accountId
+        guard rows.allSatisfy({ $0.account.id == first.account.id && $0.conversation.email.accountId == mail && !$0.conversation.email.isDraft }) else { return nil }
+        let boxes = rows.dropFirst().reduce(Set(first.conversation.email.mailboxIds)) { $0.intersection($1.conversation.email.mailboxIds) }
+        return (first.account, mail, boxes)
+    }
+
     static func archiveId(_ account: Account, _ emails: [Email]) -> String? {
         guard let id = emails.first?.accountId else { return nil }
         return (try? account.store.mailboxes(account: id))?.first { $0.role == "archive" }?.id
@@ -370,6 +380,7 @@ extension AccountModel.UndoOffer.Kind {
         case .snoozed: String(localized: "Snoozed")
         case .junk: String(localized: "Moved to Junk")
         case .notJunk: String(localized: "Moved to Inbox")
+        case .moved: String(localized: "Moved")
         }
     }
 }

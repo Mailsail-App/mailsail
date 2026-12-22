@@ -1024,6 +1024,7 @@ struct GmailMessageList: View {
     @State private var editing: EditedDraft?
     @State private var selected: Set<String> = []
     @State private var snoozing = false
+    @State private var moving = false
     @State private var fabCollapsed = false
     @State private var scrollAnchor: CGFloat = 0
 
@@ -1277,6 +1278,13 @@ struct GmailMessageList: View {
             ComposeView(account: account, accountId: mailbox?.accountId ?? "")
         }
         .sheet(item: $editing) { DraftView(edited: $0) }
+        .sheet(isPresented: $moving) {
+            if let place = selection.place {
+                MoveSheet(account: place.account, accountId: place.accountId, current: place.mailboxIds) { box in
+                    onSelected { a, emails in try await model.move(emails, to: box.id, in: a) }
+                }
+            }
+        }
         .sheet(isPresented: $snoozing) {
             ScheduleSheet(title: "Snooze") { date in
                 onSelected { a, emails in try await model.snooze(emails, until: date, in: a) }
@@ -1440,6 +1448,7 @@ struct GmailMessageList: View {
                              let unread = !selection.isUnread
                              onSelected { a, emails in try await a.sync.setUnread(emails, unread) }
                          },
+                         move: selection.place == nil ? nil : { moving = true },
                          snooze: { snoozing = true },
                          junk: { onSelected { a, emails in try await model.markJunk(emails, !(mailbox?.role == "junk"), in: a) } },
                          selectAll: { selected = Set(rows.map(\.id)) })
@@ -1520,6 +1529,7 @@ struct GmailAllInboxesList: View {
     @State private var editing: EditedDraft?
     @State private var selected: Set<String> = []
     @State private var snoozing = false
+    @State private var moving = false
     @State private var fabCollapsed = false
     @State private var scrollAnchor: CGFloat = 0
 
@@ -1669,6 +1679,13 @@ struct GmailAllInboxesList: View {
             ComposeView(account: account, accountId: defaultComposeAccountId)
         }
         .sheet(item: $editing) { DraftView(edited: $0) }
+        .sheet(isPresented: $moving) {
+            if let place = selection.place {
+                MoveSheet(account: place.account, accountId: place.accountId, current: place.mailboxIds) { box in
+                    onSelected { a, emails in try await model.move(emails, to: box.id, in: a) }
+                }
+            }
+        }
         .sheet(isPresented: $snoozing) {
             ScheduleSheet(title: "Snooze") { date in
                 onSelected { a, emails in try await model.snooze(emails, until: date, in: a) }
@@ -1809,6 +1826,7 @@ struct GmailAllInboxesList: View {
                              let unread = !selection.isUnread
                              onSelected { a, emails in try await a.sync.setUnread(emails, unread) }
                          },
+                         move: selection.place == nil ? nil : { moving = true },
                          snooze: { snoozing = true },
                          junk: { onSelected { a, emails in try await model.markJunk(emails, !(false), in: a) } },
                          selectAll: { selected = Set(mergedItems.map(\.id)) })
@@ -2141,6 +2159,7 @@ struct MessageView: View {
     @State private var replying: ReplyTarget?
     @State private var editing: EditedDraft?
     @State private var snoozing = false
+    @State private var moving = false
     /// How to leave the list the message came from, if it is one.
     @State private var subscription: MailSubscription?
     @State private var unsubscribing = false
@@ -2264,6 +2283,8 @@ struct MessageView: View {
                         Button { labeling = true } label: { Label("Labels", systemImage: "tag") }
                             .accessibilityIdentifier("labels")
                     }
+                    Button { moving = true } label: { Label("Move to", systemImage: "folder") }
+                        .accessibilityIdentifier("move")
                     Button { snoozing = true } label: { Label("Snooze", systemImage: "alarm") }
                         .accessibilityIdentifier("snooze")
                     let inJunk = role(of: e) == "junk"
@@ -2309,6 +2330,14 @@ struct MessageView: View {
             ComposeView(account: account, accountId: m.accountId, forwarding: m, subject: MessageText.forwardSubject(m.subject))
         }
         .sheet(item: $editing) { DraftView(edited: $0) }
+        .sheet(isPresented: $moving) {
+            MoveSheet(account: account, accountId: email.accountId, current: Set((current ?? email).mailboxIds)) { box in
+                Task {
+                    await act { try await model.move(members, to: box.id, in: account) }
+                    dismiss()
+                }
+            }
+        }
         .sheet(isPresented: $snoozing) {
             ScheduleSheet(title: "Snooze") { date in
                 Task {
@@ -2331,7 +2360,7 @@ struct MessageView: View {
             subscription = all.first { $0.sender.lowercased() == sender }
         }
         .sheet(isPresented: $labeling) {
-            LabelPickerSheet(account: account, email: e, labels: labels)
+            LabelPickerSheet(account: account, emails: [e])
                 .presentationDetents([.medium, .large])
         }
         .task(id: email.accountId) {
@@ -2936,103 +2965,5 @@ private extension View {
             .overlay(alignment: .bottom) {
                 Divider().padding(.leading, 16)
             }
-    }
-}
-
-// MARK: - Labels
-
-/// Ticks a conversation's labels, and makes new ones.
-struct LabelPickerSheet: View {
-    let account: Account
-    let email: Email
-    let labels: [MailLabel]
-    @Environment(\.dismiss) var dismiss
-    @State private var thread: [Email] = []
-    @State private var newName = ""
-    @State private var busy = false
-    @State private var error: String?
-
-    private func has(_ l: MailLabel) -> Bool { thread.contains { $0.labels.contains(l.keyword) } }
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    HStack {
-                        TextField("New label", text: $newName)
-                            .accessibilityIdentifier("newLabel")
-                            .submitLabel(.done)
-                            .onSubmit { Task { await create() } }
-                        if !newName.trimmingCharacters(in: .whitespaces).isEmpty {
-                            Button("Create") { Task { await create() } }
-                                .disabled(busy)
-                                .accessibilityIdentifier("createLabel")
-                        }
-                    }
-                }
-                Section {
-                    ForEach(labels) { l in
-                        Button {
-                            Task { await toggle(l, !has(l)) }
-                        } label: {
-                            HStack(spacing: 12) {
-                                Circle().fill(LabelColor.color(l.color)).frame(width: 10, height: 10)
-                                Text(l.name).foregroundStyle(.primary)
-                                Spacer()
-                                if has(l) {
-                                    Image(systemName: "checkmark").foregroundStyle(GmailPalette.accent).fontWeight(.semibold)
-                                }
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(has(l) ? .isSelected : [])
-                    }
-                } footer: {
-                    if let error { Text(error).foregroundStyle(.red) }
-                }
-            }
-            .navigationTitle("Labels")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-            .task { reload() }
-        }
-    }
-
-    private func reload() {
-        thread = (try? account.store.thread(account: email.accountId, threadId: email.threadId)) ?? []
-        if thread.isEmpty { thread = [email] }
-    }
-
-    private func toggle(_ l: MailLabel, _ on: Bool) async {
-        busy = true
-        defer { busy = false }
-        do {
-            try await account.sync.setLabel(thread, keyword: l.keyword, on: on)
-            error = nil
-        } catch {
-            self.error = error.localizedDescription
-        }
-        reload()
-    }
-
-    private func create() async {
-        let name = newName.trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty, !busy else { return }
-        busy = true
-        do {
-            let made = try await account.api.createLabel(mailbox: email.accountId, name: name)
-            newName = ""
-            try? await account.sync.refreshLabels(api: account.api)
-            busy = false
-            await toggle(MailLabel(id: made.id, accountId: email.accountId, name: made.name, keyword: made.keyword, color: made.color, unread: 0), true)
-        } catch {
-            busy = false
-            self.error = error.localizedDescription
-        }
     }
 }

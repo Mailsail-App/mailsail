@@ -159,4 +159,13 @@
     <string name="try_again">Reintentar</string>
     <string name="open_gone">Este mensaje ya no está en tu buzón.</string>
     <string name="open_failed">No se pudo cargar el mensaje. Comprueba tu conexión.</string>
+    <string name="cache_title">Guardado en este dispositivo</string>
+    <string name="cache_clear">Borrar caché</string>
+    <string name="cache_clear_q">¿Borrar la caché?</string>
+    <string name="cache_clear_hint">Se borrará el correo guardado en este dispositivo de todas las cuentas y después se volverá a descargar el correo reciente. Los mensajes pendientes de envío se conservan.</string>
+    <string name="all_inboxes">Todas las bandejas</string>
+    <string name="move_to">Mover a</string>
+    <string name="done_moved">Movido</string>
+    <string name="image_attach">Enviar como adjunto</string>
+    <string name="image_remove">Quitar</string>
 </resources>

@@ -17,7 +17,7 @@ internal suspend fun MailDao.put(item: OutboxItem, files: List<OutboxAttachment>
     enqueue(item)
     val have = attachmentIds(item.id).toSet()
     removeAttachments((have - files.map { it.id }.toSet()).toList())
-    files.forEachIndexed { i, f -> if (f.id in have) placeAttachment(f.id, i) else addAttachments(listOf(f.copy(outboxId = item.id, position = i))) }
+    files.forEachIndexed { i, f -> if (f.id in have) placeAttachment(f.id, i, f.cid) else addAttachments(listOf(f.copy(outboxId = item.id, position = i))) }
 }
 
 /** Shows a draft in the Drafts mailbox as it is on this device. */

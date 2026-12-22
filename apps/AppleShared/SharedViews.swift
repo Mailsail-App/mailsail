@@ -30,6 +30,12 @@ enum MailboxStyle {
         }
     }
 
+    /// Where mail that is in `current` can be moved. Drafts, Sent and the
+    /// mailboxes of mail waiting for its time are filled by the server.
+    static func moveTargets(_ boxes: [Mailbox], from current: some Collection<String>) -> [Mailbox] {
+        boxes.filter { !["drafts", "sent", "scheduled", "snoozed"].contains($0.role ?? "") && !current.contains($0.id) }.sorted(by: order)
+    }
+
     static func icon(_ role: String?) -> String {
         switch role {
         case "inbox": "tray"

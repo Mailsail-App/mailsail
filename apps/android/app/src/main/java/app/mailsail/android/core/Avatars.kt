@@ -25,6 +25,12 @@ class AvatarLoader(
     /** The picture already in memory, if any (for drawing without a flash). */
     fun cached(path: String): ByteArray? = synchronized(this) { images[path] }
 
+    /** Forgets every picture. */
+    fun clear() = synchronized(this) {
+        images.clear()
+        missing.clear()
+    }
+
     /** The picture at path, or null to draw initials. */
     suspend fun image(path: String): ByteArray? {
         val (wait, mine) = synchronized(this) {

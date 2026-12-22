@@ -159,4 +159,13 @@
     <string name="try_again">再試行</string>
     <string name="open_gone">このメッセージはメールボックスにもうありません。</string>
     <string name="open_failed">メッセージを読み込めませんでした。接続を確認してください。</string>
+    <string name="cache_title">このデバイスに保存</string>
+    <string name="cache_clear">キャッシュを消去</string>
+    <string name="cache_clear_q">キャッシュを消去しますか？</string>
+    <string name="cache_clear_hint">このデバイスに保存されているすべてのアカウントのメールを消去し、最近のメールを再ダウンロードします。送信待ちのメッセージは残ります。</string>
+    <string name="all_inboxes">すべての受信トレイ</string>
+    <string name="move_to">移動先</string>
+    <string name="done_moved">移動しました</string>
+    <string name="image_attach">添付ファイルとして送信</string>
+    <string name="image_remove">削除</string>
 </resources>

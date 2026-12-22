@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
@@ -36,14 +37,17 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MarkEmailUnread
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -83,15 +87,15 @@ import app.mailsail.android.core.Part
 import app.mailsail.android.core.Sync
 import app.mailsail.android.core.people
 import app.mailsail.android.core.setSignature
+import java.io.File
+import java.util.Calendar
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Calendar
-import java.util.UUID
 
 /** What was just done, with a button to take it back, for a few seconds. */
 @Composable
@@ -114,6 +118,7 @@ fun UndoBar(model: AccountModel, modifier: Modifier = Modifier) {
                         AccountModel.UndoKind.SNOOZED -> R.string.done_snoozed
                         AccountModel.UndoKind.JUNK -> R.string.done_junk
                         AccountModel.UndoKind.NOT_JUNK -> R.string.done_not_junk
+                        AccountModel.UndoKind.MOVED -> R.string.done_moved
                     },
                 ),
                 Modifier.weight(1f),
@@ -132,7 +137,10 @@ fun UndoBar(model: AccountModel, modifier: Modifier = Modifier) {
 fun SelectionBar(
     count: Int, unread: Boolean, inJunk: Boolean, canArchive: Boolean,
     onCancel: () -> Unit, onArchive: () -> Unit, onTrash: () -> Unit, onToggleRead: () -> Unit, onSnooze: () -> Unit, onJunk: () -> Unit,
+    /** Null when the messages have no mailboxes in common to go to. */
+    onMove: (() -> Unit)?,
 ) {
+    var more by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).statusBarsPadding().height(66.dp).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -142,14 +150,49 @@ fun SelectionBar(
         if (canArchive) BarIcon(Icons.Default.Archive, R.string.swipe_archive, "selectionArchive", onArchive)
         BarIcon(Icons.Default.Delete, R.string.trash, "selectionTrash", onTrash)
         BarIcon(if (unread) Icons.Default.MarkEmailRead else Icons.Default.MarkEmailUnread, if (unread) R.string.mark_read else R.string.mark_unread, "selectionRead", onToggleRead)
-        BarIcon(Icons.Default.Snooze, R.string.snooze, "selectionSnooze", onSnooze)
-        BarIcon(if (inJunk) Icons.Default.Inbox else Icons.Default.Report, if (inJunk) R.string.not_spam else R.string.report_spam, "selectionJunk", onJunk)
+        Box {
+            BarIcon(Icons.Default.MoreVert, R.string.more, "selectionMore") { more = true }
+            DropdownMenu(more, { more = false }) {
+                if (onMove != null) MenuItem(Icons.AutoMirrored.Filled.DriveFileMove, R.string.move_to, "selectionMove") { more = false; onMove() }
+                MenuItem(Icons.Default.Snooze, R.string.snooze, "selectionSnooze") { more = false; onSnooze() }
+                MenuItem(if (inJunk) Icons.Default.Inbox else Icons.Default.Report, if (inJunk) R.string.not_spam else R.string.report_spam, "selectionJunk") {
+                    more = false
+                    onJunk()
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun BarIcon(icon: ImageVector, label: Int, tag: String, onClick: () -> Unit) {
     IconButton(onClick, Modifier.testTag(tag)) { Icon(icon, stringResource(label)) }
+}
+
+/** Picks the mailbox to move messages to. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MoveSheet(targets: List<Mailbox>, onDismiss: () -> Unit, onPick: (Mailbox) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Text(
+                stringResource(R.string.move_to),
+                Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            targets.forEach { m ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { onDismiss(); onPick(m) }.padding(horizontal = 24.dp, vertical = 14.dp).testTag("moveTarget"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Icon(mailboxIcon(m.role), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(mailboxName(m), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
 }
 
 /** When to send or bring back: a few usual times, or any other. */
@@ -338,6 +381,8 @@ object OpenedFiles {
     fun clear(context: Context) {
         dir(context).deleteRecursively()
     }
+
+    fun size(context: Context) = dir(context).walkBottomUp().filter { it.isFile }.sumOf { it.length() }
 
     /** A name safe to use as a file's, whatever the sender chose. */
     fun safe(name: String): String {

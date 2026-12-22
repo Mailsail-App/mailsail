@@ -3,6 +3,9 @@ package app.mailsail.android.core
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -38,6 +41,42 @@ fun MailDao.page(mailbox: String, limit: Int): Flow<MailPage> = listed(mailbox, 
     val single = role == "drafts" || role == "scheduled"
     MailPage(if (single) emails.map { Conversation(it.id, it) } else joined(emails), emails.size)
 }
+
+/** The newest messages of every inbox in this store, as conversations. */
+fun MailDao.inboxPage(limit: Int): Flow<MailPage> = listedInboxes(limit).map { MailPage(joined(it), it.size) }
+
+/** The mailboxes and labels of a signed-in account. */
+class AccountBoxes(val account: Account, val mailboxes: List<Mailbox> = emptyList(), val labels: List<Label> = emptyList())
+
+fun Account.boxes(): Flow<AccountBoxes> =
+    runCatching { combine(mail.mailboxes(), mail.labels()) { m, l -> AccountBoxes(this, m, l) } }.getOrElse { flowOf(AccountBoxes(this)) }.catch { emit(AccountBoxes(this@boxes)) }
+
+/** Where mail that is in [current] can be moved. The server fills Drafts, Sent and the mailboxes of mail waiting for its time. */
+fun moveTargets(mailboxes: List<Mailbox>, account: String, current: Collection<String>): List<Mailbox> =
+    mailboxes.filter { it.accountId == account && it.role !in setOf("drafts", "sent", "scheduled", "snoozed") && it.id !in current }
+
+/** The inboxes of several accounts in one list, and whose each conversation is. */
+class UnifiedPage(val page: MailPage, val owners: Map<String, Account>)
+
+/**
+ * Joins a page of each account's inboxes, newest first. Mail older than what
+ * was read of an account with more to read is left out: the rest of that
+ * account's mail belongs between it. A mailbox two accounts share shows once.
+ */
+internal fun joinPages(pages: List<MailPage>, limit: Int): MailPage {
+    val cut = pages.filter { it.messages >= limit }.mapNotNull { p -> p.conversations.lastOrNull()?.email?.receivedAt }.maxOrNull() ?: Long.MIN_VALUE
+    val all = pages.flatMap { it.conversations }.filter { it.email.receivedAt >= cut }.distinctBy { it.id }.sortedByDescending { it.email.receivedAt }
+    return MailPage(all, pages.maxOfOrNull { it.messages } ?: 0)
+}
+
+fun unifiedInbox(accounts: List<Account>, limit: Int): Flow<UnifiedPage> =
+    combine(accounts.map { a -> runCatching { a.mail.inboxPage(limit) }.getOrElse { flowOf(NO_MAIL) }.catch { emit(NO_MAIL) } }) { pages ->
+        val owners = HashMap<String, Account>()
+        pages.forEachIndexed { i, p -> p.conversations.forEach { owners.putIfAbsent(it.id, accounts[i]) } }
+        UnifiedPage(joinPages(pages.toList(), limit), owners)
+    }
+
+private val NO_MAIL = MailPage(emptyList(), 0)
 
 private suspend fun MailDao.joined(emails: List<Email>): List<Conversation> {
     val newest = emails.distinctBy { it.accountId to it.threadId }
@@ -87,7 +126,7 @@ suspend fun Sync.search(account: String, text: String, folder: String?, position
 }
 
 /** A search: what is stored here at once, then what the server finds. */
-class MailSearch(private val account: Account) {
+class MailSearch(val account: Account) {
     val hits = MutableStateFlow<List<Email>>(emptyList())
     /** Waiting for the server. */
     val searching = MutableStateFlow(false)

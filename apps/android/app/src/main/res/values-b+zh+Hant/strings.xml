@@ -159,4 +159,13 @@
     <string name="try_again">重試</string>
     <string name="open_gone">這封郵件已不在你的信箱中。</string>
     <string name="open_failed">郵件載入失敗，請檢查網路連線。</string>
+    <string name="cache_title">本機快取</string>
+    <string name="cache_clear">清除快取</string>
+    <string name="cache_clear_q">清除快取？</string>
+    <string name="cache_clear_hint">將清除本機為所有帳號快取的郵件，隨後重新下載近期郵件。待傳送的郵件會保留。</string>
+    <string name="all_inboxes">所有收件匣</string>
+    <string name="move_to">移至</string>
+    <string name="done_moved">已移動</string>
+    <string name="image_attach">以附件傳送</string>
+    <string name="image_remove">移除</string>
 </resources>

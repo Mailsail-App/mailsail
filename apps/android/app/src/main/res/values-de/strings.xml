@@ -159,4 +159,13 @@
     <string name="try_again">Erneut versuchen</string>
     <string name="open_gone">Diese Nachricht ist nicht mehr in deinem Postfach.</string>
     <string name="open_failed">Die Nachricht konnte nicht geladen werden. Prüfe deine Verbindung.</string>
+    <string name="cache_title">Auf diesem Gerät gespeichert</string>
+    <string name="cache_clear">Cache leeren</string>
+    <string name="cache_clear_q">Cache leeren?</string>
+    <string name="cache_clear_hint">Die auf diesem Gerät gespeicherten Mails aller Konten werden gelöscht, danach werden neue Mails erneut geladen. Nachrichten, die noch gesendet werden, bleiben erhalten.</string>
+    <string name="all_inboxes">Alle Posteingänge</string>
+    <string name="move_to">Verschieben nach</string>
+    <string name="done_moved">Verschoben</string>
+    <string name="image_attach">Als Anhang senden</string>
+    <string name="image_remove">Entfernen</string>
 </resources>

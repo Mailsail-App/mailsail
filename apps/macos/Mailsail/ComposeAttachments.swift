@@ -46,10 +46,15 @@ struct AttachmentChips: View {
         }
     }
 
+    static var tooLarge: String {
+        let limit = Int64(OutboxAttachment.maxTotalSize).formatted(.byteCount(style: .file))
+        return String(localized: "Attachments can add up to \(limit) at most.")
+    }
+
     /// Reads files picked or dropped into the message, up to
-    /// `OutboxAttachment.maxTotalSize` in all. Returns an error to show,
-    /// or nil.
-    static func add(_ urls: [URL], to attachments: inout [OutboxAttachment]) -> String? {
+    /// `OutboxAttachment.maxTotalSize` in all, with the bytes of the message
+    /// there are `besides`. Returns an error to show, or nil.
+    static func add(_ urls: [URL], to attachments: inout [OutboxAttachment], besides: Int = 0) -> String? {
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -62,10 +67,7 @@ struct AttachmentChips: View {
             } catch {
                 return error.localizedDescription
             }
-            if attachments.reduce(0, { $0 + $1.size }) + data.count > OutboxAttachment.maxTotalSize {
-                let limit = Int64(OutboxAttachment.maxTotalSize).formatted(.byteCount(style: .file))
-                return String(localized: "Attachments can add up to \(limit) at most.")
-            }
+            if besides + attachments.reduce(0, { $0 + $1.size }) + data.count > OutboxAttachment.maxTotalSize { return tooLarge }
             let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
             attachments.append(OutboxAttachment(name: url.lastPathComponent, type: type, data: data))
         }

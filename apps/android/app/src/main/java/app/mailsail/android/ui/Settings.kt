@@ -1,5 +1,6 @@
 package app.mailsail.android.ui
 
+import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
@@ -29,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,13 +51,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import app.mailsail.android.MainActivity
-import app.mailsail.android.SwipeAction
 import app.mailsail.android.R
+import app.mailsail.android.SwipeAction
 import app.mailsail.android.core.Account
 import app.mailsail.android.core.AccountModel
 import app.mailsail.android.core.ApiError
 import app.mailsail.android.mailsail
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -187,6 +194,8 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
                 }
             }
 
+            StorageCard(model)
+
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -273,6 +282,57 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
                 }
             },
             dismissButton = { TextButton({ confirmSignOut = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/** How much mail is stored on this device, and a way to erase it. */
+@Composable
+private fun StorageCard(model: AccountModel) {
+    val context = LocalContext.current
+    var size by remember { mutableStateOf<Long?>(null) }
+    var confirm by remember { mutableStateOf(false) }
+    // Goes on when Settings is left; the button stays off meanwhile.
+    val clearing by model.clearing.collectAsState()
+    LaunchedEffect(clearing) { size = model.cacheSize() + withContext(Dispatchers.IO) { OpenedFiles.size(context) } }
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column {
+            ListItem(
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                headlineContent = { Text(stringResource(R.string.cache_title), fontWeight = FontWeight.Medium) },
+                trailingContent = {
+                    if (clearing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    else Text(size?.let { Formatter.formatShortFileSize(context, it) } ?: "", Modifier.testTag("cacheSize"), style = MaterialTheme.typography.bodyMedium)
+                },
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            TextButton(
+                { confirm = true }, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).testTag("clearCache"), enabled = !clearing,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(R.string.cache_clear), Modifier.fillMaxWidth())
+            }
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(stringResource(R.string.cache_clear_q)) },
+            text = { Text(stringResource(R.string.cache_clear_hint)) },
+            confirmButton = {
+                TextButton({
+                    confirm = false
+                    model.scope.launch {
+                        OpenedFiles.clear(context)
+                        model.clearCache()
+                    }
+                }, Modifier.testTag("confirmClearCache")) { Text(stringResource(R.string.cache_clear), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton({ confirm = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

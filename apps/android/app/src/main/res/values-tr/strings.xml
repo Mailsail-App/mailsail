@@ -159,4 +159,13 @@
     <string name="try_again">Tekrar dene</string>
     <string name="open_gone">Bu ileti artık posta kutunuzda değil.</string>
     <string name="open_failed">İleti yüklenemedi. Bağlantınızı denetleyin.</string>
+    <string name="cache_title">Bu cihazda saklanan</string>
+    <string name="cache_clear">Önbelleği temizle</string>
+    <string name="cache_clear_q">Önbellek temizlensin mi?</string>
+    <string name="cache_clear_hint">Bu cihazda tüm hesaplar için saklanan postalar silinecek, ardından son postalar yeniden indirilecek. Gönderilmeyi bekleyen iletiler korunur.</string>
+    <string name="all_inboxes">Tüm gelen kutuları</string>
+    <string name="move_to">Taşı</string>
+    <string name="done_moved">Taşındı</string>
+    <string name="image_attach">Ek olarak gönder</string>
+    <string name="image_remove">Kaldır</string>
 </resources>
