@@ -98,6 +98,11 @@ carry only ciphertext; the app decrypts it on the phone. The lock screen
 shows only "New mail" on Android and follows iOS's preview setting on
 iPhone.
 
+The notification shows the sender's picture: the photo in your contacts, or
+the logo of a brand whose mail passed DMARC and that publishes one (BIMI).
+The device loads it from your own server with its own key; the sender does
+not learn of it. Without one, iPhone and Android show the sender's initial.
+
 ### Push relay
 
 Apple and Google deliver notifications only for the app's publisher, so

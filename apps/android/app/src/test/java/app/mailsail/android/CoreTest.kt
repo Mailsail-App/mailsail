@@ -54,6 +54,8 @@ class PushCryptoTest {
         assertNull(PushNotificationContent.from(data, secrets)) // no key yet: the stand-in
         secrets.set(Keys.PUSH_KEY, key)
         val c = PushNotificationContent.from(data, secrets)!!
+        // Servers before sender pictures say nothing of them.
+        assertNull(c.avatar)
         assertEquals("Pat", c.title)
         assertEquals("Vector 你好", c.subtitle)
         assertEquals("From Go", c.body)

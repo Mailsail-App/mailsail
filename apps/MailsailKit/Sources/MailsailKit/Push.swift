@@ -12,6 +12,9 @@ public struct PushPreview: Codable, Sendable, Equatable {
     public var subject: String
     public var preview: String
     public var receivedAt: Date
+    /// Whom it is for, and the sender's picture on their server; not from older servers.
+    public var userId: String?
+    public var avatar: String?
 
     public var sender: String { fromName.isEmpty ? fromEmail : fromName }
 }
@@ -78,6 +81,10 @@ public struct PushNotificationContent: Equatable, Sendable {
     public var body: String
     public var threadIdentifier: String
     public var userInfo: [String: String]
+    public var fromEmail: String
+    /// The user it is for, and where on their server the sender's picture is.
+    var login: String?
+    var avatar: String?
 
     public init?(userInfo: [AnyHashable: Any], secrets: any SecretStore) {
         guard let sealed = userInfo["m"] as? String,
@@ -89,6 +96,9 @@ public struct PushNotificationContent: Equatable, Sendable {
         subtitle = p.subject
         body = p.preview
         threadIdentifier = p.threadId
+        fromEmail = p.fromEmail
+        login = p.userId
+        avatar = p.avatar
         self.userInfo = ["emailId": p.emailId, "accountId": p.accountId]
     }
 }

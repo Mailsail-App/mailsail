@@ -63,6 +63,10 @@
 	<string>Mailsail uses the camera to scan the sign-in code from the web app.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Mailsail can ask for Face ID before showing your mail.</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>INSendMessageIntent</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

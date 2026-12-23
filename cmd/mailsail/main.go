@@ -368,6 +368,7 @@ func (e *env) cmdServe(ctx context.Context, args []string) error {
 	mail := jmap.New(dbStore, store, sender, cfg.PublicURL, logger)
 	imageKey := sha256.Sum256(append([]byte("mailsail image proxy\x00"), cfg.MasterKey...))
 	mail.SetImageKey(imageKey[:])
+	pusher.SetAvatars(mail.MessageAvatar)
 	bookingKey := sha256.Sum256(append([]byte("mailsail booking form\x00"), cfg.MasterKey...))
 	bookings := booking.New(dbStore, cals, sender, tenants, cfg.PublicURL.String(), bookingKey[:], logger)
 	go mail.Hub().Run(ctx)

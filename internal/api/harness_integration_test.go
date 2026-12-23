@@ -219,6 +219,7 @@ func newEnvAt(t *testing.T, origin string, web fs.FS, dbURL, blobDir string) *en
 	e.relayer = startFakePushRelay(t)
 	e.official = startOfficialRelay(t)
 	e.push = push.New(e.store, []string{e.relayer.URL(), e.official.URL()}, logger, reg)
+	e.push.SetAvatars(e.jmap.MessageAvatar)
 	if vk, err := push.DeriveVAPIDKey(bytes.Repeat([]byte{9}, 32)); err != nil {
 		t.Fatal(err)
 	} else if err := e.push.SetWebPush(vk, "https://mail.example.test"); err != nil {

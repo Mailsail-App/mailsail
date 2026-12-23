@@ -17,6 +17,11 @@ open Mailsail.xcodeproj
 
 The project is generated from `project.yml`; edit that, not the project.
 
+A signed build needs the **Communication Notifications** capability on the
+app id `app.mailsail.ios`, for the sender's picture on notifications. Xcode
+adds it with automatic signing; otherwise turn it on in the developer portal
+and renew the provisioning profile.
+
 ## Testing
 
 ```sh

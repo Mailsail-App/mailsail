@@ -172,6 +172,21 @@ func (s *Server) loadAvatars(ctx context.Context, tx pgx.Tx, user uuid.UUID, row
 	return nil
 }
 
+// MessageAvatar is the avatar of one message for the given reader, for push
+// previews; "" when there is none.
+func (s *Server) MessageAvatar(ctx context.Context, tx pgx.Tx, user, message uuid.UUID) (string, error) {
+	var a avatarInput
+	err := tx.QueryRow(ctx, `SELECT lower(from_addr), dmarc, dmarc_policy FROM messages WHERE id = $1`, message).Scan(&a.from, &a.dmarc, &a.dmarcPolicy)
+	if err != nil || a.from == "" {
+		return "", err
+	}
+	photos, err := contactPhotos(ctx, tx, user, map[string]bool{a.from: true})
+	if err != nil {
+		return "", err
+	}
+	return s.avatarURL(user, a, photos), nil
+}
+
 func (s *Server) avatarURL(user uuid.UUID, a avatarInput, photos map[string]string) string {
 	if a.from == "" {
 		return ""

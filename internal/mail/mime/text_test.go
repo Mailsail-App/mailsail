@@ -12,6 +12,16 @@ func TestPreview(t *testing.T) {
 	if got := Preview("你好世界朋友", 4); got != "你好世界" {
 		t.Errorf("%q", got)
 	}
+	for in, want := range map[string]string{
+		"Cheaper internet?<https://x.example/a-b> [cid:d92e-63@01]<https://x.example>\nCompare now": "Cheaper internet? Compare now",
+		"[image: Logo] Hi \u034f \u200c \u00ad\u200b there":                                         "Hi there",
+		"a < b, [draft] and https://x.example stay, 👩‍💻 too":                                        "a < b, [draft] and https://x.example stay, 👩‍💻 too",
+		"<https://x.example/only>": "<https://x.example/only>",
+	} {
+		if got := Preview(in, 100); got != want {
+			t.Errorf("%q → %q, want %q", in, got, want)
+		}
+	}
 }
 
 func TestNormalizeSubject(t *testing.T) {

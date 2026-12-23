@@ -31,7 +31,7 @@ public final class Account: Identifiable {
     }
 }
 
-private struct StoredAccount: Codable, Sendable, Equatable {
+struct StoredAccount: Codable, Sendable, Equatable {
     var id: String
     var server: URL
     var jmapURL: URL
@@ -277,6 +277,7 @@ public final class AccountModel {
     func removeAccount(_ id: String, reason: SignedOutReason) {
         guard let idx = accounts.firstIndex(where: { $0.id == id }) else { return }
         let removed = accounts.remove(at: idx)
+        forgetNotifiedSenders()
         backfillTasks[id]?.cancel()
         backfillTasks[id] = nil
         try? removed.store.db.close()
@@ -316,6 +317,7 @@ public final class AccountModel {
     }
 
     func wipeLocal() {
+        forgetNotifiedSenders()
         for task in backfillTasks.values { task.cancel() }
         backfillTasks.removeAll()
         for acct in accounts { try? acct.store.db.close() }

@@ -85,6 +85,15 @@ private val AvatarTints = listOf(
     Color(0xFFD3E3FD) to Color(0xFF041E49),
 )
 
+fun avatarInitial(name: String, email: String): String = name.ifBlank { email }.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+
+/** Background and letter: the same for a sender everywhere, notifications included. */
+fun avatarTint(name: String, email: String): Pair<Color, Color> {
+    var hash = 5381L
+    for (ch in email.ifBlank { name }.lowercase()) hash = ((hash shl 5) + hash) + ch.code
+    return AvatarTints[((hash % AvatarTints.size + AvatarTints.size) % AvatarTints.size).toInt()]
+}
+
 @Composable
 fun GmailAvatar(name: String, email: String, size: Dp = 40.dp, modifier: Modifier = Modifier, picture: String? = null) {
     val loader = LocalAvatars.current
@@ -105,19 +114,14 @@ fun GmailAvatar(name: String, email: String, size: Dp = 40.dp, modifier: Modifie
         return
     }
 
-    val label = (name.ifBlank { email }).trim()
-    val initial = label.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-    val seed = email.ifBlank { name }.lowercase()
-    var hash = 5381L
-    for (ch in seed) hash = ((hash shl 5) + hash) + ch.code
-    val (bg, fg) = AvatarTints[((hash % AvatarTints.size + AvatarTints.size) % AvatarTints.size).toInt()]
+    val (bg, fg) = avatarTint(name, email)
 
     Box(
         modifier = modifier.size(size).background(bg, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = initial,
+            text = avatarInitial(name, email),
             color = fg,
             fontWeight = FontWeight.SemiBold,
             fontSize = (size.value * 0.43f).sp,
