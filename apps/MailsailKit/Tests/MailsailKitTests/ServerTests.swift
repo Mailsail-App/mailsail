@@ -244,7 +244,7 @@ struct ServerTests {
             original = try await astore.db.read { try Email.filter(Column("subject") == subject).fetchOne($0) }
             return original != nil
         }
-        try astore.enqueue(account: aacct, to: [Address(email: "owner@northquay.co")], subject: "Re: \(subject)",
+        try astore.enqueue(account: aacct, to: [Address(email: "harriet@northquay.co")], subject: "Re: \(subject)",
                            body: "Yes.", replyEmailId: original!.id)
         #expect(try await async_.flushOutbox() == 1)
 
