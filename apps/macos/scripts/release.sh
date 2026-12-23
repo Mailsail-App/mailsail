@@ -20,8 +20,8 @@
 #   MAILSAIL_ASC_KEY_PATH, MAILSAIL_ASC_KEY_ID, MAILSAIL_ASC_ISSUER
 #   MAILSAIL_KEYCHAIN        a keychain to sign from (CI), else the default
 #   MAILSAIL_PROFILES        a folder of Developer ID provisioning profiles
-#                            (CI), app and extension: the build is signed
-#                            with them, without asking Apple for anything
+#                            (CI), app and extension: installed, so the build
+#                            is signed without asking Apple for anything
 #   MAILSAIL_SPARKLE_KEY_FILE  Sparkle's private key (CI); else the key
 #                            stored by Sparkle's generate_keys --account mailsail
 #   MAILSAIL_SKIP_NOTARIZE=1 stop after signing, to check a build locally
@@ -83,33 +83,11 @@ step "Mailsail $VERSION ($BUILD) for team $MAILSAIL_TEAM_ID"
 apps/scripts/grdb-sqlcipher.sh
 (cd apps/macos && xcodegen --quiet)
 
-SIGNING_STYLE=automatic
-EXPORT_PROFILES=""
 if [ -n "${MAILSAIL_PROFILES:-}" ]; then
-  # Sign with the Developer ID certificate and these profiles from the
-  # start. Automatic signing would make a new development certificate on
-  # every CI machine, until the team has as many as Apple allows.
-  step "Install the provisioning profiles"
-  dest="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-  mkdir -p "$dest"
-  install_profile() { # prints the profile's UUID
-    security cms -D -i "$MAILSAIL_PROFILES/$1.provisionprofile" > "$OUT/profile.plist"
-    uuid=$(plutil -extract UUID raw "$OUT/profile.plist")
-    cp "$MAILSAIL_PROFILES/$1.provisionprofile" "$dest/$uuid.provisionprofile"
-    rm -f "$OUT/profile.plist"
-    echo "$uuid"
-  }
-  PROFILE_APP=$(install_profile app)
-  PROFILE_EXTENSION=$(install_profile extension)
-  SIGNING_STYLE=manual
-  EXPORT_PROFILES="<key>signingCertificate</key><string>Developer ID Application</string>
-  <key>provisioningProfiles</key>
-  <dict>
-    <key>app.mailsail.mac</key><string>$PROFILE_APP</string>
-    <key>app.mailsail.mac.NotificationService</key><string>$PROFILE_EXTENSION</string>
-  </dict>"
-  set -- CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application" MAILSAIL_APS_ENVIRONMENT=production \
-    MAILSAIL_PROFILE_APP="$PROFILE_APP" MAILSAIL_PROFILE_EXTENSION="$PROFILE_EXTENSION"
+  # Archive without a certificate: automatic signing would make a new
+  # development certificate on every CI machine, until the team has as many
+  # as Apple allows. The export signs with Developer ID.
+  set -- CODE_SIGNING_ALLOWED=NO AppIdentifierPrefix="$MAILSAIL_TEAM_ID."
 else
   set -- -allowProvisioningUpdates "$@"
 fi
@@ -122,6 +100,31 @@ xcodebuild archive -quiet -project apps/macos/Mailsail.xcodeproj -scheme Mailsai
   ${MAILSAIL_APPCAST_URL:+MAILSAIL_APPCAST_URL="$MAILSAIL_APPCAST_URL"} \
   ${KEYCHAIN:+OTHER_CODE_SIGN_FLAGS="$KEYCHAIN"}
 
+if [ -n "${MAILSAIL_PROFILES:-}" ]; then
+  step "Entitlements and profiles for the export"
+  # The export takes the entitlements from the archive's signature: an ad
+  # hoc one, the extension first.
+  adhoc() { # bundle, bundle id, entitlements file
+    sed -e "s/\$(AppIdentifierPrefix)/$MAILSAIL_TEAM_ID./g" -e "s/\$(PRODUCT_BUNDLE_IDENTIFIER)/$2/g" "$3" > "$OUT/adhoc.entitlements"
+    codesign --force --sign - --options runtime --entitlements "$OUT/adhoc.entitlements" "$1"
+    rm "$OUT/adhoc.entitlements"
+  }
+  archived=$OUT/Mailsail.xcarchive/Products/Applications/Mailsail.app
+  adhoc "$archived/Contents/PlugIns/NotificationService.appex" app.mailsail.mac.NotificationService \
+    apps/macos/NotificationService/Store.entitlements
+  adhoc "$archived" app.mailsail.mac apps/macos/Mailsail/Store.entitlements
+  # Installed, Xcode picks the profiles up without asking Apple, which an
+  # API key without profile access cannot.
+  dest="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+  mkdir -p "$dest"
+  for p in "$MAILSAIL_PROFILES"/*.provisionprofile; do
+    security cms -D -i "$p" > "$OUT/profile.plist"
+    cp "$p" "$dest/$(plutil -extract UUID raw "$OUT/profile.plist").provisionprofile"
+  done
+  rm -f "$OUT/profile.plist"
+  set --
+fi
+
 step "Export with Developer ID"
 cat > "$OUT/ExportOptions.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -130,13 +133,11 @@ cat > "$OUT/ExportOptions.plist" <<EOF
 <dict>
   <key>method</key><string>developer-id</string>
   <key>teamID</key><string>$MAILSAIL_TEAM_ID</string>
-  <key>signingStyle</key><string>$SIGNING_STYLE</string>
+  <key>signingStyle</key><string>automatic</string>
   <key>destination</key><string>export</string>
-  $EXPORT_PROFILES
 </dict>
 </plist>
 EOF
-[ "$SIGNING_STYLE" = automatic ] || set --
 xcodebuild -exportArchive -quiet -archivePath "$OUT/Mailsail.xcarchive" -exportPath "$OUT/export" \
   -exportOptionsPlist "$OUT/ExportOptions.plist" "$@"
 

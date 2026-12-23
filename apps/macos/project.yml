@@ -19,11 +19,6 @@ settings:
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
     MAILSAIL_ENTITLEMENTS: Store
-    # scripts/release.sh sets these to sign with Developer ID and given
-    # profiles; empty, Xcode picks profiles itself.
-    MAILSAIL_APS_ENVIRONMENT: development
-    MAILSAIL_PROFILE_APP: ""
-    MAILSAIL_PROFILE_EXTENSION: ""
     # Sparkle's public key; the private one signs each release's disk image.
     MAILSAIL_APPCAST_URL: https://mailsail.app/appcast.xml
     MAILSAIL_SPARKLE_PUBLIC_KEY: AOcRxvFAnZCc1+fcCG2JyeJFCm90KTWBFtGCAQPNb7Q=
@@ -83,7 +78,6 @@ targets:
         PRODUCT_NAME: Mailsail
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: Mailsail/$(MAILSAIL_ENTITLEMENTS).entitlements
-        PROVISIONING_PROFILE_SPECIFIER: "$(MAILSAIL_PROFILE_APP)"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         COMBINE_HIDPI_IMAGES: YES
   NotificationService:
@@ -110,7 +104,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.mailsail.mac.NotificationService
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: NotificationService/$(MAILSAIL_ENTITLEMENTS).entitlements
-        PROVISIONING_PROFILE_SPECIFIER: "$(MAILSAIL_PROFILE_EXTENSION)"
   MailsailUITests:
     type: bundle.ui-testing
     platform: macOS
