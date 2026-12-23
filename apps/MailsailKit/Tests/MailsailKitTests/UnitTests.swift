@@ -71,6 +71,26 @@ import Testing
         #expect(PushNotificationContent(userInfo: ["m": "garbage"], secrets: secrets) == nil)
     }
 
+    @Test func drawsSenderPictures() throws {
+        let letter = try #require(SenderPicture.initial(name: "", email: "pat@example.org"))
+        // A PNG, and it can be cropped again.
+        #expect(letter.starts(with: [0x89, 0x50, 0x4E, 0x47]))
+        #expect(SenderPicture.square(letter) != nil)
+        #expect(SenderPicture.square(Data("not a picture".utf8)) == nil)
+    }
+
+    @Test func noPictureWithoutTheAccount() async throws {
+        let secrets = MemorySecrets()
+        try secrets.set(Self.key.rawRepresentation, for: Keys.pushKey)
+        var p = PushPreview(v: 1, accountId: "a", emailId: "e", threadId: "t", fromName: "", fromEmail: "x@example.org",
+                            subject: "S", preview: "P", receivedAt: Date(timeIntervalSince1970: 1_800_000_000))
+        p.userId = "u"
+        p.avatar = "/jmap/avatar/bimi/example.org?s=x"
+        let shown = try #require(PushNotificationContent(userInfo: ["m": try PushCrypto.seal(p, to: Self.key.publicKey)], secrets: secrets))
+        #expect(shown.login == "u" && shown.avatar == p.avatar && shown.fromEmail == "x@example.org")
+        #expect(await shown.picture(secrets: secrets) == nil)
+    }
+
     @Test func roundTrip() throws {
         let p = PushPreview(v: 1, accountId: "a", emailId: "e", threadId: "t", fromName: "", fromEmail: "x@example.org",
                             subject: "S", preview: "P", receivedAt: Date(timeIntervalSince1970: 1_800_000_000))

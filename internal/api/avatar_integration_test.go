@@ -82,3 +82,41 @@ func TestEmailAvatar(t *testing.T) {
 	w.owner.get("!/jmap/avatar/contact/00000000-0000-0000-0000-000000000000").want(404)
 	w.owner.get("!/jmap/avatar/bimi/shop.example?s=forged").want(403)
 }
+
+// A push tells the device where the sender's picture is, for the user the
+// device belongs to.
+func TestPushAvatar(t *testing.T) {
+	w := newJMAPWorld(t)
+	d := w.e.signInDevice("owner@northquay.co", "iPhone")
+	d.registerPush("handle-pic")
+	var me struct {
+		User struct {
+			ID string `json:"id"`
+		} `json:"user"`
+	}
+	d.get(MobilePrefix + "/me").want(200).decode(&me)
+	var books []struct {
+		ID string `json:"id"`
+	}
+	w.owner.get("/addressbooks").want(200).decode(&books)
+	var pic bytes.Buffer
+	_ = png.Encode(&pic, image.NewRGBA(image.Rect(0, 0, 8, 8)))
+	w.owner.do("POST", "/addressbooks/"+books[0].ID+"/import", []byte("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:pat\r\nFN:Pat\r\nEMAIL:pat@example.org\r\nPHOTO;ENCODING=b;TYPE=PNG:"+
+		base64.StdEncoding.EncodeToString(pic.Bytes())+"\r\nEND:VCARD\r\n")).want(200)
+	w.e.deliver(newMail("pat@example.org", w.address, "With a photo", "x"), w.address)
+	w.e.deliver(newMail("who@else.example", w.address, "Without", "x"), w.address)
+	eventually(t, "two pushes", func() bool { return len(w.e.relayer.received("handle-pic")) == 2 })
+	for _, p := range w.e.relayer.received("handle-pic") {
+		v := d.open(p.Payload)
+		if v.UserID.String() != me.User.ID {
+			t.Errorf("for user %s, want %s", v.UserID, me.User.ID)
+		}
+		if v.Subject == "Without" {
+			if v.Avatar != "" {
+				t.Errorf("avatar %q", v.Avatar)
+			}
+		} else if res := d.get("!" + v.Avatar).want(200); !bytes.Equal(res.Body, pic.Bytes()) {
+			t.Errorf("photo: %d bytes", len(res.Body))
+		}
+	}
+}

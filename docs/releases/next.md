@@ -6,3 +6,6 @@ mac|ios|android X.Y.Z` moves an app's lines into its notes. See
 docs/releases/README.md.
 
 **Changes**
+- [ios] [mac] [android] New-mail notifications show the sender's picture or brand logo; on iPhone and Android, their initial when there is none. Needs a server with this release.
+- Push previews tell the apps where the sender's picture is.
+- The preview line of new mail leaves out link targets and picture placeholders such as `<https://…>` and `[cid:…]`.

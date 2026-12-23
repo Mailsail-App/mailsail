@@ -24,6 +24,9 @@ data class PushPreview(
     val subject: String,
     val preview: String,
     val receivedAt: String,
+    /** Whom it is for, and the sender's picture on their server; not from older servers. */
+    val userId: String? = null,
+    val avatar: String? = null,
 ) {
     val sender get() = fromName.ifEmpty { fromEmail }
 }
@@ -66,13 +69,24 @@ object PushCrypto {
 }
 
 /** What a new-mail notification shows, from an FCM data message; null means show the stand-in. */
-data class PushNotificationContent(val title: String, val subtitle: String, val body: String, val threadId: String, val emailId: String, val accountId: String = "") {
+data class PushNotificationContent(
+    val title: String,
+    val subtitle: String,
+    val body: String,
+    val threadId: String,
+    val emailId: String,
+    val accountId: String = "",
+    val fromEmail: String = "",
+    /** The user it is for, and where on their server the sender's picture is. */
+    val login: String? = null,
+    val avatar: String? = null,
+) {
     companion object {
         fun from(data: Map<String, String>, secrets: SecretStore): PushNotificationContent? {
             val sealed = data["m"] ?: return null
             val key = secrets.get(Keys.PUSH_KEY) ?: return null
             val p = runCatching { PushCrypto.open(sealed, key) }.getOrNull() ?: return null
-            return PushNotificationContent(p.sender, p.subject, p.preview, p.threadId, p.emailId, p.accountId)
+            return PushNotificationContent(p.sender, p.subject, p.preview, p.threadId, p.emailId, p.accountId, p.fromEmail, p.userId, p.avatar)
         }
     }
 }

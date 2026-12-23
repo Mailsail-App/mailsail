@@ -1,6 +1,8 @@
 package mime
 
 import (
+	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -83,13 +85,30 @@ func tidy(s string) string {
 }
 
 // Preview is the first n characters of the text with whitespace collapsed,
-// as shown in message lists.
+// as shown in message lists and notifications. What mail programs write in
+// place of links and pictures is left out.
 func Preview(text string, n int) string {
-	s := strings.Join(strings.Fields(text), " ")
+	s := readable(text)
+	if s == "" {
+		s = strings.Join(strings.Fields(text), " ")
+	}
 	if r := []rune(s); len(r) > n {
 		return strings.TrimSpace(string(r[:n]))
 	}
 	return s
+}
+
+// markup is how plain-text alternatives made from HTML show a link's target
+// and a picture: "Shop<https://…>", "[cid:logo@01]", "[image: Logo]".
+var markup = regexp.MustCompile(`(?i)<\s*(?:https?://|mailto:|tel:)[^<>]*>|\[(?:cid:|image:)[^\[\]]*\]|\[https?://[^\[\]\s]*\]`)
+
+// readable drops markup, and the invisible characters newsletters pad their
+// first line with.
+func readable(text string) string {
+	words := strings.Fields(markup.ReplaceAllString(text, " "))
+	return strings.Join(slices.DeleteFunc(words, func(w string) bool {
+		return strings.IndexFunc(w, func(r rune) bool { return r != '\u034f' && !unicode.Is(unicode.Cf, r) }) < 0
+	}), " ")
 }
 
 // NormalizeSubject strips reply/forward prefixes and list tags for threading

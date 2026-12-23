@@ -74,6 +74,12 @@ type Preview struct {
 	Subject    string    `json:"subject"`
 	Preview    string    `json:"preview"`
 	ReceivedAt time.Time `json:"received_at"`
+	// UserID is whom the push is for: an app signed in to several accounts
+	// loads the picture with that user's key.
+	UserID uuid.UUID `json:"user_id,omitzero"`
+	// Avatar is the sender's picture, as in Email/get: a path on this
+	// server. Empty when there is none.
+	Avatar string `json:"avatar,omitempty"`
 }
 
 // RelayRequest is what the server posts to the relay's /v1/push.
@@ -117,6 +123,7 @@ type Service struct {
 	sent    *prometheus.CounterVec
 	latency prometheus.Histogram
 	now     func() time.Time
+	avatars AvatarFunc
 	// vapid and webHTTP are set when Web Push is on.
 	vapid   *vapid
 	webHTTP *http.Client
@@ -149,6 +156,13 @@ func New(store *db.Store, relays []string, logger *slog.Logger, reg prometheus.R
 
 // SetQueue sets the queue pushes run on.
 func (s *Service) SetQueue(q *queue.Client) { s.queue = q }
+
+// AvatarFunc finds the picture of a message's sender for one of its readers;
+// "" when there is none.
+type AvatarFunc func(ctx context.Context, tx pgx.Tx, user, message uuid.UUID) (string, error)
+
+// SetAvatars adds sender pictures to the previews apps get.
+func (s *Service) SetAvatars(f AvatarFunc) { s.avatars = f }
 
 // SetHTTPClient replaces the client used to reach relays (tests).
 func (s *Service) SetHTTPClient(c *http.Client) { s.http = c }
@@ -239,6 +253,7 @@ func (w *worker) NextRetry(job *river.Job[NotifyArgs]) time.Time {
 
 type target struct {
 	id        uuid.UUID
+	user      uuid.UUID
 	token     string
 	relay     string
 	publicKey []byte
@@ -250,6 +265,7 @@ func (w *worker) Work(ctx context.Context, job *river.Job[NotifyArgs]) error {
 	var folder string
 	var targets []target
 	var webTargets []webTarget
+	avatars := map[uuid.UUID]string{} // by reader
 	retry := a.retry()
 	err := s.store.TenantTx(ctx, a.TenantID, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `SELECT m.id, m.mailbox_id, m.thread_id, m.from_name, m.from_addr, m.subject, m.preview, m.received_at,
@@ -261,7 +277,7 @@ func (w *worker) Work(ctx context.Context, job *river.Job[NotifyArgs]) error {
 			return err
 		}
 		if len(s.relays) > 0 && (!retry || len(a.Registrations) > 0) {
-			rows, err := tx.Query(ctx, `SELECT p.id, p.token, p.relay_url, p.public_key FROM push_registrations p
+			rows, err := tx.Query(ctx, `SELECT p.id, p.user_id, p.token, p.relay_url, p.public_key FROM push_registrations p
 				WHERE p.user_id IN (SELECT user_id FROM mailbox_members WHERE mailbox_id = $1)
 				  AND (NOT $2 OR p.id = ANY($3))`, a.MailboxID, retry, a.Registrations)
 			if err != nil {
@@ -270,7 +286,7 @@ func (w *worker) Work(ctx context.Context, job *river.Job[NotifyArgs]) error {
 			defer rows.Close()
 			for rows.Next() {
 				var t target
-				if err := rows.Scan(&t.id, &t.token, &t.relay, &t.publicKey); err != nil {
+				if err := rows.Scan(&t.id, &t.user, &t.token, &t.relay, &t.publicKey); err != nil {
 					return err
 				}
 				targets = append(targets, t)
@@ -279,6 +295,14 @@ func (w *worker) Work(ctx context.Context, job *river.Job[NotifyArgs]) error {
 				return err
 			}
 			rows.Close()
+			for _, t := range targets {
+				if _, done := avatars[t.user]; done || s.avatars == nil {
+					continue
+				}
+				if avatars[t.user], err = s.avatars(ctx, tx, t.user, a.MessageID); err != nil {
+					return err
+				}
+			}
 		}
 		if s.vapid != nil && (!retry || len(a.WebSubscriptions) > 0) {
 			rows, err := tx.Query(ctx, `SELECT w.id, w.endpoint, w.p256dh, w.auth FROM web_push_subscriptions w
@@ -308,7 +332,6 @@ func (w *worker) Work(ctx context.Context, job *river.Job[NotifyArgs]) error {
 	p.Version = 1
 	p.Preview = truncate(p.Preview, PreviewRunes)
 	p.Subject = truncate(p.Subject, 200)
-	plain, _ := json.Marshal(p)
 	webPlain, _ := json.Marshal(WebPreview{Preview: p, Folder: folder})
 
 	var mu sync.Mutex
@@ -319,6 +342,9 @@ func (w *worker) Work(ctx context.Context, job *river.Job[NotifyArgs]) error {
 			continue // no longer allowed by the server's configuration
 		}
 		wg.Go(func() {
+			own := p
+			own.UserID, own.Avatar = t.user, avatars[t.user]
+			plain, _ := json.Marshal(own)
 			err := s.send(ctx, t, plain, a.MessageID)
 			mu.Lock()
 			defer mu.Unlock()
