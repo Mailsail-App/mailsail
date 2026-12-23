@@ -1,0 +1,101 @@
+{
+  "version": "1.1.0",
+  "notes": {
+    "en": [
+      "Calendar: your calendars and those shared with you by month, week, day or agenda, also offline. Invite people, see who is free, book a room, and get a reminder before events.",
+      "Write formatted mail: fonts, sizes, colors, lists, links and images in the text. Replies and forwards keep the original's formatting, and signatures can be formatted too.",
+      "Drafts save themselves and can be finished on the web. Sending, archiving and deleting can be undone, and mail can be scheduled.",
+      "Send attachments, and open or save the ones you receive. Search covers all your mail on the server, not only what is on this device.",
+      "Snooze mail, unsubscribe, block a sender, answer invitations, insert templates and set an auto-reply.",
+      "The list shows one row per conversation. ⌘-click selects several, labels can be added and created, and a tapped notification opens its message at once."
+    ],
+    "de": [
+      "Kalender: deine und für dich freigegebene Kalender als Monat, Woche, Tag oder Agenda, auch offline. Lade Personen ein, sieh, wer frei ist, buche einen Raum und lass dich vor Terminen erinnern.",
+      "Formatierte E-Mails schreiben: Schriften, Größen, Farben, Listen, Links und Bilder im Text. Antworten und Weiterleitungen behalten die Formatierung des Originals, und auch Signaturen können formatiert sein.",
+      "Entwürfe werden automatisch gesichert und lassen sich im Web fertigstellen. Senden, Archivieren und Löschen lassen sich widerrufen, und E-Mails können geplant werden.",
+      "Sende Anhänge und öffne oder sichere empfangene. Die Suche umfasst alle E-Mails auf dem Server, nicht nur die auf diesem Gerät.",
+      "E-Mails zurückstellen, Newsletter abbestellen, Absender blockieren, Einladungen beantworten, Vorlagen einfügen und eine automatische Antwort einrichten.",
+      "Die Liste zeigt eine Zeile pro Unterhaltung. ⌘-Klick wählt mehrere aus, Labels lassen sich zuweisen und erstellen, und eine angeklickte Mitteilung öffnet ihre Nachricht sofort."
+    ],
+    "es": [
+      "Calendario: tus calendarios y los compartidos contigo por mes, semana, día o agenda, también sin conexión. Invita a personas, mira quién está libre, reserva una sala y recibe avisos antes de los eventos.",
+      "Escribe correos con formato: fuentes, tamaños, colores, listas, enlaces e imágenes en el texto. Las respuestas y los reenvíos conservan el formato original, y las firmas también pueden tener formato.",
+      "Los borradores se guardan solos y se pueden terminar en la web. Puedes deshacer el envío, el archivado y la eliminación, y programar correos.",
+      "Envía adjuntos y abre o guarda los que recibes. La búsqueda abarca todo tu correo del servidor, no solo el de este dispositivo.",
+      "Pospón correos, cancela suscripciones, bloquea remitentes, responde invitaciones, inserta plantillas y configura una respuesta automática.",
+      "La lista muestra una fila por conversación. ⌘-clic selecciona varias, puedes añadir y crear etiquetas, y al hacer clic en una notificación se abre su mensaje al instante."
+    ],
+    "fr": [
+      "Calendrier : vos calendriers et ceux partagés avec vous par mois, semaine, jour ou agenda, même hors ligne. Invitez des personnes, voyez qui est libre, réservez une salle et recevez un rappel avant les événements.",
+      "Rédigez des e-mails mis en forme : polices, tailles, couleurs, listes, liens et images dans le texte. Les réponses et transferts gardent la mise en forme d’origine, et les signatures peuvent aussi être mises en forme.",
+      "Les brouillons s’enregistrent seuls et peuvent être terminés sur le web. L’envoi, l’archivage et la suppression peuvent être annulés, et les e-mails programmés.",
+      "Envoyez des pièces jointes, et ouvrez ou enregistrez celles que vous recevez. La recherche couvre tout votre courrier sur le serveur, pas seulement celui de cet appareil.",
+      "Mettez des e-mails en attente, désabonnez-vous, bloquez un expéditeur, répondez aux invitations, insérez des modèles et définissez une réponse automatique.",
+      "La liste affiche une ligne par conversation. ⌘-clic en sélectionne plusieurs, les libellés peuvent être ajoutés et créés, et cliquer sur une notification ouvre aussitôt son message."
+    ],
+    "it": [
+      "Calendario: i tuoi calendari e quelli condivisi con te per mese, settimana, giorno o agenda, anche offline. Invita persone, vedi chi è libero, prenota una sala e ricevi un promemoria prima degli eventi.",
+      "Scrivi email formattate: caratteri, dimensioni, colori, elenchi, link e immagini nel testo. Risposte e inoltri mantengono la formattazione originale, e anche le firme possono essere formattate.",
+      "Le bozze si salvano da sole e si possono finire sul web. Invio, archiviazione ed eliminazione si possono annullare, e le email si possono programmare.",
+      "Invia allegati e apri o salva quelli che ricevi. La ricerca copre tutta la posta sul server, non solo quella su questo dispositivo.",
+      "Posticipa email, annulla iscrizioni, blocca un mittente, rispondi agli inviti, inserisci modelli e imposta una risposta automatica.",
+      "L’elenco mostra una riga per conversazione. ⌘-clic ne seleziona più di una, puoi aggiungere e creare etichette, e cliccando una notifica il messaggio si apre subito."
+    ],
+    "ja": [
+      "カレンダー：自分のカレンダーと共有されたカレンダーを月、週、日、予定リストで表示でき、オフラインでも使えます。招待、空き時間の確認、会議室の予約、予定前のリマインダーに対応しています。",
+      "書式付きのメールを書けるようになりました。フォント、サイズ、色、リスト、リンク、本文中の画像に対応しています。返信と転送では元の書式が保たれ、署名にも書式を付けられます。",
+      "下書きは自動保存され、Web で続きを書けます。送信、アーカイブ、削除は取り消せて、送信日時の指定もできます。",
+      "添付ファイルを送信でき、受信した添付も開いたり保存したりできます。検索は端末内だけでなく、サーバー上のすべてのメールが対象です。",
+      "メールのスヌーズ、配信停止、送信者のブロック、招待への返答、テンプレートの挿入、自動返信の設定ができます。",
+      "リストは会話ごとに 1 行で表示されます。⌘ クリックで複数選択でき、ラベルの追加と作成もできます。通知をクリックするとすぐにそのメールが開きます。"
+    ],
+    "ko": [
+      "캘린더: 내 캘린더와 공유받은 캘린더를 월, 주, 일, 일정 목록으로 보며 오프라인에서도 쓸 수 있습니다. 사람을 초대하고, 빈 시간을 확인하고, 회의실을 예약하고, 일정 전에 알림을 받으세요.",
+      "서식 있는 메일을 쓸 수 있습니다. 글꼴, 크기, 색상, 목록, 링크, 본문 이미지를 지원합니다. 답장과 전달은 원본 서식을 유지하며, 서명에도 서식을 쓸 수 있습니다.",
+      "임시 보관 메일이 자동 저장되고 웹에서 이어 쓸 수 있습니다. 보내기, 보관, 삭제를 취소할 수 있고 예약 전송도 됩니다.",
+      "첨부 파일을 보내고, 받은 첨부 파일을 열거나 저장할 수 있습니다. 검색은 이 기기뿐 아니라 서버의 모든 메일을 대상으로 합니다.",
+      "메일 다시 알림, 구독 취소, 발신자 차단, 초대 응답, 템플릿 삽입, 자동 응답 설정을 할 수 있습니다.",
+      "목록에 대화마다 한 줄씩 표시됩니다. ⌘-클릭으로 여러 개를 선택하고, 라벨을 추가하거나 만들 수 있으며, 알림을 클릭하면 해당 메일이 바로 열립니다."
+    ],
+    "pt-BR": [
+      "Calendário: seus calendários e os compartilhados com você por mês, semana, dia ou agenda, também offline. Convide pessoas, veja quem está livre, reserve uma sala e receba um lembrete antes dos eventos.",
+      "Escreva e-mails formatados: fontes, tamanhos, cores, listas, links e imagens no texto. Respostas e encaminhamentos mantêm a formatação original, e as assinaturas também podem ser formatadas.",
+      "Os rascunhos são salvos sozinhos e podem ser concluídos na web. É possível desfazer envio, arquivamento e exclusão, e agendar e-mails.",
+      "Envie anexos e abra ou salve os que receber. A busca cobre todos os seus e-mails no servidor, não só os deste dispositivo.",
+      "Adie e-mails, cancele inscrições, bloqueie remetentes, responda a convites, insira modelos e configure uma resposta automática.",
+      "A lista mostra uma linha por conversa. ⌘-clique seleciona várias, marcadores podem ser adicionados e criados, e clicar em uma notificação abre a mensagem na hora."
+    ],
+    "ru": [
+      "Календарь: ваши и общие календари по месяцам, неделям, дням или списком, в том числе офлайн. Приглашайте людей, смотрите, кто свободен, бронируйте переговорные и получайте напоминания о событиях.",
+      "Пишите письма с оформлением: шрифты, размеры, цвета, списки, ссылки и изображения в тексте. Ответы и пересылки сохраняют оформление оригинала, а подписи тоже можно оформлять.",
+      "Черновики сохраняются сами, и их можно дописать в веб-версии. Отправку, архивирование и удаление можно отменить, а письма — отправлять по расписанию.",
+      "Отправляйте вложения, открывайте и сохраняйте полученные. Поиск охватывает всю почту на сервере, а не только на этом устройстве.",
+      "Откладывайте письма, отписывайтесь от рассылок, блокируйте отправителей, отвечайте на приглашения, вставляйте шаблоны и настраивайте автоответ.",
+      "В списке одна строка на переписку. ⌘-щелчок выбирает несколько, метки можно добавлять и создавать, а щелчок по уведомлению сразу открывает письмо."
+    ],
+    "tr": [
+      "Takvim: kendi takvimleriniz ve sizinle paylaşılanlar ay, hafta, gün veya ajanda görünümünde, çevrimdışı da. Kişileri davet edin, kimin müsait olduğunu görün, oda ayırtın ve etkinliklerden önce hatırlatma alın.",
+      "Biçimlendirilmiş e-posta yazın: metinde yazı tipleri, boyutlar, renkler, listeler, bağlantılar ve görseller. Yanıtlar ve iletmeler özgün biçimi korur; imzalar da biçimlendirilebilir.",
+      "Taslaklar kendiliğinden kaydedilir ve web'de tamamlanabilir. Gönderme, arşivleme ve silme geri alınabilir, e-postalar zamanlanabilir.",
+      "Ek gönderin, aldıklarınızı açın veya kaydedin. Arama yalnızca bu aygıttakileri değil, sunucudaki tüm e-postalarınızı kapsar.",
+      "E-postaları erteleyin, abonelikten çıkın, göndereni engelleyin, davetleri yanıtlayın, şablon ekleyin ve otomatik yanıt ayarlayın.",
+      "Liste her konuşma için tek satır gösterir. ⌘ ile tıklayarak birden çok konuşma seçin, etiket ekleyip oluşturun; tıklanan bildirim iletisini hemen açar."
+    ],
+    "zh-Hans": [
+      "日历：按月、周、日或日程查看自己的日历和共享给你的日历，离线也能用。可以邀请他人、查看谁有空、预订会议室，并在日程开始前收到提醒。",
+      "可以写带格式的邮件：字体、字号、颜色、列表、链接，以及正文中的图片。回复和转发保留原邮件的格式，签名也可以带格式。",
+      "草稿会自动保存，也可以在网页上接着写。发送、归档和删除都能撤销，还可以定时发送。",
+      "可以发送附件，也能打开或保存收到的附件。搜索覆盖服务器上的全部邮件，不只是本机上的。",
+      "可以稍后提醒、退订、屏蔽发件人、答复会议邀请、插入模板，以及设置自动回复。",
+      "列表按对话显示，每个对话一行。按住 ⌘ 点按可多选，可以添加和新建标签，点按通知会立即打开对应的邮件。"
+    ],
+    "zh-Hant": [
+      "行事曆：以月、週、日或日程檢視自己的行事曆和與你共用的行事曆，離線也能使用。可以邀請他人、查看誰有空、預訂會議室，並在活動開始前收到提醒。",
+      "可以撰寫帶格式的郵件：字型、字級、顏色、清單、連結，以及內文中的圖片。回覆和轉寄會保留原郵件的格式，簽名檔也可以帶格式。",
+      "草稿會自動儲存，也可以在網頁上接著寫。寄出、封存和刪除都能復原，還可以排程寄送。",
+      "可以傳送附件，也能開啟或儲存收到的附件。搜尋涵蓋伺服器上的所有郵件，不只是這部裝置上的。",
+      "可以延後提醒、取消訂閱、封鎖寄件者、回覆會議邀請、插入範本，以及設定自動回覆。",
+      "列表依對話顯示，每個對話一行。按住 ⌘ 點按可多選，可以加入和新增標籤，點按通知會立即開啟對應的郵件。"
+    ]
+  }
+}

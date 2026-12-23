@@ -1,0 +1,77 @@
+{
+  "version": "1.0.7",
+  "notes": {
+    "en": [
+      "Conversations, drafts that save themselves, undo, attachments, and search across all your mail.",
+      "Write formatted mail with images in the text.",
+      "Calendar with event reminders.",
+      "Swiping left now archives instead of deleting; change it in Settings."
+    ],
+    "de": [
+      "Unterhaltungen, automatisch gesicherte Entwürfe, Widerrufen, Anhänge und Suche in allen E-Mails.",
+      "Formatierte E-Mails mit Bildern im Text schreiben.",
+      "Kalender mit Terminerinnerungen.",
+      "Wischen nach links archiviert jetzt, statt zu löschen; in den Einstellungen änderbar."
+    ],
+    "es": [
+      "Conversaciones, borradores que se guardan solos, deshacer, adjuntos y búsqueda en todo tu correo.",
+      "Escribe correos con formato e imágenes en el texto.",
+      "Calendario con avisos de eventos.",
+      "Deslizar a la izquierda ahora archiva en vez de eliminar; cámbialo en Ajustes."
+    ],
+    "fr": [
+      "Conversations, brouillons enregistrés automatiquement, annulation, pièces jointes et recherche dans tout le courrier.",
+      "Rédigez des e-mails mis en forme avec des images dans le texte.",
+      "Calendrier avec rappels d’événements.",
+      "Balayer vers la gauche archive au lieu de supprimer ; modifiable dans les paramètres."
+    ],
+    "it": [
+      "Conversazioni, bozze salvate da sole, annulla, allegati e ricerca in tutta la posta.",
+      "Scrivi email formattate con immagini nel testo.",
+      "Calendario con promemoria degli eventi.",
+      "Scorrere a sinistra ora archivia invece di eliminare; si cambia nelle impostazioni."
+    ],
+    "ja": [
+      "会話表示、下書きの自動保存、取り消し、添付ファイル、全メールの検索に対応しました。",
+      "書式と本文中の画像を使ったメールを書けます。",
+      "予定のリマインダー付きカレンダー。",
+      "左スワイプは削除ではなくアーカイブになりました。設定で変更できます。"
+    ],
+    "ko": [
+      "대화 보기, 임시 보관 자동 저장, 실행 취소, 첨부 파일, 전체 메일 검색을 지원합니다.",
+      "서식과 본문 이미지를 넣어 메일을 쓸 수 있습니다.",
+      "일정 알림이 있는 캘린더.",
+      "왼쪽으로 밀면 삭제 대신 보관됩니다. 설정에서 바꿀 수 있습니다."
+    ],
+    "pt-BR": [
+      "Conversas, rascunhos salvos sozinhos, desfazer, anexos e busca em todos os e-mails.",
+      "Escreva e-mails formatados com imagens no texto.",
+      "Calendário com lembretes de eventos.",
+      "Deslizar para a esquerda agora arquiva em vez de excluir; mude nas configurações."
+    ],
+    "ru": [
+      "Переписки, автосохранение черновиков, отмена, вложения и поиск по всей почте.",
+      "Пишите письма с оформлением и изображениями в тексте.",
+      "Календарь с напоминаниями о событиях.",
+      "Смахивание влево теперь архивирует, а не удаляет; меняется в настройках."
+    ],
+    "tr": [
+      "Konuşmalar, kendiliğinden kaydedilen taslaklar, geri alma, ekler ve tüm postalarda arama.",
+      "Metinde görsellerle biçimlendirilmiş e-posta yazın.",
+      "Etkinlik hatırlatmalı takvim.",
+      "Sola kaydırmak artık silmek yerine arşivler; Ayarlar'dan değiştirebilirsiniz."
+    ],
+    "zh-Hans": [
+      "支持对话显示、草稿自动保存、撤销、附件，以及搜索全部邮件。",
+      "可以写带格式、正文带图片的邮件。",
+      "新增日历和日程提醒。",
+      "向左滑动现在是归档，不再是删除，可在设置中更改。"
+    ],
+    "zh-Hant": [
+      "支援對話顯示、草稿自動儲存、復原、附件，以及搜尋所有郵件。",
+      "可以撰寫帶格式、內文含圖片的郵件。",
+      "新增行事曆和活動提醒。",
+      "向左滑動現在是封存，不再是刪除，可在設定中變更。"
+    ]
+  }
+}
