@@ -1760,6 +1760,13 @@ private struct DesktopMessageRow: View {
                                     .help("Replied")
                                     .accessibilityLabel("Replied")
                             }
+                            if conversation.isMuted {
+                                Image(systemName: "bell.slash")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(GmailPalette.secondaryText)
+                                    .help("Muted")
+                                    .accessibilityLabel("Muted")
+                            }
                             if email.hasAttachment, conversation.files.isEmpty {
                                 Image(systemName: "paperclip")
                                     .font(.system(size: 11))
@@ -1969,8 +1976,15 @@ struct MessageView: View {
                 if let target = BlockTarget(account: account, emails: members) {
                     readerToolbarButton(systemName: "nosign", help: "Block sender", id: "blockSender") { blocking = target }
                 }
+                let muted = messages.contains(where: \.isMuted)
+                readerToolbarButton(systemName: muted ? "bell" : "bell.slash", help: muted ? "Unmute" : "Mute", id: "mute") {
+                    act { try await account.sync.setMuted(messages, !muted) }
+                }
+                readerToolbarButton(systemName: "printer", help: "Print", id: "print") {
+                    act { try await MailPrinter.print(messages, account: account) }
+                }
                 if let subscription, subscription.unsubscribedAt == nil {
-                    readerToolbarButton(systemName: "bell.slash", help: "Unsubscribe", id: "unsubscribe") { unsubscribing = true }
+                    readerToolbarButton(systemName: "envelope.badge.shield.half.filled", help: "Unsubscribe", id: "unsubscribe") { unsubscribing = true }
                 }
 
                 Spacer(minLength: 8)

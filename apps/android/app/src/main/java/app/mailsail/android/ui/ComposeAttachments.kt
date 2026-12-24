@@ -1,6 +1,9 @@
 package app.mailsail.android.ui
 
+import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -31,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -38,6 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +50,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,9 +66,13 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import app.mailsail.android.R
 import app.mailsail.android.core.OutboxAttachment
+import app.mailsail.android.core.ScanPdf
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.nio.ByteBuffer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -107,10 +117,15 @@ fun AttachmentChips(attachments: List<OutboxAttachment>, onRemove: (OutboxAttach
     }
 }
 
+/** The ways to put files on a message being written. */
+class AttachmentPickers(val media: () -> Unit, val camera: () -> Unit, val scan: () -> Unit, val files: () -> Unit)
+
+private fun stamp() = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", java.util.Locale.ROOT))
+
 /**
  * The photo and file pickers of compose. Each file picked is read into
  * memory; together they may come to at most [OutboxAttachment.MAX_TOTAL_SIZE].
- * Returns the two ways to open them: photos and videos, and any file.
+ * They are for photos and videos, the camera, scanned documents, and any file.
  * Photos that every mail app shows come with their width, to go into the text.
  */
 @Composable
@@ -119,17 +134,96 @@ fun rememberAttachmentPickers(
     current: () -> List<OutboxAttachment>,
     onAdd: (OutboxAttachment, Int?) -> Unit,
     onError: (String) -> Unit,
-): Pair<() -> Unit, () -> Unit> {
+): AttachmentPickers {
     val context = LocalContext.current
     fun take(uris: List<Uri>, photos: Boolean) = scope.launch {
         readAttachments(context, uris, current().sumOf { it.size }, photos, photos, onAdd, onError)
     }
     val media = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { take(it, true) }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { take(it, false) }
-    return Pair(
-        { media.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
-        { files.launch(arrayOf("*/*")) },
+    fun shared(file: File) = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    // The camera app writes each photo to a file of ours, which is deleted once read.
+    var photo by rememberSaveable { mutableStateOf<String?>(null) }
+    var scanning by rememberSaveable { mutableStateOf(false) }
+    var pages by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val file = photo?.let(::File) ?: return@rememberLauncherForActivityResult
+        photo = null
+        when {
+            !taken -> file.delete()
+            scanning -> pages = pages + file.path
+            else -> scope.launch {
+                readAttachments(context, listOf(shared(file)), current().sumOf { it.size }, true, true, onAdd, onError)
+                file.delete()
+            }
+        }
+    }
+    fun openCamera() {
+        val file = File(context.cacheDir, "camera").apply { mkdirs() }.resolve("IMG_${stamp()}.jpg")
+        photo = file.path
+        try {
+            camera.launch(shared(file))
+        } catch (_: ActivityNotFoundException) {
+            photo = null
+            onError(context.getString(R.string.camera_denied))
+        }
+    }
+    // Needed since the app asks for the camera itself, for the sign-in code.
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) openCamera() else onError(context.getString(R.string.camera_denied))
+    }
+    fun capture(scan: Boolean) {
+        scanning = scan
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) openCamera()
+        else permission.launch(Manifest.permission.CAMERA)
+    }
+    fun forget() {
+        val old = pages
+        pages = emptyList()
+        old.forEach { File(it).delete() }
+    }
+    if (pages.isNotEmpty() && photo == null) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(R.string.scan_document)) },
+            text = { Text(stringResource(R.string.scan_pages, pages.size)) },
+            confirmButton = {
+                TextButton({ capture(true) }, Modifier.testTag("scanAdd")) { Text(stringResource(R.string.scan_add)) }
+                TextButton({
+                    val files = pages.map(::File)
+                    pages = emptyList()
+                    scope.launch {
+                        val pdf = withContext(Dispatchers.IO) { scanned(files) }
+                        when {
+                            pdf == null -> onError(context.getString(R.string.attach_unreadable))
+                            current().sumOf { it.size } + pdf.size > OutboxAttachment.MAX_TOTAL_SIZE ->
+                                onError(context.getString(R.string.attach_too_big, Formatter.formatShortFileSize(context, OutboxAttachment.MAX_TOTAL_SIZE)))
+                            else -> onAdd(OutboxAttachment(name = "Scan_${stamp()}.pdf", type = "application/pdf", size = pdf.size.toLong(), data = pdf), null)
+                        }
+                    }
+                }, Modifier.testTag("scanDone")) { Text(stringResource(R.string.attach)) }
+            },
+            dismissButton = { TextButton({ forget() }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    return AttachmentPickers(
+        media = { media.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+        camera = { capture(false) },
+        scan = { capture(true) },
+        files = { files.launch(arrayOf("*/*")) },
     )
+}
+
+/** Photographed pages, the right way up and small enough to send, as one PDF. Deletes the photos. */
+internal fun scanned(files: List<File>): ByteArray? {
+    val pages = files.mapNotNull { f ->
+        val (bitmap, _) = runCatching { InlinePhotos.decode(f.readBytes(), 1800) }.getOrNull() ?: return@mapNotNull null
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 75, out)
+        ScanPdf.Page(out.toByteArray(), bitmap.width, bitmap.height)
+    }
+    files.forEach { it.delete() }
+    return if (pages.size == files.size) ScanPdf.make(pages) else null
 }
 
 /**

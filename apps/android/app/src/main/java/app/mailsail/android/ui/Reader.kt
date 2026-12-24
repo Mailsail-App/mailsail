@@ -33,9 +33,12 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Snooze
+import androidx.compose.material.icons.filled.Unsubscribe
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AlertDialog
@@ -89,6 +92,7 @@ import app.mailsail.android.core.hasOthers
 import app.mailsail.android.core.htmlSource
 import app.mailsail.android.core.moveTargets
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 
 /** A message of another signed-in account, as opened from All inboxes. */
@@ -219,7 +223,17 @@ fun MessageScreen(
                                     MenuItem(Icons.Default.Block, R.string.block_sender, "blockSender") { more = false; blocking = true }
                                 }
                                 if (subscription != null) {
-                                    MenuItem(Icons.Default.NotificationsOff, R.string.unsubscribe, "unsubscribe") { more = false; unsubscribing = true }
+                                    MenuItem(Icons.Default.Unsubscribe, R.string.unsubscribe, "unsubscribe") { more = false; unsubscribing = true }
+                                }
+                                val muted = thread.any { it.isMuted }
+                                MenuItem(if (muted) Icons.Default.Notifications else Icons.Default.NotificationsOff, if (muted) R.string.unmute else R.string.mute, "mute") {
+                                    more = false
+                                    model.act(account) { it.sync.setMuted(thread, !muted) }
+                                }
+                                MenuItem(Icons.Default.Print, R.string.print, "print") {
+                                    more = false
+                                    // The print screen belongs to this one.
+                                    model.act(account, Dispatchers.Main) { MailPrinter.print(context, it, thread) }
                                 }
                             }
                         }

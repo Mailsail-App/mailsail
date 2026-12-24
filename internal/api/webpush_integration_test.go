@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"math/big"
 	"net/http"
@@ -146,6 +147,39 @@ func TestWebPush(t *testing.T) {
 		_ = e.store.Pool().QueryRow(context.Background(), `SELECT count(*) FROM web_push_subscriptions WHERE endpoint LIKE '%/sub/gone'`).Scan(&n)
 		return n == 0
 	})
+
+	// Replies in a muted conversation are not told about, until it is unmuted.
+	reply := func(n int) string {
+		return fmt.Sprintf("From: pat@example.org\r\nTo: %s\r\nSubject: Re: Lunch\r\nMessage-ID: <lunch-%d@example.org>\r\nIn-Reply-To: <lunch-1@example.org>\r\n\r\nNumber %d\r\n", w.address, n, n)
+	}
+	e.deliver(reply(1), w.address)
+	eventually(t, "the first message's push", func() bool { return svc.count("/sub/1") == 2 })
+	first := w.owner.call("Email/query", map[string]any{"accountId": w.account, "filter": map[string]any{"subject": "Lunch"}})["ids"].([]any)[0].(string)
+	mute := func(on any) {
+		w.owner.call("Email/set", map[string]any{"accountId": w.account, "update": map[string]any{first: map[string]any{"keywords/$muted": on}}})
+	}
+	mute(true)
+	e.deliver(reply(2), w.address)
+	e.deliver(newMail("pat@example.org", w.address, "Something else", "Hello."), w.address)
+	eventually(t, "the other conversation's push", func() bool { return svc.count("/sub/1") == 3 })
+	mute(nil)
+	e.deliver(reply(3), w.address)
+	eventually(t, "a push once unmuted", func() bool { return svc.count("/sub/1") == 4 })
+	subjects := map[string]int{}
+	svc.mu.Lock()
+	for _, body := range svc.bodies["/sub/1"] {
+		plain, err := push.OpenWebPush(b.key, b.auth, body)
+		if err != nil {
+			t.Error(err)
+		}
+		var p push.WebPreview
+		_ = json.Unmarshal(plain, &p)
+		subjects[p.Preview.Preview]++
+	}
+	svc.mu.Unlock()
+	if subjects["Number 2"] != 0 || subjects["Number 3"] != 1 {
+		t.Fatalf("pushed %v", subjects)
+	}
 
 	// Unsubscribing stops pushes; so does signing out.
 	w.owner.do("DELETE", "/push/web?endpoint="+svc.URL+"/sub/1", nil).want(204)

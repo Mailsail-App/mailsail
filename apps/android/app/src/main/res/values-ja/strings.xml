@@ -344,4 +344,14 @@
     <string name="no_file_title">添付ファイルなし</string>
     <string name="no_file_text">添付ファイルについて書かれていますが、添付されていません。</string>
     <string name="send_anyway">このまま送信</string>
+    <string name="print">プリント</string>
+    <string name="attachments">添付ファイル</string>
+    <string name="take_photo">写真を撮る</string>
+    <string name="scan_document">書類をスキャン</string>
+    <string name="camera_denied">設定でMailsailにカメラの使用を許可してください。</string>
+    <string name="scan_pages">ページ数: %1$d</string>
+    <string name="scan_add">ページを追加</string>
+    <string name="mute">ミュート</string>
+    <string name="unmute">ミュートを解除</string>
+    <string name="muted">ミュート中</string>
 </resources>

@@ -60,7 +60,7 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Mailsail uses the camera to scan the sign-in code from the web app.</string>
+	<string>Mailsail uses the camera to scan the sign-in code from the web app, and to take photos and scan documents you attach to mail.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Mailsail can ask for Face ID before showing your mail.</string>
 	<key>NSUserActivityTypes</key>

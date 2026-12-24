@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Schedule
@@ -142,6 +143,7 @@ import app.mailsail.android.core.Label
 import app.mailsail.android.core.MailPage
 import app.mailsail.android.core.MailSearch
 import app.mailsail.android.core.OlderLoader
+import app.mailsail.android.core.MUTED
 import app.mailsail.android.core.Mailbox
 import app.mailsail.android.core.UnifiedPage
 import app.mailsail.android.core.boxes
@@ -1235,6 +1237,14 @@ fun MessageRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (MUTED in c.labels) {
+                    Icon(
+                        Icons.Default.NotificationsOff,
+                        stringResource(R.string.muted),
+                        Modifier.padding(end = 4.dp).size(15.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (e.hasAttachment && c.files.isEmpty()) {
                     Icon(
                         Icons.Default.AttachFile,

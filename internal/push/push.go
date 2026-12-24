@@ -271,7 +271,10 @@ func (w *worker) Work(ctx context.Context, job *river.Job[NotifyArgs]) error {
 		err := tx.QueryRow(ctx, `SELECT m.id, m.mailbox_id, m.thread_id, m.from_name, m.from_addr, m.subject, m.preview, m.received_at,
 				coalesce(f.role, f.id::text)
 			FROM messages m JOIN folders f ON f.id = m.folder_id
-			WHERE m.id = $1 AND m.mailbox_id = $2 AND NOT ('$seen' = ANY(m.keywords))`, a.MessageID, a.MailboxID).
+			WHERE m.id = $1 AND m.mailbox_id = $2 AND NOT ('$seen' = ANY(m.keywords))
+			  -- A conversation with a $muted message is muted, its later replies included.
+			  AND NOT EXISTS (SELECT 1 FROM messages o WHERE o.thread_id = m.thread_id AND o.mailbox_id = m.mailbox_id
+			    AND '$muted' = ANY(o.keywords))`, a.MessageID, a.MailboxID).
 			Scan(&p.EmailID, &p.AccountID, &p.ThreadID, &p.FromName, &p.FromEmail, &p.Subject, &p.Preview, &p.ReceivedAt, &folder)
 		if err != nil {
 			return err

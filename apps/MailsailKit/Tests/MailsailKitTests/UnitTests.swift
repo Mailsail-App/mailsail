@@ -422,6 +422,20 @@ import Testing
         #expect(try store.search(account: "a", text: "has:attachment invoice").isEmpty)
     }
 
+    @Test func knowsMutedConversations() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 8, count: 32))
+        var first = email("first", mailbox: "inbox", at: Date(timeIntervalSinceNow: -60)), reply = email("reply", mailbox: "inbox", at: Date())
+        first.threadId = "t"
+        reply.threadId = "t"
+        first.labels = [Email.muted]
+        try store.db.write { db in
+            try Mailbox(id: "inbox", accountId: "a", name: "Inbox", role: "inbox", parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: 0).save(db)
+            try store.save(db, [first, reply])
+        }
+        let row = try #require(try store.page(mailbox: "inbox", limit: 10).conversations.first)
+        #expect(row.email.id == "reply" && !row.email.isMuted && row.isMuted)
+    }
+
     @Test func readsSearchConditions() {
         let q = SearchQuery("from:ana subject:\"q3 plan\" has:attachment is:unread after:2026-11-01 before:2026-12-01 budget 预算")
         #expect(q.filter(folder: "box") == ["operator": "AND", "conditions": [

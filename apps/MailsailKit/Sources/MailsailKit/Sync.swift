@@ -474,6 +474,12 @@ public actor Sync {
         }
     }
 
+    /// New replies in a muted conversation send no notifications.
+    public func setMuted(_ emails: [Email], _ on: Bool) async throws {
+        let changed = emails.filter { !$0.isDraft && $0.isMuted != on }
+        if !changed.isEmpty { try await setLabel(changed, keyword: Email.muted, on: on) }
+    }
+
     /// Stores the labels of every account from the server. A server too
     /// old to have labels leaves the list empty. The first time, it also
     /// reads the keywords of the mail stored before labels came.
@@ -512,7 +518,7 @@ public actor Sync {
             for e in r["list"]?.array ?? [] {
                 guard let id = e["id"]?.string else { continue }
                 var labels: [String] = []
-                if case .object(let o)? = e["keywords"] { labels = o.keys.filter { !$0.hasPrefix("$") }.sorted() }
+                if case .object(let o)? = e["keywords"] { labels = o.keys.filter { !$0.hasPrefix("$") || $0 == Email.muted }.sorted() }
                 found[id] = labels
             }
             let read = found
@@ -642,7 +648,7 @@ public actor Sync {
         var mailboxIds: [String] = []
         if case .object(let o)? = e["mailboxIds"] { mailboxIds = o.keys.sorted() }
         var labels: [String] = []
-        if case .object(let o)? = keywords { labels = o.keys.filter { !$0.hasPrefix("$") }.sorted() }
+        if case .object(let o)? = keywords { labels = o.keys.filter { !$0.hasPrefix("$") || $0 == Email.muted }.sorted() }
         return Email(id: id, accountId: account, threadId: e["threadId"]?.string ?? id, receivedAt: received,
                      fromName: from?.name, fromEmail: from?.email, to: addresses(e["to"]), cc: addresses(e["cc"]),
                      subject: e["subject"]?.string ?? "", preview: e["preview"]?.string ?? "",

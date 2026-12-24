@@ -53,6 +53,9 @@ import java.io.ByteArrayInputStream
 /** The messages whose remote images the reader asked for, until the app closes. */
 private val remoteAllowed = mutableSetOf<String>()
 
+/** The reader asked for this message's remote images. */
+internal fun mayShowImages(id: String) = id in remoteAllowed
+
 /**
  * An HTML mail body: cleaned by [EmailHtml], then shown in a web view that
  * runs no scripts and loads nothing over the network until the reader taps

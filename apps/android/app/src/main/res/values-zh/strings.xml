@@ -344,4 +344,14 @@
     <string name="no_file_title">没有附件</string>
     <string name="no_file_text">你在邮件里提到了附件，但没有添加。</string>
     <string name="send_anyway">仍然发送</string>
+    <string name="print">打印</string>
+    <string name="attachments">附件</string>
+    <string name="take_photo">拍照</string>
+    <string name="scan_document">扫描文稿</string>
+    <string name="camera_denied">请在设置中允许 Mailsail 使用相机。</string>
+    <string name="scan_pages">共 %1$d 页</string>
+    <string name="scan_add">添加一页</string>
+    <string name="mute">忽略会话</string>
+    <string name="unmute">取消忽略</string>
+    <string name="muted">已忽略</string>
 </resources>

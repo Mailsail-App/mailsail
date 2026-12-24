@@ -344,4 +344,14 @@
     <string name="no_file_title">첨부 파일 없음</string>
     <string name="no_file_text">첨부 파일을 언급했지만 첨부된 파일이 없습니다.</string>
     <string name="send_anyway">그대로 보내기</string>
+    <string name="print">프린트</string>
+    <string name="attachments">첨부 파일</string>
+    <string name="take_photo">사진 찍기</string>
+    <string name="scan_document">문서 스캔</string>
+    <string name="camera_denied">설정에서 Mailsail의 카메라 사용을 허용하세요.</string>
+    <string name="scan_pages">페이지: %1$d</string>
+    <string name="scan_add">페이지 추가</string>
+    <string name="mute">알림 끄기</string>
+    <string name="unmute">알림 켜기</string>
+    <string name="muted">알림 꺼짐</string>
 </resources>
