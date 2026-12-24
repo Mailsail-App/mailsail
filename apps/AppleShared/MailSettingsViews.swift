@@ -9,22 +9,70 @@ func settingsProblem(_ error: Error) -> String {
 }
 
 extension View {
-    /// A settings page: pushed on iOS, a sheet with its own Done on the Mac.
-    func settingsPage(_ title: LocalizedStringKey, height: CGFloat = 440) -> some View {
-        modifier(SettingsPage(title: title, height: height))
+    /// A settings page: pushed on iOS, the right column of Settings on the Mac.
+    func settingsPage(_ title: LocalizedStringKey) -> some View {
+        modifier(SettingsPage(title: title))
     }
+
+    /// A sheet of `height` on the Mac, laid out as a settings page.
+    @ViewBuilder func settingsSheet(_ title: LocalizedStringKey, height: CGFloat) -> some View {
+        #if os(macOS)
+        settingsPage(title).navigationTitle(title).frame(width: 480, height: height)
+        #else
+        settingsPage(title)
+        #endif
+    }
+
+    /// The button that saves a settings page: in the navigation bar on iOS,
+    /// where saving goes back; below the page on the Mac, where it stays and
+    /// `saved` says it is done.
+    func settingsSave(_ saved: Bool, disabled: Bool, id: String, action: @escaping @MainActor () async -> Void) -> some View {
+        #if os(macOS)
+        settingsBar {
+            if saved {
+                Label("Saved", systemImage: "checkmark").foregroundStyle(.secondary).accessibilityIdentifier("settingsSaved")
+            }
+            Button("Save") { Task { await action() } }
+                .buttonStyle(.borderedProminent)
+                .disabled(disabled)
+                .accessibilityIdentifier(id)
+        }
+        #else
+        toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") { Task { await action() } }
+                    .disabled(disabled)
+                    .accessibilityIdentifier(id)
+            }
+        }
+        #endif
+    }
+
+    #if os(macOS)
+    /// Buttons that stay below a settings page as it scrolls.
+    func settingsBar(@ViewBuilder _ buttons: () -> some View) -> some View {
+        let buttons = buttons()
+        return VStack(spacing: 0) {
+            self
+            Divider()
+            HStack(spacing: 12) {
+                Spacer()
+                buttons
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+        }
+    }
+    #endif
 }
 
 private struct SettingsPage: ViewModifier {
     let title: LocalizedStringKey
-    let height: CGFloat
 
     func body(content: Content) -> some View {
         #if os(macOS)
-        content
-            .navigationTitle(title)
-            .formStyle(.grouped)
-            .frame(width: 480, height: height)
+        // The window says Settings, and the left column which page it is.
+        content.formStyle(.grouped)
         #else
         content
             .navigationTitle(title)
@@ -81,7 +129,6 @@ struct TemplatesView: View {
     @State private var list: [MailTemplate]?
     @State private var editing: Edited?
     @State private var failure: String?
-    @Environment(\.dismiss) private var dismiss
 
     struct Edited: Identifiable {
         let id = UUID()
@@ -116,20 +163,21 @@ struct TemplatesView: View {
             }
         }
         .settingsPage("Templates")
-        .toolbar {
-            #if os(macOS)
-            ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-            #endif
-            ToolbarItem(placement: .primaryAction) {
-                Button { editing = Edited(template: MailTemplate()) } label: { Label("New template", systemImage: "plus") }
-                    .disabled(list == nil)
-                    .accessibilityIdentifier("newTemplate")
-            }
-        }
+        #if os(macOS)
+        .settingsBar { newButton }
+        #else
+        .toolbar { ToolbarItem(placement: .primaryAction) { newButton } }
+        #endif
         .task { await load() }
         .sheet(item: $editing) { e in
             TemplateEditor(account: account, template: e.template, canShare: isAdmin) { Task { await load() } }
         }
+    }
+
+    private var newButton: some View {
+        Button { editing = Edited(template: MailTemplate()) } label: { Label("New template", systemImage: "plus") }
+            .disabled(list == nil)
+            .accessibilityIdentifier("newTemplate")
     }
 
     private func row(_ t: MailTemplate) -> some View {
@@ -183,7 +231,7 @@ private struct TemplateEditor: View {
                         .accessibilityIdentifier("deleteTemplate")
                 }
             }
-            .settingsPage(isNew ? "New template" : "Edit template", height: 420)
+            .settingsSheet(isNew ? "New template" : "Edit template", height: 420)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -241,7 +289,7 @@ struct TemplatePicker: View {
                     ProgressView().frame(maxWidth: .infinity)
                 }
             }
-            .settingsPage("Insert a template", height: 380)
+            .settingsSheet("Insert a template", height: 380)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
         #if os(iOS)
@@ -264,7 +312,6 @@ struct BlockedSendersView: View {
     @State private var address = ""
     @State private var busy = false
     @State private var failure: String?
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Form {
@@ -308,9 +355,6 @@ struct BlockedSendersView: View {
             }
         }
         .settingsPage("Blocked senders")
-        #if os(macOS)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        #endif
         .task {
             boxes = await AddressPicker.load(account)
             mailbox = boxes.first?.accountId
@@ -427,6 +471,7 @@ struct AutoReplyView: View {
     @State private var before: AutoReply?
     @State private var reply = AutoReply()
     @State private var saving = false
+    @State private var saved = false
     @State private var failure: String?
     @State private var tries = 0
     @Environment(\.dismiss) private var dismiss
@@ -474,17 +519,9 @@ struct AutoReplyView: View {
                 Button("Try again") { tries += 1 }
             }
         }
-        .settingsPage("Auto-reply", height: 540)
-        .toolbar {
-            #if os(macOS)
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            #endif
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { Task { await save() } }
-                    .disabled(!canSave)
-                    .accessibilityIdentifier("saveAutoReply")
-            }
-        }
+        .settingsPage("Auto-reply")
+        .settingsSave(saved, disabled: !canSave, id: "saveAutoReply") { await save() }
+        .onChange(of: reply) { saved = false }
         .task {
             boxes = await AddressPicker.load(account)
             mailbox = boxes.first?.accountId
@@ -520,8 +557,16 @@ struct AutoReplyView: View {
         saving = true
         defer { saving = false }
         do {
-            try await account.sync.setAutoReply(reply, from: before, account: mailbox)
+            let sent = reply
+            try await account.sync.setAutoReply(sent, from: before, account: mailbox)
+            #if os(macOS)
+            guard self.mailbox == mailbox else { return }
+            self.before = sent
+            failure = nil
+            saved = reply == sent
+            #else
             dismiss()
+            #endif
         } catch {
             failure = error.localizedDescription
         }

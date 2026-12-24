@@ -6,6 +6,7 @@ mac|ios|android X.Y.Z` moves an app's lines into its notes. See
 docs/releases/README.md.
 
 **Changes**
+- [mac] Settings has its pages on the left and the chosen one on the right, instead of one tall window; signature, templates, auto-reply and the rest open there, not in a window of their own.
 - [ios] [mac] [android] New-mail notifications show the sender's picture or brand logo; on iPhone and Android, their initial when there is none. Needs a server with this release.
 - [ios] [mac] [android] In the account switcher, accounts with unread mail have a ring around their picture, and the count is plain grey.
 - [ios] [mac] [android] Mailboxes scroll back to their very first message: mail older than 30 days is downloaded as you reach the end of the list.

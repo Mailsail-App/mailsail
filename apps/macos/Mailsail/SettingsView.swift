@@ -2,11 +2,12 @@ import LocalAuthentication
 import MailsailKit
 import SwiftUI
 
-/// Mailsail → Settings (⌘,).
+/// Mailsail → Settings (⌘,): the pages on the left, the chosen one on the right.
 struct SettingsView: View {
     @Environment(AccountModel.self) var model
     @Environment(AppLock.self) var lock
     @EnvironmentObject var delegate: AppDelegate
+    @EnvironmentObject var updates: Updates
     @State var confirmSignOut = false
     @AppStorage(EventReminders.key) private var eventReminders = true
     @State var confirmSignOutAll = false
@@ -16,247 +17,48 @@ struct SettingsView: View {
     @State var cacheSize: Int64?
     @State var confirmClear = false
     @State var clearing = false
-    @State private var page: Page?
+    @State private var page = Page.general
+    /// The pages with a Save button seen so far: they stay, so that what was
+    /// typed is still there after a look at another page.
+    @State private var drafts: Set<Page> = []
     @State var clearError: String?
 
     var body: some View {
-        @Bindable var lock = lock
-        VStack(alignment: .leading, spacing: 14) {
+        Group {
             if let account = model.account {
-                // Signed-in accounts list + Add Account button
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text(model.accounts.count > 1 ? "Accounts" : "Account")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(GmailPalette.secondaryText)
-                        Spacer()
-                        Button {
-                            addingAccount = true
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 11, weight: .semibold))
-                                Text("Add Account…")
-                                    .font(.system(size: 12, weight: .medium))
-                            }
-                            .foregroundStyle(GmailPalette.accent)
+                HStack(spacing: 0) {
+                    sidebar(account)
+                        .frame(width: 210)
+                    Divider()
+                    ZStack {
+                        content(account)
+                        ForEach(Page.allCases.filter { drafts.contains($0) }) { draft in
+                            let shown = draft == page
+                            accountPage(draft, account)
+                                .opacity(shown ? 1 : 0)
+                                .disabled(!shown)
+                                .allowsHitTesting(shown)
+                                .accessibilityHidden(!shown)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("settingsAddAccount")
                     }
-
-                    ForEach(model.accounts) { acct in
-                        let isActive = acct.id == account.id
-                        HStack(spacing: 12) {
-                            SenderAvatar(name: acct.user.displayName ?? "", email: acct.user.email, size: 38)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text((acct.user.displayName?.isEmpty == false ? acct.user.displayName : nil) ?? acct.user.email)
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(GmailPalette.ink)
-                                    .lineLimit(1)
-                                Text(acct.user.email)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(GmailPalette.secondaryText)
-                                    .lineLimit(1)
-                                Text(acct.server.host() ?? acct.server.absoluteString)
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(GmailPalette.secondaryText.opacity(0.85))
-                                    .lineLimit(1)
-                            }
-                            Spacer()
-                            if isActive {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 16))
-                                    .foregroundStyle(GmailPalette.accent)
-                            } else {
-                                Button("Switch") {
-                                    model.selectAccount(acct.id)
-                                }
-                                .buttonStyle(.plain)
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(GmailPalette.accent)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
-                                .background(Capsule().fill(GmailPalette.activePill.opacity(0.45)))
-                            }
-                        }
-                        .padding(10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(isActive ? GmailPalette.surfaceSubtle : .clear)
-                        )
-                    }
+                    .id(account.id)
+                    .scrollContentBackground(.hidden)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(GmailPalette.chrome)
                 }
-                .padding(16)
-                .background(cardBackground)
-
-                VStack(spacing: 10) {
-                    pageRow("Notifications", .notices)
-                    pageRow("Signature", .signature)
-                    pageRow("Templates", .templates)
-                    pageRow("Auto-reply", .autoReply)
-                    pageRow("Blocked senders", .blocked)
-                    pageRow("Remote images", .images)
-                }
-                .padding(16)
-                .background(cardBackground)
-                .sheet(item: $page) { page in
-                    switch page {
-                    case .notices: NoticesView(account: account)
-                    case .signature: SignatureView(account: account)
-                    case .templates: TemplatesView(account: account)
-                    case .autoReply: AutoReplyView(account: account)
-                    case .blocked: BlockedSendersView(account: account)
-                    case .images: ImageSendersView(account: account)
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Toggle("Event reminders", isOn: $eventReminders)
-                        .toggleStyle(.switch)
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(GmailPalette.ink)
-                        .accessibilityIdentifier("eventReminders")
-                        .onChange(of: eventReminders) { Task { await EventReminders.shared?.refresh(now: true) } }
-                    Text("Notifies you on this device before the events in your own calendars, at the time set in each event.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(GmailPalette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(cardBackground)
-
-                // Security lock card
-                VStack(alignment: .leading, spacing: 8) {
-                    Toggle(Self.lockName, isOn: $lock.enabled)
-                        .toggleStyle(.switch)
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(GmailPalette.ink)
-                        .accessibilityIdentifier("lockToggle")
-                    Text("Ask for \(Self.lockName) or your password when Mailsail opens, and after the Mac sleeps or locks.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(GmailPalette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(cardBackground)
-
-                UpdatesCard(background: cardBackground)
-
-                // Offline & Outbox status card
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Waiting to send")
-                            .font(.system(size: 13.5, weight: .medium))
-                            .foregroundStyle(GmailPalette.ink)
-                        Spacer()
-                        Text(model.outboxCount, format: .number)
-                            .font(.system(size: 13, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(GmailPalette.secondaryText)
-                    }
-                    HStack {
-                        Text("Stored on this Mac")
-                            .font(.system(size: 13.5, weight: .medium))
-                            .foregroundStyle(GmailPalette.ink)
-                        Spacer()
-                        if let cacheSize, !clearing {
-                            Text(cacheSize, format: .byteCount(style: .file))
-                                .font(.system(size: 13, weight: .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(GmailPalette.secondaryText)
-                        } else {
-                            ProgressView().controlSize(.small)
-                        }
-                        Button("Clear Cache…") { confirmClear = true }
-                            .disabled(clearing)
-                            .accessibilityIdentifier("clearCache")
-                    }
-                    if let clearError {
-                        Text(clearError)
-                            .font(.system(size: 12))
-                            .foregroundStyle(GmailPalette.danger)
-                    }
-                    Text("Mail from the last 30 days is kept on this Mac, encrypted, so you can read it offline.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(GmailPalette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(cardBackground)
-
-                // Account actions
-                HStack(spacing: 10) {
-                    Button {
-                        confirmSignOut = true
-                    } label: {
-                        Text("Sign Out of This Mac…")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(GmailPalette.ink)
-                            .padding(.horizontal, 16)
-                            .frame(height: 34)
-                            .background(
-                                Capsule()
-                                    .fill(GmailPalette.surface)
-                                    .overlay(Capsule().stroke(GmailPalette.border, lineWidth: 1))
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("signOut")
-
-                    if model.accounts.count > 1 {
-                        Button {
-                            confirmSignOutAll = true
-                        } label: {
-                            Text("Sign Out All…")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(GmailPalette.secondaryText)
-                                .padding(.horizontal, 14)
-                                .frame(height: 34)
-                                .background(
-                                    Capsule()
-                                        .fill(GmailPalette.surface)
-                                        .overlay(Capsule().stroke(GmailPalette.border, lineWidth: 1))
-                                )
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    Spacer()
-
-                    Button(role: .destructive) {
-                        deleting = true
-                    } label: {
-                        Text("Delete Account…")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(GmailPalette.danger)
-                            .padding(.horizontal, 16)
-                            .frame(height: 34)
-                            .background(
-                                Capsule()
-                                    .fill(GmailPalette.danger.opacity(0.1))
-                                    .overlay(Capsule().stroke(GmailPalette.danger.opacity(0.28), lineWidth: 1))
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("deleteAccount")
-                }
-                .padding(.top, 4)
+                .onChange(of: page) { if page.saves { drafts.insert(page) } }
+                .onChange(of: account.id) { drafts = page.saves ? [page] : [] }
+                .navigationTitle("Settings")
             } else {
                 Text("Sign in to change settings.")
                     .font(.system(size: 13.5))
                     .foregroundStyle(GmailPalette.secondaryText)
-                    .frame(maxWidth: .infinity, minHeight: 120, alignment: .center)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(GmailPalette.chrome)
             }
         }
-        .padding(20)
-        .frame(width: 500)
-        .background(GmailPalette.chrome)
-        .fixedSize(horizontal: false, vertical: true)
-        .task { cacheSize = model.cacheSize() }
+        .frame(width: 740, height: 520)
+        .tint(GmailPalette.accent)
         .confirmationDialog("Clear cache?", isPresented: $confirmClear) {
             Button("Clear Cache", role: .destructive) { Task { await clearCache() } }
                 .accessibilityIdentifier("confirmClearCache")
@@ -283,30 +85,209 @@ struct SettingsView: View {
         }
     }
 
-    /// What opens in a sheet of its own.
-    private enum Page: String, Identifiable {
+    private enum Page: String, Identifiable, CaseIterable {
+        case general, accounts, storage
         case notices, signature, templates, autoReply, blocked, images
         var id: Self { self }
-    }
 
-    private func pageRow(_ title: LocalizedStringKey, _ to: Page) -> some View {
-        HStack {
-            Text(title)
-                .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(GmailPalette.ink)
-            Spacer()
-            Button("Edit…") { page = to }
-                .accessibilityIdentifier(to.rawValue + "Settings")
+        static let app: [Page] = [.general, .accounts, .storage]
+        static let account: [Page] = [.notices, .signature, .templates, .autoReply, .blocked, .images]
+
+        /// Whether the page has a Save button.
+        var saves: Bool { [.notices, .signature, .autoReply].contains(self) }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .general: "General"
+            case .accounts: "Accounts"
+            case .storage: "Storage"
+            case .notices: "Notifications"
+            case .signature: "Signature"
+            case .templates: "Templates"
+            case .autoReply: "Auto-reply"
+            case .blocked: "Blocked senders"
+            case .images: "Remote images"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .general: "gearshape"
+            case .accounts: "person.crop.circle"
+            case .storage: "internaldrive"
+            case .notices: "bell"
+            case .signature: "pencil.line"
+            case .templates: "doc.text"
+            case .autoReply: "arrowshape.turn.up.left"
+            case .blocked: "nosign"
+            case .images: "photo"
+            }
         }
     }
 
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(GmailPalette.surface)
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(GmailPalette.border, lineWidth: 1)
-            )
+    private func sidebar(_ account: Account) -> some View {
+        List(selection: Binding(get: { page }, set: { if let p = $0 { page = p } })) {
+            Section { rows(Page.app) }
+            // These are the active account's; Accounts switches it.
+            Section { rows(Page.account) } header: {
+                Text(verbatim: account.user.email).lineLimit(1).truncationMode(.middle)
+            }
+        }
+        .listStyle(.sidebar)
+    }
+
+    private func rows(_ pages: [Page]) -> some View {
+        ForEach(pages) { p in
+            Label(p.title, systemImage: p.symbol)
+                .tag(Optional(p))
+                .listItemTint(.fixed(GmailPalette.accent))
+                .accessibilityIdentifier(p.rawValue + "Settings")
+        }
+    }
+
+    @ViewBuilder private func content(_ account: Account) -> some View {
+        switch page {
+        case .general: general
+        case .accounts: accounts(account)
+        case .storage: storage
+        case .templates, .blocked, .images: accountPage(page, account)
+        case .notices, .signature, .autoReply: EmptyView() // in drafts
+        }
+    }
+
+    @ViewBuilder private func accountPage(_ page: Page, _ account: Account) -> some View {
+        switch page {
+        case .notices: NoticesView(account: account)
+        case .signature: SignatureView(account: account)
+        case .templates: TemplatesView(account: account)
+        case .autoReply: AutoReplyView(account: account)
+        case .blocked: BlockedSendersView(account: account)
+        case .images: ImageSendersView(account: account)
+        case .general, .accounts, .storage: EmptyView()
+        }
+    }
+
+    private var general: some View {
+        @Bindable var lock = lock
+        return Form {
+            Section {
+                Toggle("Event reminders", isOn: $eventReminders)
+                    .accessibilityIdentifier("eventReminders")
+                    .onChange(of: eventReminders) { Task { await EventReminders.shared?.refresh(now: true) } }
+            } footer: {
+                footer("Notifies you on this device before the events in your own calendars, at the time set in each event.")
+            }
+            Section {
+                Toggle(Self.lockName, isOn: $lock.enabled)
+                    .accessibilityIdentifier("lockToggle")
+            } footer: {
+                footer("Ask for \(Self.lockName) or your password when Mailsail opens, and after the Mac sleeps or locks.")
+            }
+            Section {
+                Toggle("Check for updates automatically", isOn: $updates.automatic)
+                LabeledContent("Version \(Updates.version)") {
+                    Button("Check Now") { updates.check() }
+                        .disabled(!updates.canCheck)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func accounts(_ account: Account) -> some View {
+        Form {
+            Section {
+                ForEach(model.accounts) { acct in
+                    let isActive = acct.id == account.id
+                    HStack(spacing: 12) {
+                        SenderAvatar(name: acct.user.displayName ?? "", email: acct.user.email, size: 38)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text((acct.user.displayName?.isEmpty == false ? acct.user.displayName : nil) ?? acct.user.email)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(GmailPalette.ink)
+                                .lineLimit(1)
+                            Text(acct.user.email)
+                                .font(.system(size: 12))
+                                .foregroundStyle(GmailPalette.secondaryText)
+                                .lineLimit(1)
+                            Text(acct.server.host() ?? acct.server.absoluteString)
+                                .font(.system(size: 11))
+                                .foregroundStyle(GmailPalette.secondaryText.opacity(0.85))
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        if isActive {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 16))
+                                .foregroundStyle(GmailPalette.accent)
+                        } else {
+                            Button("Switch") {
+                                model.selectAccount(acct.id)
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(GmailPalette.accent)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(GmailPalette.activePill.opacity(0.45)))
+                        }
+                    }
+                }
+            } footer: {
+                HStack {
+                    Spacer()
+                    Button("Add Account…") { addingAccount = true }
+                        .accessibilityIdentifier("settingsAddAccount")
+                }
+            }
+            Section {
+                HStack {
+                    Button("Sign Out of This Mac…") { confirmSignOut = true }
+                        .accessibilityIdentifier("signOut")
+                    if model.accounts.count > 1 {
+                        Button("Sign Out All…") { confirmSignOutAll = true }
+                    }
+                    Spacer()
+                    Button("Delete Account…", role: .destructive) { deleting = true }
+                        .tint(GmailPalette.danger)
+                        .accessibilityIdentifier("deleteAccount")
+                }
+            } header: {
+                Text(verbatim: account.user.email)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var storage: some View {
+        Form {
+            Section {
+                LabeledContent("Waiting to send") {
+                    Text(model.outboxCount, format: .number).monospacedDigit()
+                }
+                LabeledContent("Stored on this Mac") {
+                    if let cacheSize, !clearing {
+                        Text(cacheSize, format: .byteCount(style: .file)).monospacedDigit()
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                    Button("Clear Cache…") { confirmClear = true }
+                        .disabled(clearing)
+                        .accessibilityIdentifier("clearCache")
+                }
+                if let clearError { Text(clearError).foregroundStyle(GmailPalette.danger) }
+            } footer: {
+                footer("Mail from the last 30 days is kept on this Mac, encrypted, so you can read it offline.")
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { cacheSize = model.cacheSize() }
+    }
+
+    private func footer(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .foregroundStyle(GmailPalette.secondaryText)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     func clearCache() async {
