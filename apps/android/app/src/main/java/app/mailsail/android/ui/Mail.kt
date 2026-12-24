@@ -98,8 +98,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -827,7 +829,18 @@ fun GmailHomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                GmailAvatar(name = other.user.displayName ?: other.user.email, email = other.user.email, size = 36.dp)
+                                // Its inbox's unread count, so there is no need to switch to see.
+                                val unread by remember(other.id) { other.inboxUnread() }.collectAsState(initial = 0)
+                                val ring = MaterialTheme.colorScheme.primary
+                                GmailAvatar(
+                                    name = other.user.displayName ?: other.user.email,
+                                    email = other.user.email,
+                                    size = 36.dp,
+                                    // Outside the avatar, so that those with and without one line up.
+                                    modifier = Modifier.drawBehind {
+                                        if (unread > 0) drawCircle(ring, radius = size.minDimension / 2 + 3.dp.toPx(), style = Stroke(2.dp.toPx()))
+                                    },
+                                )
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         text = other.user.displayName?.takeIf { it.isNotBlank() } ?: other.user.email,
@@ -844,18 +857,12 @@ fun GmailHomeScreen(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                // Its inbox's unread count, so there is no need to switch to see.
-                                val unread by remember(other.id) { other.inboxUnread() }.collectAsState(initial = 0)
                                 if (unread > 0) {
-                                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
-                                        Text(
-                                            text = "$unread",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        )
-                                    }
+                                    Text(
+                                        text = "$unread",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

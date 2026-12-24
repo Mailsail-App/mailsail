@@ -854,27 +854,25 @@ private struct AccountPopover: View {
                         Button {
                             onSelectLoginAccount(acct)
                         } label: {
-                            HStack(spacing: 10) {
-                                SenderAvatar(name: acct.user.displayName ?? "", email: acct.user.email, size: 28)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text((acct.user.displayName?.isEmpty == false ? acct.user.displayName : nil) ?? acct.user.email)
-                                        .font(.system(size: 12.5, weight: .medium))
-                                        .foregroundStyle(GmailPalette.ink)
-                                        .lineLimit(1)
-                                    Text(acct.user.email)
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(GmailPalette.secondaryText)
-                                        .lineLimit(1)
-                                }
-                                Spacer(minLength: 4)
-                                AccountUnreadCount(account: acct) { unread in
+                            AccountUnreadCount(account: acct) { unread in
+                                HStack(spacing: 10) {
+                                    SenderAvatar(name: acct.user.displayName ?? "", email: acct.user.email, size: 28)
+                                        .unreadRing(unread > 0)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text((acct.user.displayName?.isEmpty == false ? acct.user.displayName : nil) ?? acct.user.email)
+                                            .font(.system(size: 12.5, weight: .medium))
+                                            .foregroundStyle(GmailPalette.ink)
+                                            .lineLimit(1)
+                                        Text(acct.user.email)
+                                            .font(.system(size: 11))
+                                            .foregroundStyle(GmailPalette.secondaryText)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer(minLength: 4)
                                     if unread > 0 {
                                         Text(unread, format: .number)
                                             .font(.system(size: 11, weight: .semibold))
-                                            .foregroundStyle(GmailPalette.activePillText)
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 2)
-                                            .background(GmailPalette.activePill, in: Capsule())
+                                            .foregroundStyle(GmailPalette.secondaryText)
                                             .accessibilityLabel(Text("\(unread) unread"))
                                     } else {
                                         Text(acct.server.host() ?? "")
@@ -910,6 +908,7 @@ private struct AccountPopover: View {
                         } label: {
                             HStack(spacing: 10) {
                                 SenderAvatar(name: group.name, email: group.name, size: 26)
+                                    .unreadRing(unread > 0)
                                 Text(group.name)
                                     .font(.system(size: 13, weight: group.accountId == activeAccountId ? .semibold : .regular))
                                     .foregroundStyle(GmailPalette.ink)

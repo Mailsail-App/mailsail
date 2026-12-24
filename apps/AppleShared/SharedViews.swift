@@ -401,3 +401,18 @@ struct AccountUnreadCount<Content: View>: View {
             }
     }
 }
+
+extension View {
+    /// A ring around the avatar of an account with unread mail. Drawn
+    /// outside it, so that avatars with and without one line up.
+    func unreadRing(_ unread: Bool) -> some View {
+        overlay {
+            if unread {
+                Circle()
+                    .strokeBorder(GmailPalette.accent, lineWidth: 2)
+                    .padding(-4)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
