@@ -361,4 +361,15 @@
     <string name="mute">Sessize al</string>
     <string name="unmute">Sesi aç</string>
     <string name="muted">Sessizde</string>
+    <string name="notices_title">Bildirimler</string>
+    <string name="notices_on">Yeni postaları bildir</string>
+    <string name="notices_hint">Yalnızca bu cihazdaki bu hesap için.</string>
+    <string name="quiet_hours">Sessiz saatler</string>
+    <string name="quiet_weekends">Hafta sonları sessiz</string>
+    <string name="quiet_hint">Sessiz zamanda gelen postalar ne o anda ne de sonra bildirilir. Her zamanki gibi gelen kutunuzdadır.</string>
+    <string name="sender_verified">Doğrulandı: gerçekten %1$s tarafından gönderildi</string>
+    <string name="sender_unproven">Doğrulanmadı: %1$s tarafından gönderildiğine dair kanıt yok</string>
+    <string name="sender_failed">Denetim başarısız: %1$s tarafından gönderilmemiş olabilir</string>
+    <string name="sender_warning">Bu ileti %1$s adresinden gelmemiş olabilir</string>
+    <string name="sender_warning_hint">Kimin gönderdiğinden emin değilseniz bağlantıları veya dosyaları açmayın, özel bilgilerle yanıt vermeyin.</string>
 </resources>

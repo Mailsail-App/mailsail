@@ -645,18 +645,34 @@ public final class AccountModel {
     }
 
     func registerPush(for acct: Account, app: String, token: Data, environment: String) async {
+        let notices = acct.store.notices()
+        guard notices.on else { return }
         do {
-            let info = try await acct.api.info()
-            guard let relayURL = info.pushRelays.first else { return }
-            let hex = token.map { String(format: "%02x", $0) }.joined()
-            let reg = try await RelayClient(url: relayURL, http: http).register(app: app, token: hex, environment: environment)
-            let key = try keychain.pushKey()
-            try await acct.api.registerPush(PushRegistration(platform: reg.platform, token: reg.handle, relayURL: relayURL,
-                                                             publicKey: key.publicKey.rawRepresentation.base64EncodedString(),
-                                                             environment: environment))
+            try await register(acct, app: app, token: token, environment: environment, notices: notices)
         } catch {
             handle(error, for: acct)
         }
+    }
+
+    /// Changes one account's notifications on this device: on the server, then here.
+    public func setNotices(_ notices: Notices, for acct: Account) async throws {
+        if !notices.on {
+            try await acct.api.unregisterPush()
+        } else if let push = lastPushToken {
+            try await register(acct, app: push.app, token: push.token, environment: push.environment, notices: notices)
+        }
+        try acct.store.setNotices(notices)
+    }
+
+    private func register(_ acct: Account, app: String, token: Data, environment: String, notices: Notices) async throws {
+        let info = try await acct.api.info()
+        guard let relayURL = info.pushRelays.first else { return }
+        let hex = token.map { String(format: "%02x", $0) }.joined()
+        let reg = try await RelayClient(url: relayURL, http: http).register(app: app, token: hex, environment: environment)
+        let key = try keychain.pushKey()
+        try await acct.api.registerPush(PushRegistration(platform: reg.platform, token: reg.handle, relayURL: relayURL,
+                                                         publicKey: key.publicKey.rawRepresentation.base64EncodedString(),
+                                                         environment: environment, quiet: notices.quiet()))
     }
 }
 

@@ -367,4 +367,15 @@
     <string name="mute">Silenciar</string>
     <string name="unmute">Reativar notificações</string>
     <string name="muted">Silenciada</string>
+    <string name="notices_title">Notificações</string>
+    <string name="notices_on">Notificar novos e-mails</string>
+    <string name="notices_hint">Apenas para esta conta neste dispositivo.</string>
+    <string name="quiet_hours">Horário silencioso</string>
+    <string name="quiet_weekends">Silencioso nos fins de semana</string>
+    <string name="quiet_hint">E-mails que chegam em um período silencioso não são notificados, nem na hora nem depois. Eles ficam na caixa de entrada como sempre.</string>
+    <string name="sender_verified">Verificado: realmente enviado por %1$s</string>
+    <string name="sender_unproven">Não verificado: nada prova que foi enviado por %1$s</string>
+    <string name="sender_failed">Falha na verificação: pode não ter sido enviado por %1$s</string>
+    <string name="sender_warning">Esta mensagem pode não ser de %1$s</string>
+    <string name="sender_warning_hint">Não abra links ou arquivos nem responda com dados pessoais, a menos que tenha certeza de quem enviou.</string>
 </resources>

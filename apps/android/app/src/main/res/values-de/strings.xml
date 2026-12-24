@@ -361,4 +361,15 @@
     <string name="mute">Stummschalten</string>
     <string name="unmute">Stummschaltung aufheben</string>
     <string name="muted">Stummgeschaltet</string>
+    <string name="notices_title">Benachrichtigungen</string>
+    <string name="notices_on">Über neue E-Mails benachrichtigen</string>
+    <string name="notices_hint">Nur für dieses Konto auf diesem Gerät.</string>
+    <string name="quiet_hours">Ruhezeiten</string>
+    <string name="quiet_weekends">Ruhe am Wochenende</string>
+    <string name="quiet_hint">E-Mails, die in einer Ruhezeit eintreffen, werden weder sofort noch später gemeldet. Sie liegen wie gewohnt im Posteingang.</string>
+    <string name="sender_verified">Bestätigt: wirklich von %1$s gesendet</string>
+    <string name="sender_unproven">Nicht bestätigt: Nichts belegt, dass es von %1$s gesendet wurde</string>
+    <string name="sender_failed">Prüfung fehlgeschlagen: möglicherweise nicht von %1$s gesendet</string>
+    <string name="sender_warning">Diese Nachricht stammt möglicherweise nicht von %1$s</string>
+    <string name="sender_warning_hint">Öffnen Sie keine Links oder Dateien und antworten Sie nicht mit privaten Angaben, solange Sie nicht sicher sind, wer sie gesendet hat.</string>
 </resources>

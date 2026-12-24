@@ -105,6 +105,11 @@ the logo of a brand whose mail passed DMARC and that publishes one (BIMI).
 The device loads it from your own server with its own key; the sender does
 not learn of it. Without one, iPhone and Android show the sender's initial.
 
+Each account has its own notification settings on each device: off, quiet
+hours, or quiet weekends. The server keeps the quiet times with the device's
+registration, in the device's time zone, and sends nothing in them; mail that
+arrives then is not announced later.
+
 ### Push relay
 
 Apple and Google deliver notifications only for the app's publisher, so

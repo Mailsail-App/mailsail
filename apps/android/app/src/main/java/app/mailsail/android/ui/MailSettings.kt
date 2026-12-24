@@ -2,6 +2,8 @@ package app.mailsail.android.ui
 
 import android.app.DatePickerDialog
 import android.content.Context
+import android.text.format.DateFormat
+import android.app.TimePickerDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,15 +67,19 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import app.mailsail.android.R
 import app.mailsail.android.core.Account
+import app.mailsail.android.core.AccountModel
 import app.mailsail.android.core.ApiError
 import app.mailsail.android.core.AutoReply
 import app.mailsail.android.core.BlockedSender
 import app.mailsail.android.core.setShowsImages
 import app.mailsail.android.core.MailTemplate
 import app.mailsail.android.core.Mailbox
+import app.mailsail.android.core.Notices
 import app.mailsail.android.core.autoReply
+import app.mailsail.android.core.notices
 import app.mailsail.android.core.setAutoReply
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
@@ -116,6 +122,75 @@ private fun rememberWork(): Work {
     val scope = rememberCoroutineScope()
     return remember { Work(context, scope) }
 }
+
+/** New-mail notifications of one account on this device. */
+@Composable
+fun NoticesScreen(model: AccountModel, account: Account, nav: NavHostController) {
+    var was by remember { mutableStateOf<Notices?>(null) }
+    LaunchedEffect(account) { was = account.mail.notices() }
+    val work = rememberWork()
+    val context = LocalContext.current
+    var n by remember(was) { mutableStateOf(was ?: Notices()) }
+    val needsServer = stringResource(R.string.needs_server)
+    var old by remember { mutableStateOf(false) }
+    Page(R.string.notices_title, nav, actions = {
+        TextButton({
+            work.run {
+                old = false
+                try {
+                    model.setNotices(account, n)
+                    nav.popBackStack()
+                } catch (e: ApiError) {
+                    // A server from before quiet hours does not know the field.
+                    if (e.code == "invalid_json") old = true else throw e
+                }
+            }
+        }, Modifier.testTag("saveNotices"), enabled = was != null && !work.busy && !(n.on && n.hours && n.from == n.to)) { Text(stringResource(R.string.save)) }
+    }) {
+        Hint(R.string.notices_hint)
+        Text(account.user.email, style = MaterialTheme.typography.titleSmall)
+        Problem(if (old) needsServer else work.error)
+        if (was == null) return@Page Loading()
+        Card {
+            SwitchRow(R.string.notices_on, n.on, "noticesOn") { n = n.copy(on = it) }
+        }
+        if (n.on) {
+            Card {
+                SwitchRow(R.string.quiet_hours, n.hours, "quietHours") { n = n.copy(hours = it) }
+                if (n.hours) {
+                    TimeRow(context, R.string.cal_starts, n.from) { n = n.copy(from = it) }
+                    TimeRow(context, R.string.cal_ends, n.to) { n = n.copy(to = it) }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(R.string.quiet_weekends, n.weekends, "quietWeekends") { n = n.copy(weekends = it) }
+            }
+            Hint(R.string.quiet_hint)
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: Int, on: Boolean, tag: String, onChange: (Boolean) -> Unit) = ListItem(
+    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    headlineContent = { Text(stringResource(title), fontWeight = FontWeight.Medium) },
+    trailingContent = { Switch(on, onChange, Modifier.testTag(tag)) },
+)
+
+/** A time of day, in minutes after midnight. */
+@Composable
+private fun TimeRow(context: Context, title: Int, minutes: Int, onPick: (Int) -> Unit) = ListItem(
+    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    headlineContent = { Text(stringResource(title)) },
+    trailingContent = {
+        Text(
+            LocalTime.of(minutes / 60, minutes % 60).format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a")),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    },
+    modifier = Modifier.clickable {
+        TimePickerDialog(context, { _, h, m -> onPick(h * 60 + m) }, minutes / 60, minutes % 60, DateFormat.is24HourFormat(context)).show()
+    },
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -63,6 +63,12 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("swipeSettings")
                     NavigationLink {
+                        NoticesView(account: account)
+                    } label: {
+                        Label("Notifications", systemImage: "bell.badge")
+                    }
+                    .accessibilityIdentifier("noticeSettings")
+                    NavigationLink {
                         SignatureView(account: account)
                     } label: {
                         Label("Signature", systemImage: "signature")

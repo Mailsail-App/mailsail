@@ -25,6 +25,7 @@ struct MessageCard: View {
     @Environment(AccountModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showDetails = false
+    @State private var check: SenderCheck?
 
     private var senderLayout: AnyLayout {
         typeSize.isAccessibilitySize
@@ -39,6 +40,7 @@ struct MessageCard: View {
             } else {
                 header
                 if showDetails { details }
+                SenderWarning(check: check, email: email)
                 InvitationCard(account: account, email: email)
                 content
                 ReceivedAttachments(account: account, email: email)
@@ -48,6 +50,9 @@ struct MessageCard: View {
         .frame(maxWidth: .infinity, minHeight: alone ? 320 : nil, alignment: .topLeading)
         .background(GmailPalette.readerCard, in: RoundedRectangle(cornerRadius: alone ? 28 : 22, style: .continuous))
         .padding(.horizontal, 8)
+        .task(id: expanded) {
+            if expanded, check == nil { check = await account.sync.senderCheck(email) }
+        }
     }
 
     private var folded: some View {
@@ -162,6 +167,7 @@ struct MessageCard: View {
             if !email.to.isEmpty { detailRow("To", email.to.map(\.email).joined(separator: ", ")) }
             if !email.cc.isEmpty { detailRow("Cc", email.cc.map(\.email).joined(separator: ", ")) }
             detailRow("Date", email.receivedAt.formatted(date: .abbreviated, time: .shortened))
+            SenderCheckLine(check: check, email: email)
         }
         .font(.caption)
         .padding(12)

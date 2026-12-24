@@ -354,4 +354,15 @@
     <string name="mute">忽略会话</string>
     <string name="unmute">取消忽略</string>
     <string name="muted">已忽略</string>
+    <string name="notices_title">通知</string>
+    <string name="notices_on">新邮件通知</string>
+    <string name="notices_hint">仅对本设备上的此账号生效。</string>
+    <string name="quiet_hours">安静时段</string>
+    <string name="quiet_weekends">周末不通知</string>
+    <string name="quiet_hint">安静时段内收到的邮件当时不通知，之后也不补发通知，但会照常进入收件箱。</string>
+    <string name="sender_verified">已验证：确实由 %1$s 发送</string>
+    <string name="sender_unproven">未验证：无法证明由 %1$s 发送</string>
+    <string name="sender_failed">验证失败：可能不是由 %1$s 发送</string>
+    <string name="sender_warning">这封邮件可能不是来自 %1$s</string>
+    <string name="sender_warning_hint">除非你确定发件人是谁，否则不要打开其中的链接或文件，也不要回复私人信息。</string>
 </resources>

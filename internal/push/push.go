@@ -61,6 +61,8 @@ type Registration struct {
 	PublicKey string `json:"public_key"`
 	// Environment is production or sandbox (APNs development builds).
 	Environment string `json:"environment"`
+	// Quiet is when not to push; nil for never.
+	Quiet *Quiet `json:"quiet,omitempty"`
 }
 
 // Preview is the plaintext sealed to the device.
@@ -202,13 +204,17 @@ func (s *Service) Register(ctx context.Context, id *auth.Identity, in Registrati
 	if in.Environment != "production" && in.Environment != "sandbox" {
 		return apperr.Invalid("invalid_environment", "The environment must be production or sandbox.")
 	}
+	if err := in.Quiet.check(); err != nil {
+		return err
+	}
 	return s.store.TenantTx(ctx, id.TenantID, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
-			INSERT INTO push_registrations (id, tenant_id, credential_id, user_id, platform, token, relay_url, public_key, environment)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			INSERT INTO push_registrations (id, tenant_id, credential_id, user_id, platform, token, relay_url, public_key, environment, quiet)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 			ON CONFLICT (credential_id) DO UPDATE SET platform = EXCLUDED.platform, token = EXCLUDED.token,
-				relay_url = EXCLUDED.relay_url, public_key = EXCLUDED.public_key, environment = EXCLUDED.environment, updated_at = now()`,
-			uuid.Must(uuid.NewV7()), id.TenantID, id.DeviceID, id.UserID, in.Platform, in.Token, relay, key, in.Environment)
+				relay_url = EXCLUDED.relay_url, public_key = EXCLUDED.public_key, environment = EXCLUDED.environment,
+				quiet = EXCLUDED.quiet, updated_at = now()`,
+			uuid.Must(uuid.NewV7()), id.TenantID, id.DeviceID, id.UserID, in.Platform, in.Token, relay, key, in.Environment, in.Quiet)
 		return err
 	})
 }
@@ -280,7 +286,7 @@ func (w *worker) Work(ctx context.Context, job *river.Job[NotifyArgs]) error {
 			return err
 		}
 		if len(s.relays) > 0 && (!retry || len(a.Registrations) > 0) {
-			rows, err := tx.Query(ctx, `SELECT p.id, p.user_id, p.token, p.relay_url, p.public_key FROM push_registrations p
+			rows, err := tx.Query(ctx, `SELECT p.id, p.user_id, p.token, p.relay_url, p.public_key, p.quiet FROM push_registrations p
 				WHERE p.user_id IN (SELECT user_id FROM mailbox_members WHERE mailbox_id = $1)
 				  AND (NOT $2 OR p.id = ANY($3))`, a.MailboxID, retry, a.Registrations)
 			if err != nil {
@@ -289,8 +295,12 @@ func (w *worker) Work(ctx context.Context, job *river.Job[NotifyArgs]) error {
 			defer rows.Close()
 			for rows.Next() {
 				var t target
-				if err := rows.Scan(&t.id, &t.user, &t.token, &t.relay, &t.publicKey); err != nil {
+				var quiet *Quiet
+				if err := rows.Scan(&t.id, &t.user, &t.token, &t.relay, &t.publicKey, &quiet); err != nil {
 					return err
+				}
+				if quiet.at(s.now()) {
+					continue
 				}
 				targets = append(targets, t)
 			}

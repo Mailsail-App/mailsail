@@ -354,4 +354,15 @@
     <string name="mute">將對話靜音</string>
     <string name="unmute">取消靜音</string>
     <string name="muted">已靜音</string>
+    <string name="notices_title">通知</string>
+    <string name="notices_on">新郵件通知</string>
+    <string name="notices_hint">僅對此裝置上的此帳號生效。</string>
+    <string name="quiet_hours">安靜時段</string>
+    <string name="quiet_weekends">週末不通知</string>
+    <string name="quiet_hint">安靜時段內收到的郵件當下不通知，之後也不補發通知，但會照常進入收件匣。</string>
+    <string name="sender_verified">已驗證：確實由 %1$s 傳送</string>
+    <string name="sender_unproven">未驗證：無法證明由 %1$s 傳送</string>
+    <string name="sender_failed">驗證失敗：可能不是由 %1$s 傳送</string>
+    <string name="sender_warning">這封郵件可能不是來自 %1$s</string>
+    <string name="sender_warning_hint">除非你確定寄件者是誰，否則不要開啟其中的連結或檔案，也不要回覆私人資訊。</string>
 </resources>

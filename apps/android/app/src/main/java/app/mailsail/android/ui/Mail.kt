@@ -284,6 +284,7 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
             composable("signature") { SignatureScreen(account, nav) }
             composable("templates") { TemplatesScreen(account, nav) }
             composable("blocked") { BlockedScreen(account, nav) }
+            composable("notices") { NoticesScreen(model, account, nav) }
             composable("images") { ImageSendersScreen(account, nav) }
             composable("autoreply") { AutoReplyScreen(account, nav) }
             composable("calendar") { CalendarScreen(account, model, activity, nav) }

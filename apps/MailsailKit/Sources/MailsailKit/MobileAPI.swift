@@ -66,13 +66,16 @@ public struct PushRegistration: Codable, Sendable, Equatable {
     /// The device's X25519 public key, base64.
     public var publicKey: String
     public var environment: String
+    /// Left out when nil: servers from before quiet hours do not know it.
+    public var quiet: QuietTime?
 
-    public init(platform: String, token: String, relayURL: URL, publicKey: String, environment: String) {
+    public init(platform: String, token: String, relayURL: URL, publicKey: String, environment: String, quiet: QuietTime? = nil) {
         self.platform = platform
         self.token = token
         self.relayURL = relayURL
         self.publicKey = publicKey
         self.environment = environment
+        self.quiet = quiet
     }
 }
 

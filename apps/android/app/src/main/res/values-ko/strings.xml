@@ -354,4 +354,15 @@
     <string name="mute">알림 끄기</string>
     <string name="unmute">알림 켜기</string>
     <string name="muted">알림 꺼짐</string>
+    <string name="notices_title">알림</string>
+    <string name="notices_on">새 메일 알림</string>
+    <string name="notices_hint">이 기기의 이 계정에만 적용됩니다.</string>
+    <string name="quiet_hours">방해 금지 시간</string>
+    <string name="quiet_weekends">주말에는 알림 끄기</string>
+    <string name="quiet_hint">이 시간에 도착한 메일은 그때도 나중에도 알리지 않습니다. 받은편지함에는 평소처럼 들어옵니다.</string>
+    <string name="sender_verified">확인됨: 실제로 %1$s에서 보냈습니다</string>
+    <string name="sender_unproven">확인되지 않음: %1$s에서 보냈다는 증거가 없습니다</string>
+    <string name="sender_failed">확인 실패: %1$s에서 보낸 것이 아닐 수 있습니다</string>
+    <string name="sender_warning">이 메일은 %1$s에서 온 것이 아닐 수 있습니다</string>
+    <string name="sender_warning_hint">누가 보냈는지 확실하지 않으면 링크나 파일을 열거나 개인 정보를 회신하지 마세요.</string>
 </resources>

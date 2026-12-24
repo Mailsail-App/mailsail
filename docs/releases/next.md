@@ -21,3 +21,6 @@ docs/releases/README.md.
 - [ios] [android] Take a photo or scan a document while writing a message; a scan is attached as one PDF.
 - [ios] [mac] [android] Mute a conversation: its new replies arrive without a notification, on every device. Needs a server with this release.
 - Messages with the `$muted` keyword mute their conversation: no push is sent for later replies.
+- [ios] [mac] [android] Notifications per account: turn them off, or set quiet hours and quiet weekends, for one account on one device. Quiet times need a server with this release.
+- [ios] [mac] [android] A message's details say whether it really came from the sender's domain, and a warning shows above mail the domain disowns. Needs a server with this release.
+- `Email/get` has an `authentication` property, and push registrations take `quiet` times.

@@ -81,6 +81,8 @@ data class PushRegistration(
     /** The device's X25519 public key, base64. */
     val publicKey: String,
     val environment: String,
+    /** Left out when null: servers from before quiet hours do not know it. */
+    val quiet: QuietTime? = null,
 )
 
 /** An error the server or relay returned. */

@@ -91,6 +91,7 @@ struct SettingsView: View {
                 .background(cardBackground)
 
                 VStack(spacing: 10) {
+                    pageRow("Notifications", .notices)
                     pageRow("Signature", .signature)
                     pageRow("Templates", .templates)
                     pageRow("Auto-reply", .autoReply)
@@ -101,6 +102,7 @@ struct SettingsView: View {
                 .background(cardBackground)
                 .sheet(item: $page) { page in
                     switch page {
+                    case .notices: NoticesView(account: account)
                     case .signature: SignatureView(account: account)
                     case .templates: TemplatesView(account: account)
                     case .autoReply: AutoReplyView(account: account)
@@ -283,7 +285,7 @@ struct SettingsView: View {
 
     /// What opens in a sheet of its own.
     private enum Page: String, Identifiable {
-        case signature, templates, autoReply, blocked, images
+        case notices, signature, templates, autoReply, blocked, images
         var id: Self { self }
     }
 

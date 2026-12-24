@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,7 +20,7 @@ import (
 var emailProps = []string{"id", "blobId", "threadId", "mailboxIds", "keywords", "size", "receivedAt",
 	"messageId", "inReplyTo", "references", "sender", "from", "to", "cc", "bcc", "replyTo", "subject",
 	"sentAt", "hasAttachment", "preview", "headers", "bodyStructure", "bodyValues", "textBody", "htmlBody", "attachments",
-	"snoozedUntil", "avatar"}
+	"snoozedUntil", "avatar", "authentication"}
 
 var defaultEmailProps = []string{"id", "blobId", "threadId", "mailboxIds", "keywords", "size", "receivedAt",
 	"messageId", "inReplyTo", "references", "sender", "from", "to", "cc", "bcc", "replyTo", "subject",
@@ -54,6 +56,40 @@ type emailRow struct {
 	// Avatar is the URL of the sender's picture (only loaded when asked
 	// for; see avatar.go).
 	Avatar *string
+	// Authentication is how the sender's checks came out (only loaded when
+	// asked for).
+	Authentication *authentication
+}
+
+// authentication is an email's authentication property: whether the mail
+// really came from the From address's domain, as checked on arrival.
+type authentication struct {
+	SPF   string `json:"spf"`
+	DKIM  string `json:"dkim"`
+	DMARC string `json:"dmarc"`
+	// Policy is what the domain asks for mail that fails DMARC: none,
+	// quarantine or reject; empty when it publishes nothing.
+	Policy string `json:"policy"`
+}
+
+func loadAuthentication(ctx context.Context, tx pgx.Tx, rows map[uuid.UUID]emailRow) error {
+	res, err := tx.Query(ctx, `SELECT id, spf, dkim, dmarc, dmarc_policy FROM messages WHERE id = ANY ($1)`, slices.Collect(maps.Keys(rows)))
+	if err != nil {
+		return err
+	}
+	defer res.Close()
+	for res.Next() {
+		var id uuid.UUID
+		var a authentication
+		if err := res.Scan(&id, &a.SPF, &a.DKIM, &a.DMARC, &a.Policy); err != nil {
+			return err
+		}
+		if r, ok := rows[id]; ok {
+			r.Authentication = &a
+			rows[id] = r
+		}
+	}
+	return res.Err()
 }
 
 const emailColumns = `m.id, m.raw_blob_id, m.thread_id, m.folder_id, m.keywords, m.size, m.received_at,
@@ -177,6 +213,7 @@ func (s *Server) renderEmail(v emailView, emailID uuid.UUID, stored map[string]u
 		} else {
 			out["avatar"] = nil
 		}
+		out["authentication"] = r.Authentication
 		if r.SentAt != nil {
 			t := *r.SentAt
 			if r.SentOffset != nil {
@@ -367,6 +404,11 @@ func (s *Server) emailGet(c *call) (any, error) {
 		}
 		if want["avatar"] {
 			if err := s.loadAvatars(c.ctx, tx, c.id.UserID, rows); err != nil {
+				return err
+			}
+		}
+		if want["authentication"] {
+			if err := loadAuthentication(c.ctx, tx, rows); err != nil {
 				return err
 			}
 		}

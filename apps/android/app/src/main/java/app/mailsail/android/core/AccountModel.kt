@@ -624,13 +624,25 @@ class AccountModel(
         val token = pushToken ?: return
         for (a in target?.let(::listOf) ?: accounts.value) {
             try {
-                val relay = a.api.info().pushRelays.firstOrNull()?.toHttpUrl() ?: continue
-                val reg = RelayClient(relay, http).register("android", token, "production")
-                val pub = PushCrypto.publicKey(secrets.pushKey())
-                a.api.registerPush(PushRegistration(reg.platform, reg.handle, relay.toString(), Base64.getEncoder().encodeToString(pub), "production"))
+                val notices = a.mail.notices()
+                if (notices.on) register(a, token, notices)
             } catch (e: Throwable) {
                 handle(e, a)
             }
         }
+    }
+
+    /** Changes one account's notifications on this device: on the server, then here. */
+    suspend fun setNotices(a: Account, notices: Notices) {
+        val token = pushToken
+        if (!notices.on) a.api.unregisterPush() else if (token != null) register(a, token, notices)
+        a.mail.setNotices(notices)
+    }
+
+    private suspend fun register(a: Account, token: String, notices: Notices) {
+        val relay = a.api.info().pushRelays.firstOrNull()?.toHttpUrl() ?: return
+        val reg = RelayClient(relay, http).register("android", token, "production")
+        val pub = PushCrypto.publicKey(secrets.pushKey())
+        a.api.registerPush(PushRegistration(reg.platform, reg.handle, relay.toString(), Base64.getEncoder().encodeToString(pub), "production", notices.quiet()))
     }
 }

@@ -108,7 +108,8 @@ func TestSecurityPolicies(t *testing.T) {
 	send("ana@northquay.co", "Card 4111 1111 1111 1111 for the hotel").want(200)
 	send("ana@northquay.co", "About Project Falcon").wantError(422, "blocked_by_policy")
 	logs := string(owner.get("/admin/audit-logs").want(200).Body)
-	if strings.Contains(logs, "4111") || strings.Contains(logs, "11010519491231002X") {
+	// The whole number: "4111" alone turns up in random ids now and then.
+	if strings.Contains(logs, "4111-1111") || strings.Contains(logs, "4111 1111") || strings.Contains(logs, "41111111") || strings.Contains(logs, "11010519491231002X") {
 		t.Fatal("the audit log has the message content")
 	}
 
