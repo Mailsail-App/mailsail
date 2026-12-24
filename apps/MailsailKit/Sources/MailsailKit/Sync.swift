@@ -92,6 +92,7 @@ public actor Sync {
                 """)
             for id in stored where !open.contains(id) {
                 try Email.filter(Column("accountId") == id).deleteAll(db)
+                try self.store.forgetOlder(db, account: id)
                 try Mailbox.filter(Column("accountId") == id).deleteAll(db)
                 try MailLabel.filter(Column("accountId") == id).deleteAll(db)
                 for key in ["mailbox", "email", "identity", "identityEmail", "identityName", "backfilled", "labels"] {
@@ -134,11 +135,16 @@ public actor Sync {
     }
 
     /// Fills in the last 30 days of every mailbox, then their bodies.
+    /// Mail older than that comes as a list is scrolled (`fetchOlder`).
     public func backfill() async throws {
         for (account, _) in try await accounts() {
-            if try store.state("backfilled:\(account)") != nil { continue }
-            let since = Date().addingTimeInterval(-Self.offlineWindow)
-            let filter: JSON = ["after": .string(Date.ISO8601FormatStyle().format(since))]
+            let since = Date.ISO8601FormatStyle().format(Date().addingTimeInterval(-Self.offlineWindow))
+            if let done = try store.state("backfilled:\(account)") {
+                // Versions before did not note how far back they went.
+                if done == "1" { try await store.db.write { try self.store.setState($0, "backfilled:\(account)", since) } }
+                continue
+            }
+            let filter: JSON = ["after": .string(since)]
             var position = 0
             while true {
                 let p = try await page(account: account, filter: filter, position: position, limit: Self.pageSize)
@@ -147,7 +153,7 @@ public actor Sync {
                 if p.emails.isEmpty || position >= p.total { break }
             }
             try await fetchBodies(account: account)
-            try await store.db.write { try self.store.setState($0, "backfilled:\(account)", "1") }
+            try await store.db.write { try self.store.setState($0, "backfilled:\(account)", since) }
         }
     }
 
@@ -385,6 +391,7 @@ public actor Sync {
             try db.execute(sql: "DELETE FROM email WHERE accountId = ? AND id NOT LIKE 'draft:%'", arguments: [account])
             try self.store.setState(db, "email:\(account)", nil)
             try self.store.setState(db, "backfilled:\(account)", nil)
+            try self.store.forgetOlder(db, account: account)
         }
         try await firstSync(account: account)
     }

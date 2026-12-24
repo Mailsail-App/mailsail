@@ -1,7 +1,12 @@
 package app.mailsail.android
 
 import app.mailsail.android.core.moveTargets
+import app.mailsail.android.core.ALL_HERE
+import app.mailsail.android.core.OlderMail
+import app.mailsail.android.core.SyncState
 import app.mailsail.android.core.joinPages
+import app.mailsail.android.core.labelOfList
+import app.mailsail.android.core.olderMail
 import app.mailsail.android.core.Mailbox
 import app.mailsail.android.core.Conversation
 import app.mailsail.android.core.MailPage
@@ -109,6 +114,28 @@ class ComposeTest {
         assertEquals(listOf("a", "c", "b"), some.conversations.map { it.id })
         val all = joinPages(listOf(page(2, "a" to 9, "b" to 5), page(3, "c" to 7, "b" to 5, "d" to 1)), 300)
         assertEquals(listOf("a", "c", "b", "d"), all.conversations.map { it.id })
+    }
+
+    @Test fun inboxesNotDownloadedWhole() {
+        fun page(older: Long?, vararg at: Pair<String, Long>) =
+            MailPage(at.map { (id, t) -> Conversation(id, mail(id, at = t)) }, at.size, listOfNotNull(older?.let { OlderMail("in", "acc", it) }))
+        val pages = listOf(page(5, "a" to 9, "b" to 5), page(null, "c" to 7, "d" to 1))
+        assertEquals(listOf("a", "c", "b"), joinPages(pages, 300).conversations.map { it.id })
+        // Its server does not answer: the other account's mail is not held back.
+        assertEquals(listOf("a", "c", "b", "d"), joinPages(pages, 300, setOf(0)).conversations.map { it.id })
+    }
+
+    @Test fun whereTheStoredMailEnds() {
+        fun state(vararg s: Pair<String, String>) = s.map { SyncState(it.first, it.second) }
+        val account = "backfilled:acc" to "2026-11-01T00:00:00Z"
+        assertEquals(OlderMail("in", "acc", 1793491200000), olderMail(state(account), "in", "acc"))
+        assertEquals(1790812800000, olderMail(state(account, "older:in" to "2026-10-01T00:00:00Z"), "in", "acc")?.before)
+        assertEquals(null, olderMail(state(account, "older:in" to ALL_HERE), "in", "acc"))
+        // Recent mail is still coming, or an older version did not note how far it went.
+        assertEquals(null, olderMail(emptyList(), "in", "acc"))
+        assertEquals(null, olderMail(state("backfilled:acc" to "1"), "in", "acc"))
+        assertEquals("acc" to "a:b", labelOfList("label:acc:a:b"))
+        assertEquals(null, labelOfList("in"))
     }
 
     @Test fun mailboxesToMoveTo() {

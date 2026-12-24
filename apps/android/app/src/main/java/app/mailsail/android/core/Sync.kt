@@ -26,6 +26,7 @@ class Sync(internal val client: JmapClient, internal val db: MailDb) {
         const val OFFLINE_WINDOW_MS = 30L * 24 * 3600 * 1000
         const val FIRST_PAGE = 50
         const val PAGE_SIZE = 250
+        const val OLDER_PAGE = 100
         const val BODY_BATCH = 40
         val SUMMARY_PROPS = listOf("id", "threadId", "mailboxIds", "keywords", "receivedAt", "from", "to", "cc",
             "replyTo", "subject", "preview", "hasAttachment", "avatar")
@@ -129,11 +130,20 @@ class Sync(internal val client: JmapClient, internal val db: MailDb) {
         }
     }
 
-    /** Fills in the last 30 days of every mailbox, then their bodies. */
+    /**
+     * Fills in the last 30 days of every mailbox, then their bodies. Mail
+     * older than that comes as a list is scrolled ([fetchOlder]).
+     */
     suspend fun backfill() = withContext(Dispatchers.Default) {
         for (account in accounts()) {
-            if (dao.state("backfilled:$account") != null) continue
-            val filter = mapOf("after" to utcDate(System.currentTimeMillis() - OFFLINE_WINDOW_MS))
+            val since = utcDate(System.currentTimeMillis() - OFFLINE_WINDOW_MS)
+            val done = dao.state("backfilled:$account")
+            if (done != null) {
+                // Versions before did not note how far back they went.
+                if (done == "1") dao.setState("backfilled:$account", since)
+                continue
+            }
+            val filter = mapOf("after" to since)
             var position = 0
             while (true) {
                 val p = page(account, filter, position, PAGE_SIZE)
@@ -142,7 +152,39 @@ class Sync(internal val client: JmapClient, internal val db: MailDb) {
                 if (p.emails.isEmpty() || position >= p.total) break
             }
             fetchBodies(account)
-            dao.setState("backfilled:$account", "1")
+            dao.setState("backfilled:$account", since)
+        }
+    }
+
+    /**
+     * Downloads the next page of mail older than what is here. Does nothing
+     * when [older] is no longer where the stored mail ends.
+     */
+    suspend fun fetchOlder(older: OlderMail) = withContext(Dispatchers.Default) {
+        suspend fun current() = olderMail(dao.edgesNow(older.mailbox, older.account), older.mailbox, older.account) == older
+        if (!current()) return@withContext
+        val label = labelOfList(older.mailbox)
+        val filter = mapOf(
+            "before" to utcDate(older.before),
+            if (label != null) "hasKeyword" to label.second else "inMailbox" to older.mailbox,
+        )
+        var position = 0
+        while (true) {
+            val p = page(older.account, filter, position, OLDER_PAGE)
+            position += p.emails.size
+            // The filter knows whole seconds: the oldest one may have more mail.
+            val before = p.emails.minOfOrNull { it.receivedAt }?.let { Math.floorDiv(it, 1000L) * 1000 + 1000 }
+            val all = before == null || position >= p.total
+            val onwards = before != null && before < older.before
+            // The cache may have been cleared meanwhile.
+            if (!current()) return@withContext
+            db.withTransaction {
+                dao.save(p.emails)
+                if (all) dao.setState("older:${older.mailbox}", ALL_HERE)
+                else if (onwards) dao.setState("older:${older.mailbox}", utcDate(before!!))
+            }
+            // A page all of one second: go on until an older one.
+            if (all || onwards) return@withContext
         }
     }
 
@@ -308,6 +350,7 @@ class Sync(internal val client: JmapClient, internal val db: MailDb) {
             dao.deleteAccountEmails(account)
             dao.setState("email:$account", null)
             dao.setState("backfilled:$account", null)
+            dao.forgetOlder(account)
         }
         firstSync(account)
     }

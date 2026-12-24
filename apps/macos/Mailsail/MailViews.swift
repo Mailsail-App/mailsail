@@ -1076,8 +1076,9 @@ struct MessageList: View {
     @Environment(AccountModel.self) var model
     @Environment(\.openWindow) var openWindow
     @State var emails: [Conversation] = []
-    /// How many messages they were read from.
-    @State private var loaded = 0
+    /// Where the stored mail ends.
+    @State private var end = MailPage.End()
+    @State private var older = OlderLoader()
     @State private var search = MailSearch()
     @State private var mine: Set<String> = []
     /// Chosen with ⌘-click, to act on together.
@@ -1094,6 +1095,8 @@ struct MessageList: View {
         let all = query.isEmpty ? emails : search.hits.map { Conversation($0.email) }
         return unreadOnly ? all.filter(\.isUnread) : all
     }
+
+    private var ends: [(account: Account, end: MailPage.End)] { [(account, end)] }
 
     /// Trash and Junk are searched on their own; from anywhere else, all other mail.
     private var searchTargets: [MailSearch.Target] {
@@ -1151,18 +1154,17 @@ struct MessageList: View {
                         )
                         .contextMenu { menu(c) }
                         .onAppear {
-                            if !query.isEmpty {
-                                if c.id == search.hits.last?.email.id { Task { await search.loadMore() } }
-                            } else if c.id == emails.last?.id, loaded >= limit {
-                                limit += 200
-                            }
+                            if !query.isEmpty, c.id == search.hits.last?.email.id { Task { await search.loadMore() } }
                         }
                     }
                     if !query.isEmpty, search.searching || search.localOnly { SearchStatus(search: search) }
+                    if query.isEmpty, OlderMailRow.isNeeded(ends) {
+                        OlderMailRow(loader: older, ends: ends, automatic: !unreadOnly) { limit += 200 }
+                    }
                 }
             }
             .overlay {
-                if items.isEmpty {
+                if items.isEmpty, !query.isEmpty || end.isLast {
                     if (model.syncing && emails.isEmpty) || (!query.isEmpty && search.searching) {
                         ProgressView()
                     } else {
@@ -1185,13 +1187,17 @@ struct MessageList: View {
             do {
                 for try await list in ValueObservation.tracking({ try Store.page($0, mailbox: id, limit: count) }).values(in: account.store.db) {
                     emails = list.conversations
-                    loaded = list.messages
+                    end = list.end
                     search.reload()
                 }
             } catch {}
         }
         .task(id: "\(mailbox.id)-\(query)") { await search.run(query, in: searchTargets) }
-        .onChange(of: mailbox.id) { picked = [] }
+        .onChange(of: mailbox.id) {
+            picked = []
+            older.retry()
+        }
+        .onChange(of: model.syncing) { if model.syncing { older.retry() } }
         .sheet(item: $labeling) { LabelPickerSheet(account: $0.account, emails: $0.emails) }
         .confirmsBlocking($blocking) { t in
             if let selection, t.emails.contains(where: { $0.id == selection }) { self.selection = nil }
@@ -1388,6 +1394,7 @@ private struct AllInboxesMessageList: View {
     @State private var labeling: LabelTarget?
     @State private var groupsByAccount: [String: [MailboxGroup]] = [:]
     @State private var limit = 200
+    @State private var older = OlderLoader()
 
     private var query: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -1407,10 +1414,24 @@ private struct AllInboxesMessageList: View {
                                 accountMailboxes: group?.mailboxes ?? [])
     }
 
+    private var ends: [(account: Account, end: MailPage.End)] {
+        accounts.compactMap { a in emailsByAccount[a.id].map { (a, $0.end) } }
+    }
+
+    /// Mail older than this waits until every account's mail between is here.
+    private var cut: Date {
+        accounts.compactMap { a in
+            guard let page = emailsByAccount[a.id], page.end.more || !older.failed.contains(a.id) else { return nil }
+            return page.cut
+        }.max() ?? .distantPast
+    }
+
     private var mergedItems: [UnifiedInboxItem] {
         var all: [UnifiedInboxItem] = []
         if query.isEmpty {
             for a in accounts { all += (emailsByAccount[a.id]?.conversations ?? []).map { item($0, a) } }
+            let cut = cut
+            all.removeAll { $0.email.receivedAt < cut }
             all.sort { $0.email.receivedAt > $1.email.receivedAt }
         } else {
             all = search.hits.map { item(Conversation($0.email), $0.account) }
@@ -1466,19 +1487,17 @@ private struct AllInboxesMessageList: View {
                         .environment(\.avatarLoader, item.account.avatars)
                         .contextMenu { menu(item) }
                         .onAppear {
-                            guard item.id == items.last?.id else { return }
-                            if !query.isEmpty {
-                                Task { await search.loadMore() }
-                            } else if emailsByAccount.values.contains(where: { $0.messages >= limit }) {
-                                limit += 200
-                            }
+                            if !query.isEmpty, item.id == items.last?.id { Task { await search.loadMore() } }
                         }
                     }
                     if !query.isEmpty, search.searching || search.localOnly { SearchStatus(search: search) }
+                    if query.isEmpty, OlderMailRow.isNeeded(ends) {
+                        OlderMailRow(loader: older, ends: ends, automatic: !unreadOnly) { limit += 200 }
+                    }
                 }
             }
             .overlay {
-                if items.isEmpty {
+                if items.isEmpty, !query.isEmpty || !OlderMailRow.isNeeded(ends) {
                     if (model.syncing && emailsByAccount.values.allSatisfy(\.conversations.isEmpty)) || (!query.isEmpty && search.searching) {
                         ProgressView()
                     } else {
@@ -1496,6 +1515,7 @@ private struct AllInboxesMessageList: View {
             }
         }
         .task(id: searchKey) { await search.run(query, in: searchTargets) }
+        .onChange(of: model.syncing) { if model.syncing { older.retry() } }
         .onAppear { mine = Set(accounts.flatMap { (try? $0.store.myAddresses()) ?? [] }.map { $0.lowercased() }) }
         .sheet(item: $labeling) { LabelPickerSheet(account: $0.account, emails: $0.emails) }
         .confirmsBlocking($blocking) { t in
@@ -1510,8 +1530,9 @@ private struct AllInboxesMessageList: View {
         .task(id: "\(accounts.map(\.id).joined(separator: ","))-\(limit)") {
             let currentLimit = limit
             let targets = accounts.map { (id: $0.id, db: $0.store.db, stream: MailboxGroup.observe($0)) }
-            emailsByAccount = [:]
-            groupsByAccount = [:]
+            let activeIds = Set(targets.map(\.id))
+            emailsByAccount = emailsByAccount.filter { activeIds.contains($0.key) }
+            groupsByAccount = groupsByAccount.filter { activeIds.contains($0.key) }
             await withTaskGroup(of: Void.self) { group in
                 for target in targets {
                     let acctId = target.id

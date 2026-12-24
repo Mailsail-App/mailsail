@@ -327,4 +327,6 @@
     <string name="reminders_title">Event reminders</string>
     <string name="reminders_hint">Notifies you on this device before the events in your own calendars, at the time set in each event.</string>
     <string name="reminders_late">Reminders can be late. Allow exact alarms to get them on time.</string>
+    <string name="older_failed">Older mail could not be loaded.</string>
+    <string name="loading_older">Loading older mail</string>
 </resources>

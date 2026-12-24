@@ -319,4 +319,6 @@
     <string name="reminders_title">予定のリマインダー</string>
     <string name="reminders_hint">自分のカレンダーの予定の前に、予定ごとに設定した時刻にこのデバイスで通知します。</string>
     <string name="reminders_late">リマインダーが遅れることがあります。時間どおりに受け取るには、正確なアラームを許可してください。</string>
+    <string name="older_failed">以前のメールを読み込めませんでした。</string>
+    <string name="loading_older">以前のメールを読み込み中</string>
 </resources>

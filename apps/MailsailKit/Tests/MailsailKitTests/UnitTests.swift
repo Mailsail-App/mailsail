@@ -281,7 +281,7 @@ import Testing
             try store.save(db, emails)
         }
         let page = try store.page(mailbox: "inbox", limit: 10)
-        #expect(page.messages == 3)
+        #expect(page.end.messages == 3 && page.end.isLast)
         #expect(page.conversations.map(\.email.id) == ["again", "other"])
         let row = try #require(page.conversations.first)
         #expect(row.count == 4 && row.isUnread && row.hasDraft)
@@ -291,6 +291,46 @@ import Testing
         // Drafts are rows of their own.
         #expect(try store.page(mailbox: "drafts", limit: 10).conversations.map(\.count) == [1])
         #expect(try store.db.read { try Store.conversationWithDrafts($0, of: asked) }.map(\.id) == ["asked", "reply", "again", "draft"])
+    }
+
+    @Test func hidesMailWithAGapBefore() throws {
+        let store = try tempStore()
+        let day: TimeInterval = 86_400
+        // Whole seconds, as the server's dates.
+        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        try store.db.write { db in
+            for (id, role) in [("inbox", "inbox"), ("other", "inbox")] {
+                try Mailbox(id: id, accountId: "a", name: id, role: role, parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: 0).save(db)
+            }
+            try store.save(db, [email("new", mailbox: "inbox", at: now), email("edge", mailbox: "inbox", at: now - 30 * day),
+                                email("old", mailbox: "inbox", at: now - 90 * day), email("draft:x", mailbox: "inbox", at: now - 90 * day),
+                                email("second", mailbox: "other", at: now - 40 * day)])
+        }
+        func state(_ key: String, _ value: String?) throws { try store.db.write { try store.setState($0, key, value) } }
+        func shown() throws -> Set<String> { Set(try store.page(mailbox: "inbox", limit: 10).conversations.map(\.email.id)) }
+
+        // Recent mail is still coming, or an older version did not note how far it went.
+        #expect(try shown() == ["new", "edge", "old", "draft:x"])
+        try state("backfilled:a", "1")
+        #expect(try store.page(mailbox: "inbox", limit: 10).end.isLast)
+
+        try state("backfilled:a", (now - 30 * day).formatted(.iso8601))
+        #expect(try shown() == ["new", "edge", "draft:x"])
+        let end = try store.page(mailbox: "inbox", limit: 10).end
+        #expect(end.older == [OlderMail(mailbox: "inbox", account: "a", before: now - 30 * day)] && !end.more)
+        // Further back, then whole. The other inbox still ends sooner.
+        try state("older:inbox", Store.allHere)
+        #expect(try shown() == ["new", "edge", "old", "draft:x"])
+        let inboxes = try store.db.read { try Store.inboxPage($0, limit: 10) }
+        #expect(inboxes.conversations.map(\.email.id) == ["new", "edge"])
+        #expect(inboxes.end.older.map(\.mailbox) == ["other"] && inboxes.cut == now - 30 * day)
+
+        #expect(try store.page(mailbox: "inbox", limit: 2).end.more)
+        #expect(Store.label(ofList: Store.labelListId(account: "a", keyword: "x:y"))?.keyword == "x:y")
+        try store.db.write { try store.forgetOlder($0, account: "a") }
+        #expect(try shown() == ["new", "edge", "draft:x"])
+        try store.clearMail()
+        #expect(try store.page(mailbox: "inbox", limit: 10).end.isLast)
     }
 
     @Test func suggestsPeopleWrittenTo() throws {

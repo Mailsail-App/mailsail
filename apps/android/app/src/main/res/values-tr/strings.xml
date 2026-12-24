@@ -326,4 +326,6 @@
     <string name="reminders_title">Etkinlik hatırlatıcıları</string>
     <string name="reminders_hint">Kendi takvimlerinizdeki etkinliklerden önce, her etkinlikte ayarlanan zamanda bu cihazda bildirim gösterir.</string>
     <string name="reminders_late">Hatırlatıcılar gecikebilir. Zamanında almak için tam zamanlı alarmlara izin verin.</string>
+    <string name="older_failed">Daha eski postalar yüklenemedi.</string>
+    <string name="loading_older">Daha eski postalar yükleniyor</string>
 </resources>

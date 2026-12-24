@@ -332,4 +332,6 @@
     <string name="reminders_title">Recordatorios de eventos</string>
     <string name="reminders_hint">Te avisa en este dispositivo antes de los eventos de tus propios calendarios, a la hora indicada en cada evento.</string>
     <string name="reminders_late">Los recordatorios pueden retrasarse. Permite las alarmas exactas para recibirlos a tiempo.</string>
+    <string name="older_failed">No se pudo cargar el correo más antiguo.</string>
+    <string name="loading_older">Cargando correo más antiguo</string>
 </resources>

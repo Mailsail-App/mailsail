@@ -340,4 +340,6 @@
     <string name="reminders_title">Напоминания о событиях</string>
     <string name="reminders_hint">Уведомляет на этом устройстве перед событиями из ваших собственных календарей в указанное в событии время.</string>
     <string name="reminders_late">Напоминания могут приходить с опозданием. Разрешите точные будильники, чтобы получать их вовремя.</string>
+    <string name="older_failed">Не удалось загрузить более старые письма.</string>
+    <string name="loading_older">Загрузка более старых писем</string>
 </resources>

@@ -437,23 +437,25 @@ public final class Store: Sendable {
         try db.read { try Self.emailRequest(mailbox: mailbox, limit: limit).fetchAll($0) }
     }
 
-    public static func emailRequest(mailbox: String, limit: Int) -> SQLRequest<Email> {
+    /// Mail from `since` on, and drafts only on this device.
+    public static func emailRequest(mailbox: String, limit: Int, since: Date? = nil) -> SQLRequest<Email> {
         SQLRequest<Email>(sql: """
             SELECT email.* FROM email JOIN emailMailbox ON emailMailbox.emailId = email.id
-            WHERE emailMailbox.mailboxId = ? ORDER BY email.receivedAt DESC LIMIT ?
-            """, arguments: [mailbox, limit])
+            WHERE emailMailbox.mailboxId = ? AND (email.receivedAt >= ? OR email.id LIKE 'draft:%')
+            ORDER BY email.receivedAt DESC LIMIT ?
+            """, arguments: [mailbox, since ?? .distantPast, limit])
     }
 
     /// Every email sitting in any `inbox`-role mailbox in this store, newest first.
-    public static func allInboxEmailsRequest(limit: Int) -> SQLRequest<Email> {
+    public static func allInboxEmailsRequest(limit: Int, since: Date? = nil) -> SQLRequest<Email> {
         SQLRequest<Email>(sql: """
             SELECT DISTINCT email.* FROM email
             JOIN emailMailbox ON emailMailbox.emailId = email.id
             JOIN mailbox ON mailbox.id = emailMailbox.mailboxId
-            WHERE mailbox.role = 'inbox'
+            WHERE mailbox.role = 'inbox' AND email.receivedAt >= ?
             ORDER BY email.receivedAt DESC
             LIMIT ?
-            """, arguments: [limit])
+            """, arguments: [since ?? .distantPast, limit])
     }
 
     /// Total unread count across every `inbox`-role mailbox in this store.
@@ -488,7 +490,7 @@ public final class Store: Sendable {
         try db.write { db in
             try db.execute(sql: "DELETE FROM emailMailbox WHERE emailId NOT LIKE 'draft:%'")
             try db.execute(sql: "DELETE FROM email WHERE id NOT LIKE 'draft:%'")
-            try db.execute(sql: "DELETE FROM syncState WHERE key LIKE 'email:%' OR key LIKE 'backfilled:%' OR key LIKE 'calendar:%'")
+            try db.execute(sql: "DELETE FROM syncState WHERE key LIKE 'email:%' OR key LIKE 'backfilled:%' OR key LIKE 'older:%' OR key LIKE 'calendar:%'")
         }
         try db.writeWithoutTransaction { db in
             try db.execute(sql: "VACUUM")

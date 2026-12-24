@@ -35,6 +35,8 @@ session are not shared with it.
 - The newest mail of the inbox at once, then the last 30 days of every
   mailbox, with message bodies, so you can read it offline. Older mail is
   fetched when you open it.
+- Older mail as a list is scrolled: 100 messages at a time, until the first
+  one of the mailbox.
 - Mail you write while offline waits in the outbox and is sent when the
   network returns. A retry never sends a message twice.
 - Everything is in an encrypted database (SQLCipher). Its key is random,

@@ -332,4 +332,6 @@
     <string name="reminders_title">Promemoria degli eventi</string>
     <string name="reminders_hint">Ti avvisa su questo dispositivo prima degli eventi dei tuoi calendari, all’ora impostata in ogni evento.</string>
     <string name="reminders_late">I promemoria possono arrivare in ritardo. Consenti le sveglie esatte per riceverli in orario.</string>
+    <string name="older_failed">Impossibile caricare le email meno recenti.</string>
+    <string name="loading_older">Caricamento delle email meno recenti</string>
 </resources>
