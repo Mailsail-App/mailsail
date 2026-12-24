@@ -714,3 +714,48 @@ import Testing
         #expect(r.endsBeforeItStarts(shanghai))
     }
 }
+
+@Suite struct MailDisplayTests {
+    static var utc: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }
+
+    static func date(_ s: String) -> Date { ISO8601DateFormatter().date(from: s)! }
+
+    @Test func showsTheYearOfOldMail() {
+        let now = Self.date("2026-12-24T15:00:00Z")
+        #expect(MailDateStyle.of(Self.date("2026-12-24T08:00:00Z"), now: now, calendar: Self.utc) == .time)
+        #expect(MailDateStyle.of(Self.date("2026-12-23T23:59:00Z"), now: now, calendar: Self.utc) == .monthDay)
+        #expect(MailDateStyle.of(Self.date("2026-01-01T00:00:00Z"), now: now, calendar: Self.utc) == .monthDay)
+        #expect(MailDateStyle.of(Self.date("2025-12-31T23:59:00Z"), now: now, calendar: Self.utc) == .withYear)
+        #expect(MailDateStyle.of(Self.date("2021-10-15T09:00:00Z"), now: now, calendar: Self.utc) == .withYear)
+        // A wrong clock on the sender's side: next year shows its year too.
+        #expect(MailDateStyle.of(Self.date("2027-01-02T09:00:00Z"), now: now, calendar: Self.utc) == .withYear)
+    }
+
+    @Test func addressesBreakOnlyAfterAtAndDot() {
+        let shown = AddressText.breakable("newsletter@weekly-byte.example")
+        #expect(shown == "newsletter@\u{200B}weekly\u{2011}byte.\u{200B}example")
+        #expect(!shown.contains("-"))
+        // Reads as the same address once the invisible breaks are gone.
+        #expect(shown.replacingOccurrences(of: "\u{200B}", with: "").replacingOccurrences(of: "\u{2011}", with: "-") == "newsletter@weekly-byte.example")
+    }
+
+    @Test func composeShowsTheMailboxIdentity() throws {
+        let store = try tempStore()
+        try store.db.write { db in
+            try store.setState(db, "identityEmail:own", "me@example.com")
+            try store.setState(db, "identityEmail:shared", "sales@example.com")
+        }
+        // A shared mailbox sends as itself, not as the signed-in user.
+        #expect(store.senderAddress(account: "shared", mailboxName: nil, fallback: "me@example.com") == "sales@example.com")
+        #expect(store.senderAddress(account: "own", mailboxName: nil, fallback: "login@example.com") == "me@example.com")
+        // Not read yet: the mailbox's address when its name is one, else the user's.
+        #expect(store.senderAddress(account: "new", mailboxName: "hello@example.com", fallback: "me@example.com") == "hello@example.com")
+        #expect(store.senderAddress(account: "new", mailboxName: "Sales", fallback: "me@example.com") == "me@example.com")
+        try store.db.write { try store.setState($0, "identityEmail:blank", "") }
+        #expect(store.senderAddress(account: "blank", mailboxName: nil, fallback: "me@example.com") == "me@example.com")
+    }
+}

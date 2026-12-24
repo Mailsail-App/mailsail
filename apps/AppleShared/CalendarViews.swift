@@ -86,6 +86,8 @@ struct CalendarView: View {
 
     @State private var model: CalendarModel
     @State private var day: Day
+    /// The agenda's first day in view, which names the month at the top.
+    @State private var agendaTop: Day?
     @AppStorage("calendarMode") private var mode = Mode.month
     @State private var opened: CalendarEvent?
     @State private var writing: NewEvent?
@@ -225,7 +227,7 @@ struct CalendarView: View {
     }
 
     private var title: String {
-        let date = day.start(in: model.calendar)
+        let date = (mode == .agenda ? agendaTop ?? day : day).start(in: model.calendar)
         return mode == .day ? date.formatted(.dateTime.weekday(.wide).month().day()) : date.formatted(.dateTime.month(.wide).year())
     }
 
@@ -244,9 +246,10 @@ struct CalendarView: View {
     @ViewBuilder private var content: some View {
         switch mode {
         case .agenda:
-            AgendaList(model: model, from: day, open: { opened = $0 }, refresh: { await read { await model.reload(day) } })
+            AgendaList(model: model, from: day, top: $agendaTop, open: { opened = $0 }, refresh: { await read { await model.reload(day) } })
                 // From another day it starts over.
                 .id(day)
+                .onChange(of: day) { agendaTop = nil }
         case .day:
             TimeGrid(model: model, days: [day], open: { opened = $0 }, create: write)
                 .simultaneousGesture(swipe)
@@ -373,6 +376,8 @@ private struct DayList: View {
 private struct AgendaList: View {
     let model: CalendarModel
     let from: Day
+    /// The first day in view.
+    @Binding var top: Day?
     let open: @MainActor (CalendarEvent) -> Void
     let refresh: @MainActor () async -> Void
     /// Months shown after the first.
@@ -393,12 +398,15 @@ private struct AgendaList: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 let days = days
                 ForEach(days, id: \.self) { d in
-                    Text(d.start(in: model.calendar), format: .dateTime.weekday(.wide).month().day())
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(d == Day(Date(), in: model.calendar) ? GmailPalette.accent : .secondary)
-                        .padding(.top, 14)
-                        .padding(.bottom, 4)
-                    ForEach(model.events(on: d)) { EventRow(model: model, event: $0, open: open) }
+                    // A day as one item, so the scroll position tells the day at the top.
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(d.start(in: model.calendar), format: .dateTime.weekday(.wide).month().day())
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(d == Day(Date(), in: model.calendar) ? GmailPalette.accent : .secondary)
+                            .padding(.top, 14)
+                            .padding(.bottom, 4)
+                        ForEach(model.events(on: d)) { EventRow(model: model, event: $0, open: open) }
+                    }
                 }
                 if more < 12, model.failure == nil {
                     ProgressView()
@@ -413,11 +421,13 @@ private struct AgendaList: View {
                     Text("Nothing planned").foregroundStyle(.secondary).padding(.vertical, 20)
                 }
             }
+            .scrollTargetLayout()
             .padding(.horizontal, 16)
             .padding(.bottom, 90)
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .scrollPosition(id: $top, anchor: .top)
         .refreshable { await refresh() }
     }
 }
@@ -704,8 +714,9 @@ struct EventView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(event.title).font(.title3.weight(.semibold)).textSelection(.enabled)
                         Text(event.when).font(.subheadline)
-                        if let r = event.rrule, !r.isEmpty { Label(EventEditor.repeatName(r), systemImage: "repeat").font(.footnote).foregroundStyle(.secondary) }
                     }
+                    // A row like the ones under it.
+                    if let r = event.rrule, !r.isEmpty { Label(EventEditor.repeatName(r), systemImage: "repeat") }
                     if !event.location.isEmpty { Label { linked(event.location) } icon: { Image(systemName: "mappin.and.ellipse") } }
                     if let m = event.alarms.first { Label(EventEditor.reminderName(m), systemImage: "bell") }
                     if let c = model.calendar(of: event) {

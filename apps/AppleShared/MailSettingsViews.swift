@@ -394,8 +394,10 @@ private struct ConfirmBlocking: ViewModifier {
     @Environment(AccountModel.self) private var model
 
     func body(content: Content) -> some View {
-        content.confirmationDialog("Block sender", isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }),
-                                   titleVisibility: .visible, presenting: target) { t in
+        // An alert: as a popover the question was narrow, and had no Cancel.
+        content.alert("Block sender", isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }),
+                      presenting: target) { t in
+            Button("Cancel", role: .cancel) {}
             Button("Block", role: .destructive) {
                 let model = self.model
                 done(t)
@@ -411,7 +413,8 @@ private struct ConfirmBlocking: ViewModifier {
             }
             .accessibilityIdentifier("confirmBlock")
         } message: { t in
-            Text("Block \(t.address)? Their mail will go to Junk from now on.")
+            // Wraps after "@" or ".", never at a hyphen of the address.
+            Text("Block \(AddressText.breakable(t.address))? Their mail will go to Junk from now on.")
         }
     }
 }

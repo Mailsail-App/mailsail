@@ -195,7 +195,12 @@ struct MessageRow: View {
     }
 
     static func dateStyle(_ d: Date) -> Date.FormatStyle {
-        Calendar.current.isDateInToday(d) ? .dateTime.hour().minute() : .dateTime.month(.abbreviated).day()
+        switch MailDateStyle.of(d) {
+        case .time: .dateTime.hour().minute()
+        case .monthDay: .dateTime.month(.abbreviated).day()
+        // Short, as in Gmail: "15/10/2021" or "2021/10/15", as the region writes it.
+        case .withYear: .dateTime.year().month(.defaultDigits).day()
+        }
     }
 }
 

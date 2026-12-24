@@ -24,3 +24,13 @@ docs/releases/README.md.
 - [ios] [mac] [android] Notifications per account: turn them off, or set quiet hours and quiet weekends, for one account on one device. Quiet times need a server with this release.
 - [ios] [mac] [android] A message's details say whether it really came from the sender's domain, and a warning shows above mail the domain disowns. Needs a server with this release.
 - `Email/get` has an `authentication` property, and push registrations take `quiet` times.
+- [ios] Writing from a shared mailbox, the From line shows the mailbox's own address, which the message goes out from.
+- [ios] The From search filter asks for a name even when the search field is still empty.
+- [ios, mac] Mail from an earlier year shows its year in the list.
+- [ios] Picking the mailbox you are in again scrolls back to its top.
+- [ios] A muted conversation says so above its messages.
+- [ios, mac] Emptying Trash or Junk, and blocking a sender, ask in an alert with a Cancel button; the address no longer breaks at a hyphen.
+- [ios] Clearing a search puts the keyboard away, so it no longer covers the Undo bar.
+- [ios] Tidier reader: no gap under a message, its folder and labels on one row in one size, grey buttons on the message card.
+- [ios, mac] The formatting bar fades at its edge while it has more tools to scroll to.
+- [ios, mac] In the calendar's agenda, the month at the top follows the scroll; an event's repeat line looks like the rows around it.

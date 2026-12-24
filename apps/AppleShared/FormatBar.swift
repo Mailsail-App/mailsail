@@ -84,6 +84,8 @@ struct FormatBar: View {
     @State private var link: (range: NSRange, text: String, url: String) = (NSRange(), "", "")
     @State private var linkText = ""
     @State private var linkURL = ""
+    /// The tools go on past the trailing edge.
+    @State private var moreTools = false
 
     enum Coloring { case text, background }
 
@@ -165,6 +167,19 @@ struct FormatBar: View {
                 tool("Remove formatting", "eraser", key: "\\") { editor.clear() }
             }
             .padding(.horizontal, 8)
+        }
+        // A fade at the trailing edge while there are more tools to scroll to.
+        .onScrollGeometryChange(for: Bool.self) { g in
+            g.contentSize.width - g.contentOffset.x - g.containerSize.width > 1
+        } action: { _, more in
+            withAnimation(.easeOut(duration: 0.15)) { moreTools = more }
+        }
+        .mask {
+            HStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .black.opacity(moreTools ? 0 : 1)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 24)
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Formatting")

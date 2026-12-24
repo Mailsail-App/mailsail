@@ -68,9 +68,18 @@ enum MessageHTML {
     /// Run in the app's own script world (page scripts are off): shrinks a
     /// page wider than the view to fit, and returns its height. The wrapper
     /// holds floats (a layout table with align="left" floats), so the end
-    /// marker sits under all of the mail.
+    /// marker sits under all of the mail. Blank lines and empty blocks at the
+    /// end of the mail are left out first, and the last block's bottom
+    /// margin, so no gap is left under the text.
     static let fit = """
         (function(){var b=document.body,d=document.documentElement;if(!b)return 0;b.style.zoom='';
+        var wr=document.getElementById('ms-wrap');
+        function blank(n){if(n.nodeType===3)return !/\\S/.test(n.textContent);if(n.nodeType===8)return true;if(n.nodeType!==1)return false;
+        if(/^(IMG|TABLE|HR|SVG|VIDEO|IFRAME|INPUT|OBJECT)$/.test(n.tagName))return false;
+        return !/\\S/.test(n.textContent)&&!n.querySelector('img,table,hr,svg,video,iframe,input,object')}
+        function trim(el,depth){if(!el||depth>12)return;while(el.lastChild&&blank(el.lastChild)){el.removeChild(el.lastChild)}
+        var l=el.lastChild;if(l&&l.nodeType===1){if(getComputedStyle(l).display!=='inline')l.style.marginBottom='0';trim(l,depth+1)}}
+        if(wr&&!wr.getAttribute('data-ms-trimmed')){wr.setAttribute('data-ms-trimmed','1');trim(wr,0)}
         var w=d.clientWidth,sw=Math.max(b.scrollWidth,d.scrollWidth);
         if(w>0&&sw>w+1){b.style.zoom=String(Math.max(0.25,w/sw));}
         var e=document.getElementById('ms-end');var z=parseFloat(b.style.zoom)||1;

@@ -231,6 +231,8 @@ struct MailView: View {
     @State var settings = false
     @State private var calendar = false
     @State var searchText = ""
+    /// Picking the mailbox shown again scrolls its list to the top.
+    @State private var topRequests = 0
 
     init(account: Account) {
         self.account = account
@@ -437,7 +439,8 @@ struct MailView: View {
                             totalUnread: totalAllInboxesUnread,
                             onOpenDrawer: { withAnimation(GmailPalette.drawerSpring) { drawerOpen = true } },
                             onOpenAccount: { accountSheet = true },
-                            onOpenMessage: { path.append($0) }
+                            onOpenMessage: { path.append($0) },
+                            scrollToTop: topRequests
                         )
                     } else {
                         // Also without a mailbox yet (first sync): the list then shows its
@@ -451,7 +454,8 @@ struct MailView: View {
                             onOpenAccount: { accountSheet = true },
                             onOpenMessage: { e in
                                 path.append(SelectedMessage(loginAccountId: account.id, email: e, folderName: mailbox.map(MailboxStyle.name)))
-                            }
+                            },
+                            scrollToTop: topRequests
                         )
                     }
                 }
@@ -482,12 +486,14 @@ struct MailView: View {
                     isAllInboxesSelected: showingAllInboxes,
                     allInboxesUnread: totalAllInboxesUnread,
                     onSelectAllInboxes: {
+                        if showingAllInboxes { topRequests += 1 }
                         showingAllInboxes = true
                         path = []
                         searchText = ""
                         withAnimation(GmailPalette.drawerSpring) { drawerOpen = false }
                     },
                     onSelect: { mb in
+                        if !showingAllInboxes, mailbox?.id == mb.id { topRequests += 1 }
                         showingAllInboxes = false
                         mailbox = mb
                         path = []
@@ -529,10 +535,12 @@ struct MailView: View {
                 isAllInboxesSelected: showingAllInboxes,
                 allInboxesUnread: totalAllInboxesUnread,
                 onSelectAllInboxes: {
+                    if showingAllInboxes { topRequests += 1 }
                     showingAllInboxes = true
                     selectedMessage = nil
                 },
                 onSelect: { mb in
+                    if !showingAllInboxes, mailbox?.id == mb.id { topRequests += 1 }
                     showingAllInboxes = false
                     mailbox = mb
                     selectedMessage = nil
@@ -552,7 +560,8 @@ struct MailView: View {
                     showMenuButton: false,
                     onOpenDrawer: {},
                     onOpenAccount: { accountSheet = true },
-                    onOpenMessage: { selectedMessage = $0 }
+                    onOpenMessage: { selectedMessage = $0 },
+                    scrollToTop: topRequests
                 )
             } else {
                 GmailMessageList(
@@ -565,7 +574,8 @@ struct MailView: View {
                     onOpenAccount: { accountSheet = true },
                     onOpenMessage: { e in
                         selectedMessage = SelectedMessage(loginAccountId: account.id, email: e, folderName: mailbox.map(MailboxStyle.name))
-                    }
+                    },
+                    scrollToTop: topRequests
                 )
             }
         } detail: {
@@ -1039,6 +1049,9 @@ struct GmailMessageList: View {
     let onOpenDrawer: () -> Void
     let onOpenAccount: () -> Void
     let onOpenMessage: (Email) -> Void
+    /// Goes up by one when the mailbox shown is picked again: back to the top.
+    var scrollToTop = 0
+    private let listTop = "listTop"
 
     @Environment(AccountModel.self) var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -1189,6 +1202,7 @@ struct GmailMessageList: View {
                     SearchHelp(account: account, text: $searchText, focused: searchFocused) { searchFocused = false }
                 }
 
+                ScrollViewReader { proxy in
                 List {
                     // The mailbox title scrolls away with the list (a pinned plain-list
                     // header let rows show through behind it).
@@ -1215,6 +1229,7 @@ struct GmailMessageList: View {
                             }
                         }
                         .textCase(nil)
+                        .id(listTop)
                         .padding(.top, 12)
                         .padding(.bottom, 6)
                         .padding(.horizontal, 16)
@@ -1290,6 +1305,8 @@ struct GmailMessageList: View {
                         Spacer().frame(height: 68)
                         StatusBar(hideBackfill: showSkeleton)
                     }
+                }
+                .onChange(of: scrollToTop) { withAnimation { proxy.scrollTo(listTop, anchor: .top) } }
                 }
             }
             .background(GmailPalette.canvas.ignoresSafeArea())
@@ -1462,6 +1479,8 @@ struct GmailMessageList: View {
             if !searchText.isEmpty {
                 Button {
                     searchText = ""
+                    // Otherwise the field keeps focus, and the keyboard comes back over the list (and the Undo bar).
+                    searchFocused = false
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
@@ -1530,6 +1549,7 @@ struct GmailMessageList: View {
         let e = c.email
         return Button {
             if !selected.isEmpty { return toggle(c.id) }
+            searchFocused = false
             if e.isDraft { editing = EditedDraft(account: account, email: e) } else { onOpenMessage(e) }
         } label: {
             GmailMessageRow(conversation: c, mine: mine, labels: groups.first { $0.accountId == e.accountId }?.labels ?? [],
@@ -1574,6 +1594,9 @@ struct GmailAllInboxesList: View {
     let onOpenDrawer: () -> Void
     let onOpenAccount: () -> Void
     let onOpenMessage: (SelectedMessage) -> Void
+    /// Goes up by one when All Inboxes is picked again: back to the top.
+    var scrollToTop = 0
+    private let listTop = "listTop"
 
     @Environment(AccountModel.self) var model
     @State private var emailsByAccount: [String: MailPage] = [:]
@@ -1649,6 +1672,7 @@ struct GmailAllInboxesList: View {
                     SearchHelp(account: account, text: $searchText, focused: searchFocused) { searchFocused = false }
                 }
 
+                ScrollViewReader { proxy in
                 List {
                     HStack(spacing: 8) {
                         Text("All Inboxes")
@@ -1665,6 +1689,7 @@ struct GmailAllInboxesList: View {
                         Spacer()
                     }
                     .textCase(nil)
+                    .id(listTop)
                     .padding(.top, 12)
                     .padding(.bottom, 6)
                     .padding(.horizontal, 16)
@@ -1724,6 +1749,8 @@ struct GmailAllInboxesList: View {
                         Spacer().frame(height: 68)
                         StatusBar(hideBackfill: model.syncing && nothingLoaded)
                     }
+                }
+                .onChange(of: scrollToTop) { withAnimation { proxy.scrollTo(listTop, anchor: .top) } }
                 }
             }
             .background(GmailPalette.canvas.ignoresSafeArea())
@@ -1866,6 +1893,8 @@ struct GmailAllInboxesList: View {
             if !searchText.isEmpty {
                 Button {
                     searchText = ""
+                    // Otherwise the field keeps focus, and the keyboard comes back over the list (and the Undo bar).
+                    searchFocused = false
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
@@ -1936,6 +1965,7 @@ struct GmailAllInboxesList: View {
         let acct = item.account
         return Button {
             if !selected.isEmpty { return toggle(item.id) }
+            searchFocused = false
             if e.isDraft { return editing = EditedDraft(account: acct, email: e) }
             onOpenMessage(SelectedMessage(loginAccountId: acct.id, email: e, folderName: item.accountLabel))
         } label: {
@@ -2272,6 +2302,30 @@ struct MessageView: View {
         return messages.filter { !$0.isDraft && !here.isDisjoint(with: $0.mailboxIds) }
     }
 
+    /// The folder, the labels and whether the conversation is muted: one
+    /// row of chips of one size, wrapping when they do not fit.
+    @ViewBuilder private func chips(_ e: Email) -> some View {
+        let on = labels.filter { e.labels.contains($0.keyword) }
+        // A label's name shows with the other labels.
+        let folder = folderName.flatMap { name in name.isEmpty || on.contains { $0.name == name } ? nil : name }
+        let muted = messages.contains(where: \.isMuted)
+        if folder != nil || !on.isEmpty || muted {
+            ChipFlow(spacing: 6) {
+                if let folder {
+                    ReaderChip(ink: GmailPalette.folderChipInk, fill: GmailPalette.folderChip) { Text(verbatim: folder) }
+                }
+                ForEach(on, id: \.id) { l in
+                    ReaderChip(ink: LabelColor.color(l.color), fill: LabelColor.color(l.color).opacity(0.16)) { Text(verbatim: l.name) }
+                }
+                if muted {
+                    ReaderChip(ink: Color(uiColor: .secondaryLabel), fill: GmailPalette.subtleCard, icon: "bell.slash") { Text("Muted") }
+                        .accessibilityIdentifier("readerMuted")
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
     var body: some View {
         let e = current ?? email
         ScrollView {
@@ -2284,16 +2338,7 @@ struct MessageView: View {
                             .foregroundStyle(.primary)
                             .textSelection(.enabled)
                             .accessibilityIdentifier("subject")
-                        // A label's name shows with the other labels below.
-                        if let folderName, !folderName.isEmpty, !labels.contains(where: { $0.name == folderName && e.labels.contains($0.keyword) }) {
-                            Text(folderName)
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(GmailPalette.folderChipInk)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(GmailPalette.folderChip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        }
-                        LabelChips(keywords: e.labels, labels: labels, max: 20)
+                        chips(e)
                     }
                     Spacer(minLength: 8)
                     Button {
@@ -2636,6 +2681,8 @@ struct ComposeView: View {
     @State var pickingFiles = false
     @State private var takingPhoto = false
     @State private var scanning = false
+    /// The mailbox's identity was read from the server since compose opened.
+    @State private var senderKnown = false
     @FocusState var focusTo: Bool
     @ScaledMetric(relativeTo: .body) var labelWidth: CGFloat = 64
     @Environment(\.dynamicTypeSize) var typeSize
@@ -2676,8 +2723,13 @@ struct ComposeView: View {
 
     /// An address that wraps after "@" and "." instead of being hyphenated
     /// mid-word (a hyphen would read as part of the address).
-    static func breakable(_ address: String) -> String {
-        address.replacingOccurrences(of: "@", with: "@\u{200B}").replacingOccurrences(of: ".", with: ".\u{200B}")
+    static func breakable(_ address: String) -> String { AddressText.breakable(address) }
+
+    /// Who the message goes out as: the identity of the mailbox it is
+    /// written in (a shared one has its own), as sending uses it.
+    private var sender: String {
+        _ = senderKnown
+        return account.store.senderAddress(account: accountId, mailboxName: nil, fallback: account.user.email)
     }
 
     private var canSend: Bool { !sending && !(MessageText.addresses(to) + MessageText.addresses(cc) + MessageText.addresses(bcc)).isEmpty }
@@ -2685,10 +2737,17 @@ struct ComposeView: View {
     @ViewBuilder private var fields: some View {
         fieldLayout {
             Text("From").foregroundStyle(.secondary).frame(width: fieldLabelWidth, alignment: .leading)
-            Text(verbatim: typeSize.isAccessibilitySize ? Self.breakable(account.user.email) : account.user.email)
+            Text(verbatim: typeSize.isAccessibilitySize ? Self.breakable(sender) : sender)
                 .foregroundStyle(.primary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .accessibilityIdentifier("composeFrom")
         }
         .composeField()
+        .task(id: accountId) {
+            // Not read yet for this mailbox (it was opened to the user lately): ask the server.
+            guard ((try? account.store.state("identityEmail:\(accountId)")) ?? nil) == nil else { return }
+            try? await account.sync.refreshIdentities()
+            senderKnown = true
+        }
 
         if typeSize.isAccessibilitySize {
             // Label on its own line; the addresses wrap below it.
