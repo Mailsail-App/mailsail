@@ -8,7 +8,7 @@ func settingsProblem(_ error: Error) -> String {
     return error.localizedDescription
 }
 
-private extension View {
+extension View {
     /// A settings page: pushed on iOS, a sheet with its own Done on the Mac.
     func settingsPage(_ title: LocalizedStringKey, height: CGFloat = 440) -> some View {
         modifier(SettingsPage(title: title, height: height))
