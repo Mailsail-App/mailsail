@@ -135,7 +135,7 @@ struct HTMLMessageBody: View {
         VStack(alignment: .leading, spacing: 12) {
             if let doc {
                 if doc.remoteImages > 0, !remote {
-                    RemoteImagesBar(always: email.fromEmail == nil ? nil : alwaysShow, show: showRemote)
+                    RemoteImagesBar(hasSender: email.fromEmail != nil, always: { alwaysShow() }, show: { showRemote() })
                 }
                 let card = doc.isRich && colorScheme == .dark
                 // The placeholder and the page share one spot: when the page reports its height it
@@ -181,8 +181,9 @@ struct HTMLMessageBody: View {
 
 /// "Remote images are blocked" with buttons to show them, once or always.
 struct RemoteImagesBar: View {
-    /// Nil when there is no sender to remember.
-    var always: (() -> Void)?
+    /// Whether there is a sender to remember.
+    let hasSender: Bool
+    let always: () -> Void
     var show: () -> Void
     #if canImport(UIKit)
     static let fill = GmailPalette.subtleCard
@@ -217,7 +218,7 @@ struct RemoteImagesBar: View {
 
     @ViewBuilder private var buttons: some View {
         Button("Show images", action: show).accessibilityIdentifier("showImages")
-        if let always {
+        if hasSender {
             Button("Always from this sender", action: always).accessibilityIdentifier("alwaysShowImages")
         }
     }
