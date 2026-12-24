@@ -34,6 +34,8 @@ targets:
       - package: MailsailKit
       - target: NotificationService
         embed: true
+      - target: ShareExtension
+        embed: true
     entitlements:
       path: Mailsail/Mailsail.entitlements
       properties:
@@ -97,6 +99,45 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.mailsail.ios.NotificationService
+  # "Mailsail" in other apps' share sheets.
+  ShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      - path: ../AppleShared/MessageText.swift
+      - path: Mailsail/Localizable.xcstrings
+    dependencies:
+      - package: MailsailKit
+    entitlements:
+      path: ShareExtension/ShareExtension.entitlements
+      properties:
+        keychain-access-groups:
+          - "$(AppIdentifierPrefix)app.mailsail.shared"
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Mailsail
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja, ko, de, es, fr, it, pt-BR, ru, tr]
+        MailsailKeychainGroup: "$(AppIdentifierPrefix)app.mailsail.shared"
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ShareViewController"
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 20
+              NSExtensionActivationSupportsMovieWithMaxCount: 5
+              NSExtensionActivationSupportsFileWithMaxCount: 20
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.mailsail.ios.ShareExtension
+        TARGETED_DEVICE_FAMILY: "1,2"
   MailsailUITests:
     type: bundle.ui-testing
     platform: iOS

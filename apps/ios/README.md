@@ -22,6 +22,11 @@ app id `app.mailsail.ios`, for the sender's picture on notifications. Xcode
 adds it with automatic signing; otherwise turn it on in the developer portal
 and renew the provisioning profile.
 
+The share sheet's "Mailsail" is an extension of its own, with the app id
+`app.mailsail.ios.ShareExtension` and the Keychain group
+`app.mailsail.shared`; without automatic signing it needs its own
+provisioning profile, as the notification extension does.
+
 ## Testing
 
 ```sh
@@ -51,6 +56,8 @@ and on a real device by the checklist in `docs/testing-m6.md`.
   Keychain (this device only), in a folder protected until first unlock.
 - New-mail notifications arrive encrypted; the Notification Service
   Extension decrypts them on the phone.
+- Share files, photos, links and text from other apps into a new message.
+  The extension sends it itself, with the account's device key.
 - Optional Face ID / Touch ID lock; sign out; delete account (Settings).
 - Signed out from the web, or the account deleted: the next request gets
   401 and the app erases everything it stored.

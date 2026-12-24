@@ -293,6 +293,20 @@ import Testing
         #expect(try store.db.read { try Store.conversationWithDrafts($0, of: asked) }.map(\.id) == ["asked", "reply", "again", "draft"])
     }
 
+    @MainActor @Test func shareSheetOffersTheAppsAccounts() throws {
+        let secrets = MemorySecrets()
+        #expect(ShareLogin.all(in: secrets).isEmpty)
+        let url = URL(string: "https://mail.example.org")!
+        let list = ["one", "two"].map {
+            StoredAccount(id: $0, server: url, jmapURL: url, user: User(id: $0, email: "\($0)@example.org", displayName: ""), legacyStore: false)
+        }
+        try secrets.set(JSONEncoder().encode(list), for: Keys.accounts)
+        try secrets.set("two", for: Keys.activeAccount)
+        #expect(ShareLogin.all(in: secrets).map(\.email) == ["two@example.org", "one@example.org"])
+        // Signed out of it meanwhile: there is no key to send with.
+        #expect(throws: URLError.self) { try ShareSender(ShareLogin.all(in: secrets)[0], secrets: secrets) }
+    }
+
     @Test func imagesFromSendersChosen() throws {
         let store = try tempStore()
         try store.db.write { db in

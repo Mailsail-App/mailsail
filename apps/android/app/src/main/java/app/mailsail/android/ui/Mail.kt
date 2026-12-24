@@ -80,6 +80,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDrawerState
@@ -197,6 +198,37 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
         if (openEvent?.login == account.id) nav.navigate("calendar") { launchSingleTop = true }
     }
 
+    val shared by activity.shared.collectAsState()
+    // The mailboxes a share can be sent from, each with its signed-in account.
+    val senders by produceState(emptyList<Triple<String, String, String>>(), shared != null, accounts, mailboxes) {
+        if (shared == null) return@produceState
+        value = accounts.sortedBy { it.id != account.id }.flatMap { a ->
+            val open = mutableListOf<Triple<String, String, String>>()
+            // None once its store is closed, as it is when the account goes.
+            quietly { a.mail.mailAccounts().first().forEach { if (a.mail.state("identity:${it.id}") != null) open += Triple(a.id, it.id, it.address) } }
+            open
+        }
+    }
+    fun writeShared(from: Triple<String, String, String>) {
+        activity.composeShared()
+        nav.navigate(ComposeStart(shared = true).route(from.second, from.first))
+    }
+    LaunchedEffect(shared, senders) { if (shared != null && senders.size == 1) writeShared(senders.single()) }
+    if (shared != null && senders.size > 1) {
+        AlertDialog(
+            onDismissRequest = { activity.shared.value = null },
+            title = { Text(stringResource(R.string.from)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    senders.forEach { s ->
+                        Text(s.third, Modifier.fillMaxWidth().clickable { writeShared(s) }.padding(vertical = 14.dp).testTag("shareFrom"), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            },
+            confirmButton = { TextButton({ activity.shared.value = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
     val mine by produceState(emptyList<String>(), account, mailboxes.size) { value = account.mail.myAddresses() }
     val reopened by model.reopened.collectAsState()
     LaunchedEffect(reopened) {
@@ -237,12 +269,12 @@ fun MailScreen(account: Account, model: AccountModel, activity: MainActivity) {
                 val activeMailbox = mailboxes.firstOrNull { it.id == activeMailboxId }
                 MessageScreen(account, model, nav, id, activeMailbox?.let { mb -> mailboxName(mb) }, labels, mailboxes, mine)
             }
-            composable("compose/{account}?reply={reply}&all={all}&forward={forward}&draft={draft}&mailto={mailto}&owner={owner}") {
+            composable("compose/{account}?reply={reply}&all={all}&forward={forward}&draft={draft}&mailto={mailto}&shared={shared}&owner={owner}") {
                 val a = it.arguments
                 val owner = a?.getString("owner")
                 ComposeScreen(
                     accounts.firstOrNull { o -> o.id == owner } ?: account, model, nav, a?.getString("account") ?: "",
-                    ComposeStart(a?.getString("reply"), a?.getString("all") != null, a?.getString("forward"), a?.getString("draft"), a?.getString("mailto")),
+                    ComposeStart(a?.getString("reply"), a?.getString("all") != null, a?.getString("forward"), a?.getString("draft"), a?.getString("mailto"), a?.getString("shared") != null), activity::takeShared,
                 )
             }
             composable("signature") { SignatureScreen(account, nav) }

@@ -62,6 +62,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import app.mailsail.android.R
+import app.mailsail.android.Shared
 import app.mailsail.android.core.Account
 import app.mailsail.android.core.AccountModel
 import app.mailsail.android.core.Address
@@ -143,10 +144,12 @@ data class ComposeStart(
     /** A draft's row in Drafts. */
     val draft: String? = null,
     val mailto: String? = null,
+    /** With what another app shared, handed over beside the route. */
+    val shared: Boolean = false,
 ) {
     /** [owner] is the signed-in account to write from, when not the one shown. */
     fun route(account: String, owner: String? = null): String {
-        val q = listOf("reply" to reply, "all" to if (replyAll) "1" else null, "forward" to forward, "draft" to draft, "mailto" to mailto, "owner" to owner)
+        val q = listOf("reply" to reply, "all" to if (replyAll) "1" else null, "forward" to forward, "draft" to draft, "mailto" to mailto, "shared" to if (shared) "1" else null, "owner" to owner)
             .filter { it.second != null }.joinToString("&") { (k, v) -> "$k=${Uri.encode(v)}" }
         return "compose/${Uri.encode(account)}" + if (q.isEmpty()) "" else "?$q"
     }
@@ -202,13 +205,13 @@ class ComposeModel : ViewModel() {
     fun snapshot() = Snapshot(to, cc, bcc, subject, editor.content, attachments.map { it.id } + editor.images.map { it.id }, original)
 
     /** Fills in the message once. [storedId] names one kept before the system closed the app. */
-    suspend fun start(context: Context, model: AccountModel, account: Account, accountId: String, from: ComposeStart, storedId: String?) {
+    suspend fun start(context: Context, model: AccountModel, account: Account, accountId: String, from: ComposeStart, storedId: String?, shared: () -> Shared? = { null }) {
         // Goes on when the screen is turned meanwhile.
-        val job = loading ?: viewModelScope.launch { load(context.applicationContext, model, account, accountId, from, storedId) }.also { loading = it }
+        val job = loading ?: viewModelScope.launch { load(context.applicationContext, model, account, accountId, from, storedId, shared) }.also { loading = it }
         job.join()
     }
 
-    private suspend fun load(context: Context, model: AccountModel, account: Account, accountId: String, from: ComposeStart, storedId: String?) {
+    private suspend fun load(context: Context, model: AccountModel, account: Account, accountId: String, from: ComposeStart, storedId: String?, shared: () -> Shared?) {
         this.model = model
         this.account = account
         this.accountId = accountId
@@ -222,6 +225,20 @@ class ComposeModel : ViewModel() {
                 }
                 from.reply != null -> withBody(from.reply)?.let { reply(context, it, from.replyAll) }
                 from.forward != null -> withBody(from.forward)?.let { forward(context, it) }
+                from.shared -> {
+                    // Gone when the system closed the app meanwhile: an empty message, then.
+                    val s = shared() ?: Shared()
+                    to = s.to
+                    cc = s.cc
+                    bcc = s.bcc
+                    subject = s.subject
+                    editor.restore(RichText.plain(s.text) + signature())
+                    readAttachments(context, s.files, 0, convert = true, inline = false, { file, _ -> attachments += file }, { error = it })
+                    // Kept as a draft even if nothing more is written.
+                    ready = !closed
+                    save()
+                    return
+                }
                 else -> {
                     editor.restore(RichText.plain(from.mailto?.let(::mailto) ?: "") + signature())
                 }
@@ -369,7 +386,7 @@ class ComposeModel : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController, accountId: String, start: ComposeStart) {
+fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController, accountId: String, start: ComposeStart, shared: () -> Shared? = { null }) {
     val context = LocalContext.current
     val m = viewModel { ComposeModel() }
     var storedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -392,7 +409,7 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
         onError = { m.error = it },
     )
     LaunchedEffect(Unit) {
-        m.start(context, model, account, accountId, start, storedId)
+        m.start(context, model, account, accountId, start, storedId, shared)
         storedId = m.id
         if (m.cc.isNotBlank() || m.bcc.isNotBlank()) showCc = true
         // Saved a moment after the typing stops.
