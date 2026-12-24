@@ -10,3 +10,4 @@ docs/releases/README.md.
 - Push previews tell the apps where the sender's picture is.
 - The preview line of new mail leaves out link targets and picture placeholders such as `<https://…>` and `[cid:…]`.
 - [ios] [mac] [android] In the account switcher, accounts with unread mail have a ring around their picture, and the count is plain grey.
+- [ios] [mac] [android] Mailboxes scroll back to their very first message: mail older than 30 days is downloaded as you reach the end of the list.

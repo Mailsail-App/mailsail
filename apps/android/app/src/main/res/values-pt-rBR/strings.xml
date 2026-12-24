@@ -332,4 +332,6 @@
     <string name="reminders_title">Lembretes de eventos</string>
     <string name="reminders_hint">Avisa neste dispositivo antes dos eventos dos seus próprios calendários, no horário definido em cada evento.</string>
     <string name="reminders_late">Os lembretes podem atrasar. Permita alarmes exatos para recebê-los na hora.</string>
+    <string name="older_failed">Não foi possível carregar os e-mails mais antigos.</string>
+    <string name="loading_older">Carregando e-mails mais antigos</string>
 </resources>

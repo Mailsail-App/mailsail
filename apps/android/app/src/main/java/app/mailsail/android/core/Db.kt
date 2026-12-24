@@ -250,18 +250,19 @@ interface MailDao {
     )
     fun emails(mailbox: String, limit: Int): Flow<List<Email>>
 
-    /** [emails] without their bodies, for a list. */
+    /** [emails] from [since] on without their bodies, and drafts only on this device, for a list. */
     @Query(
-        "SELECT $LIGHT FROM email WHERE id IN (SELECT emailId FROM emailMailbox WHERE mailboxId = :mailbox) ORDER BY receivedAt DESC LIMIT :limit",
+        "SELECT $LIGHT FROM email WHERE id IN (SELECT emailId FROM emailMailbox WHERE mailboxId = :mailbox) " +
+            "AND (receivedAt >= :since OR id LIKE 'draft:%') ORDER BY receivedAt DESC LIMIT :limit",
     )
-    fun listed(mailbox: String, limit: Int): Flow<List<Email>>
+    fun listed(mailbox: String, since: Long, limit: Int): Flow<List<Email>>
 
     /** The newest mail of every inbox in this store. */
     @Query(
         "SELECT $LIGHT FROM email WHERE id IN (SELECT em.emailId FROM emailMailbox em JOIN mailbox m ON m.id = em.mailboxId WHERE m.role = 'inbox') " +
-            "ORDER BY receivedAt DESC LIMIT :limit",
+            "AND receivedAt >= :since ORDER BY receivedAt DESC LIMIT :limit",
     )
-    fun listedInboxes(limit: Int): Flow<List<Email>>
+    fun listedInboxes(since: Long, limit: Int): Flow<List<Email>>
 
     @Query("SELECT $LIGHT FROM email WHERE threadId IN (:threads) ORDER BY receivedAt")
     suspend fun threads(threads: List<String>): List<Email>
@@ -378,7 +379,7 @@ interface MailDao {
     @Query("DELETE FROM email WHERE id NOT LIKE 'draft:%'")
     suspend fun deleteCached()
 
-    @Query("DELETE FROM syncState WHERE `key` LIKE 'email:%' OR `key` LIKE 'backfilled:%' OR `key` LIKE 'calendar:%'")
+    @Query("DELETE FROM syncState WHERE `key` LIKE 'email:%' OR `key` LIKE 'backfilled:%' OR `key` LIKE 'older:%' OR `key` LIKE 'calendar:%'")
     suspend fun forgetSynced()
 
     /** Drops the stored calendar months before a key. */
@@ -394,6 +395,16 @@ interface MailDao {
     /** Every stored state whose key starts with [prefix]. */
     @Query("SELECT * FROM syncState WHERE `key` LIKE :prefix || '%' ORDER BY value, `key`")
     fun states(prefix: String): Flow<List<SyncState>>
+
+    /** How far back each mailbox and account was downloaded. */
+    @Query("SELECT * FROM syncState WHERE `key` LIKE 'older:%' OR `key` LIKE 'backfilled:%'")
+    fun edges(): Flow<List<SyncState>>
+
+    @Query("SELECT * FROM syncState WHERE `key` IN ('older:' || :mailbox, 'backfilled:' || :account)")
+    suspend fun edgesNow(mailbox: String, account: String): List<SyncState>
+
+    @Query("DELETE FROM syncState WHERE `key` IN (SELECT 'older:' || id FROM mailbox WHERE accountId = :account) OR `key` LIKE 'older:label:' || :account || ':%'")
+    suspend fun forgetOlder(account: String)
 
     @Query("SELECT accountId FROM mailbox UNION SELECT accountId FROM email UNION SELECT accountId FROM label")
     suspend fun storedAccounts(): List<String>
@@ -572,6 +583,7 @@ suspend fun MailDao.saveMailAccounts(list: List<MailAccount>) =
 suspend fun MailDao.forgetAccount(id: String) {
     unlinkAccount(id)
     deleteAccountEmails(id)
+    forgetOlder(id)
     deleteMailboxes(id)
     deleteLabels(id)
     for (key in listOf("account", "mailbox", "email", "identity", "identityEmail", "identityName", "signature", "backfilled", "labels")) {

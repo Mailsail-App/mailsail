@@ -326,4 +326,6 @@
     <string name="reminders_title">Terminerinnerungen</string>
     <string name="reminders_hint">Benachrichtigt dich auf diesem Gerät vor den Terminen in deinen eigenen Kalendern, zu der im Termin eingestellten Zeit.</string>
     <string name="reminders_late">Erinnerungen können verspätet kommen. Erlaube genaue Wecker, damit sie pünktlich sind.</string>
+    <string name="older_failed">Ältere E-Mails konnten nicht geladen werden.</string>
+    <string name="loading_older">Ältere E-Mails werden geladen</string>
 </resources>

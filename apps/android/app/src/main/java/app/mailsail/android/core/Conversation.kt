@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
@@ -31,19 +33,36 @@ data class Conversation(
     val labels: List<String> = email.labels,
 )
 
-/** What a list shows of a mailbox. [messages] is how many were read for it: fewer than asked for means there are no more. */
-class MailPage(val conversations: List<Conversation>, val messages: Int)
+/**
+ * What a list shows of a mailbox. [messages] is how many were read for it:
+ * fewer than asked for means no more are stored here. [older]: the mailboxes
+ * with older mail on the server.
+ */
+class MailPage(val conversations: List<Conversation>, val messages: Int, val older: List<OlderMail> = emptyList())
 
-/** The newest messages of a mailbox, as conversations. */
-fun MailDao.page(mailbox: String, limit: Int): Flow<MailPage> = listed(mailbox, limit).map { emails ->
-    // Each draft and each message waiting for its time is a row of its own.
-    val role = mailbox(mailbox)?.role
-    val single = role == "drafts" || role == "scheduled"
-    MailPage(if (single) emails.map { Conversation(it.id, it) } else joined(emails), emails.size)
-}
+/**
+ * The newest messages of a mailbox, as conversations. Older mail stored here
+ * by chance (found by a search, say) is left out until the mail between has
+ * been downloaded.
+ */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+fun MailDao.page(mailbox: String, limit: Int): Flow<MailPage> =
+    edges().map { states -> accountOf(mailbox)?.let { olderMail(states, mailbox, it) } }.distinctUntilChanged().flatMapLatest { older ->
+        listed(mailbox, older?.before ?: Long.MIN_VALUE, limit).map { emails ->
+            // Each draft and each message waiting for its time is a row of its own.
+            val role = mailbox(mailbox)?.role
+            val single = role == "drafts" || role == "scheduled"
+            MailPage(if (single) emails.map { Conversation(it.id, it) } else joined(emails), emails.size, listOfNotNull(older))
+        }
+    }
 
 /** The newest messages of every inbox in this store, as conversations. */
-fun MailDao.inboxPage(limit: Int): Flow<MailPage> = listedInboxes(limit).map { MailPage(joined(it), it.size) }
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+fun MailDao.inboxPage(limit: Int): Flow<MailPage> =
+    combine(edges(), mailboxes()) { states, boxes -> boxes.filter { it.role == "inbox" }.mapNotNull { olderMail(states, it.id, it.accountId) } }
+        .distinctUntilChanged().flatMapLatest { older ->
+            listedInboxes(older.maxOfOrNull { it.before } ?: Long.MIN_VALUE, limit).map { MailPage(joined(it), it.size, older) }
+        }
 
 /** The mailboxes and labels of a signed-in account. */
 class AccountBoxes(val account: Account, val mailboxes: List<Mailbox> = emptyList(), val labels: List<Label> = emptyList())
@@ -55,25 +74,41 @@ fun Account.boxes(): Flow<AccountBoxes> =
 fun moveTargets(mailboxes: List<Mailbox>, account: String, current: Collection<String>): List<Mailbox> =
     mailboxes.filter { it.accountId == account && it.role !in setOf("drafts", "sent", "scheduled", "snoozed") && it.id !in current }
 
-/** The inboxes of several accounts in one list, and whose each conversation is. */
-class UnifiedPage(val page: MailPage, val owners: Map<String, Account>)
+/**
+ * The inboxes of several accounts in one list, whose each conversation is,
+ * what each account's part was, and how many messages were asked for.
+ */
+class UnifiedPage(
+    val page: MailPage,
+    val owners: Map<String, Account>,
+    val parts: List<kotlin.Pair<Account, MailPage>> = emptyList(),
+    val limit: Int = Int.MAX_VALUE,
+) {
+    /** More is stored here than was asked for. */
+    val more get() = page.messages >= limit
+}
 
 /**
  * Joins a page of each account's inboxes, newest first. Mail older than what
  * was read of an account with more to read is left out: the rest of that
- * account's mail belongs between it. A mailbox two accounts share shows once.
+ * account's mail belongs between it. So is mail older than what was downloaded
+ * of an account, except of those in [skipped], whose server does not answer.
+ * A mailbox two accounts share shows once.
  */
-internal fun joinPages(pages: List<MailPage>, limit: Int): MailPage {
-    val cut = pages.filter { it.messages >= limit }.mapNotNull { p -> p.conversations.lastOrNull()?.email?.receivedAt }.maxOrNull() ?: Long.MIN_VALUE
+internal fun joinPages(pages: List<MailPage>, limit: Int, skipped: Set<Int> = emptySet()): MailPage {
+    val cut = pages.filterIndexed { i, p -> i !in skipped || p.messages >= limit }.mapNotNull { p ->
+        if (p.messages >= limit) p.conversations.lastOrNull()?.email?.receivedAt else p.older.maxOfOrNull { it.before }
+    }.maxOrNull() ?: Long.MIN_VALUE
     val all = pages.flatMap { it.conversations }.filter { it.email.receivedAt >= cut }.distinctBy { it.id }.sortedByDescending { it.email.receivedAt }
-    return MailPage(all, pages.maxOfOrNull { it.messages } ?: 0)
+    return MailPage(all, pages.maxOfOrNull { it.messages } ?: 0, pages.flatMap { it.older })
 }
 
-fun unifiedInbox(accounts: List<Account>, limit: Int): Flow<UnifiedPage> =
+fun unifiedInbox(accounts: List<Account>, limit: Int, skipped: Set<String> = emptySet()): Flow<UnifiedPage> =
     combine(accounts.map { a -> runCatching { a.mail.inboxPage(limit) }.getOrElse { flowOf(NO_MAIL) }.catch { emit(NO_MAIL) } }) { pages ->
         val owners = HashMap<String, Account>()
         pages.forEachIndexed { i, p -> p.conversations.forEach { owners.putIfAbsent(it.id, accounts[i]) } }
-        UnifiedPage(joinPages(pages.toList(), limit), owners)
+        val out = accounts.indices.filterTo(HashSet()) { accounts[it].id in skipped }
+        UnifiedPage(joinPages(pages.toList(), limit, out), owners, accounts.zip(pages.toList()), limit)
     }
 
 private val NO_MAIL = MailPage(emptyList(), 0)

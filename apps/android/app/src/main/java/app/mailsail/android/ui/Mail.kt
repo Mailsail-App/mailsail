@@ -138,6 +138,7 @@ import app.mailsail.android.core.EmailHtml
 import app.mailsail.android.core.Label
 import app.mailsail.android.core.MailPage
 import app.mailsail.android.core.MailSearch
+import app.mailsail.android.core.OlderLoader
 import app.mailsail.android.core.Mailbox
 import app.mailsail.android.core.UnifiedPage
 import app.mailsail.android.core.boxes
@@ -357,10 +358,14 @@ fun GmailHomeScreen(
     val archiveByAccount = remember(allMailboxes) { allMailboxes.filter { it.role == "archive" }.associate { it.accountId to it.id } }
     // Grows as the list is scrolled.
     var limit by remember(activeMailboxId) { mutableStateOf(PAGE) }
-    val page by remember(activeMailboxId, limit, if (unified) allAccounts else null) {
+    val older = remember { OlderLoader(scope) }
+    val olderLoading by older.loading.collectAsState()
+    val olderFailed by older.failed.collectAsState()
+    LaunchedEffect(activeMailboxId) { older.retry() }
+    val page by remember(activeMailboxId, limit, if (unified) allAccounts else null, if (unified) olderFailed else null) {
         when {
-            unified -> unifiedInbox(listOf(account) + others, limit)
-            activeMailboxId != null -> account.mail.page(activeMailboxId, limit).map { UnifiedPage(it, emptyMap()) }
+            unified -> unifiedInbox(listOf(account) + others, limit, olderFailed)
+            activeMailboxId != null -> account.mail.page(activeMailboxId, limit).map { UnifiedPage(it, emptyMap(), listOf(account to it), limit) }
             else -> flowOf(null)
         }
     }.collectAsState(null)
@@ -660,11 +665,28 @@ fun GmailHomeScreen(
         ) { pad ->
             PullToRefreshBox(
                 isRefreshing = syncing,
-                onRefresh = { scope.launch { if (unified) model.refreshAll() else model.refresh() } },
+                onRefresh = { older.retry(); scope.launch { if (unified) model.refreshAll() else model.refresh() } },
                 modifier = Modifier.padding(pad).fillMaxSize(),
             ) {
                 val list = rows
-                if (list.isNullOrEmpty()) {
+                val parts = shownPage?.parts.orEmpty().map { (a, p) -> a to p.older }
+                val hasOlder = query.isEmpty() && parts.any { it.second.isNotEmpty() }
+                // Stored mail first, then the server.
+                val end: @Composable () -> Unit = {
+                    val more = shownPage?.more == true
+                    LaunchedEffect(shownPage, limit, olderLoading, olderFailed) {
+                        when {
+                            // The longer page is still being read.
+                            shownPage?.limit != limit -> {}
+                            more -> limit += PAGE
+                            else -> older.load(parts)
+                        }
+                    }
+                    OlderMailRow(more || parts.any { (a, o) -> o.isNotEmpty() && a.id !in olderFailed }, older::retry)
+                }
+                if (list != null && list.isEmpty() && hasOlder) {
+                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) { end() }
+                } else if (list.isNullOrEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             stringResource(
@@ -728,8 +750,10 @@ fun GmailHomeScreen(
                         }
                         item(key = "end") {
                             // On screen only at the end of the list.
-                            LaunchedEffect(list.size, limit, query) {
-                                if (query.isNotEmpty()) searches.forEach { launch { it.loadMore() } } else if ((shownPage?.page?.messages ?: 0) >= limit) limit += PAGE
+                            if (query.isNotEmpty()) {
+                                LaunchedEffect(list.size, query) { searches.forEach { launch { it.loadMore() } } }
+                            } else if (hasOlder || shownPage?.more == true) {
+                                end()
                             }
                             if (query.isNotEmpty() && (searching || localOnly)) {
                                 Text(

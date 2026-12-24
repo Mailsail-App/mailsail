@@ -1043,8 +1043,9 @@ struct GmailMessageList: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.splashCovering) private var splashCovering
     @State var emails: [Conversation] = []
-    /// How many messages they were read from.
-    @State private var loaded = 0
+    /// Where the stored mail ends.
+    @State private var end = MailPage.End()
+    @State private var older = OlderLoader()
     @State private var search = MailSearch()
     @State private var mine: Set<String> = []
     /// The mailbox `emails` were read for; nil before the first read.
@@ -1068,6 +1069,8 @@ struct GmailMessageList: View {
     private var rows: [Conversation] {
         query.isEmpty ? emails : search.hits.map { Conversation($0.email) }
     }
+
+    private var ends: [(account: Account, end: MailPage.End)] { [(account, end)] }
 
     /// Trash and Junk are searched on their own; from anywhere else, all other mail.
     private var searchTargets: [MailSearch.Target] {
@@ -1157,7 +1160,7 @@ struct GmailMessageList: View {
         guard let mailbox, loadedMailboxId != mailbox.id else { return }
         let page = try? account.store.page(mailbox: mailbox.id, limit: limit)
         emails = page?.conversations ?? []
-        loaded = page?.messages ?? 0
+        end = page?.end ?? .init()
         mine = Set(((try? account.store.myAddresses()) ?? []).map { $0.lowercased() })
         loadedMailboxId = mailbox.id
     }
@@ -1231,6 +1234,12 @@ struct GmailMessageList: View {
                                 .listRowSeparator(.hidden)
                                 .listRowBackground(GmailPalette.canvas)
                         }
+                        if query.isEmpty, OlderMailRow.isNeeded(ends) {
+                            OlderMailRow(loader: older, ends: ends) { limit += 200 }
+                                .listRowInsets(EdgeInsets())
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(GmailPalette.canvas)
+                        }
                     }
                 }
                 .listStyle(.plain)
@@ -1239,14 +1248,17 @@ struct GmailMessageList: View {
                 .contentMargins(.top, 0, for: .scrollContent)
                 .scrollContentBackground(.hidden)
                 .background(GmailPalette.canvas)
-                .refreshable { await model.refresh() }
+                .refreshable {
+                    older.retry()
+                    await model.refresh()
+                }
                 .onScrollGeometryChange(for: CGFloat.self) { geo in
                     geo.contentOffset.y + geo.contentInsets.top
                 } action: { _, offset in
                     trackScroll(offset)
                 }
                 .overlay {
-                    if showContent && rows.isEmpty && (query.isEmpty || !search.searching) {
+                    if showContent && rows.isEmpty && (query.isEmpty ? end.isLast : !search.searching) {
                         emptyState
                             .offset(y: -40)
                             .ignoresSafeArea(.keyboard)
@@ -1332,7 +1344,7 @@ struct GmailMessageList: View {
                 for try await list in ValueObservation.tracking({ try Store.page($0, mailbox: id, limit: limit) }).values(in: account.store.db) {
                     guard id == mailbox?.id else { return }
                     emails = list.conversations
-                    loaded = list.messages
+                    end = list.end
                     search.reload()
                     loadedMailboxId = id
                 }
@@ -1344,6 +1356,7 @@ struct GmailMessageList: View {
             fabCollapsed = false
             scrollAnchor = 0
             selected = []
+            older.retry()
             // Another folder: start over (a cached one is ready at once and skips the skeleton).
             // The first mailbox arriving during the first sync keeps the skeleton where it is.
             if old != nil, phase == .content { phase = .waiting(since: .now) }
@@ -1516,11 +1529,7 @@ struct GmailMessageList: View {
         // What each swipe does is chosen in Settings › Swipe actions.
         .messageSwipeActions(c, account: account, groups: groups) { model.handle($0) }
         .onAppear {
-            guard query.isEmpty else {
-                if e.id == search.hits.last?.email.id { Task { await search.loadMore() } }
-                return
-            }
-            if c.id == emails.last?.id, loaded >= limit { limit += 200 }
+            if !query.isEmpty, e.id == search.hits.last?.email.id { Task { await search.loadMore() } }
         }
     }
 
@@ -1559,6 +1568,7 @@ struct GmailAllInboxesList: View {
     @State private var mine: Set<String> = []
     @State private var groupsByAccount: [String: [MailboxGroup]] = [:]
     @State private var limit = 200
+    @State private var older = OlderLoader()
     @State private var composing = false
     @State private var editing: EditedDraft?
     @State private var selected: Set<String> = []
@@ -1586,9 +1596,23 @@ struct GmailAllInboxesList: View {
                                    accountLabel: (name?.isEmpty == false ? name : nil) ?? acct.user.email)
     }
 
+    private var ends: [(account: Account, end: MailPage.End)] {
+        accounts.compactMap { a in emailsByAccount[a.id].map { (a, $0.end) } }
+    }
+
+    /// Mail older than this waits until every account's mail between is here.
+    private var cut: Date {
+        accounts.compactMap { a in
+            guard let page = emailsByAccount[a.id], page.end.more || !older.failed.contains(a.id) else { return nil }
+            return page.cut
+        }.max() ?? .distantPast
+    }
+
     private var mergedItems: [IOSUnifiedInboxItem] {
         guard query.isEmpty else { return search.hits.map { item(Conversation($0.email), $0.account) } }
+        let cut = cut
         return accounts.flatMap { a in (emailsByAccount[a.id]?.conversations ?? []).map { item($0, a) } }
+            .filter { $0.conversation.email.receivedAt >= cut }
             .sorted { $0.conversation.email.receivedAt > $1.conversation.email.receivedAt }
     }
 
@@ -1649,20 +1673,29 @@ struct GmailAllInboxesList: View {
                                 .listRowSeparator(.hidden)
                                 .listRowBackground(GmailPalette.canvas)
                         }
+                        if query.isEmpty, OlderMailRow.isNeeded(ends) {
+                            OlderMailRow(loader: older, ends: ends) { limit += 200 }
+                                .listRowInsets(EdgeInsets())
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(GmailPalette.canvas)
+                        }
                     }
                 }
                 .listStyle(.plain)
                 .contentMargins(.top, 0, for: .scrollContent)
                 .scrollContentBackground(.hidden)
                 .background(GmailPalette.canvas)
-                .refreshable { await model.refreshAll() }
+                .refreshable {
+                    older.retry()
+                    await model.refreshAll()
+                }
                 .onScrollGeometryChange(for: CGFloat.self) { geo in
                     geo.contentOffset.y + geo.contentInsets.top
                 } action: { _, offset in
                     trackScroll(offset)
                 }
                 .overlay {
-                    if items.isEmpty && (query.isEmpty ? !(model.syncing && nothingLoaded) : !search.searching) {
+                    if items.isEmpty && (query.isEmpty ? !(model.syncing && nothingLoaded) && !OlderMailRow.isNeeded(ends) : !search.searching) {
                         emptyState
                             .offset(y: -40)
                             .ignoresSafeArea(.keyboard)
@@ -1898,12 +1931,7 @@ struct GmailAllInboxesList: View {
         // What each swipe does is chosen in Settings › Swipe actions.
         .messageSwipeActions(c, account: acct, groups: groupsByAccount[acct.id] ?? []) { model.handle($0) }
         .onAppear {
-            guard item.id == lastId else { return }
-            if !query.isEmpty {
-                Task { await search.loadMore() }
-            } else if emailsByAccount.values.contains(where: { $0.messages >= limit }) {
-                limit += 200
-            }
+            if !query.isEmpty, item.id == lastId { Task { await search.loadMore() } }
         }
     }
 

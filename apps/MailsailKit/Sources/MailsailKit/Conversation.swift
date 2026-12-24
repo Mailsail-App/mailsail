@@ -39,8 +39,7 @@ public struct Conversation: Identifiable, Sendable, Hashable {
 /// What a list shows of a mailbox.
 public struct MailPage: Sendable {
     public var conversations: [Conversation]
-    /// How many messages were read for it: fewer than asked for means there are no more.
-    public var messages: Int
+    public var end = End()
 }
 
 extension Email {
@@ -49,13 +48,17 @@ extension Email {
 }
 
 extension Store {
-    /// The newest messages of a mailbox, as conversations.
+    /// The newest messages of a mailbox, as conversations. Older mail stored
+    /// here by chance (found by a search, say) is left out until the mail
+    /// between has been downloaded.
     public static func page(_ db: Database, mailbox id: String, limit: Int) throws -> MailPage {
-        let emails = try emailRequest(mailbox: id, limit: limit).fetchAll(db)
+        let older = try Store.account(db, ofMailbox: id).flatMap { try Store.older(db, mailbox: id, account: $0) }
+        let emails = try emailRequest(mailbox: id, limit: limit, since: older?.before).fetchAll(db)
         // Each draft and each message waiting for its time is a row of its own.
         let role = try String.fetchOne(db, sql: "SELECT role FROM mailbox WHERE id = ?", arguments: [id])
         let single = role == "drafts" || role == "scheduled"
-        return MailPage(conversations: single ? emails.map { Conversation($0) } : try conversations(db, emails), messages: emails.count)
+        return MailPage(conversations: single ? emails.map { Conversation($0) } : try conversations(db, emails),
+                        end: .init(messages: emails.count, more: emails.count >= limit, older: older.map { [$0] } ?? []))
     }
 
     public func page(mailbox id: String, limit: Int) throws -> MailPage {
@@ -64,8 +67,10 @@ extension Store {
 
     /// The newest messages of every inbox, as conversations.
     public static func inboxPage(_ db: Database, limit: Int) throws -> MailPage {
-        let emails = try allInboxEmailsRequest(limit: limit).fetchAll(db)
-        return MailPage(conversations: try conversations(db, emails), messages: emails.count)
+        let older = try Mailbox.filter(Column("role") == "inbox").fetchAll(db).compactMap { try Store.older(db, mailbox: $0.id, account: $0.accountId) }
+        let emails = try allInboxEmailsRequest(limit: limit, since: older.map(\.before).max()).fetchAll(db)
+        return MailPage(conversations: try conversations(db, emails),
+                        end: .init(messages: emails.count, more: emails.count >= limit, older: older))
     }
 
     /// Joins messages, newest first, into the conversations they belong to.
