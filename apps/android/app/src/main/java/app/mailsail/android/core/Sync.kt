@@ -409,6 +409,9 @@ class Sync(internal val client: JmapClient, internal val db: MailDb) {
         }
     }
 
+    /** New replies in a muted conversation send no notifications. */
+    suspend fun setMuted(emails: List<Email>, on: Boolean) = setLabel(emails.filter { !it.isDraft && it.isMuted != on }, MUTED, on)
+
     /**
      * Stores the labels of every account from the server; a server too old
      * to have labels leaves the list empty. The first time, it also reads
@@ -439,7 +442,7 @@ class Sync(internal val client: JmapClient, internal val db: MailDb) {
             val r = client.result(client.call(s, listOf(Invocation("Email/get",
                 args("accountId" to account, "ids" to page, "properties" to listOf("id", "keywords")), "g"))), "g")
             val found = r.objects("list").mapNotNull { e ->
-                e.str("id")?.let { it to (e.obj("keywords")?.keys?.filter { k -> !k.startsWith("\$") }?.sorted() ?: emptyList()) }
+                e.str("id")?.let { it to (e.obj("keywords")?.keys?.filter { k -> !k.startsWith("\$") || k == MUTED }?.sorted() ?: emptyList()) }
             }.toMap()
             db.withTransaction {
                 dao.save(dao.emailsNow(found.keys.toList()).filter { it.labels != found[it.id] }.map { it.copy(labels = found[it.id]!!) })
@@ -781,7 +784,7 @@ class Sync(internal val client: JmapClient, internal val db: MailDb) {
             subject = e.str("subject") ?: "", preview = e.str("preview") ?: "", hasAttachment = e.bool("hasAttachment") ?: false,
             isUnread = keywords?.bool("\$seen") != true, isFlagged = keywords?.bool("\$flagged") == true,
             mailboxIds = e.obj("mailboxIds")?.keys?.sorted() ?: emptyList(),
-            labels = keywords?.keys?.filter { !it.startsWith("\$") }?.sorted() ?: emptyList(),
+            labels = keywords?.keys?.filter { !it.startsWith("\$") || it == MUTED }?.sorted() ?: emptyList(),
             avatar = e.str("avatar"), replyTo = addresses(e, "replyTo"), isDraft = keywords?.bool("\$draft") == true,
         )
     }

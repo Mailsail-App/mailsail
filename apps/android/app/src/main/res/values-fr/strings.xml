@@ -364,4 +364,7 @@
     <string name="camera_denied">Autorisez Mailsail à utiliser l’appareil photo dans les réglages.</string>
     <string name="scan_pages">Pages : %1$d</string>
     <string name="scan_add">Ajouter une page</string>
+    <string name="mute">Ignorer</string>
+    <string name="unmute">Ne plus ignorer</string>
+    <string name="muted">Ignorée</string>
 </resources>

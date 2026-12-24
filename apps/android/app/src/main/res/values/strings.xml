@@ -359,4 +359,7 @@
     <string name="camera_denied">Allow Mailsail to use the camera in Settings.</string>
     <string name="scan_pages">Pages: %1$d</string>
     <string name="scan_add">Add page</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+    <string name="muted">Muted</string>
 </resources>

@@ -2146,6 +2146,12 @@ struct GmailMessageRow: View {
                     }
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        if conversation.isMuted {
+                            Image(systemName: "bell.slash")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .accessibilityLabel("Muted")
+                        }
                         if email.hasAttachment, conversation.files.isEmpty {
                             Image(systemName: "paperclip")
                                 .font(.footnote)
@@ -2385,9 +2391,14 @@ struct MessageView: View {
                             .accessibilityIdentifier("blockSender")
                     }
                     if let subscription, subscription.unsubscribedAt == nil {
-                        Button { unsubscribing = true } label: { Label("Unsubscribe", systemImage: "bell.slash") }
+                        Button { unsubscribing = true } label: { Label("Unsubscribe", systemImage: "envelope.badge.shield.half.filled") }
                             .accessibilityIdentifier("unsubscribe")
                     }
+                    let muted = messages.contains(where: \.isMuted)
+                    Button { Task { await act { try await account.sync.setMuted(messages, !muted) } } } label: {
+                        Label(muted ? "Unmute" : "Mute", systemImage: muted ? "bell" : "bell.slash")
+                    }
+                    .accessibilityIdentifier("mute")
                     Divider()
                     Button { Task { await act { try await MailPrinter.print(messages, account: account) } } } label: { Label("Print", systemImage: "printer") }
                         .accessibilityIdentifier("print")

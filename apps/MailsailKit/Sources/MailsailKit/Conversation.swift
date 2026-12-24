@@ -15,6 +15,8 @@ public struct Conversation: Identifiable, Sendable, Hashable {
     public var count: Int
     public var isUnread: Bool
     public var isFlagged: Bool
+    /// Its new replies send no notifications.
+    public var isMuted: Bool
     /// A reply to it is being written.
     public var hasDraft: Bool
     /// Who wrote in it, oldest first, each once.
@@ -30,6 +32,7 @@ public struct Conversation: Identifiable, Sendable, Hashable {
         count = 1
         isUnread = email.isUnread
         isFlagged = email.isFlagged
+        isMuted = email.isMuted
         hasDraft = email.isDraft
         senders = email.from.map { [$0] } ?? []
         files = email.attachedFiles
@@ -43,6 +46,10 @@ public struct MailPage: Sendable {
 }
 
 extension Email {
+    /// Marks the messages of a muted conversation; later replies do not carry it.
+    static let muted = "$muted"
+    public var isMuted: Bool { labels.contains(Self.muted) }
+
     /// The files to offer for opening: not the images shown in the text.
     public var attachedFiles: [Sync.Part] { (files ?? []).filter(\.isFile) }
 }
@@ -114,6 +121,7 @@ extension Store {
             row.count = all.count
             row.isUnread = listed.contains(where: \.isUnread)
             row.isFlagged = all.contains(where: \.isFlagged)
+            row.isMuted = all.contains(where: \.isMuted)
             row.hasDraft = all.contains(where: \.isDraft)
             var known = Set<String>()
             row.senders = all.filter { !$0.isDraft }.compactMap(\.from).filter { known.insert($0.email.lowercased()).inserted }

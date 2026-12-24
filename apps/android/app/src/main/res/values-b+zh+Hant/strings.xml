@@ -351,4 +351,7 @@
     <string name="camera_denied">請在設定中允許 Mailsail 使用相機。</string>
     <string name="scan_pages">共 %1$d 頁</string>
     <string name="scan_add">加入一頁</string>
+    <string name="mute">將對話靜音</string>
+    <string name="unmute">取消靜音</string>
+    <string name="muted">已靜音</string>
 </resources>

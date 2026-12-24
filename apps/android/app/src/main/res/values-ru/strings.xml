@@ -372,4 +372,7 @@
     <string name="camera_denied">Разрешите Mailsail доступ к камере в настройках.</string>
     <string name="scan_pages">Страниц: %1$d</string>
     <string name="scan_add">Добавить страницу</string>
+    <string name="mute">Без уведомлений</string>
+    <string name="unmute">Включить уведомления</string>
+    <string name="muted">Без уведомлений</string>
 </resources>

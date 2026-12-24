@@ -358,4 +358,7 @@
     <string name="camera_denied">Ayarlar’da Mailsail’in kamerayı kullanmasına izin verin.</string>
     <string name="scan_pages">Sayfa: %1$d</string>
     <string name="scan_add">Sayfa ekle</string>
+    <string name="mute">Sessize al</string>
+    <string name="unmute">Sesi aç</string>
+    <string name="muted">Sessizde</string>
 </resources>

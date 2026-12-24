@@ -358,4 +358,7 @@
     <string name="camera_denied">Erlauben Sie Mailsail die Kamera in den Einstellungen.</string>
     <string name="scan_pages">Seiten: %1$d</string>
     <string name="scan_add">Seite hinzufügen</string>
+    <string name="mute">Stummschalten</string>
+    <string name="unmute">Stummschaltung aufheben</string>
+    <string name="muted">Stummgeschaltet</string>
 </resources>

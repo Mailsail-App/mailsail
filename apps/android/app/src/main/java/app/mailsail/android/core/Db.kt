@@ -45,6 +45,9 @@ data class Address(val name: String? = null, val email: String) {
     val display get() = name?.takeIf { it.isNotEmpty() } ?: email
 }
 
+/** Marks the messages of a muted conversation; later replies do not carry it. */
+const val MUTED = "\$muted"
+
 @Entity(tableName = "email", indices = [Index("receivedAt"), Index("accountId"), Index("threadId")])
 data class Email(
     @PrimaryKey val id: String,
@@ -65,7 +68,7 @@ data class Email(
     /** Filled in the background for the last 30 days, so mail reads offline. */
     val bodyText: String? = null,
     val bodyHtml: String? = null,
-    /** The keywords of the mailbox's labels it carries (not \$seen and the like). */
+    /** The keywords of the mailbox's labels it carries (not \$seen and the like), and [MUTED]. */
     @ColumnInfo(defaultValue = "[]") val labels: List<String> = emptyList(),
     /** Path on the server of the sender's picture (a contact photo or BIMI logo); null: draw initials. */
     val avatar: String? = null,
@@ -76,6 +79,9 @@ data class Email(
     val files: List<Part>? = null,
 ) {
     val from get() = fromEmail?.let { Address(fromName, it) }
+
+    /** Its conversation is muted. */
+    val isMuted get() = MUTED in labels
 
     /** The files to offer for opening: not the images shown in the text. */
     val attachedFiles get() = files.orEmpty().filter { it.isFile }

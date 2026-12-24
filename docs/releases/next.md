@@ -19,3 +19,5 @@ docs/releases/README.md.
 - [ios] [mac] [android] Sending a message that speaks of an attachment but has none asks first.
 - [ios] [mac] [android] Conversations can be printed, or saved as a PDF.
 - [ios] [android] Take a photo or scan a document while writing a message; a scan is attached as one PDF.
+- [ios] [mac] [android] Mute a conversation: its new replies arrive without a notification, on every device. Needs a server with this release.
+- Messages with the `$muted` keyword mute their conversation: no push is sent for later replies.

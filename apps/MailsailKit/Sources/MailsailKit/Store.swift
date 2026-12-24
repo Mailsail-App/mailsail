@@ -44,7 +44,7 @@ public struct Email: Codable, Sendable, Hashable, Identifiable, FetchableRecord,
     /// Filled in the background for the last 30 days, so mail reads offline.
     public var bodyText: String?
     public var bodyHTML: String?
-    /// The keywords of the mailbox's labels it carries (not `$seen` and the like).
+    /// The keywords of the mailbox's labels it carries (not `$seen` and the like), and `$muted`.
     public var labels: [String] = []
     /// Path on the server of the sender's picture (a contact photo or BIMI
     /// logo); nil when the app draws initials. Load it with `AvatarLoader`.

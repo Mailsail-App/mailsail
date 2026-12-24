@@ -351,4 +351,7 @@
     <string name="camera_denied">設定でMailsailにカメラの使用を許可してください。</string>
     <string name="scan_pages">ページ数: %1$d</string>
     <string name="scan_add">ページを追加</string>
+    <string name="mute">ミュート</string>
+    <string name="unmute">ミュートを解除</string>
+    <string name="muted">ミュート中</string>
 </resources>
