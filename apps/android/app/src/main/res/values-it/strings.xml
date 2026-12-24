@@ -357,4 +357,11 @@
     <string name="no_file_title">Nessun allegato</string>
     <string name="no_file_text">Parli di un allegato, ma non ce n’è nessuno.</string>
     <string name="send_anyway">Invia comunque</string>
+    <string name="print">Stampa</string>
+    <string name="attachments">Allegati</string>
+    <string name="take_photo">Scatta foto</string>
+    <string name="scan_document">Scansiona documento</string>
+    <string name="camera_denied">Consenti a Mailsail di usare la fotocamera nelle impostazioni.</string>
+    <string name="scan_pages">Pagine: %1$d</string>
+    <string name="scan_add">Aggiungi pagina</string>
 </resources>

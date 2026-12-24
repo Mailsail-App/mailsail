@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.Star
@@ -89,6 +90,7 @@ import app.mailsail.android.core.hasOthers
 import app.mailsail.android.core.htmlSource
 import app.mailsail.android.core.moveTargets
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 
 /** A message of another signed-in account, as opened from All inboxes. */
@@ -220,6 +222,11 @@ fun MessageScreen(
                                 }
                                 if (subscription != null) {
                                     MenuItem(Icons.Default.NotificationsOff, R.string.unsubscribe, "unsubscribe") { more = false; unsubscribing = true }
+                                }
+                                MenuItem(Icons.Default.Print, R.string.print, "print") {
+                                    more = false
+                                    // The print screen belongs to this one.
+                                    model.act(account, Dispatchers.Main) { MailPrinter.print(context, it, thread) }
                                 }
                             }
                         }

@@ -351,4 +351,11 @@
     <string name="no_file_title">Kein Anhang</string>
     <string name="no_file_text">Sie erwähnen einen Anhang, aber es ist keiner angefügt.</string>
     <string name="send_anyway">Trotzdem senden</string>
+    <string name="print">Drucken</string>
+    <string name="attachments">Anhänge</string>
+    <string name="take_photo">Foto aufnehmen</string>
+    <string name="scan_document">Dokument scannen</string>
+    <string name="camera_denied">Erlauben Sie Mailsail die Kamera in den Einstellungen.</string>
+    <string name="scan_pages">Seiten: %1$d</string>
+    <string name="scan_add">Seite hinzufügen</string>
 </resources>

@@ -151,73 +151,73 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mailsail verwendet die Kamera, um den Anmeldecode aus der Web-App zu scannen."
+            "value" : "Mailsail verwendet die Kamera, um den Anmeldecode aus der Web-App zu scannen und um Fotos und Dokumente als Anhang aufzunehmen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mailsail uses the camera to scan the sign-in code from the web app."
+            "value" : "Mailsail uses the camera to scan the sign-in code from the web app, and to take photos and scan documents you attach to mail."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mailsail usa la cámara para escanear el código de inicio de sesión de la aplicación web."
+            "value" : "Mailsail usa la cámara para escanear el código de inicio de sesión de la app web y para hacer fotos y escanear documentos que adjuntas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mailsail utilise l’appareil photo pour scanner le code de connexion de l’application web."
+            "value" : "Mailsail utilise l’appareil photo pour scanner le code de connexion de l’app web, et pour photographier ou scanner ce que vous joignez."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mailsail usa la fotocamera per scansionare il codice di accesso dall'app web."
+            "value" : "Mailsail usa la fotocamera per scansionare il codice di accesso dell’app web e per scattare foto e scansionare documenti da allegare."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mailsail は、Web アプリのサインイン用コードをスキャンするためにカメラを使用します。"
+            "value" : "Webアプリのサインインコードの読み取りと、添付する写真の撮影や書類のスキャンにカメラを使用します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mailsail은 웹 앱의 로그인 코드를 스캔하기 위해 카메라를 사용합니다."
+            "value" : "웹 앱의 로그인 코드를 스캔하고 첨부할 사진을 찍거나 문서를 스캔하는 데 카메라를 사용합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Mailsail usa a câmera para escanear o código de login do app web."
+            "value" : "O Mailsail usa a câmera para ler o código de acesso do app web e para tirar fotos e digitalizar documentos que você anexa."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mailsail использует камеру, чтобы сканировать код входа из веб-приложения."
+            "value" : "Mailsail использует камеру, чтобы сканировать код входа из веб-приложения, а также снимать фото и сканировать документы для вложений."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mailsail, web uygulamasındaki giriş kodunu taramak için kamerayı kullanır."
+            "value" : "Mailsail, web uygulamasındaki oturum açma kodunu taramak ve postaya eklediğiniz fotoğraf ve belgeleri çekmek için kamerayı kullanır."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mailsail 使用相机扫描网页版中的登录二维码。"
+            "value" : "Mailsail 使用相机扫描网页版上的登录码，以及拍摄照片和扫描文稿作为附件。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mailsail 會使用相機掃描網頁版中的登入 QR 圖碼。"
+            "value" : "Mailsail 使用相機掃描網頁版上的登入碼，以及拍攝照片和掃描文件作為附件。"
           }
         }
       }

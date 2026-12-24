@@ -1,4 +1,5 @@
 import MailsailKit
+import QuickLook
 import SwiftUI
 import UIKit
 
@@ -2250,6 +2251,7 @@ struct MessageView: View {
     @State var labels: [MailLabel] = []
     @State var labeling = false
     @State var forwarding: Email?
+    @State private var pdf: URL?
     @Environment(\.dynamicTypeSize) var typeSize
 
     private var messages: [Email] { thread.isEmpty ? [current ?? email] : thread }
@@ -2386,6 +2388,13 @@ struct MessageView: View {
                         Button { unsubscribing = true } label: { Label("Unsubscribe", systemImage: "bell.slash") }
                             .accessibilityIdentifier("unsubscribe")
                     }
+                    Divider()
+                    Button { Task { await act { try await MailPrinter.print(messages, account: account) } } } label: { Label("Print", systemImage: "printer") }
+                        .accessibilityIdentifier("print")
+                    Button {
+                        Task { await act { pdf = try await MailPrinter.pdf(messages, account: account) } }
+                    } label: { Label("Save as PDF", systemImage: "doc.richtext") }
+                        .accessibilityIdentifier("savePDF")
                 } label: {
                     Image(systemName: "ellipsis")
                 }
@@ -2393,6 +2402,9 @@ struct MessageView: View {
                 .accessibilityIdentifier("readerMore")
             }
         }
+        // Shows the PDF, to be shared or saved from there.
+        .quickLookPreview($pdf)
+        .onChange(of: pdf) { _, url in if url == nil { OpenedFiles.clear() } }
         // Floating over the message, Gmail-style: no bar behind them.
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 10) {
@@ -2611,6 +2623,8 @@ struct ComposeView: View {
     @State var attachments: [OutboxAttachment] = []
     @State var pickingPhotos = false
     @State var pickingFiles = false
+    @State private var takingPhoto = false
+    @State private var scanning = false
     @FocusState var focusTo: Bool
     @ScaledMetric(relativeTo: .body) var labelWidth: CGFloat = 64
     @Environment(\.dynamicTypeSize) var typeSize
@@ -2762,6 +2776,14 @@ struct ComposeView: View {
             Menu {
                 Button { pickingPhotos = true } label: { Label("Photo Library", systemImage: "photo.on.rectangle") }
                     .accessibilityIdentifier("attachPhoto")
+                if CameraPicker.isAvailable {
+                    Button { takingPhoto = true } label: { Label("Take Photo", systemImage: "camera") }
+                        .accessibilityIdentifier("takePhoto")
+                }
+                if DocumentScanner.isAvailable {
+                    Button { scanning = true } label: { Label("Scan Document", systemImage: "doc.viewfinder") }
+                        .accessibilityIdentifier("scanDocument")
+                }
                 Button { pickingFiles = true } label: { Label("Choose File", systemImage: "folder") }
                     .accessibilityIdentifier("attachFile")
             } label: {
@@ -2829,7 +2851,7 @@ struct ComposeView: View {
             .navigationTitle(replyTo == nil && draft?.item.replyEmailId == nil ? String(localized: "Compose") : String(localized: "Reply"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { tools }
-            .attachmentPickers($attachments, editor: editor, photos: $pickingPhotos, files: $pickingFiles, error: $error)
+            .attachmentPickers($attachments, editor: editor, photos: $pickingPhotos, files: $pickingFiles, camera: $takingPhoto, scanner: $scanning, error: $error)
             // Wrapping address fields would take Return as a line break; addresses are separated by spaces instead.
             .onChange(of: to) { _, new in if new.contains("\n") { to = new.replacingOccurrences(of: "\n", with: " ") } }
             .onChange(of: cc) { _, new in if new.contains("\n") { cc = new.replacingOccurrences(of: "\n", with: " ") } }

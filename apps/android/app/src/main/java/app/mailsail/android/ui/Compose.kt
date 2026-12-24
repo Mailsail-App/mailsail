@@ -407,7 +407,7 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
     var writing by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
     val sender by produceState("", accountId) { value = account.mail.state("identityEmail:$accountId") ?: account.user.email }
-    val (pickMedia, pickFiles) = rememberAttachmentPickers(
+    val pickers = rememberAttachmentPickers(
         scope = m.viewModelScope,
         current = { m.chosen },
         onAdd = { file, width ->
@@ -468,12 +468,22 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
                         DropdownMenu(attachMenu, { attachMenu = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.attach_photos)) },
-                                onClick = { attachMenu = false; pickMedia() },
+                                onClick = { attachMenu = false; pickers.media() },
                                 modifier = Modifier.testTag("attachPhoto"),
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.take_photo)) },
+                                onClick = { attachMenu = false; pickers.camera() },
+                                modifier = Modifier.testTag("takePhoto"),
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.scan_document)) },
+                                onClick = { attachMenu = false; pickers.scan() },
+                                modifier = Modifier.testTag("scanDocument"),
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.attach_file)) },
-                                onClick = { attachMenu = false; pickFiles() },
+                                onClick = { attachMenu = false; pickers.files() },
                                 modifier = Modifier.testTag("attachFile"),
                             )
                         }

@@ -365,4 +365,11 @@
     <string name="no_file_title">Нет вложения</string>
     <string name="no_file_text">Вы упомянули вложение, но файл не добавлен.</string>
     <string name="send_anyway">Всё равно отправить</string>
+    <string name="print">Печать</string>
+    <string name="attachments">Вложения</string>
+    <string name="take_photo">Сделать фото</string>
+    <string name="scan_document">Сканировать документ</string>
+    <string name="camera_denied">Разрешите Mailsail доступ к камере в настройках.</string>
+    <string name="scan_pages">Страниц: %1$d</string>
+    <string name="scan_add">Добавить страницу</string>
 </resources>

@@ -351,4 +351,11 @@
     <string name="no_file_title">Ek yok</string>
     <string name="no_file_text">Bir ekten söz ettiniz ama ek yok.</string>
     <string name="send_anyway">Yine de gönder</string>
+    <string name="print">Yazdır</string>
+    <string name="attachments">Ekler</string>
+    <string name="take_photo">Fotoğraf Çek</string>
+    <string name="scan_document">Belge Tara</string>
+    <string name="camera_denied">Ayarlar’da Mailsail’in kamerayı kullanmasına izin verin.</string>
+    <string name="scan_pages">Sayfa: %1$d</string>
+    <string name="scan_add">Sayfa ekle</string>
 </resources>

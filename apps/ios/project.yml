@@ -57,7 +57,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         "UISupportedInterfaceOrientations~ipad": [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSFaceIDUsageDescription: Mailsail can ask for Face ID before showing your mail.
-        NSCameraUsageDescription: Mailsail uses the camera to scan the sign-in code from the web app.
+        NSCameraUsageDescription: Mailsail uses the camera to scan the sign-in code from the web app, and to take photos and scan documents you attach to mail.
         # Notifications show the sender's picture (Communication Notifications).
         NSUserActivityTypes: [INSendMessageIntent]
         UIBackgroundModes: [remote-notification, fetch]

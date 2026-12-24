@@ -357,4 +357,11 @@
     <string name="no_file_title">Aucune pièce jointe</string>
     <string name="no_file_text">Vous parlez d’une pièce jointe, mais il n’y en a aucune.</string>
     <string name="send_anyway">Envoyer quand même</string>
+    <string name="print">Imprimer</string>
+    <string name="attachments">Pièces jointes</string>
+    <string name="take_photo">Prendre une photo</string>
+    <string name="scan_document">Scanner un document</string>
+    <string name="camera_denied">Autorisez Mailsail à utiliser l’appareil photo dans les réglages.</string>
+    <string name="scan_pages">Pages : %1$d</string>
+    <string name="scan_add">Ajouter une page</string>
 </resources>

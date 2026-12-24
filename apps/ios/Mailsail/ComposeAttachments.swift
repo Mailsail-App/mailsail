@@ -1,3 +1,4 @@
+import AVFoundation
 import MailsailKit
 import PhotosUI
 import SwiftUI
@@ -55,6 +56,8 @@ struct AttachmentPickers: ViewModifier {
     let editor: ComposeEditor
     @Binding var pickingPhotos: Bool
     @Binding var pickingFiles: Bool
+    @Binding var takingPhoto: Bool
+    @Binding var scanning: Bool
     @Binding var error: String?
     @State private var photoItems: [PhotosPickerItem] = []
 
@@ -72,6 +75,28 @@ struct AttachmentPickers: ViewModifier {
                 case let .failure(e): error = e.localizedDescription
                 }
             }
+            .onChange(of: takingPhoto) { _, on in whenAllowed(on, $takingPhoto) }
+            .onChange(of: scanning) { _, on in whenAllowed(on, $scanning) }
+            .fullScreenCover(isPresented: $takingPhoto) {
+                CameraPicker { image in
+                    guard let data = image.jpegData(compressionQuality: 0.85) else { return }
+                    add(OutboxAttachment(name: "IMG_\(Self.stamp.string(from: Date())).jpg", type: "image/jpeg", data: data), showing: UIImage(data: data))
+                }
+                .ignoresSafeArea()
+            }
+            .fullScreenCover(isPresented: $scanning) {
+                DocumentScanner { data in
+                    add(OutboxAttachment(name: "Scan_\(Self.stamp.string(from: Date())).pdf", type: "application/pdf", data: data))
+                } failed: { error = $0.localizedDescription }
+                .ignoresSafeArea()
+            }
+    }
+
+    /// The system shows a black camera, and says nothing, when it was refused.
+    private func whenAllowed(_ on: Bool, _ show: Binding<Bool>) {
+        guard on, [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) else { return }
+        show.wrappedValue = false
+        error = String(localized: "Allow Mailsail to use the camera in Settings.")
     }
 
     /// Attaches a file, or puts it in the text when it comes with the image to show.
@@ -136,7 +161,8 @@ struct AttachmentPickers: ViewModifier {
 }
 
 extension View {
-    func attachmentPickers(_ attachments: Binding<[OutboxAttachment]>, editor: ComposeEditor, photos: Binding<Bool>, files: Binding<Bool>, error: Binding<String?>) -> some View {
-        modifier(AttachmentPickers(attachments: attachments, editor: editor, pickingPhotos: photos, pickingFiles: files, error: error))
+    func attachmentPickers(_ attachments: Binding<[OutboxAttachment]>, editor: ComposeEditor, photos: Binding<Bool>, files: Binding<Bool>,
+                           camera: Binding<Bool>, scanner: Binding<Bool>, error: Binding<String?>) -> some View {
+        modifier(AttachmentPickers(attachments: attachments, editor: editor, pickingPhotos: photos, pickingFiles: files, takingPhoto: camera, scanning: scanner, error: error))
     }
 }

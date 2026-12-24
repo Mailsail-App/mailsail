@@ -1969,6 +1969,9 @@ struct MessageView: View {
                 if let target = BlockTarget(account: account, emails: members) {
                     readerToolbarButton(systemName: "nosign", help: "Block sender", id: "blockSender") { blocking = target }
                 }
+                readerToolbarButton(systemName: "printer", help: "Print", id: "print") {
+                    act { try await MailPrinter.print(messages, account: account) }
+                }
                 if let subscription, subscription.unsubscribedAt == nil {
                     readerToolbarButton(systemName: "bell.slash", help: "Unsubscribe", id: "unsubscribe") { unsubscribing = true }
                 }

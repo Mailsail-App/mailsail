@@ -17,3 +17,5 @@ docs/releases/README.md.
 - [ios] [mac] [android] Search filters for sender, attachments, unread, starred and date, and the last searches to run again. The search field takes the web app's operators, such as `from:ana has:attachment after:2026-01-31`.
 - [ios] [mac] [android] Trash and Junk can be emptied at once.
 - [ios] [mac] [android] Sending a message that speaks of an attachment but has none asks first.
+- [ios] [mac] [android] Conversations can be printed, or saved as a PDF.
+- [ios] [android] Take a photo or scan a document while writing a message; a scan is attached as one PDF.

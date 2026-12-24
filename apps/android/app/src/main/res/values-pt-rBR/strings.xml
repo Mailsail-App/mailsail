@@ -357,4 +357,11 @@
     <string name="no_file_title">Sem anexo</string>
     <string name="no_file_text">Você mencionou um anexo, mas não há nenhum.</string>
     <string name="send_anyway">Enviar mesmo assim</string>
+    <string name="print">Imprimir</string>
+    <string name="attachments">Anexos</string>
+    <string name="take_photo">Tirar foto</string>
+    <string name="scan_document">Digitalizar documento</string>
+    <string name="camera_denied">Permita que o Mailsail use a câmera nos Ajustes.</string>
+    <string name="scan_pages">Páginas: %1$d</string>
+    <string name="scan_add">Adicionar página</string>
 </resources>

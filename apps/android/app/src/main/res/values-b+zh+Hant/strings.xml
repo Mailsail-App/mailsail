@@ -344,4 +344,11 @@
     <string name="no_file_title">沒有附件</string>
     <string name="no_file_text">你在郵件中提到附件，但沒有加入。</string>
     <string name="send_anyway">仍要傳送</string>
+    <string name="print">列印</string>
+    <string name="attachments">附件</string>
+    <string name="take_photo">拍照</string>
+    <string name="scan_document">掃描文件</string>
+    <string name="camera_denied">請在設定中允許 Mailsail 使用相機。</string>
+    <string name="scan_pages">共 %1$d 頁</string>
+    <string name="scan_add">加入一頁</string>
 </resources>
