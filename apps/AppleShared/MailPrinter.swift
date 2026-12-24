@@ -24,7 +24,7 @@ import WebKit
         job.outputType = .general
         let controller = UIPrintInteractionController.shared
         controller.printInfo = job
-        controller.printPageRenderer = Pages(web)
+        controller.printPageRenderer = pages(web)
         controller.present(animated: true) { _, _, _ in if current === printer { current = nil } }
         #else
         guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { return }
@@ -50,7 +50,7 @@ import WebKit
         defer { if current === printer { current = nil } }
         let title = try await printer.load(emails, account: account)
         guard let web = printer.web else { throw CocoaError(.fileWriteUnknown) }
-        let pages = Pages(web), data = NSMutableData()
+        let pages = Self.pages(web), data = NSMutableData()
         UIGraphicsBeginPDFContextToData(data, pages.paperRect, [kCGPDFContextTitle as String: title])
         let count = pages.numberOfPages
         pages.prepare(forDrawingPages: NSRange(location: 0, length: count))
@@ -62,14 +62,15 @@ import WebKit
         return try OpenedFiles.write(data as Data, name: String(title.prefix(80)) + ".pdf")
     }
 
+    private static func pages(_ web: WKWebView) -> Pages {
+        let pages = Pages()
+        pages.addPrintFormatter(web.viewPrintFormatter(), startingAtPageAt: 0)
+        return pages
+    }
+
     /// Letter where it is used, A4 elsewhere, when no printer says.
     private final class Pages: UIPrintPageRenderer {
         private static let paper: CGSize = Locale.current.measurementSystem == .us ? CGSize(width: 612, height: 792) : CGSize(width: 595, height: 842)
-
-        init(_ web: WKWebView) {
-            super.init()
-            addPrintFormatter(web.viewPrintFormatter(), startingAtPageAt: 0)
-        }
 
         override var paperRect: CGRect {
             let given = super.paperRect
