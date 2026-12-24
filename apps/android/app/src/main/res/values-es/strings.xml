@@ -342,4 +342,19 @@
     <string name="images_hint">Las imágenes de estos remitentes se muestran sin preguntar, salvo en Spam. Al cargarlas, el remitente puede saber que abriste el mensaje.</string>
     <string name="images_empty">Aún no hay remitentes. Elige «Siempre de este remitente» en un mensaje con imágenes bloqueadas.</string>
     <string name="image_sender_remove">Quitar</string>
+    <string name="search_attachment">Con adjuntos</string>
+    <string name="search_starred">Destacados</string>
+    <string name="search_any_time">Cualquier fecha</string>
+    <string name="search_week">Última semana</string>
+    <string name="search_month">Último mes</string>
+    <string name="search_year">Último año</string>
+    <string name="search_name">Nombre o dirección</string>
+    <string name="search_recent">Búsquedas recientes</string>
+    <string name="search_clear">Borrar búsquedas recientes</string>
+    <string name="empty_trash">Vaciar papelera</string>
+    <string name="empty_junk">Vaciar spam</string>
+    <string name="empty_ask">¿Eliminar todo definitivamente? Esta acción no se puede deshacer.</string>
+    <string name="no_file_title">Sin adjuntos</string>
+    <string name="no_file_text">Mencionas un adjunto, pero no hay ninguno.</string>
+    <string name="send_anyway">Enviar de todos modos</string>
 </resources>

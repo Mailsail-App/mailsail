@@ -336,4 +336,19 @@
     <string name="images_hint">Bu gönderenlerin görüntüleri, İstenmeyen dışında sorulmadan gösterilir. Yüklenmeleri, iletiyi açtığınızı gönderene bildirebilir.</string>
     <string name="images_empty">Henüz gönderen yok. Görüntüleri engellenmiş bir iletide “Bu gönderenden her zaman” seçeneğini kullanın.</string>
     <string name="image_sender_remove">Kaldır</string>
+    <string name="search_attachment">Ek var</string>
+    <string name="search_starred">Yıldızlı</string>
+    <string name="search_any_time">Tüm zamanlar</string>
+    <string name="search_week">Son bir hafta</string>
+    <string name="search_month">Son bir ay</string>
+    <string name="search_year">Son bir yıl</string>
+    <string name="search_name">Ad veya adres</string>
+    <string name="search_recent">Son aramalar</string>
+    <string name="search_clear">Son aramaları temizle</string>
+    <string name="empty_trash">Çöp Kutusunu Boşalt</string>
+    <string name="empty_junk">İstenmeyenleri Boşalt</string>
+    <string name="empty_ask">Buradaki her şey kalıcı olarak silinsin mi? Bu işlem geri alınamaz.</string>
+    <string name="no_file_title">Ek yok</string>
+    <string name="no_file_text">Bir ekten söz ettiniz ama ek yok.</string>
+    <string name="send_anyway">Yine de gönder</string>
 </resources>

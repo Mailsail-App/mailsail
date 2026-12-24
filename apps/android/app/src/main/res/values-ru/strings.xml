@@ -350,4 +350,19 @@
     <string name="images_hint">Изображения от этих отправителей показываются без запроса, кроме папки «Спам». При их загрузке отправитель может узнать, что вы открыли письмо.</string>
     <string name="images_empty">Отправителей пока нет. Выберите «Всегда от этого отправителя» в письме с заблокированными изображениями.</string>
     <string name="image_sender_remove">Удалить</string>
+    <string name="search_attachment">С вложением</string>
+    <string name="search_starred">Помеченные</string>
+    <string name="search_any_time">За всё время</string>
+    <string name="search_week">За неделю</string>
+    <string name="search_month">За месяц</string>
+    <string name="search_year">За год</string>
+    <string name="search_name">Имя или адрес</string>
+    <string name="search_recent">Недавние запросы</string>
+    <string name="search_clear">Очистить недавние запросы</string>
+    <string name="empty_trash">Очистить корзину</string>
+    <string name="empty_junk">Очистить спам</string>
+    <string name="empty_ask">Удалить всё навсегда? Это действие необратимо.</string>
+    <string name="no_file_title">Нет вложения</string>
+    <string name="no_file_text">Вы упомянули вложение, но файл не добавлен.</string>
+    <string name="send_anyway">Всё равно отправить</string>
 </resources>

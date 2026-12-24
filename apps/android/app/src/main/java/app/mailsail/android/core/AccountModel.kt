@@ -20,6 +20,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -464,6 +465,20 @@ class AccountModel(
         for (a in accounts.value) {
             a.sync.clearMail()
             a.avatars.clear()
+        }
+    }
+
+    /** Mailboxes being emptied, by id. */
+    val emptying = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Deletes for good all that is in Trash or Junk. */
+    fun empty(a: Account, box: Mailbox) = act(a) {
+        if (box.id in emptying.value) return@act
+        emptying.update { it + box.id }
+        try {
+            it.sync.empty(box)
+        } finally {
+            emptying.update { all -> all - box.id }
         }
     }
 

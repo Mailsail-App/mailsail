@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,6 +67,7 @@ import app.mailsail.android.Shared
 import app.mailsail.android.core.Account
 import app.mailsail.android.core.AccountModel
 import app.mailsail.android.core.Address
+import app.mailsail.android.core.AttachmentReminder
 import app.mailsail.android.core.ComposeBody
 import app.mailsail.android.core.ComposeOriginal
 import app.mailsail.android.core.ComposeState
@@ -258,7 +260,9 @@ class ComposeModel : ViewModel() {
         closed = true
     }
 
-    private suspend fun signature() = account.signature(accountId)
+    /** The signature, which may speak of attachments in every message. */
+    private var signed = ""
+    private suspend fun signature() = account.signature(accountId).also { signed = it.text.trim() }
 
     private suspend fun withBody(id: String) = account.withBody(id)
 
@@ -353,6 +357,10 @@ class ComposeModel : ViewModel() {
         }
     }
 
+    /** What was written speaks of an attachment, and there is none. */
+    val forgotAttachment get() = attachments.isEmpty() && editor.images.isEmpty() &&
+        AttachmentReminder.mentions(subject.takeIf { original == null }.orEmpty() + "\n" + editor.content.text.replace(signed, ""))
+
     fun send(at: Long? = null) {
         if (closed) return
         closed = true
@@ -421,6 +429,25 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { m.save() }
 
     val canSend = m.ready && m.recipients.isNotEmpty()
+    // The time to send a message whose attachment was forgotten; 0 is now.
+    var forgotten by remember { mutableStateOf<Long?>(null) }
+    fun send(at: Long? = null) {
+        if (m.forgotAttachment) {
+            forgotten = at ?: 0
+            return
+        }
+        m.send(at)
+        nav.popBackStack()
+    }
+    forgotten?.let { at ->
+        AlertDialog(
+            onDismissRequest = { forgotten = null },
+            title = { Text(stringResource(R.string.no_file_title)) },
+            text = { Text(stringResource(R.string.no_file_text)) },
+            confirmButton = { TextButton({ forgotten = null; m.send(at.takeIf { it > 0 }); nav.popBackStack() }, Modifier.testTag("sendAnyway")) { Text(stringResource(R.string.send_anyway)) } },
+            dismissButton = { TextButton({ forgotten = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -451,7 +478,7 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
                             )
                         }
                     }
-                    IconButton(onClick = { m.send(); nav.popBackStack() }, enabled = canSend, modifier = Modifier.testTag("send")) {
+                    IconButton(onClick = { send() }, enabled = canSend, modifier = Modifier.testTag("send")) {
                         Icon(
                             Icons.AutoMirrored.Filled.Send,
                             stringResource(R.string.send),
@@ -573,8 +600,7 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
     if (choosing) TemplatePicker(account, { choosing = false }) { m.use(it) }
     if (scheduling) {
         TimeDialog(stringResource(R.string.schedule_send), { scheduling = false }) { time ->
-            m.send(time)
-            nav.popBackStack()
+            send(time)
         }
     }
 }

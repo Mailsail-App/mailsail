@@ -573,6 +573,26 @@ public actor Sync {
         }
     }
 
+    /// Deletes for good all that is in a mailbox now, on the server and here.
+    public func empty(_ mailbox: Mailbox) async throws {
+        let s = try await currentSession(), account = JSON.string(mailbox.accountId)
+        // Not what arrives while it is emptied.
+        let filter: JSON = ["operator": "AND", "conditions": [["inMailbox": .string(mailbox.id)], ["before": .string(Self.utc(Date()))]]]
+        while true {
+            let ids = try client.result(try await client.call(s, [
+                Invocation("Email/query", ["accountId": account, "filter": filter, "limit": 500], id: "q"),
+            ]), "q")["ids"]?.array?.compactMap(\.string) ?? []
+            if ids.isEmpty { break }
+            let r = try client.result(try await client.call(s, [
+                Invocation("Email/set", ["accountId": account, "destroy": .array(ids.map { .string($0) })], id: "s"),
+            ]), "s")
+            // One that cannot be deleted would come back for ever.
+            for id in ids { try Self.checkSet(r, id) }
+            _ = try await store.db.write { try Email.deleteAll($0, keys: ids) }
+        }
+        try await refreshMailboxes(account: mailbox.accountId)
+    }
+
     func update(_ email: Email, _ patch: JSON) async throws {
         let s = try await currentSession()
         let r = try client.result(try await client.call(s, [Invocation("Email/set", [

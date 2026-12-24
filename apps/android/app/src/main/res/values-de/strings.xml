@@ -336,4 +336,19 @@
     <string name="images_hint">Bilder dieser Absender werden ohne Nachfrage gezeigt, außer im Spam-Ordner. Durch das Laden kann der Absender erfahren, dass Sie die Nachricht geöffnet haben.</string>
     <string name="images_empty">Noch keine Absender. Wählen Sie „Immer von diesem Absender“ in einer Nachricht mit blockierten Bildern.</string>
     <string name="image_sender_remove">Entfernen</string>
+    <string name="search_attachment">Mit Anhang</string>
+    <string name="search_starred">Markiert</string>
+    <string name="search_any_time">Beliebige Zeit</string>
+    <string name="search_week">Letzte Woche</string>
+    <string name="search_month">Letzter Monat</string>
+    <string name="search_year">Letztes Jahr</string>
+    <string name="search_name">Name oder Adresse</string>
+    <string name="search_recent">Letzte Suchen</string>
+    <string name="search_clear">Letzte Suchen löschen</string>
+    <string name="empty_trash">Papierkorb leeren</string>
+    <string name="empty_junk">Spam leeren</string>
+    <string name="empty_ask">Alles hier endgültig löschen? Das lässt sich nicht rückgängig machen.</string>
+    <string name="no_file_title">Kein Anhang</string>
+    <string name="no_file_text">Sie erwähnen einen Anhang, aber es ist keiner angefügt.</string>
+    <string name="send_anyway">Trotzdem senden</string>
 </resources>

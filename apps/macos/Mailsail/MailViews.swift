@@ -311,6 +311,8 @@ struct MailView: View {
                 .accessibilityLabel("Search in mail")
                 .help("Search in mail")
 
+                SearchFilterMenu(account: account, text: $searchText)
+
                 TextField("Search in mail", text: $searchText)
                     .textFieldStyle(.plain)
                     .focusEffectDisabled()
@@ -1138,6 +1140,17 @@ struct MessageList: View {
         VStack(spacing: 0) {
             let count = searchText.isEmpty && !unreadOnly ? mailbox.totalEmails : items.count
             MessageListHeader(title: MailboxStyle.name(mailbox), count: count, unreadOnly: $unreadOnly)
+            if query.isEmpty, !emails.isEmpty, mailbox.role == "trash" || mailbox.role == "junk" {
+                HStack {
+                    Spacer()
+                    EmptyMailboxButton(account: account, mailbox: mailbox)
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(GmailPalette.accent)
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+            }
 
             // Message rows
             ScrollView {
@@ -2350,6 +2363,9 @@ struct ComposeWindow: View {
     /// Sent or discarded: nothing is left to keep.
     @State private var finished = false
     @State private var signature = ""
+    /// Asking about a forgotten attachment, and when to send without it.
+    @State private var askingForFile = false
+    @State private var askedTime: Date?
     @State private var scheduling = false
     /// Picking a template to insert.
     @State private var choosing = false
@@ -2604,6 +2620,7 @@ struct ComposeWindow: View {
             editor.onDetach = { attachments.append($0) }
             fill()
         }
+        .asksForAttachment($askingForFile) { Task { await send(at: askedTime, asked: true) } }
         .sheet(isPresented: $scheduling) {
             ScheduleSheet(title: "Schedule Send") { date in Task { await send(at: date) } }
         }
@@ -2846,7 +2863,15 @@ struct ComposeWindow: View {
         ((try? owningAccount?.store.mailboxes(account: draft.accountId)) ?? []).contains { $0.role == "scheduled" }
     }
 
-    func send(at date: Date? = nil) async {
+    func send(at date: Date? = nil, asked: Bool = false) async {
+        if !asked, attachments.isEmpty, editor.images.isEmpty,
+           AttachmentReminder.mentions((original == nil ? subject : "") + "\n" + (signature.isEmpty ? editor.text : editor.text.replacingOccurrences(of: signature, with: ""))) {
+            // The sheet for the time is still closing.
+            if date != nil { try? await Task.sleep(for: .milliseconds(600)) }
+            askedTime = date
+            askingForFile = true
+            return
+        }
         guard let owner = owningAccount else { return }
         sending = true
         defer { sending = false }

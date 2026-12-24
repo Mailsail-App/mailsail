@@ -415,6 +415,41 @@ import Testing
         #expect(try store.search(account: "a", text: "100%").map(\.id) == ["body"])
         #expect(try store.search(account: "a", text: "1_0").isEmpty)
         #expect(try store.search(account: "a", text: "invoice", folder: "trash").map(\.id) == ["binned"])
+        #expect(try store.search(account: "a", text: "invoice in:trash").map(\.id) == ["binned"])
+        #expect(try store.search(account: "a", text: "invoice in:junk").isEmpty)
+        #expect(try store.search(account: "a", text: "after:2020-01-01 invoice").map(\.id) == ["body"])
+        #expect(try store.search(account: "a", text: "before:2020-01-01").isEmpty)
+        #expect(try store.search(account: "a", text: "has:attachment invoice").isEmpty)
+    }
+
+    @Test func readsSearchConditions() {
+        let q = SearchQuery("from:ana subject:\"q3 plan\" has:attachment is:unread after:2026-11-01 before:2026-12-01 budget 预算")
+        #expect(q.filter(folder: "box") == ["operator": "AND", "conditions": [
+            ["from": "ana"], ["subject": "q3 plan"], ["hasAttachment": true], ["notKeyword": "$seen"],
+            ["after": "2026-11-02T00:00:00Z"], ["before": "2026-12-01T00:00:00Z"], ["text": "budget 预算"], ["inMailbox": "box"],
+        ]])
+        #expect(SearchQuery("label:x before:soon").filter(folder: nil) == ["text": "label:x before:soon"])
+        #expect(SearchQuery("  ").isEmpty)
+        #expect(SearchQuery.toggling("is:unread", in: "from:\"Ana Lee\" hi") == "from:\"Ana Lee\" hi is:unread ")
+        #expect(SearchQuery.toggling("is:unread", in: "is:unread hi") == "hi ")
+        #expect(SearchQuery.setting("from", to: "Ana Lee", in: "from:bo hi") == "hi from:\"Ana Lee\" ")
+        #expect(SearchQuery.value(of: "from", in: "hi from:\"Ana Lee\"") == "Ana Lee")
+        #expect(SearchQuery.after(days: 7, now: Date(timeIntervalSince1970: 1_798_070_400)) == "2026-12-17")
+    }
+
+    @Test func remembersSearches() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 8, count: 32))
+        for q in ["inv", "invoice", "x", "is:unread ", "invoice"] { store.rememberSearch(q) }
+        #expect(store.recentSearches() == ["invoice", "is:unread"])
+        try store.forgetSearches()
+        #expect(store.recentSearches().isEmpty)
+    }
+
+    @Test func noticesForgottenAttachments() {
+        for text in ["See the attached file", "Im Anhang die Rechnung", "Te adjunto el informe", "ci-joint le devis", "In allegato", "Segue em anexo", "Файл во вложении", "Dosya ektedir, ekte", "详见附件", "添付します", "첨부합니다"] {
+            #expect(AttachmentReminder.mentions(text), "\(text)")
+        }
+        for text in ["I am very attachable", "Hello there", "bereits erledigt"] { #expect(!AttachmentReminder.mentions(text), "\(text)") }
     }
 
     @Test func readsAnswered() throws {

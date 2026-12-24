@@ -502,6 +502,22 @@ class Sync(internal val client: JmapClient, internal val db: MailDb) {
         }
     }
 
+    /** Deletes for good all that is in a mailbox now, on the server and here. */
+    suspend fun empty(box: Mailbox) {
+        val s = currentSession()
+        // Not what arrives while it is emptied.
+        val filter = mapOf("operator" to "AND", "conditions" to listOf(mapOf("inMailbox" to box.id), mapOf("before" to utcDate(System.currentTimeMillis()))))
+        while (true) {
+            val ids = client.result(client.call(s, listOf(Invocation("Email/query", args("accountId" to box.accountId, "filter" to filter, "limit" to 500), "q"))), "q").list("ids").mapNotNull { (it as? JsonPrimitive)?.content }
+            if (ids.isEmpty()) break
+            val r = client.result(client.call(s, listOf(Invocation("Email/set", args("accountId" to box.accountId, "destroy" to ids), "s"))), "s")
+            // One that cannot be deleted would come back for ever.
+            ids.forEach { checkSet(r, it) }
+            db.withTransaction { dao.deleteEmails(ids) }
+        }
+        refreshMailboxes(box.accountId)
+    }
+
     private suspend fun destroy(e: Email) {
         checkSet(client.result(client.call(currentSession(), listOf(Invocation("Email/set",
             args("accountId" to e.accountId, "destroy" to listOf(e.id)), "s"))), "s"), e.id)
