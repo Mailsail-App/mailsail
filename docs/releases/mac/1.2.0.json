@@ -3,6 +3,7 @@
   "notes": {
     "en": [
       "Settings has two columns: pages on the left, the chosen one on the right. Signature, templates and auto-reply open there instead of in a separate window.",
+      "The Delete key moves the selected messages to Trash. The buttons that appeared under the pointer in the message list are gone; right-click has them.",
       "Search filters for sender, attachments, unread, starred and date, with your last searches at hand. Operators such as from:ana has:attachment work too.",
       "Notifications show the sender's picture or logo and have buttons to reply, archive and mark as read. Turn them off or set quiet hours for each account, or mute a conversation.",
       "A message's details say whether it really came from the sender's domain, with a warning when it did not. “Always from this sender” shows a sender's remote images from then on.",
@@ -11,6 +12,7 @@
     ],
     "de": [
       "Die Einstellungen haben zwei Spalten: links die Seiten, rechts die gewählte. Signatur, Vorlagen und automatische Antwort öffnen sich dort statt in einem eigenen Fenster.",
+      "Die Löschtaste bewegt ausgewählte Nachrichten in den Papierkorb. Die Tasten unter dem Mauszeiger in der Liste sind weg; ein Rechtsklick bietet sie weiterhin.",
       "Suchfilter für Absender, Anhänge, ungelesen, markiert und Datum, dazu deine letzten Suchen. Auch Operatoren wie from:ana has:attachment funktionieren.",
       "Mitteilungen zeigen Bild oder Logo des Absenders und haben Tasten zum Antworten, Archivieren und Als-gelesen-Markieren. Schalte sie pro Konto aus, lege Ruhezeiten fest oder stelle eine Unterhaltung stumm.",
       "Die Details einer Nachricht zeigen, ob sie wirklich von der Domain des Absenders stammt, mit einer Warnung, wenn nicht. „Immer von diesem Absender“ zeigt dessen externe Bilder künftig an.",
@@ -19,6 +21,7 @@
     ],
     "es": [
       "Los ajustes tienen dos columnas: las páginas a la izquierda y la elegida a la derecha. La firma, las plantillas y la respuesta automática se abren ahí, no en otra ventana.",
+      "La tecla Suprimir mueve los mensajes seleccionados a la papelera. Los botones que aparecían bajo el puntero en la lista ya no están; siguen en el clic derecho.",
       "Filtros de búsqueda por remitente, adjuntos, no leídos, destacados y fecha, con tus últimas búsquedas a mano. También funcionan operadores como from:ana has:attachment.",
       "Las notificaciones muestran la foto o el logotipo del remitente y tienen botones para responder, archivar y marcar como leído. Desactívalas o fija horas de silencio por cuenta, o silencia una conversación.",
       "Los detalles de un mensaje indican si viene de verdad del dominio del remitente, con un aviso si no es así. «Siempre de este remitente» muestra en adelante sus imágenes remotas.",
@@ -27,6 +30,7 @@
     ],
     "fr": [
       "Les réglages ont deux colonnes : les pages à gauche, celle choisie à droite. La signature, les modèles et la réponse automatique s’y ouvrent, et non plus dans une fenêtre à part.",
+      "La touche Supprimer place les messages sélectionnés dans la corbeille. Les boutons qui apparaissaient sous le pointeur dans la liste ont disparu ; ils restent au clic droit.",
       "Filtres de recherche par expéditeur, pièces jointes, non lus, suivis et date, avec vos dernières recherches. Les opérateurs comme from:ana has:attachment fonctionnent aussi.",
       "Les notifications affichent la photo ou le logo de l’expéditeur, avec des boutons pour répondre, archiver et marquer comme lu. Désactivez-les ou définissez des heures calmes par compte, ou mettez une conversation en sourdine.",
       "Les détails d’un message indiquent s’il vient vraiment du domaine de l’expéditeur, avec un avertissement sinon. « Toujours pour cet expéditeur » affiche désormais ses images distantes.",
@@ -35,6 +39,7 @@
     ],
     "it": [
       "Le impostazioni hanno due colonne: le pagine a sinistra, quella scelta a destra. Firma, modelli e risposta automatica si aprono lì, non più in una finestra a parte.",
+      "Il tasto Elimina sposta nel cestino i messaggi selezionati. I pulsanti che apparivano sotto il puntatore nell’elenco non ci sono più; restano nel clic destro.",
       "Filtri di ricerca per mittente, allegati, non letti, speciali e data, con le ultime ricerche a portata di mano. Funzionano anche operatori come from:ana has:attachment.",
       "Le notifiche mostrano la foto o il logo del mittente e hanno pulsanti per rispondere, archiviare e segnare come letto. Disattivale o imposta ore di silenzio per ogni account, oppure silenzia una conversazione.",
       "I dettagli di un messaggio dicono se arriva davvero dal dominio del mittente, con un avviso se non è così. “Sempre da questo mittente” mostra da allora in poi le sue immagini remote.",
@@ -43,6 +48,7 @@
     ],
     "ja": [
       "設定が 2 列になりました。左でページを選ぶと右に表示されます。署名、テンプレート、自動返信も別ウインドウではなくここで開きます。",
+      "Delete キーで選択中のメールをゴミ箱に移動できます。リストでポインタを重ねたときのボタンはなくなり、右クリックから操作できます。",
       "送信者、添付ファイル、未読、スター、日付で検索を絞り込めます。最近の検索も再実行でき、from:ana has:attachment のような演算子も使えます。",
       "通知に送信者の写真やロゴが表示され、返信、アーカイブ、既読のボタンが付きました。アカウントごとにオフやおやすみ時間を設定でき、会話ごとのミュートもできます。",
       "メールの詳細で、本当に送信者のドメインから届いたかを確認でき、違う場合は警告が出ます。「この送信者は常に表示」を選ぶと、以後リモート画像が表示されます。",
@@ -51,6 +57,7 @@
     ],
     "ko": [
       "설정이 두 열로 바뀌었습니다. 왼쪽에서 페이지를 고르면 오른쪽에 표시됩니다. 서명, 템플릿, 자동 응답도 별도 창이 아니라 여기에서 열립니다.",
+      "Delete 키로 선택한 메일을 휴지통으로 옮깁니다. 목록에서 포인터를 올리면 나타나던 버튼은 없어졌으며, 오른쪽 클릭 메뉴에서 쓸 수 있습니다.",
       "보낸 사람, 첨부 파일, 읽지 않음, 별표, 날짜로 검색을 좁힐 수 있고 최근 검색도 다시 쓸 수 있습니다. from:ana has:attachment 같은 연산자도 지원합니다.",
       "알림에 보낸 사람의 사진이나 로고가 표시되고 답장, 보관, 읽음 표시 버튼이 생겼습니다. 계정마다 알림을 끄거나 방해 금지 시간을 정할 수 있고, 대화를 음소거할 수도 있습니다.",
       "메일 세부 정보에서 실제로 보낸 사람의 도메인에서 왔는지 확인할 수 있고, 아니면 경고가 표시됩니다. 특정 보낸 사람의 원격 이미지를 항상 표시하도록 할 수도 있습니다.",
@@ -59,6 +66,7 @@
     ],
     "pt-BR": [
       "Os ajustes têm duas colunas: as páginas à esquerda e a escolhida à direita. Assinatura, modelos e resposta automática abrem ali, não em outra janela.",
+      "A tecla Delete move as mensagens selecionadas para a lixeira. Os botões que apareciam sob o ponteiro na lista saíram; continuam no clique direito.",
       "Filtros de busca por remetente, anexos, não lidos, com estrela e data, com suas últimas buscas à mão. Operadores como from:ana has:attachment também funcionam.",
       "As notificações mostram a foto ou o logotipo do remetente e têm botões para responder, arquivar e marcar como lido. Desative-as ou defina horários de silêncio por conta, ou silencie uma conversa.",
       "Os detalhes de uma mensagem dizem se ela veio mesmo do domínio do remetente, com um aviso quando não veio. Também é possível sempre mostrar as imagens remotas de um remetente.",
@@ -67,6 +75,7 @@
     ],
     "ru": [
       "Настройки теперь в две колонки: слева страницы, справа выбранная. Подпись, шаблоны и автоответ открываются там же, а не в отдельном окне.",
+      "Клавиша Delete перемещает выбранные письма в корзину. Кнопок, появлявшихся в списке под указателем, больше нет; они остались в меню по правому щелчку.",
       "Фильтры поиска по отправителю, вложениям, непрочитанным, помеченным и дате, а также последние запросы. Работают и операторы вроде from:ana has:attachment.",
       "В уведомлениях видны фото или логотип отправителя и есть кнопки «ответить», «архивировать» и «прочитано». Для каждого аккаунта их можно отключить или задать тихие часы, а переписку — заглушить.",
       "В сведениях о письме видно, действительно ли оно пришло с домена отправителя; если нет, появится предупреждение. Внешние изображения отправителя можно показывать всегда.",
@@ -75,6 +84,7 @@
     ],
     "tr": [
       "Ayarlar iki sütunlu: solda sayfalar, sağda seçilen sayfa. İmza, şablonlar ve otomatik yanıt ayrı bir pencerede değil, orada açılır.",
+      "Delete tuşu seçili iletileri çöp kutusuna taşır. Listede imlecin altında beliren düğmeler kaldırıldı; sağ tıklama menüsünde duruyorlar.",
       "Gönderen, ek, okunmamış, yıldızlı ve tarih için arama filtreleri; son aramalarınız da elinizin altında. from:ana has:attachment gibi işleçler de çalışır.",
       "Bildirimler gönderenin fotoğrafını veya logosunu gösterir; yanıtlama, arşivleme ve okundu işaretleme düğmeleri vardır. Hesap bazında kapatın, sessiz saatler belirleyin veya bir konuşmayı sessize alın.",
       "İletinin ayrıntıları gerçekten gönderenin alan adından gelip gelmediğini söyler, gelmediyse uyarır. Bir gönderenin uzak görüntülerini her zaman göstermeyi de seçebilirsiniz.",
@@ -83,6 +93,7 @@
     ],
     "zh-Hans": [
       "设置改为两列：左边切换页面，右边显示内容。签名、模板和自动回复直接在右侧打开，不再弹出单独的窗口。",
+      "按 Delete 键可以把选中的邮件移到废纸篓。邮件列表中鼠标移上去出现的按钮已去掉，右键菜单里仍可操作。",
       "搜索可以按发件人、附件、未读、星标和日期筛选，也能重新使用最近的搜索。支持 from:ana has:attachment 这样的搜索语法。",
       "通知会显示发件人的头像或标志，并可直接回复、归档和标为已读。可以按账号关闭通知或设置安静时段，也可以把某个对话静音。",
       "邮件详情会说明邮件是否真的来自发件人的域名，不符时会显示警告。可以选择始终显示某个发件人的远程图片。",
@@ -91,6 +102,7 @@
     ],
     "zh-Hant": [
       "設定改為兩欄：左邊切換頁面，右邊顯示內容。簽名檔、範本和自動回覆直接在右側開啟，不再彈出另外的視窗。",
+      "按 Delete 鍵可以將選取的郵件移到垃圾桶。郵件列表中滑鼠移上去出現的按鈕已移除，右鍵選單中仍可操作。",
       "搜尋可以依寄件者、附件、未讀、星號和日期篩選，也能重新使用最近的搜尋。支援 from:ana has:attachment 這類搜尋語法。",
       "通知會顯示寄件者的頭像或標誌，並可直接回覆、封存和標為已讀。可以依帳號關閉通知或設定安靜時段，也可以將某個對話靜音。",
       "郵件詳細資料會說明郵件是否真的來自寄件者的網域，不符時會顯示警告。可以選擇一律顯示某位寄件者的遠端圖片。",

@@ -1087,6 +1087,8 @@ struct MessageList: View {
     @State private var picked: Set<String> = []
     @State private var blocking: BlockTarget?
     @State private var snoozing: [Conversation]?
+    /// Waiting for a yes before they are deleted for good.
+    @State private var erasing: [Conversation]?
     @State private var labeling: LabelTarget?
     @State var limit = 200
 
@@ -1160,10 +1162,7 @@ struct MessageList: View {
                             conversation: c,
                             mine: mine,
                             isSelected: picked.isEmpty ? shows(c) : picked.contains(c.id),
-                            onSelect: { select(c) },
-                            onToggleRead: { on([c]) { a, emails in try await a.sync.setUnread(c.isUnread ? emails : [c.email], !c.isUnread) } },
-                            onToggleFlag: { flag(c) },
-                            onTrash: { trash([c]) }
+                            onSelect: { select(c) }
                         )
                         .contextMenu { menu(c) }
                         .onAppear {
@@ -1190,9 +1189,22 @@ struct MessageList: View {
             }
         }
         .environment(\.avatarLoader, account.avatars)
-        .onDeleteCommand {
+        .onDeleteKey {
             let chosen = picked.isEmpty ? rows.filter { shows($0) } : rows.filter { picked.contains($0.id) }
-            if !chosen.isEmpty { trash(chosen) }
+            // Nothing brings back what is deleted for good: ask first.
+            if mailbox.role == "trash" || chosen.contains(where: { $0.email.isDraft }) {
+                if !chosen.isEmpty { erasing = chosen }
+            } else if !chosen.isEmpty {
+                trash(chosen)
+            }
+            return !chosen.isEmpty
+        }
+        .confirmationDialog("Delete for good", isPresented: Binding(get: { erasing != nil }, set: { if !$0 { erasing = nil } }),
+                            titleVisibility: .visible, presenting: erasing) { list in
+            Button("Delete for good", role: .destructive) { trash(list) }
+                .accessibilityIdentifier("confirmErase")
+        } message: { _ in
+            Text("This cannot be undone.")
         }
         .task(id: "\(mailbox.id)-\(limit)") {
             let id = mailbox.id, count = limit
@@ -1492,10 +1504,7 @@ private struct AllInboxesMessageList: View {
                                 selectedAccountID = item.account.id
                                 selectedEmailID = item.email.id
                                 selectedLabel = item.accountLabel
-                            },
-                            onToggleRead: { on(item) { a, emails in try await a.sync.setUnread(item.conversation.isUnread ? emails : [item.email], !item.conversation.isUnread) } },
-                            onToggleFlag: { flag(item) },
-                            onTrash: { trash(item) }
+                            }
                         )
                         .environment(\.avatarLoader, item.account.avatars)
                         .contextMenu { menu(item) }
@@ -1522,10 +1531,10 @@ private struct AllInboxesMessageList: View {
                 }
             }
         }
-        .onDeleteCommand {
-            if let item = items.first(where: { shows($0) }) {
-                trash(item)
-            }
+        .onDeleteKey {
+            guard let item = items.first(where: { shows($0) }) else { return false }
+            trash(item)
+            return true
         }
         .task(id: searchKey) { await search.run(query, in: searchTargets) }
         .onChange(of: model.syncing) { if model.syncing { older.retry() } }
@@ -1709,6 +1718,47 @@ private struct AllInboxesMessageList: View {
     }
 }
 
+extension View {
+    /// Runs when Delete is pressed in this window and no text is being
+    /// edited. The rows never take the keyboard, so `onDeleteCommand` would
+    /// not hear it. `perform` says whether there was something to delete.
+    fileprivate func onDeleteKey(perform: @escaping @MainActor () -> Bool) -> some View {
+        background(DeleteKey(perform: perform))
+    }
+}
+
+private struct DeleteKey: NSViewRepresentable {
+    let perform: @MainActor () -> Bool
+
+    func makeNSView(context _: Context) -> Listener { Listener() }
+    func updateNSView(_ view: Listener, context _: Context) { view.perform = perform }
+
+    final class Listener: NSView {
+        var perform: @MainActor () -> Bool = { false }
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                let handled = MainActor.assumeIsolated { self?.handles(event) ?? false }
+                return handled ? nil : event
+            }
+        }
+
+        private func handles(_ event: NSEvent) -> Bool {
+            // Delete and Forward Delete, alone and not held down.
+            guard event.keyCode == 51 || event.keyCode == 117, !event.isARepeat,
+                  event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]),
+                  let window, event.window === window, window.attachedSheet == nil,
+                  !(window.firstResponder is NSText) else { return false }
+            return perform()
+        }
+    }
+}
+
 private struct DesktopMessageRow: View {
     private static let lineHeight: CGFloat = 18
     private static let chipsHeight: CGFloat = 30
@@ -1719,9 +1769,6 @@ private struct DesktopMessageRow: View {
     var accountBadge: String? = nil
     let isSelected: Bool
     let onSelect: () -> Void
-    let onToggleRead: () -> Void
-    let onToggleFlag: () -> Void
-    let onTrash: () -> Void
     @State private var hovering = false
 
     private var email: Email { conversation.email }
@@ -1751,47 +1798,31 @@ private struct DesktopMessageRow: View {
                             .foregroundStyle(GmailPalette.secondaryText)
                     }
                     Spacer(minLength: 0)
-                    ZStack(alignment: .trailing) {
-                        HStack(spacing: 6) {
-                            if email.isAnswered {
-                                Image(systemName: "arrowshape.turn.up.left.fill")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(GmailPalette.secondaryText)
-                                    .help("Replied")
-                                    .accessibilityLabel("Replied")
-                            }
-                            if conversation.isMuted {
-                                Image(systemName: "bell.slash")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(GmailPalette.secondaryText)
-                                    .help("Muted")
-                                    .accessibilityLabel("Muted")
-                            }
-                            if email.hasAttachment, conversation.files.isEmpty {
-                                Image(systemName: "paperclip")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(GmailPalette.secondaryText)
-                            }
-                            Text(email.receivedAt, format: MessageRow.dateStyle(email.receivedAt))
-                                .font(.system(size: 11.5, weight: conversation.isUnread ? .medium : .regular))
-                                .monospacedDigit()
-                                .foregroundStyle(conversation.isUnread ? GmailPalette.accent : GmailPalette.secondaryText)
-                                .fixedSize()
+                    HStack(spacing: 6) {
+                        if email.isAnswered {
+                            Image(systemName: "arrowshape.turn.up.left.fill")
+                                .font(.system(size: 10))
+                                .foregroundStyle(GmailPalette.secondaryText)
+                                .help("Replied")
+                                .accessibilityLabel("Replied")
                         }
-                        .opacity(hovering ? 0 : 1)
-                        .accessibilityHidden(hovering)
-
-                        HStack(spacing: 1) {
-                            rowActionIcon(conversation.isUnread ? "envelope.open" : "envelope.badge",
-                                          help: conversation.isUnread ? "Mark as Read" : "Mark as Unread", action: onToggleRead)
-                            rowActionIcon(conversation.isFlagged ? "star.fill" : "star",
-                                          tint: conversation.isFlagged ? GmailPalette.star : nil,
-                                          help: conversation.isFlagged ? "Unflag" : "Flag", action: onToggleFlag)
-                            rowActionIcon("trash", tint: GmailPalette.danger, help: "Move to Trash", action: onTrash)
+                        if conversation.isMuted {
+                            Image(systemName: "bell.slash")
+                                .font(.system(size: 11))
+                                .foregroundStyle(GmailPalette.secondaryText)
+                                .help("Muted")
+                                .accessibilityLabel("Muted")
                         }
-                        .opacity(hovering ? 1 : 0)
-                        .allowsHitTesting(hovering)
-                        .accessibilityHidden(!hovering)
+                        if email.hasAttachment, conversation.files.isEmpty {
+                            Image(systemName: "paperclip")
+                                .font(.system(size: 11))
+                                .foregroundStyle(GmailPalette.secondaryText)
+                        }
+                        Text(email.receivedAt, format: MessageRow.dateStyle(email.receivedAt))
+                            .font(.system(size: 11.5, weight: conversation.isUnread ? .medium : .regular))
+                            .monospacedDigit()
+                            .foregroundStyle(conversation.isUnread ? GmailPalette.accent : GmailPalette.secondaryText)
+                            .fixedSize()
                     }
                     .fixedSize()
                 }
@@ -1807,8 +1838,6 @@ private struct DesktopMessageRow: View {
                         Image(systemName: "star.fill")
                             .font(.system(size: 11.5))
                             .foregroundStyle(GmailPalette.star)
-                            .opacity(hovering ? 0 : 1)
-                            .accessibilityHidden(hovering)
                             .accessibilityLabel("Flag")
                     }
                 }
@@ -1842,7 +1871,7 @@ private struct DesktopMessageRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         // Stable bounds also keep LazyVStack's scroll position when a message
-        // is selected, marked read, or reveals its hover actions.
+        // is selected or marked read.
         .frame(height: (accountBadge?.isEmpty == false ? 106 : 84) + (conversation.files.isEmpty ? 0 : Self.chipsHeight + 3), alignment: .top)
         .background(isSelected ? GmailPalette.selectedRow : (hovering ? GmailPalette.surfaceSubtle : .clear))
         .overlay(alignment: .leading) {
@@ -1859,19 +1888,6 @@ private struct DesktopMessageRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("message")
-    }
-
-    private func rowActionIcon(_ systemName: String, tint: Color? = nil, help: LocalizedStringKey,
-                               action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 12))
-                .foregroundStyle(tint ?? GmailPalette.secondaryText)
-                .frame(width: 23, height: 23)
-        }
-        .buttonStyle(GmailIconHoverButtonStyle())
-        .accessibilityLabel(Text(help))
-        .help(help)
     }
 }
 
