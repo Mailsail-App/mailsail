@@ -56,6 +56,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.GppBad
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.ui.graphics.Color
+import app.mailsail.android.core.SenderCheck
+import app.mailsail.android.core.senderCheck
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -408,6 +414,8 @@ private fun shortDate(time: Long) =
 @Composable
 private fun MessageCard(account: Account, e: Email, open: Boolean, fetching: Boolean, nav: NavHostController, onToggle: () -> Unit) {
     var showDetails by remember { mutableStateOf(false) }
+    var check by remember(e.id) { mutableStateOf<SenderCheck?>(null) }
+    if (open) LaunchedEffect(e.id) { if (check == null) check = account.sync.senderCheck(e) }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onToggle),
@@ -460,9 +468,11 @@ private fun MessageCard(account: Account, e: Email, open: Boolean, fetching: Boo
                         stringResource(R.string.date),
                         DateUtils.formatDateTime(LocalContext.current, e.receivedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR),
                     )
+                    check?.let { SenderCheckLine(it, e) }
                 }
             }
         }
+        if (check?.suspicious == true) SenderWarning(e)
         InvitationCard(account, e)
         val html = remember(e.bodyHtml, e.bodyText) { e.htmlSource() }
         val text = e.bodyText
@@ -475,6 +485,39 @@ private fun MessageCard(account: Account, e: Email, open: Boolean, fetching: Boo
             else -> Text(stringResource(R.string.not_stored), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         ReceivedAttachments(account, e)
+    }
+}
+
+private val Email.senderDomain get() = fromEmail.orEmpty().substringAfterLast('@')
+
+/** What the server found about the sender. */
+@Composable
+private fun SenderCheckLine(c: SenderCheck, e: Email) {
+    val (icon, tint, text) = when (c.verdict) {
+        SenderCheck.Verdict.VERIFIED -> Triple(Icons.Default.VerifiedUser, Color(0xFF2E9E5B), R.string.sender_verified)
+        SenderCheck.Verdict.UNPROVEN -> Triple(Icons.AutoMirrored.Filled.HelpOutline, MaterialTheme.colorScheme.onSurfaceVariant, R.string.sender_unproven)
+        SenderCheck.Verdict.FAILED -> Triple(Icons.Default.GppBad, MaterialTheme.colorScheme.error, R.string.sender_failed)
+    }
+    Row(Modifier.padding(top = 4.dp).testTag("senderCheck"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(icon, null, Modifier.size(18.dp), tint = tint)
+        Column {
+            Text(stringResource(text, e.senderDomain), style = MaterialTheme.typography.bodySmall)
+            Text(c.details, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Over a message that says it is from a domain that disowns it. */
+@Composable
+private fun SenderWarning(e: Email) {
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth().testTag("senderWarning")) {
+        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Default.GppBad, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onErrorContainer)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(stringResource(R.string.sender_warning, e.senderDomain), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onErrorContainer)
+                Text(stringResource(R.string.sender_warning_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+            }
+        }
     }
 }
 

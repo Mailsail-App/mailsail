@@ -367,4 +367,15 @@
     <string name="mute">Ignorer</string>
     <string name="unmute">Ne plus ignorer</string>
     <string name="muted">Ignorée</string>
+    <string name="notices_title">Notifications</string>
+    <string name="notices_on">Signaler les nouveaux messages</string>
+    <string name="notices_hint">Pour ce compte sur cet appareil uniquement.</string>
+    <string name="quiet_hours">Heures calmes</string>
+    <string name="quiet_weekends">Silence le week-end</string>
+    <string name="quiet_hint">Les messages reçus pendant une période calme ne sont signalés ni sur le moment ni plus tard. Ils sont dans la boîte de réception comme d’habitude.</string>
+    <string name="sender_verified">Vérifié : réellement envoyé par %1$s</string>
+    <string name="sender_unproven">Non vérifié : rien ne prouve l’envoi par %1$s</string>
+    <string name="sender_failed">Échec de la vérification : peut-être pas envoyé par %1$s</string>
+    <string name="sender_warning">Ce message ne vient peut-être pas de %1$s</string>
+    <string name="sender_warning_hint">N’ouvrez pas ses liens ou fichiers et ne répondez pas avec des informations privées sans être sûr de l’expéditeur.</string>
 </resources>

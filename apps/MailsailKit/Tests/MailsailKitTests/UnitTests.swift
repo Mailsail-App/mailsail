@@ -436,6 +436,32 @@ import Testing
         #expect(row.email.id == "reply" && !row.email.isMuted && row.isMuted)
     }
 
+    @Test func keepsNoticesAndQuietTimes() throws {
+        let store = try Store(url: tempURL(), key: Data(repeating: 9, count: 32))
+        var n = store.notices()
+        #expect(n.on && n.quiet() == nil)
+        n.weekends = true
+        #expect(n.quiet(zone: "UTC") == QuietTime(from: 0, to: 0, weekends: true, timeZone: "UTC"))
+        n.hours = true
+        try store.setNotices(n)
+        try store.clearMail()
+        #expect(store.notices() == n)
+        var r = PushRegistration(platform: "apns", token: "t", relayURL: URL(string: "https://push.example")!, publicKey: "k", environment: "production")
+        #expect(!String(decoding: try Coding.encoder.encode(r), as: UTF8.self).contains("quiet"))
+        r.quiet = n.quiet(zone: "UTC")
+        let sent = try #require(try JSONSerialization.jsonObject(with: Coding.encoder.encode(r)) as? [String: Any])
+        let quiet = try #require(sent["quiet"] as? [String: Any])
+        #expect(quiet["from"] as? Int == 1320 && quiet["to"] as? Int == 420 && quiet["time_zone"] as? String == "UTC")
+    }
+
+    @Test func judgesSenders() {
+        func check(_ dmarc: String, _ policy: String) -> SenderCheck { SenderCheck(spf: "none", dkim: "none", dmarc: dmarc, policy: policy) }
+        #expect(check("pass", "reject").verdict == .verified && !check("pass", "reject").isSuspicious)
+        #expect(check("none", "").verdict == .unproven && check("temperror", "reject").verdict == .unproven)
+        #expect(check("fail", "reject").isSuspicious && check("fail", "quarantine").isSuspicious)
+        #expect(check("fail", "none").verdict == .failed && !check("fail", "none").isSuspicious)
+    }
+
     @Test func readsSearchConditions() {
         let q = SearchQuery("from:ana subject:\"q3 plan\" has:attachment is:unread after:2026-11-01 before:2026-12-01 budget 预算")
         #expect(q.filter(folder: "box") == ["operator": "AND", "conditions": [

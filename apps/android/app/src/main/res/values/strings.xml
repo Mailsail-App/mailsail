@@ -362,4 +362,15 @@
     <string name="mute">Mute</string>
     <string name="unmute">Unmute</string>
     <string name="muted">Muted</string>
+    <string name="notices_title">Notifications</string>
+    <string name="notices_on">Notify about new mail</string>
+    <string name="notices_hint">For this account on this device only.</string>
+    <string name="quiet_hours">Quiet hours</string>
+    <string name="quiet_weekends">Quiet on weekends</string>
+    <string name="quiet_hint">Mail that arrives in a quiet time does not notify you, then or later. It is in your inbox as usual.</string>
+    <string name="sender_verified">Verified: really sent by %1$s</string>
+    <string name="sender_unproven">Not verified: nothing proves it was sent by %1$s</string>
+    <string name="sender_failed">Check failed: it may not have been sent by %1$s</string>
+    <string name="sender_warning">This message may not be from %1$s</string>
+    <string name="sender_warning_hint">Do not open its links or files, or reply with private details, unless you are sure who sent it.</string>
 </resources>

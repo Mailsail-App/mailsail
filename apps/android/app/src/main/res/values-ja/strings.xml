@@ -354,4 +354,15 @@
     <string name="mute">ミュート</string>
     <string name="unmute">ミュートを解除</string>
     <string name="muted">ミュート中</string>
+    <string name="notices_title">通知</string>
+    <string name="notices_on">新着メールを通知</string>
+    <string name="notices_hint">このデバイスのこのアカウントにのみ適用されます。</string>
+    <string name="quiet_hours">通知しない時間帯</string>
+    <string name="quiet_weekends">週末は通知しない</string>
+    <string name="quiet_hint">この時間帯に届いたメールは、その時も後からも通知されません。受信トレイには通常どおり届きます。</string>
+    <string name="sender_verified">確認済み：%1$s から送信されたものです</string>
+    <string name="sender_unproven">未確認：%1$s から送信されたことを示す証拠がありません</string>
+    <string name="sender_failed">確認に失敗：%1$s から送信されたものではない可能性があります</string>
+    <string name="sender_warning">このメールは %1$s からのものではない可能性があります</string>
+    <string name="sender_warning_hint">送信者を確信できない場合は、リンクやファイルを開いたり、個人情報を返信したりしないでください。</string>
 </resources>

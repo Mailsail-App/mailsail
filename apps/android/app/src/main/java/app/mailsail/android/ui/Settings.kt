@@ -184,6 +184,7 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
             ) {
                 Column {
                     val pages = listOf(
+                        Triple("notices", R.string.notices_title, "openNotices"),
                         Triple("signature", R.string.signature, "openSignature"), Triple("templates", R.string.templates_title, "openTemplates"),
                         Triple("autoreply", R.string.autoreply_title, "openAutoReply"), Triple("blocked", R.string.blocked_title, "openBlocked"),
                         Triple("images", R.string.images_title, "openImages"),

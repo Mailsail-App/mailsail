@@ -367,4 +367,15 @@
     <string name="mute">Silenzia</string>
     <string name="unmute">Riattiva notifiche</string>
     <string name="muted">Silenziata</string>
+    <string name="notices_title">Notifiche</string>
+    <string name="notices_on">Notifica i nuovi messaggi</string>
+    <string name="notices_hint">Solo per questo account su questo dispositivo.</string>
+    <string name="quiet_hours">Ore di silenzio</string>
+    <string name="quiet_weekends">Silenzio nel fine settimana</string>
+    <string name="quiet_hint">I messaggi che arrivano in un periodo di silenzio non vengono notificati, né allora né dopo. Sono come sempre nella posta in arrivo.</string>
+    <string name="sender_verified">Verificato: inviato davvero da %1$s</string>
+    <string name="sender_unproven">Non verificato: nulla prova che sia stato inviato da %1$s</string>
+    <string name="sender_failed">Verifica non riuscita: potrebbe non essere stato inviato da %1$s</string>
+    <string name="sender_warning">Questo messaggio potrebbe non provenire da %1$s</string>
+    <string name="sender_warning_hint">Non aprire link o file e non rispondere con dati privati se non hai la certezza di chi lo ha inviato.</string>
 </resources>

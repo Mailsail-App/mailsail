@@ -375,4 +375,15 @@
     <string name="mute">Без уведомлений</string>
     <string name="unmute">Включить уведомления</string>
     <string name="muted">Без уведомлений</string>
+    <string name="notices_title">Уведомления</string>
+    <string name="notices_on">Уведомлять о новых письмах</string>
+    <string name="notices_hint">Только для этого аккаунта на этом устройстве.</string>
+    <string name="quiet_hours">Тихие часы</string>
+    <string name="quiet_weekends">Без уведомлений в выходные</string>
+    <string name="quiet_hint">О письмах, пришедших в тихое время, уведомлений не будет ни сразу, ни позже. Они, как обычно, во входящих.</string>
+    <string name="sender_verified">Проверено: действительно отправлено с %1$s</string>
+    <string name="sender_unproven">Не проверено: нет подтверждения, что письмо отправлено с %1$s</string>
+    <string name="sender_failed">Проверка не пройдена: возможно, отправлено не с %1$s</string>
+    <string name="sender_warning">Возможно, это письмо не от %1$s</string>
+    <string name="sender_warning_hint">Не открывайте ссылки и файлы и не отвечайте личными данными, если не уверены, кто отправитель.</string>
 </resources>

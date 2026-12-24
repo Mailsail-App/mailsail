@@ -118,6 +118,12 @@ func (d *testDevice) registerPush(handle string) {
 // registerPushWith registers the device with a relay under a handle.
 func (d *testDevice) registerPushWith(relayURL, handle string) {
 	d.e.t.Helper()
+	d.registerPushQuiet(relayURL, handle, nil)
+}
+
+// registerPushQuiet registers the device with times it wants no pushes at.
+func (d *testDevice) registerPushQuiet(relayURL, handle string, quiet *push.Quiet) {
+	d.e.t.Helper()
 	k, err := hpke.DHKEM(ecdh.X25519()).GenerateKey()
 	if err != nil {
 		d.e.t.Fatal(err)
@@ -125,7 +131,7 @@ func (d *testDevice) registerPushWith(relayURL, handle string) {
 	pub := k.PublicKey().Bytes()
 	d.key = k
 	d.do("PUT", MobilePrefix+"/push", push.Registration{Platform: "apns", Token: handle, RelayURL: relayURL,
-		PublicKey: base64.StdEncoding.EncodeToString(pub), Environment: "sandbox"}).want(204)
+		PublicKey: base64.StdEncoding.EncodeToString(pub), Environment: "sandbox", Quiet: quiet}).want(204)
 }
 
 // open decrypts a push payload with the device's key, as the app does.

@@ -5,6 +5,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"github.com/mailsail-app/mailsail/internal/calendar"
 	"github.com/mailsail-app/mailsail/internal/mail/blocklist"
 	"github.com/mailsail-app/mailsail/internal/mail/templates"
+	"github.com/mailsail-app/mailsail/internal/push"
 	"github.com/mailsail-app/mailsail/pushrelay"
 )
 
@@ -295,6 +297,24 @@ func TestMobilePush(t *testing.T) {
 	_ = e.store.Pool().QueryRow(context.Background(), `SELECT count(*) FROM push_registrations WHERE token = 'handle-gone'`).Scan(&left)
 	if left != 0 {
 		t.Fatal("a gone device was not dropped")
+	}
+
+	// A device is left alone in its quiet hours, and only that device.
+	reg["public_key"] = base64.StdEncoding.EncodeToString(make([]byte, 32))
+	reg["quiet"] = map[string]any{"from": 0, "to": 60, "weekends": false, "time_zone": "Mars/Base"}
+	d.do("PUT", MobilePrefix+"/push", reg).wantError(400, "invalid_time_zone")
+	now := time.Now().UTC().Hour()*60 + time.Now().UTC().Minute()
+	quiet := e.signInDevice("owner@northquay.co", "Work phone")
+	quiet.registerPushQuiet(e.relayer.URL(), "handle-quiet", &push.Quiet{From: (now + 1380) % 1440, To: (now + 60) % 1440, TimeZone: "UTC"})
+	e.deliver(newMail("pat@example.org", w.address, "At night", "x"), w.address)
+	eventually(t, "the other devices' push", func() bool {
+		return len(e.relayer.received("handle-1")) == n+1 && len(e.relayer.received("handle-flaky")) == n+1
+	})
+	quiet.registerPushQuiet(e.relayer.URL(), "handle-quiet", &push.Quiet{From: (now + 120) % 1440, To: (now + 180) % 1440, TimeZone: "UTC"})
+	e.deliver(newMail("pat@example.org", w.address, "In the morning", "x"), w.address)
+	eventually(t, "a push after the quiet hours", func() bool { return len(e.relayer.received("handle-quiet")) > 0 })
+	if got := e.relayer.received("handle-quiet"); len(got) != 1 || quiet.open(got[0].Payload).Subject != "In the morning" {
+		t.Fatalf("the quiet device got %d pushes", len(got))
 	}
 
 	// Junk and mail from blocked senders do not notify.

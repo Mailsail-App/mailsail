@@ -89,6 +89,16 @@ the Inbox, unread, with `receivedAt` set to that time so it sorts first.
 Setting `snoozedUntil` to `null` brings it back at once; moving it out of
 Snoozed by hand ends the snooze.
 
+## Sender checks
+
+An email's `authentication` (a Mailsail extension, returned only when asked
+for in `properties`) is how the checks on arrival came out: `{"spf", "dkim",
+"dmarc", "policy"}`. The first three are `pass`, `fail`, `none` and the like.
+`dmarc: "pass"` means the mail really came from the From address's domain.
+`policy` is what that domain asks for mail that fails DMARC (`none`,
+`quarantine`, `reject`), or empty when it publishes nothing. Mail written or
+imported here was not checked: everything is `none`.
+
 ## Sender pictures
 
 An email's `avatar` (a Mailsail extension, returned only when asked for in

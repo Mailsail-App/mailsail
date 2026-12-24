@@ -47,6 +47,22 @@ func TestEmailAvatar(t *testing.T) {
 	w.owner.do("POST", "/addressbooks/"+books[0].ID+"/import", []byte(vcf)).want(200)
 
 	q := w.owner.call("Email/query", map[string]any{"accountId": w.account})
+	checks := map[string]any{}
+	for _, e := range w.owner.call("Email/get", map[string]any{"accountId": w.account, "ids": q["ids"], "properties": []string{"subject", "authentication"}})["list"].([]any) {
+		m := e.(map[string]any)
+		checks[m["subject"].(string)] = m["authentication"]
+	}
+	if a, _ := checks["from shop"].(map[string]any); a["dmarc"] != "pass" || a["policy"] != "reject" || a["spf"] == nil || a["dkim"] == nil {
+		t.Errorf("authentication: %v", checks["from shop"])
+	}
+	if a, _ := checks["from stranger"].(map[string]any); a["dmarc"] == "pass" {
+		t.Errorf("a stranger's authentication: %v", a)
+	}
+	// It is not among the properties returned unasked.
+	plain := w.owner.call("Email/get", map[string]any{"accountId": w.account, "ids": q["ids"]})["list"].([]any)[0].(map[string]any)
+	if _, there := plain["authentication"]; there {
+		t.Error("authentication returned without being asked for")
+	}
 	got := w.owner.call("Email/get", map[string]any{"accountId": w.account, "ids": q["ids"], "properties": []string{"subject", "avatar"}})
 	avatars := map[string]any{}
 	for _, e := range got["list"].([]any) {

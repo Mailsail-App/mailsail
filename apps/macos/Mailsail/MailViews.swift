@@ -2180,6 +2180,7 @@ private struct ConversationMessage: View {
     @Environment(AccountModel.self) var model
     @Environment(\.openWindow) var openWindow
     @State private var showDetails = false
+    @State private var check: SenderCheck?
 
     var body: some View {
         let e = email
@@ -2236,6 +2237,7 @@ private struct ConversationMessage: View {
                             detailRow(label: String(localized: "Cc"), value: e.cc.map(\.display).joined(separator: ", "))
                         }
                         detailRow(label: String(localized: "Date"), value: e.receivedAt.formatted(date: .long, time: .shortened))
+                        SenderCheckLine(check: check, email: e)
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -2251,6 +2253,7 @@ private struct ConversationMessage: View {
                 }
             }
 
+            SenderWarning(check: check, email: e)
             InvitationCard(account: account, email: e)
 
             if let html = MessageHTML.source(e) {
@@ -2282,6 +2285,7 @@ private struct ConversationMessage: View {
 
             ReceivedAttachments(account: account, email: e)
         }
+        .task(id: e.id) { check = await account.sync.senderCheck(e) }
     }
 
     @ViewBuilder private var sender: some View {
