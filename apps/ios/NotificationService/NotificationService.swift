@@ -30,6 +30,7 @@ final class NotificationService: UNNotificationServiceExtension {
         content.body = shown.body
         content.threadIdentifier = shown.threadIdentifier
         content.userInfo = shown.userInfo
+        content.categoryIdentifier = PushNotificationContent.category
         // New mail: one more on the icon until the app counts again.
         content.badge = NSNumber(value: UnreadBadge.next(in: keychain))
         delivery.sender = shown

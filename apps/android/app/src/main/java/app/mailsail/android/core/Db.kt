@@ -392,6 +392,10 @@ interface MailDao {
     @Query("SELECT value FROM syncState WHERE `key` = :key")
     suspend fun state(key: String): String?
 
+    /** Senders whose remote images are shown without asking; see [showsImages]. */
+    @Query("SELECT SUBSTR(`key`, 8) FROM syncState WHERE `key` LIKE 'images:%' ORDER BY `key`")
+    fun imageSenders(): Flow<List<String>>
+
     /** Every stored state whose key starts with [prefix]. */
     @Query("SELECT * FROM syncState WHERE `key` LIKE :prefix || '%' ORDER BY value, `key`")
     fun states(prefix: String): Flow<List<SyncState>>

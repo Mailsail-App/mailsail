@@ -92,6 +92,49 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private suspend fun Account.signature(mailbox: String) = richSignature(mail.state("signature:$mailbox"), mail.state("signatureHTML:$mailbox"))
+
+/** The message, with its text: from the server when it is not here. */
+private suspend fun Account.withBody(id: String): Email? {
+    val e = mail.emailNow(id) ?: return null
+    if (e.bodyText != null || e.bodyHtml != null) return e
+    try {
+        sync.fetchBody(e)
+    } catch (c: CancellationException) {
+        throw c
+    } catch (_: Exception) {
+        // Offline: answered without all of its text.
+    }
+    return mail.emailNow(id) ?: e
+}
+
+private suspend fun quoting(e: Email, header: List<String>, barred: Boolean, text: String): ComposeOriginal = withContext(Dispatchers.Default) {
+    val html = e.htmlSource() ?: ("<div style=\"white-space:pre-wrap\">" + ComposeBody.escape(plain(e)) + "</div>")
+    ComposeOriginal(e.id, html, ComposeBody.quote(EmailHtml.sanitize(html), e.files.orEmpty(), header, barred, text))
+}
+
+private fun replySubject(subject: String) = if (subject.lowercase().startsWith("re:")) subject else "Re: $subject"
+
+/** The message a reply quotes, under an "On …, … wrote:" line. */
+private suspend fun replyOriginal(context: Context, e: Email): ComposeOriginal {
+    val date = DateUtils.formatDateTime(context, e.receivedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH)
+    val header = context.getString(R.string.wrote, date, e.from?.let { a -> if (a.name.isNullOrBlank()) a.email else "${a.name} <${a.email}>" } ?: "")
+    return quoting(e, listOf(header), barred = true, text = Reply.body(plain(e), header))
+}
+
+/** A reply typed in a notification, as compose would write it; null when there is nobody to answer. */
+suspend fun quickReply(context: Context, account: Account, email: Email, text: String): OutboxDraft? {
+    val e = account.withBody(email.id) ?: email
+    val to = e.replyRecipients(account.mail.myAddresses(), all = false).first.ifEmpty { return null }
+    val typed = RichText.plain(text) + account.signature(e.accountId)
+    val quote = replyOriginal(context, e).quote
+    val item = OutboxItem(
+        id = UUID.randomUUID().toString(), accountId = e.accountId, to = to, cc = emptyList(), subject = replySubject(e.subject),
+        body = ComposeBody.text(typed, quote), inReplyTo = null, createdAt = System.currentTimeMillis(), bodyHtml = ComposeBody.html(typed, quote), replyEmailId = e.id,
+    )
+    return OutboxDraft(item, quote.files.map(OutboxAttachment::of))
+}
+
 /** What compose starts from: at most one of these. */
 data class ComposeStart(
     val reply: String? = null,
@@ -198,21 +241,9 @@ class ComposeModel : ViewModel() {
         closed = true
     }
 
-    private suspend fun signature() = richSignature(account.mail.state("signature:$accountId"), account.mail.state("signatureHTML:$accountId"))
+    private suspend fun signature() = account.signature(accountId)
 
-    /** The message, with its text: from the server when it is not here. */
-    private suspend fun withBody(id: String): Email? {
-        val e = account.mail.emailNow(id) ?: return null
-        if (e.bodyText != null || e.bodyHtml != null) return e
-        try {
-            account.sync.fetchBody(e)
-        } catch (c: CancellationException) {
-            throw c
-        } catch (_: Exception) {
-            // Offline: answered without all of its text.
-        }
-        return account.mail.emailNow(id) ?: e
-    }
+    private suspend fun withBody(id: String) = account.withBody(id)
 
     private fun take(d: OutboxDraft) {
         val item = d.item
@@ -240,12 +271,10 @@ class ComposeModel : ViewModel() {
         val (first, copied) = e.replyRecipients(account.mail.myAddresses(), all)
         to = field(first)
         cc = field(copied)
-        subject = if (e.subject.lowercase().startsWith("re:")) e.subject else "Re: ${e.subject}"
+        subject = replySubject(e.subject)
         replyEmailId = e.id
         editor.restore(signature())
-        val date = DateUtils.formatDateTime(context, e.receivedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH)
-        val header = context.getString(R.string.wrote, date, e.from?.let { a -> if (a.name.isNullOrBlank()) a.email else "${a.name} <${a.email}>" } ?: "")
-        original = quoting(e, listOf(header), barred = true, text = Reply.body(plain(e), header))
+        original = replyOriginal(context, e)
     }
 
     private suspend fun forward(context: Context, e: Email) {
@@ -260,11 +289,6 @@ class ComposeModel : ViewModel() {
         } catch (_: Exception) {
             error = context.getString(R.string.attach_forward_failed)
         }
-    }
-
-    private suspend fun quoting(e: Email, header: List<String>, barred: Boolean, text: String): ComposeOriginal = withContext(Dispatchers.Default) {
-        val html = e.htmlSource() ?: ("<div style=\"white-space:pre-wrap\">" + ComposeBody.escape(plain(e)) + "</div>")
-        ComposeOriginal(e.id, html, ComposeBody.quote(EmailHtml.sanitize(html), e.files.orEmpty(), header, barred, text))
     }
 
     /** Fills in the fields a link names; returns its text. */

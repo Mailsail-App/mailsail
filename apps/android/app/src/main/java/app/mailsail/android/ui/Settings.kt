@@ -186,6 +186,7 @@ fun SettingsScreen(account: Account, model: AccountModel, activity: MainActivity
                     val pages = listOf(
                         Triple("signature", R.string.signature, "openSignature"), Triple("templates", R.string.templates_title, "openTemplates"),
                         Triple("autoreply", R.string.autoreply_title, "openAutoReply"), Triple("blocked", R.string.blocked_title, "openBlocked"),
+                        Triple("images", R.string.images_title, "openImages"),
                     )
                     pages.forEachIndexed { i, (route, title, tag) ->
                         if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

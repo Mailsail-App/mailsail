@@ -334,4 +334,12 @@
     <string name="reminders_late">Los recordatorios pueden retrasarse. Permite las alarmas exactas para recibirlos a tiempo.</string>
     <string name="older_failed">No se pudo cargar el correo más antiguo.</string>
     <string name="loading_older">Cargando correo más antiguo</string>
+    <string name="reply_not_sent">Tu respuesta no se envió</string>
+    <string name="not_archived">El mensaje no se archivó</string>
+    <string name="not_archived_hint">Abre Mailsail e inténtalo de nuevo.</string>
+    <string name="images_always">Siempre de este remitente</string>
+    <string name="images_title">Imágenes remotas</string>
+    <string name="images_hint">Las imágenes de estos remitentes se muestran sin preguntar, salvo en Spam. Al cargarlas, el remitente puede saber que abriste el mensaje.</string>
+    <string name="images_empty">Aún no hay remitentes. Elige «Siempre de este remitente» en un mensaje con imágenes bloqueadas.</string>
+    <string name="image_sender_remove">Quitar</string>
 </resources>

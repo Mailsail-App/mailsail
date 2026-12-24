@@ -328,4 +328,12 @@
     <string name="reminders_late">Hatırlatıcılar gecikebilir. Zamanında almak için tam zamanlı alarmlara izin verin.</string>
     <string name="older_failed">Daha eski postalar yüklenemedi.</string>
     <string name="loading_older">Daha eski postalar yükleniyor</string>
+    <string name="reply_not_sent">Yanıtınız gönderilmedi</string>
+    <string name="not_archived">İleti arşivlenmedi</string>
+    <string name="not_archived_hint">Mailsail’i açıp yeniden deneyin.</string>
+    <string name="images_always">Bu gönderenden her zaman</string>
+    <string name="images_title">Uzak görüntüler</string>
+    <string name="images_hint">Bu gönderenlerin görüntüleri, İstenmeyen dışında sorulmadan gösterilir. Yüklenmeleri, iletiyi açtığınızı gönderene bildirebilir.</string>
+    <string name="images_empty">Henüz gönderen yok. Görüntüleri engellenmiş bir iletide “Bu gönderenden her zaman” seçeneğini kullanın.</string>
+    <string name="image_sender_remove">Kaldır</string>
 </resources>

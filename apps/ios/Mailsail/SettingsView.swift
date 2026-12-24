@@ -86,6 +86,12 @@ struct SettingsView: View {
                         Label("Blocked senders", systemImage: "nosign")
                     }
                     .accessibilityIdentifier("blockedSettings")
+                    NavigationLink {
+                        ImageSendersView(account: account)
+                    } label: {
+                        Label("Remote images", systemImage: "photo")
+                    }
+                    .accessibilityIdentifier("imageSettings")
                 }
 
                 Section {

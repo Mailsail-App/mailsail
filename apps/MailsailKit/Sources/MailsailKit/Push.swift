@@ -76,6 +76,9 @@ public struct RelayClient: Sendable {
 /// The Notification Service Extension uses this; nil means show the
 /// stand-in text the push arrived with.
 public struct PushNotificationContent: Equatable, Sendable {
+    /// The notification category whose buttons the app defines.
+    public static let category = "mail"
+
     public var title: String
     public var subtitle: String
     public var body: String

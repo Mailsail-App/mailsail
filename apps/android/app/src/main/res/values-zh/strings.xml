@@ -321,4 +321,12 @@
     <string name="reminders_late">提醒可能会延迟。允许精确闹钟即可准时收到。</string>
     <string name="older_failed">无法加载更早的邮件。</string>
     <string name="loading_older">正在加载更早的邮件</string>
+    <string name="reply_not_sent">你的回复没有发出</string>
+    <string name="not_archived">邮件没有归档</string>
+    <string name="not_archived_hint">请打开 Mailsail 重试。</string>
+    <string name="images_always">始终显示此发件人的图片</string>
+    <string name="images_title">远程图片</string>
+    <string name="images_hint">这些发件人的图片会直接显示，垃圾邮件除外。加载图片可能让发件人知道你打开了邮件。</string>
+    <string name="images_empty">还没有发件人。在图片被拦截的邮件中选择“始终显示此发件人的图片”。</string>
+    <string name="image_sender_remove">移除</string>
 </resources>

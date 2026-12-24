@@ -334,4 +334,12 @@
     <string name="reminders_late">Les rappels peuvent arriver en retard. Autorisez les alarmes exactes pour les recevoir à l’heure.</string>
     <string name="older_failed">Impossible de charger les e-mails plus anciens.</string>
     <string name="loading_older">Chargement des e-mails plus anciens</string>
+    <string name="reply_not_sent">Votre réponse n’a pas été envoyée</string>
+    <string name="not_archived">Le message n’a pas été archivé</string>
+    <string name="not_archived_hint">Ouvrez Mailsail et réessayez.</string>
+    <string name="images_always">Toujours pour cet expéditeur</string>
+    <string name="images_title">Images distantes</string>
+    <string name="images_hint">Les images de ces expéditeurs s’affichent sans demander, sauf dans le courrier indésirable. Leur chargement peut indiquer à l’expéditeur que vous avez ouvert le message.</string>
+    <string name="images_empty">Aucun expéditeur pour l’instant. Choisissez « Toujours pour cet expéditeur » dans un message aux images bloquées.</string>
+    <string name="image_sender_remove">Retirer</string>
 </resources>

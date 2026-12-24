@@ -100,6 +100,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        MailNotifications.register()
         #if DEBUG
         if ProcessInfo.processInfo.environment["MAILSAIL_TEST_PUSH_KEY"] != nil { Task { await enablePush() } }
         #endif
@@ -162,6 +163,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
     }
 
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if MailNotifications.isAction(response) { return await MailNotifications.perform(response, model: model) }
         let info = response.notification.request.content.userInfo
         if EventReminders.isReminder(info) {
             opening = nil

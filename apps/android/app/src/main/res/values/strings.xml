@@ -329,4 +329,12 @@
     <string name="reminders_late">Reminders can be late. Allow exact alarms to get them on time.</string>
     <string name="older_failed">Older mail could not be loaded.</string>
     <string name="loading_older">Loading older mail</string>
+    <string name="reply_not_sent">Your reply was not sent</string>
+    <string name="not_archived">The message was not archived</string>
+    <string name="not_archived_hint">Open Mailsail and try again.</string>
+    <string name="images_always">Always from this sender</string>
+    <string name="images_title">Remote images</string>
+    <string name="images_hint">Images from these senders are shown without asking, except in Junk. Loading them can tell the sender that you opened the message.</string>
+    <string name="images_empty">No senders yet. Choose “Always from this sender” in a message with blocked images.</string>
+    <string name="image_sender_remove">Remove</string>
 </resources>

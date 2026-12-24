@@ -135,10 +135,7 @@ struct HTMLMessageBody: View {
         VStack(alignment: .leading, spacing: 12) {
             if let doc {
                 if doc.remoteImages > 0, !remote {
-                    RemoteImagesBar {
-                        RemoteImages.allowed.insert(email.id)
-                        remote = true
-                    }
+                    RemoteImagesBar(always: email.fromEmail == nil ? nil : alwaysShow, show: showRemote)
                 }
                 let card = doc.isRich && colorScheme == .dark
                 // The placeholder and the page share one spot: when the page reports its height it
@@ -164,15 +161,28 @@ struct HTMLMessageBody: View {
         }
         .animation(.easeOut(duration: 0.15), value: height > 0 && painted)
         .task(id: html) {
-            remote = RemoteImages.allowed.contains(email.id)
+            remote = RemoteImages.allowed.contains(email.id) || account.store.showsImages(of: email)
             let source = html
             doc = await Task.detached(priority: .userInitiated) { EmailHTML.sanitize(source) }.value
         }
     }
+
+    private func showRemote() {
+        RemoteImages.allowed.insert(email.id)
+        remote = true
+    }
+
+    private func alwaysShow() {
+        // Shown now even if the choice could not be kept.
+        if let from = email.fromEmail { try? account.store.setShowsImages(from: from, true) }
+        showRemote()
+    }
 }
 
-/// "Remote images are blocked" with a button to show them.
+/// "Remote images are blocked" with buttons to show them, once or always.
 struct RemoteImagesBar: View {
+    /// Nil when there is no sender to remember.
+    var always: (() -> Void)?
     var show: () -> Void
     #if canImport(UIKit)
     static let fill = GmailPalette.subtleCard
@@ -181,23 +191,35 @@ struct RemoteImagesBar: View {
     #endif
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "photo.badge.exclamationmark")
-                .foregroundStyle(GmailPalette.accent)
-                .accessibilityHidden(true)
-            Text("Remote images are blocked to protect your privacy.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Show images", action: show)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(GmailPalette.accent)
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("showImages")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: "photo.badge.exclamationmark")
+                    .foregroundStyle(GmailPalette.accent)
+                    .accessibilityHidden(true)
+                Text("Remote images are blocked to protect your privacy.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            // Side by side, or one under the other where a language or text size needs it.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 20) { buttons }
+                VStack(alignment: .leading, spacing: 10) { buttons }
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(GmailPalette.accent)
+            .buttonStyle(.borderless)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(RemoteImagesBar.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button("Show images", action: show).accessibilityIdentifier("showImages")
+        if let always {
+            Button("Always from this sender", action: always).accessibilityIdentifier("alwaysShowImages")
+        }
     }
 }
 

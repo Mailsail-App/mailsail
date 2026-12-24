@@ -13,6 +13,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +42,10 @@ import app.mailsail.android.R
 import app.mailsail.android.core.Account
 import app.mailsail.android.core.Email
 import app.mailsail.android.core.EmailHtml
+import app.mailsail.android.core.setShowsImages
+import app.mailsail.android.core.showsImages
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
@@ -56,21 +62,39 @@ private val remoteAllowed = mutableSetOf<String>()
 fun HtmlBody(account: Account, email: Email, html: String, modifier: Modifier = Modifier, onMailto: (String) -> Unit = {}) {
     val doc by produceState<EmailHtml.Result?>(null, html) { value = withContext(Dispatchers.Default) { EmailHtml.sanitize(html) } }
     var remote by remember(email.id) { mutableStateOf(email.id in remoteAllowed) }
+    var asked by remember(email.id) { mutableStateOf(remote) }
+    LaunchedEffect(email.id) {
+        if (!asked && runCatching { account.mail.showsImages(email) }.getOrDefault(false)) remote = true
+        asked = true
+    }
+    val scope = rememberCoroutineScope()
     val dark = isSystemInDarkTheme()
     Column(modifier.fillMaxWidth()) {
         val d = doc
-        if (d == null) {
+        if (d == null || !asked) {
             Text(stringResource(R.string.getting_mail), color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
         }
         if (d.remoteImages > 0 && !remote) {
             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column {
                     Text(
-                        stringResource(R.string.images_blocked), Modifier.weight(1f).padding(vertical = 10.dp),
+                        stringResource(R.string.images_blocked), Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton({ remoteAllowed += email.id; remote = true }, Modifier.testTag("showImages")) { Text(stringResource(R.string.show_images)) }
+                    FlowRow {
+                        TextButton({ remoteAllowed += email.id; remote = true }, Modifier.testTag("showImages")) { Text(stringResource(R.string.show_images)) }
+                        email.from?.email?.takeIf { it.isNotBlank() }?.let { from ->
+                            TextButton({
+                                scope.launch {
+                                    // Shown now even if the choice could not be kept.
+                                    runCatching { account.mail.setShowsImages(from, true) }
+                                    remoteAllowed += email.id
+                                    remote = true
+                                }
+                            }, Modifier.testTag("alwaysShowImages")) { Text(stringResource(R.string.images_always)) }
+                        }
+                    }
                 }
             }
         }

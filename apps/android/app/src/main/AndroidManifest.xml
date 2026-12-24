@@ -63,6 +63,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- The buttons on new-mail notifications. -->
+        <receiver
+            android:name=".MailActionReceiver"
+            android:exported="false" />
+
         <service
             android:name=".ReminderJob"
             android:exported="false"

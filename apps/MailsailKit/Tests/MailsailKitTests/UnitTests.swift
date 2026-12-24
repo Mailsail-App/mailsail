@@ -293,6 +293,23 @@ import Testing
         #expect(try store.db.read { try Store.conversationWithDrafts($0, of: asked) }.map(\.id) == ["asked", "reply", "again", "draft"])
     }
 
+    @Test func imagesFromSendersChosen() throws {
+        let store = try tempStore()
+        try store.db.write { db in
+            try Mailbox(id: "junk", accountId: "a", name: "Junk", role: "junk", parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: 0).save(db)
+        }
+        let good = email("1", mailbox: "inbox", at: Date()), bad = email("2", mailbox: "junk", at: Date())
+        #expect(!store.showsImages(of: good))
+        try store.setShowsImages(from: "Pat@Example.org ", true)
+        #expect(store.showsImages(of: good) && !store.showsImages(of: bad))
+        #expect(try store.imageSenders() == ["pat@example.org"])
+        // Clearing the cache keeps the choice.
+        try store.clearMail()
+        #expect(store.showsImages(of: good))
+        try store.setShowsImages(from: "pat@example.org", false)
+        #expect(try store.imageSenders().isEmpty && !store.showsImages(of: good))
+    }
+
     @Test func hidesMailWithAGapBefore() throws {
         let store = try tempStore()
         let day: TimeInterval = 86_400

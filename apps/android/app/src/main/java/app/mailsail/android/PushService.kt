@@ -1,8 +1,6 @@
 package app.mailsail.android
 
 import android.Manifest
-import android.app.PendingIntent
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import androidx.core.app.NotificationCompat
@@ -49,14 +47,6 @@ class PushService : FirebaseMessagingService() {
 
     private fun show(c: PushNotificationContent?, picture: Bitmap?) {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        val open = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            c?.let {
-                putExtra(MainActivity.EXTRA_EMAIL, it.emailId)
-                putExtra(MainActivity.EXTRA_ACCOUNT, it.accountId)
-            }
-        }
-        val pending = PendingIntent.getActivity(this, c?.emailId.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(this, MailsailApp.CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(c?.title ?: getString(R.string.app_name))
@@ -68,14 +58,14 @@ class PushService : FirebaseMessagingService() {
             // The count launchers that show one put on the app icon; see UnreadBadge.
             .setNumber(mailsail.badge.next())
             .setOnlyAlertOnce(true)
-            .setContentIntent(pending)
+            .setContentIntent(MailActions.open(this, c?.emailId, c?.accountId))
             // On the lock screen: who and when, not what.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
                 NotificationCompat.Builder(this, MailsailApp.CHANNEL).setSmallIcon(R.drawable.ic_notification)
                     .setContentTitle(getString(R.string.app_name)).setContentText(getString(R.string.new_mail)).build(),
             )
-            .build()
-        NotificationManagerCompat.from(this).notify(c?.emailId?.hashCode() ?: 0, n)
+        c?.let { MailActions.add(this, n, it) }
+        NotificationManagerCompat.from(this).notify(c?.emailId?.hashCode() ?: 0, n.build())
     }
 }

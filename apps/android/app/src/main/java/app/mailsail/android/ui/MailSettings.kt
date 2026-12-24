@@ -43,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -67,6 +68,7 @@ import app.mailsail.android.core.Account
 import app.mailsail.android.core.ApiError
 import app.mailsail.android.core.AutoReply
 import app.mailsail.android.core.BlockedSender
+import app.mailsail.android.core.setShowsImages
 import app.mailsail.android.core.MailTemplate
 import app.mailsail.android.core.Mailbox
 import app.mailsail.android.core.autoReply
@@ -368,6 +370,35 @@ fun BlockedScreen(account: Account, nav: NavHostController) {
                         },
                     )
                 }
+            }
+        }
+    }
+}
+
+// Remote images
+
+/** Settings › Remote images: whose images are shown without asking. */
+@Composable
+fun ImageSendersScreen(account: Account, nav: NavHostController) {
+    val senders by remember(account) { account.mail.imageSenders() }.collectAsState(null)
+    val work = rememberWork()
+    Page(R.string.images_title, nav) {
+        Hint(R.string.images_hint)
+        Problem(work.error)
+        val all = senders ?: return@Page
+        if (all.isEmpty()) return@Page Hint(R.string.images_empty)
+        Card {
+            all.forEachIndexed { i, address ->
+                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ListItem(
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    headlineContent = { Text(address, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    trailingContent = {
+                        TextButton({ work.run { account.mail.setShowsImages(address, false) } }, Modifier.testTag("removeImageSender"), enabled = !work.busy) {
+                            Text(stringResource(R.string.image_sender_remove))
+                        }
+                    },
+                )
             }
         }
     }
