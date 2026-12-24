@@ -759,3 +759,47 @@ import Testing
         #expect(store.senderAddress(account: "blank", mailboxName: nil, fallback: "me@example.com") == "me@example.com")
     }
 }
+
+@Suite struct RepeatNameTests {
+    /// Monday 28 December 2026, 09:30 in Los Angeles (17:30 UTC).
+    static let monday = ISO8601DateFormatter().date(from: "2026-12-28T17:30:00Z")!
+    static let la = TimeZone(identifier: "America/Los_Angeles")!
+
+    func kind(_ rule: String, zone: TimeZone = la) -> EventDraft.Repeat? {
+        EventDraft.Repeat.matching(rule, start: Self.monday, zone: zone)
+    }
+
+    @Test func readsRulesThatSpellOutWhatIsImplied() {
+        #expect(kind("FREQ=WEEKLY") == .weekly)
+        #expect(kind("FREQ=WEEKLY;BYDAY=MO") == .weekly)
+        #expect(kind("FREQ=WEEKLY;WKST=SU;INTERVAL=1;BYDAY=MO") == .weekly)
+        #expect(kind("freq=weekly;byday=mo") == .weekly)
+        #expect(kind("FREQ=WEEKLY;BYDAY=FR,MO,TU,WE,TH") == .weekdays)
+        #expect(kind("FREQ=DAILY;INTERVAL=1") == .daily)
+        #expect(kind("FREQ=MONTHLY;BYMONTHDAY=28") == .monthly)
+        #expect(kind("FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=28") == .yearly)
+        #expect(kind("") == .never)
+    }
+
+    @Test func keepsOtherRulesCustom() {
+        #expect(kind("FREQ=WEEKLY;BYDAY=TU") == nil)
+        #expect(kind("FREQ=WEEKLY;BYDAY=MO,WE") == nil)
+        #expect(kind("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO") == nil)
+        #expect(kind("FREQ=WEEKLY;BYDAY=MO;COUNT=10") == nil)
+        #expect(kind("FREQ=MONTHLY;BYMONTHDAY=1") == nil)
+        #expect(kind("FREQ=MONTHLY;BYDAY=-1MO") == nil)
+        #expect(kind("FREQ=DAILY;UNTIL=20270101T000000Z") == nil)
+        // In Tokyo the same moment is already Tuesday.
+        #expect(kind("FREQ=WEEKLY;BYDAY=MO", zone: TimeZone(identifier: "Asia/Tokyo")!) == nil)
+    }
+
+    @Test func anEventKnowsItsRepeat() {
+        let e = CalendarEvent(calendarId: "c", name: "n", uid: "n", start: Self.monday, end: Self.monday.addingTimeInterval(900), allDay: false,
+                              timeZone: "America/Los_Angeles", summary: "Standup", location: "", description: "", status: "",
+                              recurring: true, rrule: "FREQ=WEEKLY;BYDAY=MO", organizer: nil, attendees: [], alarms: [], readOnly: false)
+        #expect(e.repeatKind == .weekly)
+        // The rule is kept as it was.
+        #expect(EventDraft(e).rule == "FREQ=WEEKLY;BYDAY=MO")
+        #expect(EventDraft(e).repeatKind == .weekly)
+    }
+}

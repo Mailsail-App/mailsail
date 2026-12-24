@@ -716,7 +716,7 @@ struct EventView: View {
                         Text(event.when).font(.subheadline)
                     }
                     // A row like the ones under it.
-                    if let r = event.rrule, !r.isEmpty { Label(EventEditor.repeatName(r), systemImage: "repeat") }
+                    if let r = event.rrule, !r.isEmpty { Label(EventEditor.repeatName(event.repeatKind), systemImage: "repeat") }
                     if !event.location.isEmpty { Label { linked(event.location) } icon: { Image(systemName: "mappin.and.ellipse") } }
                     if let m = event.alarms.first { Label(EventEditor.reminderName(m), systemImage: "bell") }
                     if let c = model.calendar(of: event) {

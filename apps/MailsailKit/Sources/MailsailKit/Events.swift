@@ -61,6 +61,12 @@ public struct CalendarEvent: Codable, Sendable, Equatable, Identifiable {
     /// One of several that can be changed by itself.
     public var isOccurrence: Bool { recurring && recurrenceId?.isEmpty == false }
     public var isCancelled: Bool { status == "CANCELLED" }
+
+    /// What its repeat rule means, nil for a custom rule (or none at all).
+    public var repeatKind: EventDraft.Repeat? {
+        guard let rrule, !rrule.isEmpty else { return nil }
+        return EventDraft.Repeat.matching(rrule, start: seriesStart ?? start, zone: allDay ? .gmt : TimeZone(identifier: timeZone) ?? .current)
+    }
 }
 
 /// A new or changed event, as the server takes it.
@@ -296,7 +302,50 @@ public struct EventDraft: Sendable, Equatable {
         case weekly = "FREQ=WEEKLY"
         case monthly = "FREQ=MONTHLY"
         case yearly = "FREQ=YEARLY"
+
+        /// Which of these a rule means for an event starting at `start`
+        /// (read in `zone`), also when it spells out what is implied: a
+        /// weekly rule on the start's own weekday, a monthly one on its day of
+        /// the month, `INTERVAL=1` or `WKST`. nil for any other rule.
+        public static func matching(_ rule: String, start: Date, zone: TimeZone) -> Repeat? {
+            if let exact = Repeat(rawValue: rule) { return exact }
+            var parts: [String: String] = [:]
+            for p in rule.split(separator: ";") {
+                let kv = p.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces).uppercased() }
+                guard kv.count == 2, !kv[1].isEmpty, parts[kv[0]] == nil else { return nil }
+                parts[kv[0]] = kv[1]
+            }
+            parts["WKST"] = nil
+            if parts["INTERVAL"] == "1" { parts["INTERVAL"] = nil }
+            guard let freq = parts.removeValue(forKey: "FREQ") else { return nil }
+            var c = Calendar(identifier: .gregorian)
+            c.timeZone = zone
+            let day = c.dateComponents([.weekday, .day, .month], from: start)
+            let weekday = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][(day.weekday ?? 1) - 1]
+            switch freq {
+            case "DAILY":
+                return parts.isEmpty ? .daily : nil
+            case "WEEKLY":
+                guard let by = parts.removeValue(forKey: "BYDAY") else { return parts.isEmpty ? .weekly : nil }
+                guard parts.isEmpty else { return nil }
+                let days = Set(by.split(separator: ",").map(String.init))
+                if days == [weekday] { return .weekly }
+                return days == ["MO", "TU", "WE", "TH", "FR"] ? .weekdays : nil
+            case "MONTHLY":
+                if parts.removeValue(forKey: "BYMONTHDAY").map({ Int($0) == day.day }) == false { return nil }
+                return parts.isEmpty ? .monthly : nil
+            case "YEARLY":
+                if parts.removeValue(forKey: "BYMONTH").map({ Int($0) == day.month }) == false { return nil }
+                if parts.removeValue(forKey: "BYMONTHDAY").map({ Int($0) == day.day }) == false { return nil }
+                return parts.isEmpty ? .yearly : nil
+            default:
+                return nil
+            }
+        }
     }
+
+    /// What the rule means for this event, nil for a custom rule.
+    public var repeatKind: Repeat? { Repeat.matching(rule, start: start, zone: editingZone) }
 
     /// The event it changes; nil for a new one.
     public let event: CalendarEvent?
