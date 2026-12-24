@@ -9,3 +9,4 @@ docs/releases/README.md.
 - [ios] [mac] [android] New-mail notifications show the sender's picture or brand logo; on iPhone and Android, their initial when there is none. Needs a server with this release.
 - Push previews tell the apps where the sender's picture is.
 - The preview line of new mail leaves out link targets and picture placeholders such as `<https://…>` and `[cid:…]`.
+- [ios] [mac] [android] In the account switcher, accounts with unread mail have a ring around their picture, and the count is plain grey.

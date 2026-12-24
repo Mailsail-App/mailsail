@@ -897,6 +897,7 @@ struct AccountSwitcherSheet: View {
                                 } label: {
                                     HStack(spacing: 12) {
                                         SenderAvatar(name: group.name, email: group.name, size: 36)
+                                            .unreadRing(unread > 0)
                                         Text(group.name)
                                             .font(.subheadline.weight(.medium))
                                             .foregroundStyle(.primary)
@@ -904,11 +905,9 @@ struct AccountSwitcherSheet: View {
                                         Spacer()
                                         if unread > 0 {
                                             Text(unread, format: .number)
-                                                .font(.caption.weight(.semibold))
-                                                .padding(.horizontal, 8)
-                                                .padding(.vertical, 2)
-                                                .background(GmailPalette.drawerActive, in: Capsule())
-                                                .foregroundStyle(GmailPalette.drawerActiveInk)
+                                                .font(.subheadline)
+                                                .monospacedDigit()
+                                                .foregroundStyle(.secondary)
                                         }
                                     }
                                     .padding(.horizontal, 16)
@@ -929,27 +928,26 @@ struct AccountSwitcherSheet: View {
                         Button {
                             onSwitchAccount(other)
                         } label: {
-                            HStack(spacing: 14) {
-                                SenderAvatar(name: Self.displayName(other), email: other.user.email, size: 36)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(Self.displayName(other))
-                                        .font(.subheadline.weight(.medium))
-                                        .foregroundStyle(.primary)
-                                        .lineLimit(1)
-                                    Text(other.user.email)
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                                Spacer(minLength: 0)
-                                AccountUnreadCount(account: other) { unread in
+                            AccountUnreadCount(account: other) { unread in
+                                HStack(spacing: 14) {
+                                    SenderAvatar(name: Self.displayName(other), email: other.user.email, size: 36)
+                                        .unreadRing(unread > 0)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(Self.displayName(other))
+                                            .font(.subheadline.weight(.medium))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                        Text(other.user.email)
+                                            .font(.footnote)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer(minLength: 0)
                                     if unread > 0 {
                                         Text(unread, format: .number)
-                                            .font(.caption.weight(.semibold))
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 2)
-                                            .background(GmailPalette.drawerActive, in: Capsule())
-                                            .foregroundStyle(GmailPalette.drawerActiveInk)
+                                            .font(.subheadline)
+                                            .monospacedDigit()
+                                            .foregroundStyle(.secondary)
                                             .accessibilityLabel(Text("\(unread) unread"))
                                     }
                                 }
