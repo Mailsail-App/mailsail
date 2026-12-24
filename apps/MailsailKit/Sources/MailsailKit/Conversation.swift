@@ -138,24 +138,25 @@ extension Store {
 
     // MARK: Search
 
-    /// Mail stored here that has `text` in it, newest first: in `folder`,
-    /// or anywhere but Trash and Junk.
+    /// Mail stored here that matches, newest first: in `folder`, or
+    /// anywhere but Trash and Junk.
     public func search(account: String, text: String, folder: String? = nil, limit: Int = 100) throws -> [Email] {
-        let escaped = text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "%", with: "\\%").replacingOccurrences(of: "_", with: "\\_")
-        let like = "%\(escaped)%"
-        let place = folder == nil
+        let query = SearchQuery(text)
+        guard let folder = try place(query, account: account, folder: folder) else { return [] }
+        let place = folder.isEmpty
             ? "NOT EXISTS (SELECT 1 FROM emailMailbox JOIN mailbox ON mailbox.id = emailMailbox.mailboxId WHERE emailMailbox.emailId = email.id AND mailbox.role IN ('trash', 'junk'))"
             : "EXISTS (SELECT 1 FROM emailMailbox WHERE emailMailbox.emailId = email.id AND emailMailbox.mailboxId = ?)"
-        let columns = ["subject", "fromName", "fromEmail", "\"to\"", "cc", "preview", "bodyText"]
-        var arguments: [String] = [account]
-        if let folder { arguments.append(folder) }
-        arguments += columns.map { _ in like }
-        let sql = """
-            SELECT * FROM email WHERE accountId = ? AND \(place)
-            AND (\(columns.map { "\($0) LIKE ? ESCAPE '\\'" }.joined(separator: " OR ")))
-            ORDER BY receivedAt DESC LIMIT \(limit)
-            """
+        let match = query.sql
+        let arguments: [any DatabaseValueConvertible] = [account] + (folder.isEmpty ? [] : [folder]) + match.arguments
+        let sql = "SELECT * FROM email WHERE \((["accountId = ?", place] + match.conditions).joined(separator: " AND ")) ORDER BY receivedAt DESC LIMIT \(limit)"
         return try db.read { try Email.fetchAll($0, sql: sql, arguments: StatementArguments(arguments)) }
+    }
+
+    /// The folder to look in: the one named with in:, or `folder`; "" is
+    /// all mail, and nil a folder this account does not have.
+    func place(_ query: SearchQuery, account: String, folder: String?) throws -> String? {
+        guard let role = query.role else { return folder ?? "" }
+        return try mailboxes(account: account).first { $0.role == role }?.id
     }
 }
 
@@ -164,11 +165,13 @@ extension Sync {
     /// its text. What it finds is stored, so it opens like any message.
     public func search(account: String, text: String, folder: String? = nil, from position: Int = 0, limit: Int = 50) async throws -> (emails: [Email], more: Bool) {
         let s = try await currentSession()
-        var filter: [String: JSON] = ["text": .string(text)]
-        if let folder { filter["inMailbox"] = .string(folder) }
+        let query = SearchQuery(text)
+        guard !query.isEmpty, let place = try store.place(query, account: account, folder: folder) else { return ([], false) }
+        let folder = place.isEmpty ? nil : place
+        let filter = query.filter(folder: folder)
         let (emails, count) = try await withAvatarFallback {
             let answers = try await client.call(s, [
-                Invocation("Email/query", ["accountId": .string(account), "filter": .object(filter),
+                Invocation("Email/query", ["accountId": .string(account), "filter": filter,
                                            "sort": [["property": "receivedAt", "isAscending": false]],
                                            "position": .number(Double(position)), "limit": .number(Double(limit))], id: "q"),
                 Invocation("Email/get", ["accountId": .string(account), "properties": summaryProps,
@@ -311,6 +314,12 @@ public final class MailSearch {
         try? await Task.sleep(for: .milliseconds(350))
         guard !Task.isCancelled, now == generation else { return }
         await loadMore()
+        // Kept once the typing has stopped, also when a message is opened meanwhile.
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard now == generation else { return }
+            for t in targets { t.account.store.rememberSearch(text) }
+        }
     }
 
     /// Asks the server for the next page.

@@ -329,4 +329,19 @@
     <string name="images_hint">這些寄件者的圖片會直接顯示，垃圾郵件除外。載入圖片可能讓寄件者知道你開啟了郵件。</string>
     <string name="images_empty">尚無寄件者。請在圖片遭封鎖的郵件中選擇「一律顯示此寄件者的圖片」。</string>
     <string name="image_sender_remove">移除</string>
+    <string name="search_attachment">有附件</string>
+    <string name="search_starred">已加星號</string>
+    <string name="search_any_time">不限時間</string>
+    <string name="search_week">過去一週</string>
+    <string name="search_month">過去一個月</string>
+    <string name="search_year">過去一年</string>
+    <string name="search_name">姓名或地址</string>
+    <string name="search_recent">最近搜尋</string>
+    <string name="search_clear">清除最近搜尋</string>
+    <string name="empty_trash">清空垃圾桶</string>
+    <string name="empty_junk">清空垃圾郵件</string>
+    <string name="empty_ask">要永久刪除這裡的所有郵件嗎？此動作無法復原。</string>
+    <string name="no_file_title">沒有附件</string>
+    <string name="no_file_text">你在郵件中提到附件，但沒有加入。</string>
+    <string name="send_anyway">仍要傳送</string>
 </resources>

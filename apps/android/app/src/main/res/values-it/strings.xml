@@ -342,4 +342,19 @@
     <string name="images_hint">Le immagini di questi mittenti vengono mostrate senza chiedere, tranne nella posta indesiderata. Caricandole, il mittente può sapere che hai aperto il messaggio.</string>
     <string name="images_empty">Ancora nessun mittente. Scegli “Sempre da questo mittente” in un messaggio con immagini bloccate.</string>
     <string name="image_sender_remove">Rimuovi</string>
+    <string name="search_attachment">Con allegati</string>
+    <string name="search_starred">Speciali</string>
+    <string name="search_any_time">Qualsiasi data</string>
+    <string name="search_week">Ultima settimana</string>
+    <string name="search_month">Ultimo mese</string>
+    <string name="search_year">Ultimo anno</string>
+    <string name="search_name">Nome o indirizzo</string>
+    <string name="search_recent">Ricerche recenti</string>
+    <string name="search_clear">Cancella ricerche recenti</string>
+    <string name="empty_trash">Svuota cestino</string>
+    <string name="empty_junk">Svuota posta indesiderata</string>
+    <string name="empty_ask">Eliminare tutto definitivamente? L’operazione non può essere annullata.</string>
+    <string name="no_file_title">Nessun allegato</string>
+    <string name="no_file_text">Parli di un allegato, ma non ce n’è nessuno.</string>
+    <string name="send_anyway">Invia comunque</string>
 </resources>

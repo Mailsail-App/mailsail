@@ -329,4 +329,19 @@
     <string name="images_hint">这些发件人的图片会直接显示，垃圾邮件除外。加载图片可能让发件人知道你打开了邮件。</string>
     <string name="images_empty">还没有发件人。在图片被拦截的邮件中选择“始终显示此发件人的图片”。</string>
     <string name="image_sender_remove">移除</string>
+    <string name="search_attachment">有附件</string>
+    <string name="search_starred">已加星标</string>
+    <string name="search_any_time">不限时间</string>
+    <string name="search_week">最近一周</string>
+    <string name="search_month">最近一个月</string>
+    <string name="search_year">最近一年</string>
+    <string name="search_name">姓名或地址</string>
+    <string name="search_recent">最近搜索</string>
+    <string name="search_clear">清除最近搜索</string>
+    <string name="empty_trash">清空垃圾箱</string>
+    <string name="empty_junk">清空垃圾邮件</string>
+    <string name="empty_ask">要永久删除这里的所有邮件吗？删除后无法恢复。</string>
+    <string name="no_file_title">没有附件</string>
+    <string name="no_file_text">你在邮件里提到了附件，但没有添加。</string>
+    <string name="send_anyway">仍然发送</string>
 </resources>

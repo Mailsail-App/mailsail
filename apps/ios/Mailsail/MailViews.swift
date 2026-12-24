@@ -1047,6 +1047,7 @@ struct GmailMessageList: View {
     @State private var end = MailPage.End()
     @State private var older = OlderLoader()
     @State private var search = MailSearch()
+    @FocusState private var searchFocused: Bool
     @State private var mine: Set<String> = []
     /// The mailbox `emails` were read for; nil before the first read.
     @State private var loadedMailboxId: String?
@@ -1183,6 +1184,9 @@ struct GmailMessageList: View {
                     .padding(.horizontal, 14)
                     .padding(.top, 8)
                     .padding(.bottom, 8)
+                if selected.isEmpty {
+                    SearchHelp(account: account, text: $searchText, focused: searchFocused) { searchFocused = false }
+                }
 
                 List {
                     // The mailbox title scrolls away with the list (a pinned plain-list
@@ -1202,6 +1206,12 @@ struct GmailMessageList: View {
                                     .background(GmailPalette.drawerActive, in: Capsule())
                             }
                             Spacer()
+                            if query.isEmpty, !emails.isEmpty, mailbox.role == "trash" || mailbox.role == "junk" {
+                                EmptyMailboxButton(account: account, mailbox: mailbox)
+                                    .font(.subheadline)
+                                    .buttonStyle(.borderless)
+                                    .foregroundStyle(GmailPalette.accent)
+                            }
                         }
                         .textCase(nil)
                         .padding(.top, 12)
@@ -1243,6 +1253,7 @@ struct GmailMessageList: View {
                     }
                 }
                 .listStyle(.plain)
+                .scrollDismissesKeyboard(.immediately)
                 .scrollDisabled(showSkeleton)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 .contentMargins(.top, 0, for: .scrollContent)
@@ -1443,6 +1454,7 @@ struct GmailMessageList: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
+                .focused($searchFocused)
                 // There from the start, usable once the mailbox is.
                 .disabled(mailbox == nil || !showContent)
 
@@ -1565,6 +1577,7 @@ struct GmailAllInboxesList: View {
     @Environment(AccountModel.self) var model
     @State private var emailsByAccount: [String: MailPage] = [:]
     @State private var search = MailSearch()
+    @FocusState private var searchFocused: Bool
     @State private var mine: Set<String> = []
     @State private var groupsByAccount: [String: [MailboxGroup]] = [:]
     @State private var limit = 200
@@ -1631,6 +1644,9 @@ struct GmailAllInboxesList: View {
                     .padding(.horizontal, 14)
                     .padding(.top, 8)
                     .padding(.bottom, 8)
+                if selected.isEmpty {
+                    SearchHelp(account: account, text: $searchText, focused: searchFocused) { searchFocused = false }
+                }
 
                 List {
                     HStack(spacing: 8) {
@@ -1682,6 +1698,7 @@ struct GmailAllInboxesList: View {
                     }
                 }
                 .listStyle(.plain)
+                .scrollDismissesKeyboard(.immediately)
                 .contentMargins(.top, 0, for: .scrollContent)
                 .scrollContentBackground(.hidden)
                 .background(GmailPalette.canvas)
@@ -1843,6 +1860,7 @@ struct GmailAllInboxesList: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .submitLabel(.search)
+                .focused($searchFocused)
 
             if !searchText.isEmpty {
                 Button {
@@ -2586,6 +2604,9 @@ struct ComposeView: View {
     @State private var choosing = false
     /// The signature it started with.
     @State var signature = ""
+    /// Asking about a forgotten attachment, and when to send without it.
+    @State private var askingForFile = false
+    @State private var askedTime: Date?
     @Environment(\.scenePhase) var scenePhase
     @State var attachments: [OutboxAttachment] = []
     @State var pickingPhotos = false
@@ -2819,6 +2840,7 @@ struct ComposeView: View {
                 }
                 Button("Remove", role: .destructive) { editor.remove(id) }
             }
+            .asksForAttachment($askingForFile) { Task { await send(at: askedTime, asked: true) } }
             .sheet(isPresented: $scheduling) {
                 ScheduleSheet(title: "Schedule Send") { date in Task { await send(at: date) } }
             }
@@ -3016,7 +3038,15 @@ struct ComposeView: View {
         ((try? account.store.mailboxes(account: accountId)) ?? []).contains { $0.role == "scheduled" }
     }
 
-    func send(at date: Date? = nil) async {
+    func send(at date: Date? = nil, asked: Bool = false) async {
+        if !asked, attachments.isEmpty, editor.images.isEmpty,
+           AttachmentReminder.mentions((original == nil ? subject : "") + "\n" + (signature.isEmpty ? editor.text : editor.text.replacingOccurrences(of: signature, with: ""))) {
+            // The sheet for the time is still closing.
+            if date != nil { try? await Task.sleep(for: .milliseconds(600)) }
+            askedTime = date
+            askingForFile = true
+            return
+        }
         sending = true
         defer { sending = false }
         let shown = error

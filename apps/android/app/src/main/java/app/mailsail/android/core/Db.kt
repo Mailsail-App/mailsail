@@ -11,6 +11,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
@@ -18,6 +19,7 @@ import androidx.room.TypeConverters
 import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -83,7 +85,7 @@ data class Email(
 }
 
 /** Every column of email but the bodies, which a list does not need. */
-private const val LIGHT = "id, accountId, threadId, receivedAt, fromName, fromEmail, `to`, cc, subject, preview, hasAttachment, isUnread, isFlagged, " +
+internal const val LIGHT = "id, accountId, threadId, receivedAt, fromName, fromEmail, `to`, cc, subject, preview, hasAttachment, isUnread, isFlagged, " +
     "mailboxIds, NULL AS bodyText, NULL AS bodyHtml, labels, avatar, replyTo, isDraft, files"
 
 /** A label of a mailbox: a name and colour for a keyword its messages carry. */
@@ -270,16 +272,8 @@ interface MailDao {
     @Query("SELECT * FROM email WHERE accountId = :account AND threadId = :threadId ORDER BY receivedAt")
     fun threadFlow(account: String, threadId: String): Flow<List<Email>>
 
-    /** Mail stored here that has [like] in it, newest first: in [folder], or anywhere but Trash and Junk. */
-    @Query(
-        "SELECT $LIGHT FROM email WHERE accountId = :account AND " +
-            "CASE WHEN :folder IS NULL THEN NOT EXISTS (SELECT 1 FROM emailMailbox em JOIN mailbox m ON m.id = em.mailboxId " +
-            "WHERE em.emailId = email.id AND m.role IN ('trash', 'junk')) " +
-            "ELSE EXISTS (SELECT 1 FROM emailMailbox em WHERE em.emailId = email.id AND em.mailboxId = :folder) END " +
-            "AND (subject LIKE :like ESCAPE '\\' OR fromName LIKE :like ESCAPE '\\' OR fromEmail LIKE :like ESCAPE '\\' OR `to` LIKE :like ESCAPE '\\' " +
-            "OR cc LIKE :like ESCAPE '\\' OR preview LIKE :like ESCAPE '\\' OR bodyText LIKE :like ESCAPE '\\') ORDER BY receivedAt DESC LIMIT 100",
-    )
-    suspend fun search(account: String, like: String, folder: String?): List<Email>
+    @RawQuery
+    suspend fun search(query: SupportSQLiteQuery): List<Email>
 
     @Query("SELECT $LIGHT FROM email WHERE id IN (:ids) ORDER BY receivedAt DESC")
     suspend fun light(ids: List<String>): List<Email>

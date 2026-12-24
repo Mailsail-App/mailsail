@@ -329,4 +329,19 @@
     <string name="images_hint">これらの送信者の画像は、迷惑メール以外では確認なしで表示されます。読み込むと、メッセージを開いたことが送信者に伝わる場合があります。</string>
     <string name="images_empty">送信者はまだありません。画像がブロックされたメッセージで「この送信者は常に表示」を選択してください。</string>
     <string name="image_sender_remove">削除</string>
+    <string name="search_attachment">添付ファイルあり</string>
+    <string name="search_starred">スター付き</string>
+    <string name="search_any_time">期間指定なし</string>
+    <string name="search_week">過去1週間</string>
+    <string name="search_month">過去1か月</string>
+    <string name="search_year">過去1年</string>
+    <string name="search_name">名前またはアドレス</string>
+    <string name="search_recent">最近の検索</string>
+    <string name="search_clear">最近の検索を消去</string>
+    <string name="empty_trash">ゴミ箱を空にする</string>
+    <string name="empty_junk">迷惑メールを空にする</string>
+    <string name="empty_ask">ここにあるものをすべて完全に削除しますか？この操作は取り消せません。</string>
+    <string name="no_file_title">添付ファイルなし</string>
+    <string name="no_file_text">添付ファイルについて書かれていますが、添付されていません。</string>
+    <string name="send_anyway">このまま送信</string>
 </resources>

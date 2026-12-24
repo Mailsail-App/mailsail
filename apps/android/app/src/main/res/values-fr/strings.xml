@@ -342,4 +342,19 @@
     <string name="images_hint">Les images de ces expéditeurs s’affichent sans demander, sauf dans le courrier indésirable. Leur chargement peut indiquer à l’expéditeur que vous avez ouvert le message.</string>
     <string name="images_empty">Aucun expéditeur pour l’instant. Choisissez « Toujours pour cet expéditeur » dans un message aux images bloquées.</string>
     <string name="image_sender_remove">Retirer</string>
+    <string name="search_attachment">Avec pièce jointe</string>
+    <string name="search_starred">Suivis</string>
+    <string name="search_any_time">Toutes les dates</string>
+    <string name="search_week">7 derniers jours</string>
+    <string name="search_month">30 derniers jours</string>
+    <string name="search_year">12 derniers mois</string>
+    <string name="search_name">Nom ou adresse</string>
+    <string name="search_recent">Recherches récentes</string>
+    <string name="search_clear">Effacer les recherches récentes</string>
+    <string name="empty_trash">Vider la corbeille</string>
+    <string name="empty_junk">Vider les indésirables</string>
+    <string name="empty_ask">Tout supprimer définitivement ? Cette action est irréversible.</string>
+    <string name="no_file_title">Aucune pièce jointe</string>
+    <string name="no_file_text">Vous parlez d’une pièce jointe, mais il n’y en a aucune.</string>
+    <string name="send_anyway">Envoyer quand même</string>
 </resources>

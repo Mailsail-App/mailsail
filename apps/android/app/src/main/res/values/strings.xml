@@ -337,4 +337,19 @@
     <string name="images_hint">Images from these senders are shown without asking, except in Junk. Loading them can tell the sender that you opened the message.</string>
     <string name="images_empty">No senders yet. Choose “Always from this sender” in a message with blocked images.</string>
     <string name="image_sender_remove">Remove</string>
+    <string name="search_attachment">Has attachment</string>
+    <string name="search_starred">Starred</string>
+    <string name="search_any_time">Any time</string>
+    <string name="search_week">Past week</string>
+    <string name="search_month">Past month</string>
+    <string name="search_year">Past year</string>
+    <string name="search_name">Name or address</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_clear">Clear recent searches</string>
+    <string name="empty_trash">Empty Trash</string>
+    <string name="empty_junk">Empty Junk</string>
+    <string name="empty_ask">Delete everything here for good? This cannot be undone.</string>
+    <string name="no_file_title">No attachment</string>
+    <string name="no_file_text">You wrote about an attachment, but there is none.</string>
+    <string name="send_anyway">Send anyway</string>
 </resources>

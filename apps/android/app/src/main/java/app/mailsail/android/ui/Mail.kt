@@ -100,6 +100,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -108,6 +109,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -373,6 +375,7 @@ fun GmailHomeScreen(
     val others = allAccounts.filter { it.id != account.id }
     val scope = rememberCoroutineScope()
     var searchText by rememberSaveable { mutableStateOf("") }
+    var searchFocused by remember { mutableStateOf(false) }
     var showAccountSheet by remember { mutableStateOf(false) }
 
     val activeMailbox = mailboxes.firstOrNull { it.id == activeMailboxId }
@@ -669,14 +672,29 @@ fun GmailHomeScreen(
                         onJunk = { onPicked { a, m -> model.markJunk(a, m, !inJunk) } },
                         onMove = if (movable) ({ moving = true }) else null,
                     )
-                } else GmailSearchBar(
-                    query = searchText,
-                    onQueryChange = { searchText = it },
-                    userName = account.user.displayName ?: account.user.email,
-                    userEmail = account.user.email,
-                    onOpenDrawer = { scope.launch { drawerState.open() } },
-                    onOpenAccount = { showAccountSheet = true },
-                )
+                } else Column(Modifier.background(MaterialTheme.colorScheme.background)) {
+                    val focus = LocalFocusManager.current
+                    BackHandler(searchFocused || searchText.isNotEmpty()) {
+                        searchText = ""
+                        focus.clearFocus()
+                    }
+                    GmailSearchBar(
+                        query = searchText,
+                        onQueryChange = { searchText = it },
+                        onFocus = { searchFocused = it },
+                        userName = account.user.displayName ?: account.user.email,
+                        userEmail = account.user.email,
+                        onOpenDrawer = { scope.launch { drawerState.open() } },
+                        onOpenAccount = { showAccountSheet = true },
+                    )
+                    if (searchFocused || query.isNotEmpty()) SearchFilters(searchText) { searchText = it }
+                    if (searchFocused && query.isEmpty()) {
+                        RecentSearches(account) {
+                            searchText = it
+                            focus.clearFocus()
+                        }
+                    }
+                }
             },
             floatingActionButton = {
                 // From All inboxes, the user's own address.
@@ -765,6 +783,10 @@ fun GmailHomeScreen(
                                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                             )
                                         }
+                                    }
+                                    if (query.isEmpty() && (activeMailbox?.role == "trash" || activeMailbox?.role == "junk")) {
+                                        Spacer(Modifier.weight(1f))
+                                        EmptyMailboxButton(account, model, activeMailbox)
                                     }
                                 }
                             }
@@ -979,6 +1001,7 @@ fun GmailHomeScreen(
 private fun GmailSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
+    onFocus: (Boolean) -> Unit,
     userName: String,
     userEmail: String,
     onOpenDrawer: () -> Unit,
@@ -1025,7 +1048,7 @@ private fun GmailSearchBar(
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { onFocus(it.isFocused) }.testTag("searchField"),
                     )
                 }
                 if (query.isNotEmpty()) {

@@ -1,5 +1,7 @@
 package app.mailsail.android.core
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,6 +11,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * A row of a message list: a conversation, named by its newest message in the
@@ -150,14 +153,20 @@ fun likePattern(text: String) = "%" + text.replace("\\", "\\\\").replace("%", "\
  * mail and whether there is more.
  */
 suspend fun Sync.search(account: String, text: String, folder: String?, position: Int, limit: Int = 50): kotlin.Pair<List<Email>, Boolean> {
-    val filter = buildMap<String, Any?> {
-        put("text", text)
-        if (folder != null) put("inMailbox", folder)
-    }
-    val (emails, count) = query(account, filter, position, limit)
+    val asked = SearchQuery(text)
+    if (asked.isEmpty) return emptyList<Email>() to false
+    val folder = asked.role?.let { dao.roleId(account, it) ?: return emptyList<Email>() to false } ?: folder
+    val (emails, count) = query(account, asked.filter(folder), position, limit)
     val away = if (folder == null) dao.awayIds().toSet() else emptySet()
     val shown = emails.filter { e -> e.mailboxIds.isEmpty() || e.mailboxIds.any { it !in away } }
     return dao.light(shown.map { it.id }) to (count >= limit)
+}
+
+/** The mail stored here that matches [text]. */
+suspend fun MailDao.stored(account: String, text: String, folder: String?): List<Email> {
+    val asked = SearchQuery(text)
+    if (asked.isEmpty) return emptyList()
+    return search(asked.stored(account, asked.role?.let { roleId(account, it) ?: return emptyList() } ?: folder))
 }
 
 /** A search: what is stored here at once, then what the server finds. */
@@ -168,6 +177,8 @@ class MailSearch(val account: Account) {
     /** The server could not be asked: only mail stored here was searched. */
     val localOnly = MutableStateFlow(false)
 
+    private val keeper = CoroutineScope(Dispatchers.Default)
+    @Volatile
     private var text = ""
     private var folder: String? = null
     private var accounts = emptyList<String>()
@@ -192,11 +203,17 @@ class MailSearch(val account: Account) {
         }
         searching.value = true
         accounts.forEach { next[it] = 0 }
-        hits.value = accounts.flatMap { account.mail.search(it, likePattern(text), folder) }.sortedByDescending { it.receivedAt }
+        hits.value = accounts.flatMap { account.mail.stored(it, text, folder) }.sortedByDescending { it.receivedAt }
         // Not for every letter typed.
         delay(350)
         settled = true
         loadMore()
+        // Kept once the typing has stopped, also when a message is opened meanwhile.
+        val asked = text
+        keeper.launch {
+            delay(2000)
+            if (asked == text) quietly { account.mail.rememberSearch(asked) }
+        }
     }
 
     /** Asks the server for the next page. */
