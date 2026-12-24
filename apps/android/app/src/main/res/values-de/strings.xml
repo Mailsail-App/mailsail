@@ -328,4 +328,12 @@
     <string name="reminders_late">Erinnerungen können verspätet kommen. Erlaube genaue Wecker, damit sie pünktlich sind.</string>
     <string name="older_failed">Ältere E-Mails konnten nicht geladen werden.</string>
     <string name="loading_older">Ältere E-Mails werden geladen</string>
+    <string name="reply_not_sent">Ihre Antwort wurde nicht gesendet</string>
+    <string name="not_archived">Die Nachricht wurde nicht archiviert</string>
+    <string name="not_archived_hint">Öffnen Sie Mailsail und versuchen Sie es erneut.</string>
+    <string name="images_always">Immer von diesem Absender</string>
+    <string name="images_title">Externe Bilder</string>
+    <string name="images_hint">Bilder dieser Absender werden ohne Nachfrage gezeigt, außer im Spam-Ordner. Durch das Laden kann der Absender erfahren, dass Sie die Nachricht geöffnet haben.</string>
+    <string name="images_empty">Noch keine Absender. Wählen Sie „Immer von diesem Absender“ in einer Nachricht mit blockierten Bildern.</string>
+    <string name="image_sender_remove">Entfernen</string>
 </resources>

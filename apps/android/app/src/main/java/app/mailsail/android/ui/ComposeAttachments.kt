@@ -122,29 +122,7 @@ fun rememberAttachmentPickers(
 ): Pair<() -> Unit, () -> Unit> {
     val context = LocalContext.current
     fun take(uris: List<Uri>, photos: Boolean) = scope.launch {
-        var total = current().sumOf { it.size }
-        val tooBig = context.getString(R.string.attach_too_big, Formatter.formatShortFileSize(context, OutboxAttachment.MAX_TOTAL_SIZE))
-        for (uri in uris) {
-            // A file too big is turned down before it is read into memory.
-            if (total + (fileSize(context, uri) ?: 0) > OutboxAttachment.MAX_TOTAL_SIZE) {
-                onError(tooBig)
-                return@launch
-            }
-            val (a, width) = withContext(Dispatchers.IO) {
-                val file = readAttachment(context, uri)?.let { if (photos) InlinePhotos.asJpeg(it) else it }
-                file to file?.takeIf { photos }?.let(InlinePhotos::width)
-            }
-            if (a == null) {
-                onError(context.getString(R.string.attach_unreadable))
-                continue
-            }
-            if (total + a.size > OutboxAttachment.MAX_TOTAL_SIZE) {
-                onError(tooBig)
-                return@launch
-            }
-            total += a.size
-            onAdd(a, width)
-        }
+        readAttachments(context, uris, current().sumOf { it.size }, photos, photos, onAdd, onError)
     }
     val media = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { take(it, true) }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { take(it, false) }
@@ -152,6 +130,32 @@ fun rememberAttachmentPickers(
         { media.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
         { files.launch(arrayOf("*/*")) },
     )
+}
+
+/**
+ * Reads files into a message that has [size] bytes of them already.
+ * [convert] sends HEIC photos as JPEG; [inline] gives the width of images that can go into the text.
+ */
+suspend fun readAttachments(
+    context: Context, uris: List<Uri>, size: Long, convert: Boolean, inline: Boolean, onAdd: (OutboxAttachment, Int?) -> Unit, onError: (String) -> Unit,
+) {
+    var total = size
+    val tooBig = context.getString(R.string.attach_too_big, Formatter.formatShortFileSize(context, OutboxAttachment.MAX_TOTAL_SIZE))
+    for (uri in uris) {
+        val (a, width) = withContext(Dispatchers.IO) {
+            // A file too big is turned down before it is read into memory.
+            if (total + (fileSize(context, uri) ?: 0) > OutboxAttachment.MAX_TOTAL_SIZE) return@withContext null
+            val file = readAttachment(context, uri)?.let { if (convert) InlinePhotos.asJpeg(it) else it }
+            file to file?.takeIf { inline }?.let(InlinePhotos::width)
+        } ?: return onError(tooBig)
+        if (a == null) {
+            onError(context.getString(R.string.attach_unreadable))
+            continue
+        }
+        if (total + a.size > OutboxAttachment.MAX_TOTAL_SIZE) return onError(tooBig)
+        total += a.size
+        onAdd(a, width)
+    }
 }
 
 /** Images shown among the text of a message being written. */

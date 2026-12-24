@@ -342,4 +342,12 @@
     <string name="reminders_late">Напоминания могут приходить с опозданием. Разрешите точные будильники, чтобы получать их вовремя.</string>
     <string name="older_failed">Не удалось загрузить более старые письма.</string>
     <string name="loading_older">Загрузка более старых писем</string>
+    <string name="reply_not_sent">Ваш ответ не отправлен</string>
+    <string name="not_archived">Письмо не отправлено в архив</string>
+    <string name="not_archived_hint">Откройте Mailsail и повторите попытку.</string>
+    <string name="images_always">Всегда от этого отправителя</string>
+    <string name="images_title">Внешние изображения</string>
+    <string name="images_hint">Изображения от этих отправителей показываются без запроса, кроме папки «Спам». При их загрузке отправитель может узнать, что вы открыли письмо.</string>
+    <string name="images_empty">Отправителей пока нет. Выберите «Всегда от этого отправителя» в письме с заблокированными изображениями.</string>
+    <string name="image_sender_remove">Удалить</string>
 </resources>

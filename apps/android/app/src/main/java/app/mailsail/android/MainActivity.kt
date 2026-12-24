@@ -40,11 +40,21 @@ class MainActivity : FragmentActivity() {
     data class EventLink(val login: String, val event: String)
     val openEvent = MutableStateFlow<EventLink?>(null)
 
+    /** What another app shared, waiting for compose to open. */
+    val shared = MutableStateFlow<Shared?>(null)
+
+    /** The share compose is opening with. */
+    private var composing: Shared? = null
+    fun composeShared() { composing = shared.value; shared.value = null }
+    fun takeShared() = composing.also { composing = null }
+
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // A share is taken once: not again when the screen is made anew, or opened from the recent apps.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) shared.value = Shared.from(this, intent)
         handle(intent)
         setContent { MailsailTheme { Root(this) } }
         // Ask for notifications once someone has signed in.
@@ -59,6 +69,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        Shared.from(this, intent)?.let { shared.value = it }
         handle(intent)
     }
 

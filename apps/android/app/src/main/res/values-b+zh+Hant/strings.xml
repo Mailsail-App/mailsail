@@ -321,4 +321,12 @@
     <string name="reminders_late">提醒可能會延遲。允許精確鬧鐘即可準時收到。</string>
     <string name="older_failed">無法載入更早的郵件。</string>
     <string name="loading_older">正在載入更早的郵件</string>
+    <string name="reply_not_sent">你的回覆沒有寄出</string>
+    <string name="not_archived">郵件沒有封存</string>
+    <string name="not_archived_hint">請開啟 Mailsail 再試一次。</string>
+    <string name="images_always">一律顯示此寄件者的圖片</string>
+    <string name="images_title">遠端圖片</string>
+    <string name="images_hint">這些寄件者的圖片會直接顯示，垃圾郵件除外。載入圖片可能讓寄件者知道你開啟了郵件。</string>
+    <string name="images_empty">尚無寄件者。請在圖片遭封鎖的郵件中選擇「一律顯示此寄件者的圖片」。</string>
+    <string name="image_sender_remove">移除</string>
 </resources>

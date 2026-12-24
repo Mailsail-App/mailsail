@@ -435,11 +435,16 @@ public final class AccountModel {
     /// switches to the account it belongs to.
     @discardableResult
     public func prepareToOpen(email emailId: String, mailbox jmapAccountId: String?) async -> OpenResult {
+        let (owner, result) = await locate(email: emailId, mailbox: jmapAccountId)
+        if let owner, owner.id != account?.id { selectAccount(owner.id) }
+        return result
+    }
+
+    /// The account a notification's mail belongs to, with the mail stored
+    /// here; nil unless the result is `ready`.
+    public func locate(email emailId: String, mailbox jmapAccountId: String?) async -> (owner: Account?, result: OpenResult) {
         let owner = owner(ofEmail: emailId, mailbox: jmapAccountId)
-        if let owner, (try? owner.store.email(emailId)) != nil {
-            if owner.id != account?.id { selectAccount(owner.id) }
-            return .ready
-        }
+        if let owner, (try? owner.store.email(emailId)) != nil { return (owner, .ready) }
         var result = OpenResult.notFound
         // A connection kept from before the device slept can hang: try again soon.
         for seconds in [8.0, 15.0] {
@@ -456,10 +461,7 @@ public final class AccountModel {
                         }
                         return false
                     }
-                    if found {
-                        if candidate.id != account?.id { selectAccount(candidate.id) }
-                        return .ready
-                    }
+                    if found { return (candidate, .ready) }
                 } catch is JMAPError {
                     // Not a mailbox of this account.
                 } catch let error as URLError {
@@ -471,7 +473,7 @@ public final class AccountModel {
             }
             if result == .notFound { break }
         }
-        return result
+        return (nil, result)
     }
 
     /// Runs `body`, giving up after some seconds.

@@ -95,6 +95,7 @@ struct SettingsView: View {
                     pageRow("Templates", .templates)
                     pageRow("Auto-reply", .autoReply)
                     pageRow("Blocked senders", .blocked)
+                    pageRow("Remote images", .images)
                 }
                 .padding(16)
                 .background(cardBackground)
@@ -104,6 +105,7 @@ struct SettingsView: View {
                     case .templates: TemplatesView(account: account)
                     case .autoReply: AutoReplyView(account: account)
                     case .blocked: BlockedSendersView(account: account)
+                    case .images: ImageSendersView(account: account)
                     }
                 }
 
@@ -281,7 +283,7 @@ struct SettingsView: View {
 
     /// What opens in a sheet of its own.
     private enum Page: String, Identifiable {
-        case signature, templates, autoReply, blocked
+        case signature, templates, autoReply, blocked, images
         var id: Self { self }
     }
 

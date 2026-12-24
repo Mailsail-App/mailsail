@@ -293,6 +293,37 @@ import Testing
         #expect(try store.db.read { try Store.conversationWithDrafts($0, of: asked) }.map(\.id) == ["asked", "reply", "again", "draft"])
     }
 
+    @MainActor @Test func shareSheetOffersTheAppsAccounts() throws {
+        let secrets = MemorySecrets()
+        #expect(ShareLogin.all(in: secrets).isEmpty)
+        let url = URL(string: "https://mail.example.org")!
+        let list = ["one", "two"].map {
+            StoredAccount(id: $0, server: url, jmapURL: url, user: User(id: $0, email: "\($0)@example.org", displayName: ""), legacyStore: false)
+        }
+        try secrets.set(JSONEncoder().encode(list), for: Keys.accounts)
+        try secrets.set("two", for: Keys.activeAccount)
+        #expect(ShareLogin.all(in: secrets).map(\.email) == ["two@example.org", "one@example.org"])
+        // Signed out of it meanwhile: there is no key to send with.
+        #expect(throws: URLError.self) { try ShareSender(ShareLogin.all(in: secrets)[0], secrets: secrets) }
+    }
+
+    @Test func imagesFromSendersChosen() throws {
+        let store = try tempStore()
+        try store.db.write { db in
+            try Mailbox(id: "junk", accountId: "a", name: "Junk", role: "junk", parentId: nil, sortOrder: 0, totalEmails: 0, unreadEmails: 0).save(db)
+        }
+        let good = email("1", mailbox: "inbox", at: Date()), bad = email("2", mailbox: "junk", at: Date())
+        #expect(!store.showsImages(of: good))
+        try store.setShowsImages(from: "Pat@Example.org ", true)
+        #expect(store.showsImages(of: good) && !store.showsImages(of: bad))
+        #expect(try store.imageSenders() == ["pat@example.org"])
+        // Clearing the cache keeps the choice.
+        try store.clearMail()
+        #expect(store.showsImages(of: good))
+        try store.setShowsImages(from: "pat@example.org", false)
+        #expect(try store.imageSenders().isEmpty && !store.showsImages(of: good))
+    }
+
     @Test func hidesMailWithAGapBefore() throws {
         let store = try tempStore()
         let day: TimeInterval = 86_400

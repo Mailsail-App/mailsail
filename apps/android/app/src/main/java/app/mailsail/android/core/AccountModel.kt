@@ -230,11 +230,15 @@ class AccountModel(
      * shows the account it belongs to.
      */
     suspend fun prepareToOpen(emailId: String, mailbox: String?): OpenResult {
+        val (owner, result) = locate(emailId, mailbox)
+        if (owner != null && owner.id != account.value?.id) selectAccount(owner.id)
+        return result
+    }
+
+    /** The account a notification's mail belongs to, with the mail stored here; null unless the result is READY. */
+    suspend fun locate(emailId: String, mailbox: String?): kotlin.Pair<Account?, OpenResult> {
         val owner = owner(emailId, mailbox)
-        if (owner != null && owner.mail.emailNow(emailId) != null) {
-            if (owner.id != account.value?.id) selectAccount(owner.id)
-            return OpenResult.READY
-        }
+        if (owner != null && owner.mail.emailNow(emailId) != null) return owner to OpenResult.READY
         var result = OpenResult.NOT_FOUND
         // A connection kept from before the device slept can hang: try again soon.
         for (seconds in listOf(8, 15)) {
@@ -244,10 +248,7 @@ class AccountModel(
                     val found = kotlinx.coroutines.withTimeoutOrNull(seconds * 1000L) {
                         (if (mailbox.isNullOrEmpty()) a.sync.accounts() else listOf(mailbox)).any { a.sync.fetchEmail(emailId, it) }
                     }
-                    if (found == true) {
-                        if (a.id != account.value?.id) selectAccount(a.id)
-                        return OpenResult.READY
-                    }
+                    if (found == true) return a to OpenResult.READY
                     if (found == null) result = OpenResult.UNREACHABLE
                 } catch (_: JmapError) {
                     // Not a mailbox of this account.
@@ -258,7 +259,7 @@ class AccountModel(
             }
             if (result == OpenResult.NOT_FOUND) break
         }
-        return result
+        return null to result
     }
 
     // Signing in

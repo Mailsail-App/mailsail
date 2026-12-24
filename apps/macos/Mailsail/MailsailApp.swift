@@ -168,6 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
 
     func applicationDidFinishLaunching(_: Notification) {
         UNUserNotificationCenter.current().delegate = self
+        MailNotifications.register()
         // Attachments opened in the last run.
         OpenedFiles.clear()
         // The Dock icon's count: unread mail in every account's inbox.
@@ -246,6 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, @pre
     }
 
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if MailNotifications.isAction(response) { return await MailNotifications.perform(response, model: model) }
         NSApp.activate()
         let info = response.notification.request.content.userInfo
         if EventReminders.isReminder(info) {

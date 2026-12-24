@@ -11,3 +11,6 @@ docs/releases/README.md.
 - The preview line of new mail leaves out link targets and picture placeholders such as `<https://…>` and `[cid:…]`.
 - [ios] [mac] [android] In the account switcher, accounts with unread mail have a ring around their picture, and the count is plain grey.
 - [ios] [mac] [android] Mailboxes scroll back to their very first message: mail older than 30 days is downloaded as you reach the end of the list.
+- [ios] [mac] [android] New-mail notifications have buttons to reply, archive and mark as read without opening the app.
+- [ios] [mac] [android] "Always from this sender" shows a sender's remote images from then on, except in Junk. Settings › Remote images lists the senders.
+- [ios] [android] Share files, photos, links and text from other apps into a new message.

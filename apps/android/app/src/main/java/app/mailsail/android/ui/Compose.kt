@@ -62,6 +62,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import app.mailsail.android.R
+import app.mailsail.android.Shared
 import app.mailsail.android.core.Account
 import app.mailsail.android.core.AccountModel
 import app.mailsail.android.core.Address
@@ -92,6 +93,49 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private suspend fun Account.signature(mailbox: String) = richSignature(mail.state("signature:$mailbox"), mail.state("signatureHTML:$mailbox"))
+
+/** The message, with its text: from the server when it is not here. */
+private suspend fun Account.withBody(id: String): Email? {
+    val e = mail.emailNow(id) ?: return null
+    if (e.bodyText != null || e.bodyHtml != null) return e
+    try {
+        sync.fetchBody(e)
+    } catch (c: CancellationException) {
+        throw c
+    } catch (_: Exception) {
+        // Offline: answered without all of its text.
+    }
+    return mail.emailNow(id) ?: e
+}
+
+private suspend fun quoting(e: Email, header: List<String>, barred: Boolean, text: String): ComposeOriginal = withContext(Dispatchers.Default) {
+    val html = e.htmlSource() ?: ("<div style=\"white-space:pre-wrap\">" + ComposeBody.escape(plain(e)) + "</div>")
+    ComposeOriginal(e.id, html, ComposeBody.quote(EmailHtml.sanitize(html), e.files.orEmpty(), header, barred, text))
+}
+
+private fun replySubject(subject: String) = if (subject.lowercase().startsWith("re:")) subject else "Re: $subject"
+
+/** The message a reply quotes, under an "On …, … wrote:" line. */
+private suspend fun replyOriginal(context: Context, e: Email): ComposeOriginal {
+    val date = DateUtils.formatDateTime(context, e.receivedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH)
+    val header = context.getString(R.string.wrote, date, e.from?.let { a -> if (a.name.isNullOrBlank()) a.email else "${a.name} <${a.email}>" } ?: "")
+    return quoting(e, listOf(header), barred = true, text = Reply.body(plain(e), header))
+}
+
+/** A reply typed in a notification, as compose would write it; null when there is nobody to answer. */
+suspend fun quickReply(context: Context, account: Account, email: Email, text: String): OutboxDraft? {
+    val e = account.withBody(email.id) ?: email
+    val to = e.replyRecipients(account.mail.myAddresses(), all = false).first.ifEmpty { return null }
+    val typed = RichText.plain(text) + account.signature(e.accountId)
+    val quote = replyOriginal(context, e).quote
+    val item = OutboxItem(
+        id = UUID.randomUUID().toString(), accountId = e.accountId, to = to, cc = emptyList(), subject = replySubject(e.subject),
+        body = ComposeBody.text(typed, quote), inReplyTo = null, createdAt = System.currentTimeMillis(), bodyHtml = ComposeBody.html(typed, quote), replyEmailId = e.id,
+    )
+    return OutboxDraft(item, quote.files.map(OutboxAttachment::of))
+}
+
 /** What compose starts from: at most one of these. */
 data class ComposeStart(
     val reply: String? = null,
@@ -100,10 +144,12 @@ data class ComposeStart(
     /** A draft's row in Drafts. */
     val draft: String? = null,
     val mailto: String? = null,
+    /** With what another app shared, handed over beside the route. */
+    val shared: Boolean = false,
 ) {
     /** [owner] is the signed-in account to write from, when not the one shown. */
     fun route(account: String, owner: String? = null): String {
-        val q = listOf("reply" to reply, "all" to if (replyAll) "1" else null, "forward" to forward, "draft" to draft, "mailto" to mailto, "owner" to owner)
+        val q = listOf("reply" to reply, "all" to if (replyAll) "1" else null, "forward" to forward, "draft" to draft, "mailto" to mailto, "shared" to if (shared) "1" else null, "owner" to owner)
             .filter { it.second != null }.joinToString("&") { (k, v) -> "$k=${Uri.encode(v)}" }
         return "compose/${Uri.encode(account)}" + if (q.isEmpty()) "" else "?$q"
     }
@@ -159,13 +205,13 @@ class ComposeModel : ViewModel() {
     fun snapshot() = Snapshot(to, cc, bcc, subject, editor.content, attachments.map { it.id } + editor.images.map { it.id }, original)
 
     /** Fills in the message once. [storedId] names one kept before the system closed the app. */
-    suspend fun start(context: Context, model: AccountModel, account: Account, accountId: String, from: ComposeStart, storedId: String?) {
+    suspend fun start(context: Context, model: AccountModel, account: Account, accountId: String, from: ComposeStart, storedId: String?, shared: () -> Shared? = { null }) {
         // Goes on when the screen is turned meanwhile.
-        val job = loading ?: viewModelScope.launch { load(context.applicationContext, model, account, accountId, from, storedId) }.also { loading = it }
+        val job = loading ?: viewModelScope.launch { load(context.applicationContext, model, account, accountId, from, storedId, shared) }.also { loading = it }
         job.join()
     }
 
-    private suspend fun load(context: Context, model: AccountModel, account: Account, accountId: String, from: ComposeStart, storedId: String?) {
+    private suspend fun load(context: Context, model: AccountModel, account: Account, accountId: String, from: ComposeStart, storedId: String?, shared: () -> Shared?) {
         this.model = model
         this.account = account
         this.accountId = accountId
@@ -179,6 +225,20 @@ class ComposeModel : ViewModel() {
                 }
                 from.reply != null -> withBody(from.reply)?.let { reply(context, it, from.replyAll) }
                 from.forward != null -> withBody(from.forward)?.let { forward(context, it) }
+                from.shared -> {
+                    // Gone when the system closed the app meanwhile: an empty message, then.
+                    val s = shared() ?: Shared()
+                    to = s.to
+                    cc = s.cc
+                    bcc = s.bcc
+                    subject = s.subject
+                    editor.restore(RichText.plain(s.text) + signature())
+                    readAttachments(context, s.files, 0, convert = true, inline = false, { file, _ -> attachments += file }, { error = it })
+                    // Kept as a draft even if nothing more is written.
+                    ready = !closed
+                    save()
+                    return
+                }
                 else -> {
                     editor.restore(RichText.plain(from.mailto?.let(::mailto) ?: "") + signature())
                 }
@@ -198,21 +258,9 @@ class ComposeModel : ViewModel() {
         closed = true
     }
 
-    private suspend fun signature() = richSignature(account.mail.state("signature:$accountId"), account.mail.state("signatureHTML:$accountId"))
+    private suspend fun signature() = account.signature(accountId)
 
-    /** The message, with its text: from the server when it is not here. */
-    private suspend fun withBody(id: String): Email? {
-        val e = account.mail.emailNow(id) ?: return null
-        if (e.bodyText != null || e.bodyHtml != null) return e
-        try {
-            account.sync.fetchBody(e)
-        } catch (c: CancellationException) {
-            throw c
-        } catch (_: Exception) {
-            // Offline: answered without all of its text.
-        }
-        return account.mail.emailNow(id) ?: e
-    }
+    private suspend fun withBody(id: String) = account.withBody(id)
 
     private fun take(d: OutboxDraft) {
         val item = d.item
@@ -240,12 +288,10 @@ class ComposeModel : ViewModel() {
         val (first, copied) = e.replyRecipients(account.mail.myAddresses(), all)
         to = field(first)
         cc = field(copied)
-        subject = if (e.subject.lowercase().startsWith("re:")) e.subject else "Re: ${e.subject}"
+        subject = replySubject(e.subject)
         replyEmailId = e.id
         editor.restore(signature())
-        val date = DateUtils.formatDateTime(context, e.receivedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH)
-        val header = context.getString(R.string.wrote, date, e.from?.let { a -> if (a.name.isNullOrBlank()) a.email else "${a.name} <${a.email}>" } ?: "")
-        original = quoting(e, listOf(header), barred = true, text = Reply.body(plain(e), header))
+        original = replyOriginal(context, e)
     }
 
     private suspend fun forward(context: Context, e: Email) {
@@ -260,11 +306,6 @@ class ComposeModel : ViewModel() {
         } catch (_: Exception) {
             error = context.getString(R.string.attach_forward_failed)
         }
-    }
-
-    private suspend fun quoting(e: Email, header: List<String>, barred: Boolean, text: String): ComposeOriginal = withContext(Dispatchers.Default) {
-        val html = e.htmlSource() ?: ("<div style=\"white-space:pre-wrap\">" + ComposeBody.escape(plain(e)) + "</div>")
-        ComposeOriginal(e.id, html, ComposeBody.quote(EmailHtml.sanitize(html), e.files.orEmpty(), header, barred, text))
     }
 
     /** Fills in the fields a link names; returns its text. */
@@ -345,7 +386,7 @@ class ComposeModel : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController, accountId: String, start: ComposeStart) {
+fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController, accountId: String, start: ComposeStart, shared: () -> Shared? = { null }) {
     val context = LocalContext.current
     val m = viewModel { ComposeModel() }
     var storedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -368,7 +409,7 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
         onError = { m.error = it },
     )
     LaunchedEffect(Unit) {
-        m.start(context, model, account, accountId, start, storedId)
+        m.start(context, model, account, accountId, start, storedId, shared)
         storedId = m.id
         if (m.cc.isNotBlank() || m.bcc.isNotBlank()) showCc = true
         // Saved a moment after the typing stops.

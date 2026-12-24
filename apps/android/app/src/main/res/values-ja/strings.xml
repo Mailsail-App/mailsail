@@ -321,4 +321,12 @@
     <string name="reminders_late">リマインダーが遅れることがあります。時間どおりに受け取るには、正確なアラームを許可してください。</string>
     <string name="older_failed">以前のメールを読み込めませんでした。</string>
     <string name="loading_older">以前のメールを読み込み中</string>
+    <string name="reply_not_sent">返信を送信できませんでした</string>
+    <string name="not_archived">メッセージをアーカイブできませんでした</string>
+    <string name="not_archived_hint">Mailsailを開いてもう一度お試しください。</string>
+    <string name="images_always">この送信者は常に表示</string>
+    <string name="images_title">リモート画像</string>
+    <string name="images_hint">これらの送信者の画像は、迷惑メール以外では確認なしで表示されます。読み込むと、メッセージを開いたことが送信者に伝わる場合があります。</string>
+    <string name="images_empty">送信者はまだありません。画像がブロックされたメッセージで「この送信者は常に表示」を選択してください。</string>
+    <string name="image_sender_remove">削除</string>
 </resources>

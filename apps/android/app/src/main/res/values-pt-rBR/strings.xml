@@ -334,4 +334,12 @@
     <string name="reminders_late">Os lembretes podem atrasar. Permita alarmes exatos para recebê-los na hora.</string>
     <string name="older_failed">Não foi possível carregar os e-mails mais antigos.</string>
     <string name="loading_older">Carregando e-mails mais antigos</string>
+    <string name="reply_not_sent">Sua resposta não foi enviada</string>
+    <string name="not_archived">A mensagem não foi arquivada</string>
+    <string name="not_archived_hint">Abra o Mailsail e tente novamente.</string>
+    <string name="images_always">Sempre deste remetente</string>
+    <string name="images_title">Imagens remotas</string>
+    <string name="images_hint">As imagens destes remetentes são mostradas sem perguntar, exceto no Spam. Carregá-las pode informar ao remetente que você abriu a mensagem.</string>
+    <string name="images_empty">Nenhum remetente ainda. Escolha “Sempre deste remetente” em uma mensagem com imagens bloqueadas.</string>
+    <string name="image_sender_remove">Remover</string>
 </resources>
