@@ -8,6 +8,7 @@ struct NoticesView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var notices = Notices()
     @State private var saving = false
+    @State private var saved = false
     @State private var failure: String?
 
     var body: some View {
@@ -33,17 +34,11 @@ struct NoticesView: View {
                 }
             }
         }
-        .settingsPage("Notifications", height: 420)
-        .toolbar {
-            #if os(macOS)
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            #endif
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { Task { await save() } }
-                    .disabled(saving || (notices.on && notices.hours && notices.from == notices.to))
-                    .accessibilityIdentifier("saveNotices")
-            }
+        .settingsPage("Notifications")
+        .settingsSave(saved, disabled: saving || (notices.on && notices.hours && notices.from == notices.to), id: "saveNotices") {
+            await save()
         }
+        .onChange(of: notices) { saved = false }
         .onAppear { notices = account.store.notices() }
     }
 
@@ -61,8 +56,14 @@ struct NoticesView: View {
         saving = true
         defer { saving = false }
         do {
-            try await model.setNotices(notices, for: account)
+            let sent = notices
+            try await model.setNotices(sent, for: account)
+            #if os(macOS)
+            failure = nil
+            saved = notices == sent
+            #else
             dismiss()
+            #endif
         } catch let e as APIError where e.code == "invalid_json" {
             // A server from before quiet hours does not know the field.
             failure = String(localized: "This needs a newer Mailsail server.")

@@ -44,29 +44,3 @@ struct CheckForUpdatesButton: View {
             .disabled(!updates.canCheck)
     }
 }
-
-/// The Updates card in Settings.
-struct UpdatesCard<Background: View>: View {
-    @EnvironmentObject var updates: Updates
-    let background: Background
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle("Check for updates automatically", isOn: $updates.automatic)
-                .toggleStyle(.switch)
-                .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(GmailPalette.ink)
-            HStack {
-                Text("Version \(Updates.version)")
-                    .font(.system(size: 12))
-                    .foregroundStyle(GmailPalette.secondaryText)
-                Spacer()
-                Button("Check Now") { updates.check() }
-                    .disabled(!updates.canCheck)
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(background)
-    }
-}

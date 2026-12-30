@@ -162,6 +162,16 @@ final class MailsailUITests: XCTestCase {
         app.typeKey(",", modifierFlags: .command)
         XCTAssertTrue(el("lockToggle").waitForExistence(timeout: 5))
         shot("settings")
+        // What is typed on a page is still there after a look at another.
+        el("noticesSettings").click()
+        el("quietHours").click()
+        el("storageSettings").click()
+        XCTAssertTrue(el("clearCache").waitForExistence(timeout: 5))
+        el("noticesSettings").click()
+        XCTAssertTrue(el("quietHours").waitForExistence(timeout: 5))
+        XCTAssertEqual(el("quietHours").value as? Int, 1)
+        shot("settings-notifications")
+        el("accountsSettings").click()
         el("deleteAccount").click()
         type("deletePassword", "wrong password")
         el("deleteButton").click()
@@ -204,6 +214,28 @@ final class MailsailUITests: XCTestCase {
                                                                            "Are you free on Friday?", "Are you free on Friday?")).firstMatch.exists)
         let replied = message.descendants(matching: .any).matching(NSPredicate(format: "label == 'Replied'")).firstMatch
         XCTAssertTrue(replied.waitForExistence(timeout: 30) || message.label.contains("Replied"), "no replied mark in the list")
+    }
+
+    /// Delete moves the open message to Trash, and asks before deleting it
+    /// there for good.
+    func testDeleteKey() throws {
+        let subject = "Delete \(UUID().uuidString.prefix(8))"
+        let ana = try Web(server: server, email: "ana@northquay.co", password: password)
+        try ana.json("POST", "/api/v1/mail/send", ["from": "ana@northquay.co", "to": ["ana@northquay.co"], "subject": subject, "text": "Bye."])
+        signIn("ana@northquay.co")
+        let message = row(subject)
+        XCTAssertTrue(message.waitForExistence(timeout: 20))
+        message.click()
+        XCTAssertTrue(el("body").waitForExistence(timeout: 10))
+        app.typeKey(.delete, modifierFlags: [])
+        XCTAssertTrue(message.waitForNonExistence(timeout: 10), "Delete left the message in the list")
+        el("mailbox-trash").click()
+        XCTAssertTrue(message.waitForExistence(timeout: 15))
+        message.click()
+        XCTAssertTrue(el("body").waitForExistence(timeout: 10))
+        app.typeKey(.delete, modifierFlags: [])
+        dialogButton("confirmErase", "Delete for good").click()
+        XCTAssertTrue(message.waitForNonExistence(timeout: 10))
     }
 
     /// Mail laid out in a table with align="left" (which floats it), as

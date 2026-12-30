@@ -6,7 +6,6 @@ struct ImageSendersView: View {
     let account: Account
     @State private var list: [String] = []
     @State private var failure: String?
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Form {
@@ -29,9 +28,6 @@ struct ImageSendersView: View {
             }
         }
         .settingsPage("Remote images")
-        #if os(macOS)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        #endif
         .onAppear { list = (try? account.store.imageSenders()) ?? [] }
     }
 

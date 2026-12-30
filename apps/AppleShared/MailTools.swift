@@ -206,6 +206,7 @@ struct SignatureView: View {
     @State private var boxes: [MailboxGroup] = []
     @State private var texts: [String: String] = [:]
     @State private var saving = false
+    @State private var saved = false
     @State private var failure: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -220,21 +221,9 @@ struct SignatureView: View {
             }
             if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
         }
-        .navigationTitle("Signature")
-        .inlineTitle()
-        #if os(macOS)
-        .formStyle(.grouped)
-        .frame(width: 440, height: 340)
-        #endif
-        .toolbar {
-            #if os(macOS)
-            // A sheet there, with no Back button.
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            #endif
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { Task { await save() } }.disabled(saving)
-            }
-        }
+        .settingsPage("Signature")
+        .settingsSave(saved, disabled: saving, id: "saveSignature") { await save() }
+        .onChange(of: texts) { saved = false }
         .task {
             try? await account.sync.refreshIdentities()
             do {
@@ -251,10 +240,16 @@ struct SignatureView: View {
         saving = true
         defer { saving = false }
         do {
-            for (id, text) in texts where text != account.store.signature(account: id) {
+            let sent = texts
+            for (id, text) in sent where text != account.store.signature(account: id) {
                 try await account.sync.setSignature(text, account: id)
             }
+            #if os(macOS)
+            failure = nil
+            saved = texts == sent
+            #else
             dismiss()
+            #endif
         } catch {
             failure = error.localizedDescription
         }
