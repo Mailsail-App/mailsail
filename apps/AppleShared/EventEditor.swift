@@ -88,10 +88,15 @@ struct EventEditor: View {
                 }
             }
             if !(occurrence && only) {
+                // A rule made elsewhere that means one of these is kept as it is
+                // unless another is picked; any other stays to be chosen.
+                let stored = draft.event?.rrule ?? ""
+                let storedKind = draft.event?.repeatKind
                 Picker("Repeat", selection: $draft.rule) {
-                    ForEach(EventDraft.Repeat.allCases, id: \.self) { Text(Self.repeatName($0.rawValue)).tag($0.rawValue) }
-                    // A rule made elsewhere stays to be chosen.
-                    if let r = draft.event?.rrule, EventDraft.Repeat(rawValue: r) == nil { Text("Custom rule").tag(r) }
+                    ForEach(EventDraft.Repeat.allCases, id: \.self) { kind in
+                        Text(Self.repeatName(kind)).tag(kind == storedKind && !stored.isEmpty ? stored : kind.rawValue)
+                    }
+                    if !stored.isEmpty, storedKind == nil { Text("Custom rule").tag(stored) }
                 }
                 .accessibilityIdentifier("eventRepeat")
             }
@@ -105,8 +110,8 @@ struct EventEditor: View {
         return (Self.reminders + [m]).sorted()
     }
 
-    static func repeatName(_ rule: String) -> String {
-        switch EventDraft.Repeat(rawValue: rule) {
+    static func repeatName(_ kind: EventDraft.Repeat?) -> String {
+        switch kind {
         case .never: String(localized: "Does not repeat")
         case .daily: String(localized: "Every day")
         case .weekdays: String(localized: "Every weekday")

@@ -52,7 +52,9 @@ private struct SpanPicker: View {
 /// Conditions to narrow a search with; they are written into the search field.
 struct SearchFilters: View {
     @Binding var text: String
-    @State private var naming = false
+    /// Asking whose mail to look for. Kept by `SearchHelp`: the field loses
+    /// focus when the question shows, and the filters may go with it.
+    @Binding var naming: Bool
 
     var body: some View {
         let from = SearchQuery.value(of: "from", in: text)
@@ -81,7 +83,6 @@ struct SearchFilters: View {
             .padding(.horizontal, 14)
         }
         .scrollIndicators(.hidden)
-        .modifier(AskSender(asking: $naming, text: $text))
     }
 
     private func condition(_ title: LocalizedStringKey, _ condition: String) -> some View {
@@ -118,11 +119,12 @@ struct SearchHelp: View {
     /// A search was picked: the keyboard can go.
     let picked: () -> Void
     @State private var recent: [String] = []
+    @State private var naming = false
 
     var body: some View {
         let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         VStack(alignment: .leading, spacing: 0) {
-            if focused || !empty { SearchFilters(text: $text).padding(.bottom, 8) }
+            if focused || !empty || naming { SearchFilters(text: $text, naming: $naming).padding(.bottom, 8) }
             if focused, empty, !recent.isEmpty {
                 HStack {
                     Text("Recent searches").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
@@ -158,6 +160,8 @@ struct SearchHelp: View {
             }
         }
         .onChange(of: focused, initial: true) { if focused { recent = account.store.recentSearches() } }
+        // Here rather than on the filters, which are not always there.
+        .modifier(AskSender(asking: $naming, text: $text))
     }
 }
 #else
@@ -224,9 +228,10 @@ struct EmptyMailboxButton: View {
         Button(title) { asking = true }
             .disabled(working)
             .accessibilityIdentifier("emptyMailbox")
-            .confirmationDialog(title, isPresented: $asking, titleVisibility: .visible) {
-                Button(title, role: .destructive) { empty() }
+            // An alert, not a confirmation dialog: as a popover that had no Cancel.
+            .alert(title, isPresented: $asking) {
                 Button("Cancel", role: .cancel) {}
+                Button(title, role: .destructive) { empty() }
             } message: {
                 Text("Delete everything here for good? This cannot be undone.")
             }

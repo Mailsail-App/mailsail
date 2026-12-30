@@ -44,7 +44,15 @@ struct ReceivedAttachments: View {
 
     private var files: [Sync.Part] { (email.files ?? fetched ?? []).filter(\.isFile) }
 
+    /// Files to show, or not yet known: without, the view is left out, and
+    /// leaves no gap under the message.
+    private var shown: Bool { !files.isEmpty || (email.hasAttachment && email.files == nil && fetched == nil) }
+
     var body: some View {
+        if shown { list }
+    }
+
+    private var list: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(files.enumerated()), id: \.offset) { _, file in
                 card(file)

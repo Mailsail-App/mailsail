@@ -714,3 +714,92 @@ import Testing
         #expect(r.endsBeforeItStarts(shanghai))
     }
 }
+
+@Suite struct MailDisplayTests {
+    static var utc: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }
+
+    static func date(_ s: String) -> Date { ISO8601DateFormatter().date(from: s)! }
+
+    @Test func showsTheYearOfOldMail() {
+        let now = Self.date("2026-12-24T15:00:00Z")
+        #expect(MailDateStyle.of(Self.date("2026-12-24T08:00:00Z"), now: now, calendar: Self.utc) == .time)
+        #expect(MailDateStyle.of(Self.date("2026-12-23T23:59:00Z"), now: now, calendar: Self.utc) == .monthDay)
+        #expect(MailDateStyle.of(Self.date("2026-01-01T00:00:00Z"), now: now, calendar: Self.utc) == .monthDay)
+        #expect(MailDateStyle.of(Self.date("2025-12-31T23:59:00Z"), now: now, calendar: Self.utc) == .withYear)
+        #expect(MailDateStyle.of(Self.date("2021-10-15T09:00:00Z"), now: now, calendar: Self.utc) == .withYear)
+        // A wrong clock on the sender's side: next year shows its year too.
+        #expect(MailDateStyle.of(Self.date("2027-01-02T09:00:00Z"), now: now, calendar: Self.utc) == .withYear)
+    }
+
+    @Test func addressesBreakOnlyAfterAtAndDot() {
+        let shown = AddressText.breakable("newsletter@weekly-byte.example")
+        #expect(shown == "newsletter@\u{200B}weekly\u{2011}byte.\u{200B}example")
+        #expect(!shown.contains("-"))
+        // Reads as the same address once the invisible breaks are gone.
+        #expect(shown.replacingOccurrences(of: "\u{200B}", with: "").replacingOccurrences(of: "\u{2011}", with: "-") == "newsletter@weekly-byte.example")
+    }
+
+    @Test func composeShowsTheMailboxIdentity() throws {
+        let store = try tempStore()
+        try store.db.write { db in
+            try store.setState(db, "identityEmail:own", "me@example.com")
+            try store.setState(db, "identityEmail:shared", "sales@example.com")
+        }
+        // A shared mailbox sends as itself, not as the signed-in user.
+        #expect(store.senderAddress(account: "shared", mailboxName: nil, fallback: "me@example.com") == "sales@example.com")
+        #expect(store.senderAddress(account: "own", mailboxName: nil, fallback: "login@example.com") == "me@example.com")
+        // Not read yet: the mailbox's address when its name is one, else the user's.
+        #expect(store.senderAddress(account: "new", mailboxName: "hello@example.com", fallback: "me@example.com") == "hello@example.com")
+        #expect(store.senderAddress(account: "new", mailboxName: "Sales", fallback: "me@example.com") == "me@example.com")
+        try store.db.write { try store.setState($0, "identityEmail:blank", "") }
+        #expect(store.senderAddress(account: "blank", mailboxName: nil, fallback: "me@example.com") == "me@example.com")
+    }
+}
+
+@Suite struct RepeatNameTests {
+    /// Monday 28 December 2026, 09:30 in Los Angeles (17:30 UTC).
+    static let monday = ISO8601DateFormatter().date(from: "2026-12-28T17:30:00Z")!
+    static let la = TimeZone(identifier: "America/Los_Angeles")!
+
+    func kind(_ rule: String, zone: TimeZone = la) -> EventDraft.Repeat? {
+        EventDraft.Repeat.matching(rule, start: Self.monday, zone: zone)
+    }
+
+    @Test func readsRulesThatSpellOutWhatIsImplied() {
+        #expect(kind("FREQ=WEEKLY") == .weekly)
+        #expect(kind("FREQ=WEEKLY;BYDAY=MO") == .weekly)
+        #expect(kind("FREQ=WEEKLY;WKST=SU;INTERVAL=1;BYDAY=MO") == .weekly)
+        #expect(kind("freq=weekly;byday=mo") == .weekly)
+        #expect(kind("FREQ=WEEKLY;BYDAY=FR,MO,TU,WE,TH") == .weekdays)
+        #expect(kind("FREQ=DAILY;INTERVAL=1") == .daily)
+        #expect(kind("FREQ=MONTHLY;BYMONTHDAY=28") == .monthly)
+        #expect(kind("FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=28") == .yearly)
+        #expect(kind("") == .never)
+    }
+
+    @Test func keepsOtherRulesCustom() {
+        #expect(kind("FREQ=WEEKLY;BYDAY=TU") == nil)
+        #expect(kind("FREQ=WEEKLY;BYDAY=MO,WE") == nil)
+        #expect(kind("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO") == nil)
+        #expect(kind("FREQ=WEEKLY;BYDAY=MO;COUNT=10") == nil)
+        #expect(kind("FREQ=MONTHLY;BYMONTHDAY=1") == nil)
+        #expect(kind("FREQ=MONTHLY;BYDAY=-1MO") == nil)
+        #expect(kind("FREQ=DAILY;UNTIL=20270101T000000Z") == nil)
+        // In Tokyo the same moment is already Tuesday.
+        #expect(kind("FREQ=WEEKLY;BYDAY=MO", zone: TimeZone(identifier: "Asia/Tokyo")!) == nil)
+    }
+
+    @Test func anEventKnowsItsRepeat() {
+        let e = CalendarEvent(calendarId: "c", name: "n", uid: "n", start: Self.monday, end: Self.monday.addingTimeInterval(900), allDay: false,
+                              timeZone: "America/Los_Angeles", summary: "Standup", location: "", description: "", status: "",
+                              recurring: true, rrule: "FREQ=WEEKLY;BYDAY=MO", organizer: nil, attendees: [], alarms: [], readOnly: false)
+        #expect(e.repeatKind == .weekly)
+        // The rule is kept as it was.
+        #expect(EventDraft(e).rule == "FREQ=WEEKLY;BYDAY=MO")
+        #expect(EventDraft(e).repeatKind == .weekly)
+    }
+}

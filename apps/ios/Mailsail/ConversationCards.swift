@@ -46,7 +46,10 @@ struct MessageCard: View {
                 ReceivedAttachments(account: account, email: email)
             }
         }
-        .padding(expanded && !email.isDraft ? 18 : 14)
+        .padding(.horizontal, expanded && !email.isDraft ? 18 : 14)
+        .padding(.top, expanded && !email.isDraft ? 18 : 14)
+        // 20pt under the last line of the body, as designed.
+        .padding(.bottom, expanded && !email.isDraft ? 20 : 14)
         .frame(maxWidth: .infinity, minHeight: alone ? 320 : nil, alignment: .topLeading)
         .background(GmailPalette.readerCard, in: RoundedRectangle(cornerRadius: alone ? 28 : 22, style: .continuous))
         .padding(.horizontal, 8)
@@ -135,6 +138,9 @@ struct MessageCard: View {
                     .frame(width: 40, height: 40)
                     .contentShape(Rectangle())
             }
+            // Grey like the reply arrow beside it, not the accent a menu takes.
+            .buttonStyle(.plain)
+            .tint(Color.secondary)
             .accessibilityLabel("More")
             .accessibilityIdentifier("messageMore")
         }
@@ -179,7 +185,8 @@ struct MessageCard: View {
         if let html = MessageHTML.source(email) {
             HTMLMessageBody(account: account, email: email, html: html, onMailto: onMailto)
         } else if let body = MessageText.plain(email) {
-            Text(body)
+            // Blank lines at the end would leave a gap under the text.
+            Text(body.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression))
                 .font(.body)
                 .lineSpacing(4)
                 .textSelection(.enabled)
@@ -203,5 +210,72 @@ struct MessageCard: View {
 
     private func act(_ f: @escaping () async throws -> Void) {
         Task { do { try await f() } catch { onError(error) } }
+    }
+}
+
+/// A chip above a conversation: its folder, a label, or that it is muted.
+/// All of one font and height.
+struct ReaderChip<Content: View>: View {
+    let ink: Color
+    let fill: Color
+    var icon: String? = nil
+    @ViewBuilder let label: () -> Content
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let icon { Image(systemName: icon).imageScale(.small).accessibilityHidden(true) }
+            label()
+        }
+        .font(.footnote.weight(.medium))
+        .lineLimit(1)
+        .foregroundStyle(ink)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(fill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+}
+
+/// Lays chips out in rows, left to right, starting a new row where the
+/// next one does not fit.
+struct ChipFlow: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = rows(subviews, width: proposal.width ?? .infinity)
+        let width = rows.map { r in r.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(r.count - 1, 0)) }.max() ?? 0
+        let height = rows.map { $0.map(\.height).max() ?? 0 }.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY, i = 0
+        for row in rows(subviews, width: bounds.width) {
+            let height = row.map(\.height).max() ?? 0
+            var x = bounds.minX
+            for size in row {
+                subviews[i].place(at: CGPoint(x: x, y: y + (height - size.height) / 2), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+                i += 1
+            }
+            y += height + spacing
+        }
+    }
+
+    /// The chips' sizes, row by row; a chip wider than a row gets the row.
+    private func rows(_ subviews: Subviews, width: CGFloat) -> [[CGSize]] {
+        var rows: [[CGSize]] = [], row: [CGSize] = [], used: CGFloat = 0
+        for v in subviews {
+            var size = v.sizeThatFits(.unspecified)
+            size.width = min(size.width, width)
+            if !row.isEmpty, used + spacing + size.width > width {
+                rows.append(row)
+                row = []
+                used = 0
+            }
+            used += (row.isEmpty ? 0 : spacing) + size.width
+            row.append(size)
+        }
+        if !row.isEmpty { rows.append(row) }
+        return rows
     }
 }
