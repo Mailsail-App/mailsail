@@ -99,6 +99,7 @@ import app.mailsail.android.core.EventDraft
 import app.mailsail.android.core.EventPerson
 import app.mailsail.android.core.MeetingRoom
 import app.mailsail.android.core.findMeetingTime
+import app.mailsail.android.core.repeatKind
 import app.mailsail.android.core.repeatRules
 import java.time.Duration
 import java.time.Instant
@@ -220,7 +221,7 @@ internal fun EventScreen(data: CalendarData, e: CalendarEvent, onClose: () -> Un
         Problem(failure)
         Text(eventTitle(e), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Fact(Icons.Default.Schedule) { Text(eventTime(context, e, data.model.zone, true)) }
-        if (!e.rrule.isNullOrEmpty()) Fact(Icons.Default.Repeat) { Text(repeatName(e.rrule)) }
+        if (!e.rrule.isNullOrEmpty()) Fact(Icons.Default.Repeat) { Text(repeatName(e.repeatKind() ?: e.rrule), Modifier.testTag("eventRepeatText")) }
         if (e.location.isNotEmpty()) Fact(Icons.Default.Place) { Linked(e.location) }
         e.alarms.firstOrNull()?.let { m -> Fact(Icons.Default.Notifications) { Text(reminderName(m)) } }
         data.of(e)?.let { c ->
@@ -394,9 +395,10 @@ internal fun EventEditor(data: CalendarData, draft: EventDraft, onChange: (Event
             }
             if (!(occurrence && only)) {
                 Line()
-                // A rule made elsewhere stays to be chosen.
-                val rules = repeatRules + listOfNotNull(event?.rrule?.takeIf { it !in repeatRules })
-                Choice(R.string.cal_repeat, draft.rule, rules, "eventRepeat", { repeatName(it) }) { onChange(draft.copy(rule = it)) }
+                // A rule made elsewhere stays to be chosen; one that spells out a simple rule shows as it.
+                val rules = repeatRules + listOfNotNull(event?.rrule?.takeIf { it.isNotEmpty() && event.repeatKind() == null })
+                val chosen = draft.repeatKind ?: draft.rule
+                Choice(R.string.cal_repeat, chosen, rules, "eventRepeat", { repeatName(it) }) { if (it != chosen) onChange(draft.copy(rule = it)) }
             }
             Line()
             val choices = (reminders + event?.alarms?.firstOrNull()).distinct().sortedBy { it ?: -1 }

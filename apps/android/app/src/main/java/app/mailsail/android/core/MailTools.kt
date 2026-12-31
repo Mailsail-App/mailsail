@@ -101,3 +101,22 @@ suspend fun Sync.snooze(emails: List<Email>, until: Long?) {
     // The server moved them: read where they are now.
     sync()
 }
+
+/**
+ * Who mail written in a mailbox goes out as: its identity, else the
+ * mailbox's name when that is an address, else [fallback] (the user's own).
+ */
+fun senderAddress(identity: String?, mailboxName: String?, fallback: String): String {
+    if (!identity.isNullOrBlank()) return identity
+    val name = mailboxName?.trim()
+    if (name != null && "@" in name) return name
+    return fallback
+}
+
+/** [senderAddress] for the mail account [account], from what the last sync stored. */
+suspend fun MailDao.senderAddress(account: String, fallback: String): String =
+    senderAddress(state("identityEmail:$account"), state("account:$account")?.substringAfter(' '), fallback)
+
+/** An address that breaks across lines only after "@" or ".", never at a hyphen. */
+fun breakableAddress(address: String): String =
+    address.replace("@", "@\u200B").replace(".", ".\u200B").replace("-", "\u2011")

@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -88,6 +90,7 @@ import app.mailsail.android.core.Account
 import app.mailsail.android.core.AccountBoxes
 import app.mailsail.android.core.AccountModel
 import app.mailsail.android.core.ApiError
+import app.mailsail.android.core.breakableAddress
 import app.mailsail.android.core.Email
 import app.mailsail.android.core.Label
 import app.mailsail.android.core.MailSubscription
@@ -143,13 +146,27 @@ fun MessageScreen(
         val o = account.mail.email(id).first() ?: return@LaunchedEffect
         opened = o
         account.mail.conversation(o).collect { list ->
-            if (expanded.isEmpty()) {
+            // At first, and as more of it comes from the server: unread mail opens and is read now.
+            val fresh = list.filter { it.id !in expanded }
+            if (fresh.isNotEmpty()) {
+                val first = expanded.isEmpty()
                 val last = list.lastOrNull { !it.isDraft }?.id
-                list.forEach { expanded[it.id] = it.id == id || it.id == last || it.isUnread }
-                val unread = list.filter { it.isUnread }
+                fresh.forEach { expanded[it.id] = it.id == id || (first && it.id == last) || it.isUnread }
+                val unread = fresh.filter { it.isUnread }
                 if (unread.isNotEmpty()) model.act(account) { it.sync.setUnread(unread, false) }
             }
             thread = list
+        }
+    }
+    // All of it, whatever its age: earlier mail and replies in Sent.
+    LaunchedEffect(id) {
+        val o = account.mail.email(id).first() ?: return@LaunchedEffect
+        try {
+            account.sync.loadConversation(o)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Offline, or gone: what is stored here shows.
         }
     }
     // Downloads the text of what is open.
@@ -282,17 +299,7 @@ fun MessageScreen(
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    if (!folderLabel.isNullOrBlank()) {
-                        Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                            Text(
-                                text = folderLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            )
-                        }
-                    }
-                    LabelChips(thread.flatMap { it.labels }.distinct(), allLabels.filter { it.accountId == latest.accountId }, max = 20)
+                    ReaderChips(folderLabel, thread.flatMap { it.labels }.distinct(), allLabels.filter { it.accountId == latest.accountId }, thread.any { it.isMuted })
                 }
                 val starred = thread.any { it.isFlagged }
                 IconButton({ model.act(account) { a -> a.sync.setFlagged(if (starred) thread else listOf(latest), !starred) } }) {
@@ -353,7 +360,7 @@ fun MessageScreen(
         AlertDialog(
             onDismissRequest = { blocking = false },
             title = { Text(stringResource(R.string.block_sender)) },
-            text = { Text(stringResource(R.string.block_sender_q, sender)) },
+            text = { Text(stringResource(R.string.block_sender_q, breakableAddress(sender))) },
             confirmButton = {
                 TextButton({
                     blocking = false
@@ -526,5 +533,40 @@ private fun DetailLine(label: String, value: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(52.dp))
         Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/**
+ * The folder, the labels and whether the conversation is muted: one row of
+ * chips of one size, wrapping when they do not fit.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReaderChips(folder: String?, keywords: List<String>, labels: List<Label>, muted: Boolean) {
+    val on = labels.filter { it.keyword in keywords }
+    // A label's name shows with the other labels.
+    val place = folder?.takeIf { f -> f.isNotBlank() && on.none { it.name == f } }
+    if (place == null && on.isEmpty() && !muted) return
+    FlowRow(
+        Modifier.testTag("readerChips"),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (place != null) ReaderChip(place, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceContainerHigh)
+        on.forEach { l -> labelColor(l.color).let { c -> ReaderChip(l.name, c, c.copy(alpha = 0.16f)) } }
+        if (muted) {
+            ReaderChip(stringResource(R.string.muted), MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceContainerHigh,
+                Icons.Default.NotificationsOff, Modifier.testTag("readerMuted"))
+        }
+    }
+}
+
+@Composable
+private fun ReaderChip(text: String, ink: Color, fill: Color, icon: ImageVector? = null, modifier: Modifier = Modifier) {
+    Surface(modifier, shape = RoundedCornerShape(6.dp), color = fill) {
+        Row(Modifier.height(24.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (icon != null) Icon(icon, null, Modifier.size(14.dp), tint = ink)
+            Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }

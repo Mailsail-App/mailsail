@@ -72,6 +72,8 @@ import app.mailsail.android.core.ComposeBody
 import app.mailsail.android.core.ComposeOriginal
 import app.mailsail.android.core.ComposeState
 import app.mailsail.android.core.Email
+import app.mailsail.android.core.refreshIdentities
+import app.mailsail.android.core.senderAddress
 import app.mailsail.android.core.EmailHtml
 import app.mailsail.android.core.InlineImage
 import app.mailsail.android.core.MailTemplate
@@ -406,7 +408,21 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
     var focused by remember { mutableStateOf("") }
     var writing by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
-    val sender by produceState("", accountId) { value = account.mail.state("identityEmail:$accountId") ?: account.user.email }
+    // Who the message goes out as: the identity of the mailbox it is written
+    // in (a shared one has its own), as sending uses it.
+    val sender by produceState("", accountId) {
+        value = account.mail.senderAddress(accountId, account.user.email)
+        if (account.mail.state("identityEmail:$accountId").isNullOrBlank()) {
+            // Not read yet for this mailbox (it was shared with the user lately): ask the server.
+            try {
+                account.sync.refreshIdentities()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+            value = account.mail.senderAddress(accountId, account.user.email)
+        }
+    }
     val pickers = rememberAttachmentPickers(
         scope = m.viewModelScope,
         current = { m.chosen },
@@ -533,7 +549,7 @@ fun ComposeScreen(account: Account, model: AccountModel, nav: NavHostController,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     FieldLabel(R.string.from)
-                    Text(sender, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(sender, Modifier.testTag("composeFrom"), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 

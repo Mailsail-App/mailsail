@@ -49,14 +49,13 @@ import kotlinx.coroutines.launch
 
 /** Conditions to narrow a search with; they are written into the search field. */
 @Composable
-fun SearchFilters(query: String, onChange: (String) -> Unit) {
-    var naming by remember { mutableStateOf(false) }
+fun SearchFilters(query: String, naming: Boolean, onNaming: (Boolean) -> Unit, onChange: (String) -> Unit) {
     var dates by remember { mutableStateOf(false) }
     val from = SearchQuery.value("from", query)
     val after = SearchQuery.value("after", query)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(
-            from != null, { if (from != null) onChange(SearchQuery.setting("from", null, query)) else naming = true },
+            from != null, { if (from != null) onChange(SearchQuery.setting("from", null, query)) else onNaming(true) },
             { Text(if (from.isNullOrEmpty()) stringResource(R.string.from) else stringResource(R.string.from) + ": " + from, maxLines = 1) }, Modifier.testTag("filterFrom"),
         )
         listOf("has:attachment" to R.string.search_attachment, "is:unread" to R.string.unread, "is:starred" to R.string.search_starred).forEach { (condition, label) ->
@@ -81,11 +80,11 @@ fun SearchFilters(query: String, onChange: (String) -> Unit) {
     if (naming) {
         var name by remember { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { naming = false },
+            onDismissRequest = { onNaming(false) },
             title = { Text(stringResource(R.string.from)) },
             text = { OutlinedTextField(name, { name = it }, Modifier.testTag("filterName"), label = { Text(stringResource(R.string.search_name)) }, singleLine = true) },
-            confirmButton = { TextButton({ naming = false; onChange(SearchQuery.setting("from", name, query)) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.search_in_mail)) } },
-            dismissButton = { TextButton({ naming = false }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { TextButton({ onNaming(false); onChange(SearchQuery.setting("from", name, query)) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.search_in_mail)) } },
+            dismissButton = { TextButton({ onNaming(false) }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
