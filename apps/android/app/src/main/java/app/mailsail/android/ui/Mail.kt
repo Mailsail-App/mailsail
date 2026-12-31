@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -380,6 +381,11 @@ fun GmailHomeScreen(
     var searchText by rememberSaveable { mutableStateOf("") }
     var searchFocused by remember { mutableStateOf(false) }
     var showAccountSheet by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    // Picking the mailbox shown again scrolls its list back to the top.
+    val listState = rememberLazyListState()
+    var topRequests by remember { mutableStateOf(0) }
+    LaunchedEffect(topRequests) { if (topRequests > 0) listState.animateScrollToItem(0) }
 
     val activeMailbox = mailboxes.firstOrNull { it.id == activeMailboxId }
         ?: labels.firstOrNull { it.listId == activeMailboxId }?.asMailbox()
@@ -465,6 +471,8 @@ fun GmailHomeScreen(
     // They can be moved to one mailbox only when they are of one mail account.
     val movable = picked.isNotEmpty() && picked.none { it.email.isDraft } && picked.map { ownerOf(it).id to it.email.accountId }.distinct().size == 1
     fun open(c: Conversation) {
+        // Otherwise the search field keeps focus, and the keyboard comes back over the list (and the Undo bar).
+        focusManager.clearFocus()
         val owner = ownerOf(c).id
         if (c.email.isDraft) nav.navigate(ComposeStart(draft = c.email.id).route(c.email.accountId, owner))
         else nav.navigate("message/${c.email.id}?owner=${android.net.Uri.encode(owner)}")
@@ -506,6 +514,7 @@ fun GmailHomeScreen(
                             badge = { everywhere?.takeIf { it > 0 }?.let { Text("$it", style = MaterialTheme.typography.labelMedium) } },
                             selected = unified,
                             onClick = {
+                                if (unified) topRequests++
                                 onSelectMailbox(ALL_INBOXES)
                                 searchText = ""
                                 scope.launch { drawerState.close() }
@@ -554,6 +563,7 @@ fun GmailHomeScreen(
                                 },
                                 selected = selected,
                                 onClick = {
+                                    if (selected) topRequests++
                                     onSelectMailbox(m.id)
                                     searchText = ""
                                     scope.launch { drawerState.close() }
@@ -606,6 +616,7 @@ fun GmailHomeScreen(
                                 },
                                 selected = selected,
                                 onClick = {
+                                    if (selected) topRequests++
                                     onSelectMailbox(l.listId)
                                     searchText = ""
                                     scope.launch { drawerState.close() }
@@ -690,7 +701,9 @@ fun GmailHomeScreen(
                         onOpenDrawer = { scope.launch { drawerState.open() } },
                         onOpenAccount = { showAccountSheet = true },
                     )
-                    if (searchFocused || query.isNotEmpty()) SearchFilters(searchText) { searchText = it }
+                    // The From question keeps the row on screen: the field loses focus to it.
+                    var naming by remember { mutableStateOf(false) }
+                    if (searchFocused || query.isNotEmpty() || naming) SearchFilters(searchText, naming, { naming = it }) { searchText = it }
                     if (searchFocused && query.isEmpty()) {
                         RecentSearches(account) {
                             searchText = it
@@ -756,7 +769,8 @@ fun GmailHomeScreen(
                     }
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().testTag("mailList"),
+                        state = listState,
                         contentPadding = PaddingValues(bottom = 88.dp),
                     ) {
                         if (activeMailbox != null || unified) {
@@ -1055,7 +1069,8 @@ private fun GmailSearchBar(
                     )
                 }
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
+                    val focus = LocalFocusManager.current
+                    IconButton(onClick = { onQueryChange(""); focus.clearFocus() }, Modifier.testTag("clearSearch")) {
                         Icon(Icons.Default.Close, stringResource(R.string.cancel))
                     }
                 }

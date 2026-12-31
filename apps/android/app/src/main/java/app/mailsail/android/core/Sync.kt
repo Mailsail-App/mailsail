@@ -247,6 +247,27 @@ class Sync(internal val client: JmapClient, internal val db: MailDb) {
         true
     }
 
+    /**
+     * Downloads the whole conversation of [email] from the server, whatever
+     * its age: earlier mail and replies in Sent that are not stored here.
+     * Lists still show only the mail they have read; the bodies come when a
+     * message is opened.
+     */
+    suspend fun loadConversation(email: Email) = withContext(Dispatchers.Default) {
+        if (email.threadId.isEmpty()) return@withContext
+        val s = currentSession()
+        val account = email.accountId
+        val found = withAvatarFallback {
+            val answers = client.call(s, listOf(
+                Invocation("Thread/get", args("accountId" to account, "ids" to listOf(email.threadId)), "t"),
+                Invocation("Email/get", args("accountId" to account, "properties" to summaryProps,
+                    "#ids" to ref("t", "Thread/get", "/list/*/emailIds")), "g"),
+            ))
+            client.result(answers, "g").objects("list").map { email(it, account) }
+        }
+        if (found.isNotEmpty()) db.withTransaction { dao.save(found) }
+    }
+
     /** Downloads bodies of recent mail that has none yet. */
     suspend fun fetchBodies(account: String) {
         val since = System.currentTimeMillis() - OFFLINE_WINDOW_MS

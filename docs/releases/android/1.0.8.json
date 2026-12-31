@@ -1,0 +1,89 @@
+{
+  "version": "1.0.8",
+  "notes": {
+    "en": [
+      "Older mail loads as you scroll, and a conversation opens with all its messages, your replies included.",
+      "Reply, archive or mark read from a notification; quiet hours for each account; mute a conversation.",
+      "Search filters, emptying Trash and Junk, and a check for forgotten attachments.",
+      "Share into a new message, take a photo or scan a document, and print conversations.",
+      "Writing from a shared mailbox shows its own address; warnings about fake senders; small fixes."
+    ],
+    "de": [
+      "Ältere E-Mails laden beim Scrollen; Unterhaltungen zeigen alle Nachrichten samt Ihren Antworten.",
+      "Aus der Mitteilung antworten, archivieren, als gelesen markieren; Ruhezeiten je Konto; Unterhaltungen stummschalten.",
+      "Suchfilter, Papierkorb und Spam leeren, Hinweis auf vergessene Anhänge.",
+      "In neue E-Mails teilen, Fotos und Scans anhängen, Unterhaltungen drucken.",
+      "Geteilte Postfächer senden mit eigener Adresse; Warnung vor gefälschten Absendern; kleine Korrekturen."
+    ],
+    "es": [
+      "El correo antiguo se carga al desplazarte; las conversaciones muestran todos sus mensajes, también tus respuestas.",
+      "Responde, archiva o marca como leído desde la notificación; horas de silencio por cuenta; silencia conversaciones.",
+      "Filtros de búsqueda, vaciar papelera y spam, aviso de adjuntos olvidados.",
+      "Comparte en un mensaje nuevo, adjunta fotos o escaneos e imprime conversaciones.",
+      "Los buzones compartidos muestran su dirección; avisos de remitentes falsos; pequeños arreglos."
+    ],
+    "fr": [
+      "Les anciens e-mails se chargent au défilement ; une conversation montre tous ses messages et vos réponses.",
+      "Répondre, archiver ou marquer comme lu depuis la notification ; heures calmes par compte ; ignorer une conversation.",
+      "Filtres de recherche, vider corbeille et indésirables, rappel des pièces jointes oubliées.",
+      "Partage vers un nouveau message, photos et scans, impression des conversations.",
+      "Une boîte partagée envoie avec son adresse ; alerte aux faux expéditeurs ; petites corrections."
+    ],
+    "it": [
+      "La posta meno recente si carica scorrendo; le conversazioni mostrano tutti i messaggi, comprese le tue risposte.",
+      "Rispondi, archivia o segna come letto dalla notifica; orari di silenzio per account; silenzia le conversazioni.",
+      "Filtri di ricerca, svuota cestino e spam, avviso per allegati dimenticati.",
+      "Condividi in un nuovo messaggio, allega foto o scansioni, stampa le conversazioni.",
+      "Le caselle condivise mostrano il proprio indirizzo; avvisi sui mittenti falsi; piccole correzioni."
+    ],
+    "ja": [
+      "スクロールで古いメールも読み込み、会話は自分の返信も含めてすべて表示されます。",
+      "通知から返信・アーカイブ・既読にできます。アカウントごとのおやすみ時間、会話のミュート。",
+      "検索フィルタ、ゴミ箱と迷惑メールの一括削除、添付忘れの確認。",
+      "他のアプリから共有して新規メール作成、写真撮影や書類スキャン、会話の印刷。",
+      "共有メールボックスから書くと差出人にそのアドレスを表示。なりすまし送信者の警告。細かな修正。"
+    ],
+    "ko": [
+      "스크롤하면 오래된 메일도 불러오고, 대화는 내 답장을 포함해 모든 메시지를 보여 줍니다.",
+      "알림에서 답장, 보관, 읽음 표시; 계정별 방해 금지 시간; 대화 알림 끄기.",
+      "검색 필터, 휴지통과 스팸 비우기, 잊은 첨부 파일 확인.",
+      "다른 앱에서 새 메일로 공유, 사진 촬영과 문서 스캔, 대화 인쇄.",
+      "공유 메일함에서 쓰면 그 주소가 보낸 사람으로 표시; 위장 발신자 경고; 작은 수정."
+    ],
+    "pt-BR": [
+      "E-mails antigos carregam ao rolar, e as conversas mostram todas as mensagens, inclusive suas respostas.",
+      "Responda, arquive ou marque como lido pela notificação; horários de silêncio por conta; silencie conversas.",
+      "Filtros de busca, esvaziar Lixeira e Spam e aviso de anexos esquecidos.",
+      "Compartilhe em um novo e-mail, tire fotos ou digitalize documentos e imprima conversas.",
+      "Ao escrever de uma caixa compartilhada, aparece o endereço dela; alertas de remetentes falsos; pequenas correções."
+    ],
+    "ru": [
+      "Старые письма подгружаются при прокрутке; переписка показывает все сообщения, включая ваши ответы.",
+      "Ответ, архив и «прочитано» прямо из уведомления; тихие часы для каждого аккаунта; переписки без уведомлений.",
+      "Фильтры поиска, очистка корзины и спама, напоминание о забытых вложениях.",
+      "Отправка в новое письмо из других приложений, фото и сканы, печать переписки.",
+      "Общий ящик пишет со своего адреса; предупреждения о поддельных отправителях; мелкие исправления."
+    ],
+    "tr": [
+      "Eski postalar kaydırdıkça yüklenir; konuşmalar yanıtlarınız dahil tüm iletileriyle açılır.",
+      "Bildirimden yanıtlayın, arşivleyin veya okundu yapın; hesap başına sessiz saatler; konuşmaları sessize alın.",
+      "Arama filtreleri, Çöp Kutusu ve Gereksiz'i boşaltma, unutulan ek uyarısı.",
+      "Yeni iletiye paylaşın, fotoğraf çekin veya belge tarayın, konuşmaları yazdırın.",
+      "Paylaşılan posta kutusundan yazarken onun adresi görünür; sahte gönderen uyarıları; küçük düzeltmeler."
+    ],
+    "zh-Hans": [
+      "滚动即可加载更早的邮件，对话会显示全部邮件，包括你的回复。",
+      "在通知中直接回复、归档或标为已读；每个账户可设勿扰时段；可忽略会话。",
+      "搜索筛选、一键清空垃圾箱和垃圾邮件、忘记添加附件时提醒。",
+      "从其他应用分享到新邮件，拍照或扫描文档，打印对话。",
+      "从共享邮箱写信时显示该邮箱的地址；提醒冒充的发件人；多项小修复。"
+    ],
+    "zh-Hant": [
+      "捲動即可載入較早的郵件，對話會顯示所有郵件，包括你的回覆。",
+      "在通知中直接回覆、封存或標為已讀；每個帳號可設勿擾時段；可將對話靜音。",
+      "搜尋篩選、一鍵清空垃圾桶和垃圾郵件、忘記加附件時提醒。",
+      "從其他 App 分享到新郵件，拍照或掃描文件，列印對話。",
+      "從共用信箱寫信時顯示該信箱的地址；提醒冒充的寄件者；多項小修正。"
+    ]
+  }
+}

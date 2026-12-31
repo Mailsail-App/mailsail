@@ -225,6 +225,59 @@ fun findMeetingTime(busy: List<Busy>, after: Instant, until: Instant, length: Du
 /** The simple repeat rules; anything else was made elsewhere. */
 val repeatRules = listOf("", "FREQ=DAILY", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "FREQ=WEEKLY", "FREQ=MONTHLY", "FREQ=YEARLY")
 
+/**
+ * Which of [repeatRules] a rule means for an event whose series starts on
+ * [day], also when it spells out what is implied: a weekly rule on that
+ * day's own weekday, a monthly one on its day of the month, `INTERVAL=1` or
+ * `WKST`. Null for any other rule.
+ */
+fun matchingRepeat(rule: String, day: LocalDate): String? {
+    if (rule in repeatRules) return rule
+    val parts = mutableMapOf<String, String>()
+    for (p in rule.split(';')) {
+        val kv = p.split('=', limit = 2).map { it.trim().uppercase() }
+        if (kv.size != 2 || kv[1].isEmpty() || kv[0] in parts) return null
+        parts[kv[0]] = kv[1]
+    }
+    parts.remove("WKST")
+    if (parts["INTERVAL"] == "1") parts.remove("INTERVAL")
+    val freq = parts.remove("FREQ") ?: return null
+    val weekday = listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU")[day.dayOfWeek.value - 1]
+    return when (freq) {
+        "DAILY" -> "FREQ=DAILY".takeIf { parts.isEmpty() }
+        "WEEKLY" -> {
+            val by = parts.remove("BYDAY") ?: return "FREQ=WEEKLY".takeIf { parts.isEmpty() }
+            if (parts.isNotEmpty()) return null
+            val days = by.split(',').toSet()
+            when (days) {
+                setOf(weekday) -> "FREQ=WEEKLY"
+                setOf("MO", "TU", "WE", "TH", "FR") -> "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+                else -> null
+            }
+        }
+        "MONTHLY" -> {
+            if (parts.remove("BYMONTHDAY")?.let { it.toIntOrNull() == day.dayOfMonth } == false) return null
+            "FREQ=MONTHLY".takeIf { parts.isEmpty() }
+        }
+        "YEARLY" -> {
+            if (parts.remove("BYMONTH")?.let { it.toIntOrNull() == day.monthValue } == false) return null
+            if (parts.remove("BYMONTHDAY")?.let { it.toIntOrNull() == day.dayOfMonth } == false) return null
+            "FREQ=YEARLY".takeIf { parts.isEmpty() }
+        }
+        else -> null
+    }
+}
+
+/** [matchingRepeat] for a series starting at [start], read by the clock in [zone]. */
+fun matchingRepeat(rule: String, start: Instant, zone: ZoneId): String? = matchingRepeat(rule, start.atZone(zone).toLocalDate())
+
+/** Which of [repeatRules] its rule means; null for a custom rule or none at all. */
+fun CalendarEvent.repeatKind(device: ZoneId = ZoneId.systemDefault()): String? {
+    val rule = rrule?.takeIf { it.isNotEmpty() } ?: return null
+    val zone = if (allDay) ZoneOffset.UTC else runCatching { ZoneId.of(timeZone) }.getOrNull() ?: device
+    return matchingRepeat(rule, seriesStart ?: start, zone)
+}
+
 /** An event being written or changed. */
 @Serializable
 data class EventDraft(
@@ -248,6 +301,9 @@ data class EventDraft(
     val startsAt: Instant get() = start.atZone(zoneId).toInstant()
     val endsAt: Instant get() = end.atZone(zoneId).toInstant()
     val endsBeforeItStarts get() = if (allDay) end.toLocalDate() < start.toLocalDate() else endsAt < startsAt
+
+    /** Which of [repeatRules] the rule means; null for a custom one. */
+    val repeatKind: String? get() = matchingRepeat(rule, (event?.seriesStart?.atZone(if (allDay) ZoneOffset.UTC else zoneId)?.toLocalDate()) ?: start.toLocalDate())
 
     /** Moves the event, keeping its length. */
     fun movedTo(to: LocalDateTime) = copy(start = to, end = to + Duration.between(start, end).coerceAtLeast(Duration.ZERO))

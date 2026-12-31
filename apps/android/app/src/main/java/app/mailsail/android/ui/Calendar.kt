@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -69,6 +70,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -294,8 +296,10 @@ private fun CalendarHome(
     var menu by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
     val today = LocalDate.now(data.model.zone)
+    // In the agenda, the month of the first day in view.
+    var agendaTop by remember(day, mode) { mutableStateOf<LocalDate?>(null) }
     val title = if (mode == CalendarMode.DAY) dateText(context, day)
-    else dateText(context, day, DATE or DateUtils.FORMAT_NO_MONTH_DAY or DateUtils.FORMAT_SHOW_YEAR)
+    else dateText(context, (if (mode == CalendarMode.AGENDA) agendaTop else null) ?: day, DATE or DateUtils.FORMAT_NO_MONTH_DAY or DateUtils.FORMAT_SHOW_YEAR)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -348,7 +352,7 @@ private fun CalendarHome(
                 }
             }
             when (mode) {
-                CalendarMode.AGENDA -> Refreshable(onReload) { AgendaList(data, day, failure != null, onOpen) }
+                CalendarMode.AGENDA -> Refreshable(onReload) { AgendaList(data, day, failure != null, onOpen) { agendaTop = it } }
                 CalendarMode.DAY -> Box(Modifier.swipe(onStep)) { TimeGrid(data, listOf(day), onOpen, onWrite) {} }
                 CalendarMode.WEEK -> {
                     val first = day.with(TemporalAdjusters.previousOrSame(firstDayOfWeek()))
@@ -429,7 +433,7 @@ private fun EventRow(data: CalendarData, e: CalendarEvent, onOpen: (CalendarEven
 
 /** What comes from a day on, up to a year ahead. */
 @Composable
-private fun AgendaList(data: CalendarData, from: LocalDate, failed: Boolean, onOpen: (CalendarEvent) -> Unit) {
+private fun AgendaList(data: CalendarData, from: LocalDate, failed: Boolean, onOpen: (CalendarEvent) -> Unit, onTop: (LocalDate) -> Unit = {}) {
     // Months shown after the first.
     var more by remember(from) { mutableIntStateOf(1) }
     val days = remember(data, from, more) {
@@ -437,7 +441,14 @@ private fun AgendaList(data: CalendarData, from: LocalDate, failed: Boolean, onO
         generateSequence(from) { it.plusDays(1) }.takeWhile { it < end }.map { it to data.on(it) }.filter { it.second.isNotEmpty() }.toList()
     }
     val today = LocalDate.now(data.model.zone)
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+    val list = remember(from) { LazyListState() }
+    LaunchedEffect(list) {
+        // Rows are keyed by their day: "day-2026-12-30", or "2026-12-30 <event>".
+        snapshotFlow { list.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String }.collect { key ->
+            key?.removePrefix("day-")?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let(onTop)
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize().testTag("agenda"), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         days.forEach { (d, events) ->
             item("day-$d") { DayTitle(d, d == today) }
             items(events, { "$d ${it.id}" }) { EventRow(data, it, onOpen) }

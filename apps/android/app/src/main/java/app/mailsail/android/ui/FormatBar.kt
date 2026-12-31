@@ -1,5 +1,14 @@
 package app.mailsail.android.ui
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -132,6 +141,19 @@ private enum class Coloring { TEXT, BACKGROUND }
  * its place while one is picked, so that the keyboard stays. [onLink] opens
  * [LinkDialog].
  */
+/** Fades the trailing 24dp while more tools lie past the edge. */
+internal fun Modifier.fadingEnd(scroll: ScrollState): Modifier =
+    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+        drawContent()
+        if (scroll.canScrollForward) {
+            val fade = 24.dp.toPx().coerceAtMost(size.width)
+            val rtl = layoutDirection == LayoutDirection.Rtl
+            val left = if (rtl) 0f else size.width - fade
+            val colors = if (rtl) listOf(Color.Transparent, Color.Black) else listOf(Color.Black, Color.Transparent)
+            drawRect(Brush.horizontalGradient(colors, startX = left, endX = left + fade), topLeft = Offset(left, 0f), size = Size(fade, size.height), blendMode = BlendMode.DstIn)
+        }
+    }
+
 @Composable
 fun FormatBar(editor: RichEditor, onLink: () -> Unit) {
     var coloring by remember { mutableStateOf<Coloring?>(null) }
@@ -145,8 +167,9 @@ fun FormatBar(editor: RichEditor, onLink: () -> Unit) {
         }
         return
     }
+    val scroll = rememberScrollState()
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 3.dp).testTag("formatBar"),
+        Modifier.fillMaxWidth().fadingEnd(scroll).horizontalScroll(scroll).padding(horizontal = 6.dp, vertical = 3.dp).testTag("formatBar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Choices(R.string.format_font, Icons.Default.FontDownload, "formatFont") { close ->
