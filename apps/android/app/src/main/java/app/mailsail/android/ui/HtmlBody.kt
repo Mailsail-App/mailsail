@@ -34,6 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -104,14 +108,27 @@ fun HtmlBody(account: Account, email: Email, html: String, modifier: Modifier = 
         val page = remember(d, remote, dark) { page(d, remote, dark) }
         // A new view for each page: one that shrinks does not measure itself again.
         key(page) {
+            var drawn by remember { mutableStateOf(false) }
             AndroidView(
                 factory = { webView(it, account, email, remote, onMailto).apply { loadDataWithBaseURL(null, page, "text/html", "utf-8", null) } },
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(if (dark && onWhite(d)) 12.dp else 0.dp)).testTag("htmlBody"),
+                modifier = Modifier.fillMaxWidth()
+                    .onGloballyPositioned { drawn = canDrawWeb(it.boundsInWindow()) }
+                    .drawWithContent { if (drawn) drawContent() }
+                    .clip(RoundedCornerShape(if (dark && onWhite(d)) 12.dp else 0.dp)).testTag("htmlBody"),
                 onRelease = { it.destroy() },
             )
         }
     }
 }
+
+/**
+ * Whether a web view with this part on screen may be drawn. Under a fade (going
+ * back) or a stretch, Android's GL renderer gives a web view a surface the size
+ * of its visible part, and crashes the app when there is none: the surface is
+ * null (GLFunctorDrawable::onDraw). So a message scrolled away is not drawn.
+ * Two pixels, not one: the screen may shrink a little as it leaves.
+ */
+internal fun canDrawWeb(visible: Rect) = visible.width >= 2f && visible.height >= 2f
 
 private val ownColour = Regex("(?i)(?<![-\\w])color\\s*[:=]")
 
